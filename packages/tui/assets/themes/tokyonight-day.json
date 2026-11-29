@@ -100,6 +100,12 @@
     "italic": false
   },
   "mdTable": "#b15c00",
+  "mdTag": {
+    "fg": "#f52a65"
+  },
+  "mdTagDelimiter": {
+    "fg": "#188092"
+  },
   "muted": "#8990b3",
   "name": "Tokyo Night Day",
   "overlay": {

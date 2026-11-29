@@ -2,7 +2,7 @@ import type { AnyStyle, ThemeKey } from "../style/types.ts"
 import type { MarkdownCtx } from "./renderer.ts"
 import type { MdCallbacks } from "./types.ts"
 
-import { stringWidth } from "@zaly/shared/ansi"
+import { stringWidth, stripAnsi } from "@zaly/shared/ansi"
 import { capitalize } from "../layout/text.ts"
 import { fileUrl, hyperlink } from "../style/ansi.ts"
 import { createCodeCallback } from "./code.ts"
@@ -19,6 +19,8 @@ const alerts: Record<AlertType, { icon: string; style: AnyStyle }> = {
 }
 
 const alertRe = /^\s*\[!(NOTE|TIP|WARNING|IMPORTANT|CAUTION)\]\s*$/
+const tagRe = /^<\/?[a-z_][\w:.-]*(?:[ \t][^<>\r\n]*)?\/?>$/i
+const imageMarkerRe = /^<img id=\d+>$/
 
 /**
  * Build the `MdCallbacks` that drive the theme-aware rendering. Exposed so
@@ -27,7 +29,7 @@ const alertRe = /^\s*\[!(NOTE|TIP|WARNING|IMPORTANT|CAUTION)\]\s*$/
  * a custom `Text` content function).
  * @internal
  */
-export function createCallbacks(ctx: MarkdownCtx): MdCallbacks {
+export function createCallbacks(ctx: MarkdownCtx, tags = true): MdCallbacks {
   const s = ctx.style
   const code = createCodeCallback(ctx)
   const lists = createListCallbacks(ctx)
@@ -42,6 +44,9 @@ export function createCallbacks(ctx: MarkdownCtx): MdCallbacks {
       ? text.replace(markers, (marker, name: string) => (s.icons.has(name) ? s.icon(name) : marker))
       : text
   const literal = (text: string) => (hasMarker(text) ? text.replace(markers, ":icon-$1:") : text)
+  // Bun also dispatches text inside code and HTML blocks. Don't feed
+  // inline tag styling into the block highlighter.
+  const codeText = (text: string) => literal(tags && text.includes("<") ? stripAnsi(text) : text)
 
   return {
     ...lists,
@@ -67,10 +72,10 @@ export function createCallbacks(ctx: MarkdownCtx): MdCallbacks {
       return `${prefixed}\n\n`
     },
 
-    code: (text, meta) => code(literal(text), meta),
+    code: (text, meta) => code(codeText(text), meta),
 
     // Image markers use code spans for parser protection, not code styling.
-    codespan: (text) => (/^<img id=\d+>$/.test(text) ? text : s.mdCode(literal(text))),
+    codespan: (text) => (imageMarkerRe.test(text) ? text : s.mdCode(codeText(text))),
 
     emphasis: (children) => s.mdItalic(expand(children)),
 
@@ -89,7 +94,7 @@ export function createCallbacks(ctx: MarkdownCtx): MdCallbacks {
       return `${s.mdHr(glyph.repeat(Math.floor(ctx.width / columns)))}\n\n`
     },
 
-    html: literal,
+    html: (text) => code(codeText(text), { language: "html" }),
 
     link: (children, { href }) => {
       let url = href
@@ -111,12 +116,25 @@ export function createCallbacks(ctx: MarkdownCtx): MdCallbacks {
     strong: (children) => s.mdBold(expand(children)),
 
     td: (children, meta) => tables.td?.(expand(children), meta),
-    text: icons
-      ? (text) =>
-          text.replace(/:icon-([\w-]+):/g, (shortcode, name: string) =>
-            s.icons.has(name) ? `\u0000icon:${name}\u0000` : shortcode
-          )
-      : undefined,
+    text:
+      icons || tags
+        ? (text) => {
+            if (tags && text.startsWith("<") && tagRe.test(text) && !imageMarkerRe.test(text)) {
+              const open = text.startsWith("</") ? "</" : "<"
+              const close = text.endsWith("/>") ? "/>" : ">"
+              return (
+                s.mdTagDelimiter(open) +
+                s.mdTag(text.slice(open.length, -close.length)) +
+                s.mdTagDelimiter(close)
+              )
+            }
+            return icons && text.includes(":icon-")
+              ? text.replace(/:icon-([\w-]+):/g, (shortcode, name: string) =>
+                  s.icons.has(name) ? `\u0000icon:${name}\u0000` : shortcode
+                )
+              : text
+          }
+        : undefined,
     th: (children, meta) => tables.th?.(expand(children), meta),
   }
 }

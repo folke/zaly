@@ -35,10 +35,10 @@ export class MarkdownRenderer {
       import("./image.ts"),
     ])
 
-    const callbacks = createCallbacks({
-      ...ctx,
-      icons: ctx.icons !== false && source.includes(":icon-"),
-    })
+    const callbacks = createCallbacks(
+      { ...ctx, icons: ctx.icons !== false && source.includes(":icon-") },
+      source.includes("<")
+    )
 
     // Image handling: the callback emits `<img id=N>` markers during
     // rendering; a post-processing resolver then renders the referenced

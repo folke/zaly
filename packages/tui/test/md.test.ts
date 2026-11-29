@@ -57,6 +57,39 @@ describe("Markdown icons", () => {
   })
 })
 
+describe("Markdown HTML", () => {
+  test("styles inline tags in place on both backends", async () => {
+    const style = styleBuilder()
+    const ctx = await createCtx({ style })
+    const input = 'Press <kbd data-key="enter">Enter</kbd> to continue.<br/>'
+    const open = style.mdTagDelimiter("<")
+    const close = style.mdTagDelimiter(">")
+    expect(await new MarkdownRenderer().render(input, ctx)).toBe(
+      `Press ${open}${style.mdTag('kbd data-key="enter"')}${close}Enter${style.mdTagDelimiter("</")}${style.mdTag("kbd")}${close} to continue.${open}${style.mdTag("br")}${style.mdTagDelimiter("/>")}`
+    )
+  })
+
+  test("passes raw markup to the block highlighter and preserves tags in code spans", async () => {
+    const style = styleBuilder()
+    const ctx = await createCtx({ style })
+    const renderer = new MarkdownRenderer()
+    expect(await renderer.render("`<kbd>`", ctx)).toBe(style.mdCode("<kbd>"))
+    const block = "<section>\n  <p>Hello</p>\n</section>"
+    const fenced = ["```html", block, "```"].join("\n")
+    for (const source of [block, fenced]) {
+      let seen: [string, string | undefined] | undefined
+      await renderer.render(source, {
+        ...ctx,
+        highlight: (text, language) => {
+          seen = [text, language]
+          return text
+        },
+      })
+      expect(seen).toEqual([block, "html"])
+    }
+  })
+})
+
 describe("renderMarkdown — callback dispatch", () => {
   test("heading callback fires with level meta", () => {
     const seen: { level: number; children: string }[] = []

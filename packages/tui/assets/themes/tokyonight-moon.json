@@ -100,6 +100,12 @@
     "italic": false
   },
   "mdTable": "#ff966c",
+  "mdTag": {
+    "fg": "#ff757f"
+  },
+  "mdTagDelimiter": {
+    "fg": "#65bcff"
+  },
   "muted": "#545c7e",
   "name": "Tokyo Night Moon",
   "overlay": {

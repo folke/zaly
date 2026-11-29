@@ -66,6 +66,8 @@ export const defaultsDark = {
   mdStrikethrough: { strikethrough: true },
   mdTable: "accent",
   mdTableHeader: "title",
+  mdTag: "syntaxFunction",
+  mdTagDelimiter: "syntaxDelimiter",
 
   // menu
   optionActive: "selection",

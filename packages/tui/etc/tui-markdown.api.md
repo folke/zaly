@@ -17,6 +17,7 @@ import { TryResult } from '@zaly/shared/logger';
 export type MarkdownCtx = RenderCtx & {
     cwd?: string;
     images?: boolean;
+    icons?: boolean;
     highlight?: (code: string, lang?: string) => string;
 };
 

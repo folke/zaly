@@ -105,7 +105,7 @@ function renderToken(tok: Token, cb: MdCallbacks, depth: number): string {
     }
     case "html": {
       const t = tok as Tokens.HTML
-      return applyBlock(t.text, cb.html)
+      return t.block ? applyBlock(t.text, cb.html) : applyText(t.text, cb)
     }
     case "space": {
       // marked emits these for inter-block whitespace; drop — block callbacks

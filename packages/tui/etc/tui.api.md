@@ -1090,6 +1090,8 @@ export type Theme<Ansi extends boolean = true, T = ThemeValue<Ansi>> = {
     mdStrikethrough: T;
     mdTable: T;
     mdTableHeader: T;
+    mdTag: T;
+    mdTagDelimiter: T;
     optionName: T;
     optionDesc: T;
     optionActive: T;
