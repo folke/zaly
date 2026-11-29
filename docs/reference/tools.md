@@ -411,6 +411,13 @@ Web search optimised for agents. Returns extracted snippets from each source pag
       "maximum": 50,
       "minimum": 1
     },
+    "maxTokens": {
+      "type": "integer",
+      "default": 2048,
+      "description": "Approximate token budget for excerpts. Increase for deeper research.",
+      "maximum": 32768,
+      "minimum": 1024
+    },
     "freshness": {
       "anyOf": [
         {

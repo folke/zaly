@@ -46,7 +46,10 @@ export const taskListTool = defineTool({
     // captured body.
     const info = tasks
       .info()
-      .filter((task) => (args.includeFinished ?? false) || task.status !== "done")
+      .filter(
+        (task) =>
+          task.id !== ctx.taskId && ((args.includeFinished ?? false) || task.status !== "done")
+      )
     return taskInfoPart(info)
   },
 })

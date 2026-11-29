@@ -534,7 +534,7 @@ export class Tasks extends Emitter<TasksEvents> {
    *  Async resolution either keeps it `running` (streamable returned)
    *  or transitions to `done` (sync result or error). */
   #dispatch(task: InternalTask, tool: Tool, call: ToolCallPart, ctxBase: ToolContext): void {
-    const ctx: ToolContext = { ...ctxBase, tasks: this }
+    const ctx: ToolContext = { ...ctxBase, taskId: task.id, tasks: this }
     task.status = "running"
 
     const dispatchPromise = runTool(tool, call.params, ctx, { preflight: false, streaming: true })

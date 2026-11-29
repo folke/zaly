@@ -46,6 +46,8 @@ declare module "@zaly/ai" {
     /** Permissions registry — manager.validate(scope, input) for tools
      *  that gate themselves. */
     perms?: PermissionManager
+    /** ID of the task executing this tool call. */
+    taskId?: string
     /** Long-running task registry. Tools that need to introspect (the
      *  task management tools) read it; ordinary tools can stay
      *  Tasks-unaware and return a `Streamable` instead. */

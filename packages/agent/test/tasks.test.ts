@@ -6,6 +6,7 @@ import { AiError, defineTool } from "@zaly/ai"
 import { Type } from "typebox"
 import { afterEach, describe, expect, test } from "vitest"
 import { taskCompletionMessage, taskInfoPart, Tasks } from "../src/tasks.ts"
+import { taskListTool } from "../src/tools/tasks.ts"
 
 // ── Test helpers ─────────────────────────────────────────────────────────
 
@@ -361,6 +362,35 @@ describe("Tasks.run — ctx.signal abort", () => {
 })
 
 // ── Public registry surface ─────────────────────────────────────────────
+
+describe("task_list", () => {
+  test("omits the current invocation but retains other active and requested finished tasks", async () => {
+    const tasks = new Tasks()
+    tasks.graceMs = GRACE
+    const ctrl = makeStreamable()
+    tasks.$tools = [taskListTool, streamableTool({ produce: () => ctrl.streamable })]
+
+    const [empty] = await tasks.run([callOf("task_list")], {})
+    expect(empty.content).toEqual([taskInfoPart([])])
+    const previous = tasks.finished()[0]
+    await tasks.run([callOf("stream")], {})
+    try {
+      const active = tasks.running()[0]
+      const [listed] = await tasks.run([callOf("task_list", { includeFinished: true })], {})
+      const [part] = typeof listed.content === "string" ? [] : listed.content
+      expect(part).toMatchObject({ tag: "tasks", type: "meta" })
+      if (part.type !== "meta" || typeof part.data !== "string")
+        throw new Error("Expected task inventory")
+      expect(part.data.split("\n").map((line) => JSON.parse(line).id)).toEqual([
+        previous.id,
+        active.id,
+      ])
+    } finally {
+      ctrl.finish()
+      await flush()
+    }
+  })
+})
 
 describe("Tasks — public registry", () => {
   test("running() / finished() / info() / get() reflect lifecycle", async () => {
