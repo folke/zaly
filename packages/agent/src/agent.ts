@@ -787,7 +787,10 @@ export class Agent extends Emitter<AgentEvents> {
 
       // outcome.kind === "tool-calls" — consult the policy.
       const stop = this.#stopPolicy.detect()
-      if (stop) return { kind: stop }
+      if (stop) {
+        this.#opts.logger?.child("stop-policy").warn(`stop policy triggered: \`${stop}\``)
+        return { kind: stop }
+      }
     }
   }
 

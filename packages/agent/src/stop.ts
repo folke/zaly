@@ -49,7 +49,7 @@ export interface StopOptions {
  * events manually with `handle(event)` for custom drivers.
  */
 export class StopPolicy {
-  readonly #opts: StopOptions
+  readonly #opts: Required<StopOptions>
 
   #steps = 0
   #consecutiveErrors = 0
@@ -58,7 +58,15 @@ export class StopPolicy {
   #totalUsage: TokenCount = { input: 0, output: 0 }
 
   constructor(opts: StopOptions = {}) {
-    this.#opts = opts
+    this.#opts = {
+      loopConsecutive: 5,
+      loopWindow: 10,
+      loopWindowRepeats: 6,
+      maxSteps: Infinity,
+      maxToolErrors: Infinity,
+      tokenBudget: Infinity,
+      ...opts,
+    }
   }
 
   // ── Read ──────────────────────────────────────────────────────────────
@@ -140,22 +148,16 @@ export class StopPolicy {
    *  over `max-tool-errors` if both fire, since a model in a tight
    *  loop is the more pressing thing to surface. */
   detect(): AgentStopKind | undefined {
-    if (this.#opts.maxSteps !== undefined && this.#steps >= this.#opts.maxSteps) {
+    if (this.#steps >= this.#opts.maxSteps) {
       return "max-steps"
     }
     if (this.#detectLoop()) {
       return "loop-detected"
     }
-    if (
-      this.#opts.maxToolErrors !== undefined &&
-      this.#consecutiveErrors >= this.#opts.maxToolErrors
-    ) {
+    if (this.#consecutiveErrors >= this.#opts.maxToolErrors) {
       return "max-tool-errors"
     }
-    if (
-      this.#opts.tokenBudget !== undefined &&
-      this.#totalUsage.input + this.#totalUsage.output > this.#opts.tokenBudget
-    ) {
+    if (this.#totalUsage.input + this.#totalUsage.output > this.#opts.tokenBudget) {
       return "token-budget"
     }
     return undefined
@@ -167,7 +169,7 @@ export class StopPolicy {
     const calls = this.#calls
     if (calls.length === 0) return false
 
-    const consecutive = this.#opts.loopConsecutive ?? 3
+    const consecutive = this.#opts.loopConsecutive
     if (Number.isFinite(consecutive) && calls.length >= consecutive) {
       const last = hashCall(calls[calls.length - 1])
       let run = 1
@@ -178,10 +180,9 @@ export class StopPolicy {
       if (run >= consecutive) return true
     }
 
-    const window = this.#opts.loopWindow ?? 10
-    const windowRepeats = this.#opts.loopWindowRepeats ?? 4
+    const windowRepeats = this.#opts.loopWindowRepeats
     if (Number.isFinite(windowRepeats) && calls.length >= windowRepeats) {
-      const slice = calls.slice(Math.max(0, calls.length - window))
+      const slice = calls.slice(Math.max(0, calls.length - this.#opts.loopWindow))
       const counts = new Map<string, number>()
       for (const call of slice) {
         const h = hashCall(call)
