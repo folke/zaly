@@ -1,12 +1,13 @@
 import type { ShikiSelection } from "@zaly/tui"
 import type { App } from "../src/app/app.ts"
 
+import { searchRegistry } from "@zaly/agent"
 import { expect, test, vi } from "vitest"
 import { editConfig } from "../src/app/config.ts"
 
 type Item = { prop?: string[]; toggle?: () => Promise<void>; id?: string }
 
-function setup(initial: ShikiSelection, selected?: ShikiSelection) {
+function setup(initial: ShikiSelection, selected?: ShikiSelection, backend?: string) {
   const set = vi.fn()
   const reload = vi.fn()
   const pick = vi.fn(async (opts: { title: string; items: Item[]; active?: number }) => {
@@ -25,7 +26,11 @@ function setup(initial: ShikiSelection, selected?: ShikiSelection) {
     $: { ui: { listHeight: 10 } },
     config: {
       user: {
-        get: (prop: string[]) => (prop.join(".") === "ui.shiki" ? initial : undefined),
+        get: (prop: string[]) => {
+          const key = prop.join(".")
+          if (key === "ui.shiki") return initial
+          if (key === "search.backend") return backend
+        },
         set,
       },
     },
@@ -59,3 +64,27 @@ test("cancelling the Shiki picker leaves configuration unchanged", async () => {
   expect(set).not.toHaveBeenCalled()
   expect(reload).not.toHaveBeenCalled()
 })
+
+test.each(["exa", "plugin-search", "auto"])(
+  "selects search backend %s from the registry",
+  async (selected) => {
+    const unregister = searchRegistry.register("plugin-search", () => ({ search: async () => [] }))
+    const { app, pick, reload, set } = setup("auto", undefined, "brave")
+    pick.mockImplementation(async (opts) => {
+      if (opts.title === "Search Backend") {
+        expect(opts.items.map((item) => item.id)).toEqual(["auto", "brave", "exa", "plugin-search"])
+        expect(opts.items[opts.active!]?.id).toBe("brave")
+        return opts.items.find((item) => item.id === selected)
+      }
+      await opts.items.find((item) => item.prop?.join(".") === "search.backend")!.toggle!()
+    })
+    try {
+      await editConfig(app)
+      expect(set).toHaveBeenCalledTimes(1)
+      expect(set).toHaveBeenCalledWith(["search", "backend"], selected)
+      expect(reload).toHaveBeenCalledTimes(1)
+    } finally {
+      unregister()
+    }
+  }
+)

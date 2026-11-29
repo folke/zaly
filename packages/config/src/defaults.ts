@@ -50,8 +50,7 @@ export const defaultSettings = {
     git: ["git"],
     npm: process.versions.bun ? ["bun"] : ["npm"],
   },
-  search: process.env.BRAVE_API_KEY ? { backend: "brave" } : undefined,
-  // FIXME: decide what default tools should be
+  search: { backend: "auto" },
   tools: [
     "bash",
     "edit",

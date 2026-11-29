@@ -95,10 +95,7 @@ export function settingsReference(): string {
       )
     }
   }
-  walk(root, "", {
-    ...defaultSettings,
-    search: undefined,
-  })
+  walk(root, "", defaultSettings)
   lines.push("## Permission presets", "")
   for (const [name, preset] of Object.entries(permissionPresets))
     lines.push(`### ${name}`, "", preset.description, "", json(preset.rules))

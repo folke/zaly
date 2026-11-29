@@ -6,7 +6,10 @@ const ENDPOINT = "https://api.search.brave.com/res/v1/llm/context"
 const MAX_TOKENS = 2048
 const ENV_KEY = "BRAVE_API_KEY"
 
-export const braveSearchBackend = { envKey: ENV_KEY, search: searchBrave } satisfies SearchBackend
+export const braveSearchBackend = {
+  envKey: ENV_KEY,
+  search: searchBrave,
+} satisfies SearchBackend
 
 const FRESHNESS = { day: "pd", month: "pm", week: "pw", year: "py" } satisfies Record<
   NonNullable<SearchRequest["freshness"]>,

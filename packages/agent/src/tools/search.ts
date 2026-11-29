@@ -1,9 +1,9 @@
 import type { MetaPart, TextPart } from "@zaly/ai"
 
-import { AiError, defineTool } from "@zaly/ai"
+import { defineTool } from "@zaly/ai"
 import { Type } from "typebox"
 import { estimateText, truncateText } from "../context/tokens.ts"
-import { searchRegistry } from "../search/registry.ts"
+import { resolveSearchBackend } from "../search/registry.ts"
 import { SEARCH_FRESHNESS } from "../search/types.ts"
 
 const DEFAULT_LIMIT = 10
@@ -52,23 +52,7 @@ export const searchTool = defineTool({
   }),
 
   async call(args, ctx): Promise<(MetaPart | TextPart)[]> {
-    const name = ctx.search?.backend
-    if (!name || !searchRegistry.has(name)) {
-      const backends = searchRegistry
-        .keys()
-        .toSorted()
-        .map((id) => {
-          const { envKey } = searchRegistry.load(id)
-          return envKey ? `${id} (${envKey})` : id
-        })
-      throw new AiError({
-        code: name ? "UNKNOWN_SEARCH_BACKEND" : "MISSING_SEARCH_BACKEND",
-        message:
-          `${name ? `Unknown search backend ${JSON.stringify(name)}.` : "No search backend configured."} ` +
-          `Set search.backend to a registered backend. Available: ${backends.join(", ") || "none"}.`,
-      })
-    }
-    const backend = searchRegistry.load(name)
+    const { backend, name } = resolveSearchBackend(ctx.search?.backend)
     const limit = args.limit ?? DEFAULT_LIMIT
     const t0 = Date.now()
     const sources = await backend.search(
@@ -79,7 +63,7 @@ export const searchTool = defineTool({
     const durationMs = Date.now() - t0
     const parts: (MetaPart | TextPart)[] = [
       {
-        data: { count: results.length, durationMs, query: args.query },
+        data: { backend: name, count: results.length, durationMs, query: args.query },
         tag: "search",
         type: "meta",
       },

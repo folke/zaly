@@ -7,7 +7,7 @@ import type { PickerItem } from "@zaly/tui/widgets/picker"
 import type { OptionRenderCtx } from "@zaly/tui/widgets/select"
 import type { App } from "./app.ts"
 
-import { toolRegistry } from "@zaly/agent"
+import { searchRegistry, toolRegistry } from "@zaly/agent"
 import { defaultSettings } from "@zaly/config"
 import { fitAnsi, stringWidth } from "@zaly/shared/ansi"
 import { propGet } from "@zaly/shared/prop"
@@ -31,7 +31,7 @@ type ConfigItem<T extends ConfigProp = ConfigProp, V = ConfigValue<T>> = PickerI
 }
 type OptionOpts<T extends ConfigProp> = Partial<ConfigItem<T>> &
   Pick<ConfigItem<T>, "name" | "prop" | "desc"> &
-  (Pick<ConfigItem<T>, "options"> | Pick<ConfigItem<T>, "toggle">)
+  (Pick<ConfigItem<T>, "options"> | Pick<ConfigItem<T>, "toggle">) & { inherit?: boolean }
 type ToggleOpts<T extends ConfigProp<boolean>> = Omit<OptionOpts<T>, "options" | "toggle">
 
 type SessionTreeSection = ResolvedConfig["ui"]["sessionTree"][number]
@@ -149,7 +149,9 @@ export async function editConfig(app: App, opts: { scope?: "user" | "project" } 
   const config = app.config[scope]
 
   function option<T extends ConfigProp>(item: OptionOpts<T>): ConfigItem<T> {
-    const def = propGet(defaultSettings as Config, item.prop) as ConfigValue<T>
+    const def = (
+      item.inherit ? undefined : propGet(defaultSettings as Config, item.prop)
+    ) as ConfigValue<T>
     if (def !== undefined && item.options && item.options.find((o) => is(o, def)) === undefined)
       throw new Error(
         `Default value ${inspect(def)} not in options for ${inspect(item.prop)}\n${inspect(item.options)}`
@@ -215,6 +217,40 @@ export async function editConfig(app: App, opts: { scope?: "user" | "project" } 
       prop: ["tools"],
       async toggle() {
         this.value = await pickTools(this.value, app)
+      },
+    }),
+    option({
+      desc: "Backend that receives web search queries; unset uses the configured defaults",
+      // Explicit auto can override an inherited backend; reset clears the override.
+      inherit: true,
+      name: "Search Backend",
+      prop: ["search", "backend"],
+      async toggle() {
+        const choices = [
+          {
+            desc: "Select a built-in backend based on available API keys",
+            id: "auto",
+            text: "auto",
+          },
+          ...searchRegistry
+            .keys()
+            .toSorted()
+            .map((id) => {
+              const { envKey } = searchRegistry.load(id)
+              return {
+                desc: envKey ? `${envKey} (${process.env[envKey] ? "set" : "not set"})` : undefined,
+                id,
+                text: id,
+              }
+            }),
+        ]
+        const selected = await app.pick({
+          active: choices.findIndex((item) => item.id === (this.value ?? "auto")),
+          items: choices,
+          maxHeight: app.$.ui.listHeight,
+          title: "Search Backend",
+        })
+        if (selected) this.value = selected.id
       },
     }),
     option({

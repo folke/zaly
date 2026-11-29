@@ -657,6 +657,7 @@ export const SEARCH_FRESHNESS: readonly ["day", "week", "month", "year"];
 export type SearchBackend = {
     envKey?: string;
     search: (request: SearchRequest, signal?: AbortSignal) => Promise<SearchSource[]>;
+    available?: () => boolean;
 };
 
 // @public (undocumented)
@@ -670,6 +671,7 @@ readonly brave: () => {
 envKey: string;
 search: typeof searchBrave;
 };
+readonly exa: () => SearchBackend;
 }>;
 
 // @public (undocumented)

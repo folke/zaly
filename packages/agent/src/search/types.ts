@@ -9,6 +9,7 @@ export type SearchBackend = {
   /** Environment variable used for authentication, if applicable. */
   envKey?: string
   search: (request: SearchRequest, signal?: AbortSignal) => Promise<SearchSource[]>
+  available?: () => boolean
 }
 
 export type SearchRequest = {
