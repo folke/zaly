@@ -986,7 +986,10 @@ export interface StreamOptions {
 }
 
 // @public (undocumented)
-export function stringifyContent(content: Content | ContentPart): string;
+export function stringifyContent(content: Content | ContentPart, opts?: {
+    markdown?: boolean;
+    sep?: string;
+}): string;
 
 // @public
 export interface TextPart {

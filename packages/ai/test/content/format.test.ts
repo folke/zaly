@@ -178,6 +178,31 @@ describe("stringifyContent", () => {
     expect(out).toBe('before\n<shell>{"status":"running"}</shell>\nafter')
   })
 
+  test("groups consecutive metadata into an XML fence longer than any backtick run", () => {
+    const parts = [
+      meta("first", "search"),
+      meta("line one\n`````\nline three", "source"),
+      text("## Heading"),
+      meta("last", "source"),
+    ]
+    expect(stringifyContent(parts, { markdown: true })).toBe(
+      [
+        "``````xml",
+        "<search>first</search>",
+        "<source>",
+        "  line one",
+        "  `````",
+        "  line three",
+        "</source>",
+        "``````",
+        "## Heading",
+        "```xml",
+        "<source>last</source>",
+        "```",
+      ].join("\n")
+    )
+  })
+
   test("attachments rendered as <kind> meta tags carrying mime/source ref", () => {
     // base64 sources omit the bytes (would balloon the prompt) but
     // surface mime; url/file sources also carry the reference. Routes

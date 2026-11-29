@@ -48,7 +48,9 @@ export function genericRenderer<T extends Tool = Tool>(
       const content = memo(() => {
         const r = ctx.result
         if (r === undefined) return ""
-        return opts.content?.(ctx) ?? stringifyContent(r.content)
+        return (
+          opts.content?.(ctx) ?? stringifyContent(r.content, { markdown: opts.lang === "markdown" })
+        )
       })
 
       return box(

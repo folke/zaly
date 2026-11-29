@@ -1,8 +1,10 @@
 import type { ToolCallPart } from "@zaly/ai"
 
-import { createRoot, memo, signal } from "@zaly/tui"
+import { stripAnsi } from "@zaly/shared/ansi"
+import { createCtx, createRoot, memo, signal } from "@zaly/tui"
 import { afterEach, expect, test, vi } from "vitest"
 import { ToolView } from "../src/widgets/tool.ts"
+import { genericRenderer } from "../src/widgets/tools/default.ts"
 
 const ai = await import("@zaly/ai")
 const views: ToolView[] = []
@@ -104,6 +106,27 @@ test("widget owner disposal closes the associated view", async () => {
   dispose()
   tool!.call = call({ path: "ignored.py" })
   expect(tool!.params).toEqual({ path: "owned.py" })
+})
+
+test("generic results render metadata without exposing Markdown fences", async () => {
+  const tool = view({ path: "file.py" })
+  tool.result = {
+    content: [
+      { data: "ready", tag: "example", type: "meta" },
+      { text: "## Heading", type: "text" },
+    ],
+  }
+  const ctx = await createCtx({ width: 80 })
+  const plainRows = await genericRenderer().result(tool).render(ctx)
+  const mdRows = await genericRenderer({ lang: "markdown" }).result(tool).render(ctx)
+  const plain = stripAnsi(plainRows.join("\n"))
+  const md = stripAnsi(mdRows.join("\n"))
+  expect(plain).toContain("<example>ready</example>")
+  expect(plain).toContain("## Heading")
+  expect(plain).not.toContain("```")
+  expect(md).toContain("<example>ready</example>")
+  expect(md).toContain("Heading")
+  expect(md).not.toContain("## Heading")
 })
 
 test("call names remain fixed after construction", () => {

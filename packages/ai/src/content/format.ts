@@ -58,7 +58,10 @@ export function toContent(value: unknown): Content {
   return [{ format: "json", text: safeStringify(value), type: "text" }]
 }
 
-export function stringifyContent(content: Content | ContentPart): string {
+export function stringifyContent(
+  content: Content | ContentPart,
+  opts?: { markdown?: boolean; sep?: string }
+): string {
   if (typeof content === "string") return content
   const parts = isContentPart(content) ? [content] : content
   // Flatten every non-text variant to a TextPart, then join. The
@@ -66,18 +69,37 @@ export function stringifyContent(content: Content | ContentPart): string {
   //   attachment (image/pdf/audio/video) → MetaPart (mime + ref) → TextPart
   //   ErrorPart                           → <error> MetaPart       → TextPart
   //   MetaPart                            → TextPart (`<tag>…</tag>`)
-  return getFlatten()
-    .runSync(parts)
-    .map((p) => p.text)
-    .join("\n")
+  const ret: string[] = []
+
+  const xml: string[] = []
+  const flushXml = () => {
+    if (xml.length === 0) return
+    const body = xml.join("\n")
+    let width = 3
+    for (const [run] of body.matchAll(/`{3,}/g)) width = Math.max(width, run.length + 1)
+    const fence = "`".repeat(width)
+    ret.push(`${fence}xml\n${body}\n${fence}`)
+    xml.length = 0
+  }
+  for (const p of getFlatten().runSync(parts)) {
+    const text = p.type === "text" ? p.text : renderMetaPart(p)
+    if (opts?.markdown && p.type === "meta") xml.push(text)
+    else {
+      flushXml()
+      ret.push(text)
+    }
+  }
+  flushXml()
+
+  return ret.join(opts?.sep ?? "\n")
 }
 
-let flattenCache: ContentTransform<TextPart> | undefined
+let flattenCache: ContentTransform<TextPart | MetaPart> | undefined
 
 /** Lazily-built flatten pipeline used by `stringifyContent`. Built on
  *  first call rather than at module init so the constituent converters
  *  (defined below) are in scope by the time we read them. */
-function getFlatten(): ContentTransform<TextPart> {
+function getFlatten(): ContentTransform<TextPart | MetaPart> {
   if (flattenCache) return flattenCache
   flattenCache = ContentTransform.create()
     .map("image", fileToMetaPart)
@@ -85,7 +107,6 @@ function getFlatten(): ContentTransform<TextPart> {
     .map("audio", fileToMetaPart)
     .map("video", fileToMetaPart)
     .map("error", errorToMetaPart)
-    .map("meta", metaToTextPart)
   return flattenCache
 }
 
