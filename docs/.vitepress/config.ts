@@ -65,7 +65,6 @@ export default defineConfig({
         items: [
           { text: "Configuration files", link: "/configuration/" },
           { text: "Authentication & models", link: "/configuration/models" },
-          { text: "ChatGPT subscription / Codex", link: "/configuration/codex" },
           { text: "Permissions", link: "/configuration/permissions" },
           { text: "Resources & appearance", link: "/configuration/resources" },
         ],

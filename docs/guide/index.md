@@ -41,8 +41,7 @@ file paths, and the session to resume.
 3. Type `/model` and select a model you have access to.
 
 For a ChatGPT subscription, choose **OpenAI Codex**, not the OpenAI API-key
-provider. See the [Codex walkthrough](../configuration/codex.md). Other options
-are described in [authentication and models](../configuration/models.md).
+provider. See [how to sign in to Codex](../configuration/models.md#openai-codex-with-a-chatgpt-subscription).
 
 ## Ask for a concrete task
 
