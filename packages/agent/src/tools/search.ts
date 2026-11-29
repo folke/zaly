@@ -21,6 +21,7 @@ import { Type } from "typebox"
  */
 
 const ENDPOINT = "https://api.search.brave.com/res/v1/llm/context"
+const DEFAULT_MAX_TOKENS = 2048
 
 interface BraveSourceMeta {
   title?: string
@@ -65,6 +66,14 @@ export const searchTool = defineTool({
         minimum: 1,
       })
     ),
+    maxTokens: Type.Optional(
+      Type.Integer({
+        default: DEFAULT_MAX_TOKENS,
+        description: "Approximate token budget for excerpts. Increase for deeper research.",
+        maximum: 32_768,
+        minimum: 1024,
+      })
+    ),
     freshness: Type.Optional(
       Type.Union([Type.Literal("pd"), Type.Literal("pw"), Type.Literal("pm"), Type.Literal("py")], {
         description:
@@ -93,7 +102,11 @@ export const searchTool = defineTool({
 
     const url = new URL(ENDPOINT)
     url.searchParams.set("q", args.query)
-    url.searchParams.set("count", String(args.count ?? 10))
+    const count = args.count ?? 10
+    // Brave's count is the candidate pool, not the number of returned sources.
+    url.searchParams.set("count", String(Math.max(20, count)))
+    url.searchParams.set("maximum_number_of_urls", String(count))
+    url.searchParams.set("maximum_number_of_tokens", String(args.maxTokens ?? DEFAULT_MAX_TOKENS))
     url.searchParams.set("country", args.country ?? "us")
     if (args.freshness !== undefined) url.searchParams.set("freshness", args.freshness)
 
@@ -117,8 +130,17 @@ export const searchTool = defineTool({
     }
 
     const json = (await res.json()) as BraveResponse
-    // console.log(json)
-    const results = json.grounding?.generic ?? []
+    const unique = new Map<string, BraveResult>()
+    for (const result of json.grounding?.generic ?? []) {
+      const previous = unique.get(result.url)
+      if (previous) {
+        previous.title ??= result.title
+        previous.snippets = [...(previous.snippets ?? []), ...(result.snippets ?? [])]
+      } else {
+        unique.set(result.url, { ...result })
+      }
+    }
+    const results = [...unique.values()].slice(0, count)
     const sources = json.sources ?? {}
     const durationMs = Date.now() - t0
 
@@ -135,25 +157,27 @@ export const searchTool = defineTool({
       return parts
     }
 
-    for (const [ri, r] of results.entries()) {
+    for (const r of results) {
       const meta = sources[r.url] ?? {}
       const header: Record<string, unknown> = { url: r.url }
+      const title = r.title ?? meta.title
+      if (title) header.title = title
       // `age` arrives as a 3-tuple [pretty, ISO, relative]; keep the
       // ISO form (index 1) when available — most useful for the model.
       if (meta.age && meta.age.length > 0) header.age = meta.age[1] ?? meta.age[0]
 
       parts.push({ data: header, tag: "source", type: "meta" })
 
-      const body = r.snippets ?? []
-      // Title as a markdown H1 right after the `<source>` tag — the
-      // pair reads like a document section. Snippets flow underneath.
-      const title = r.title ?? meta.title
-      if (title && !body[0]?.includes(title)) body.unshift(`# ${title}`)
-
-      if (body.length > 0) {
-        if (ri < results.length - 1) body.push("")
-        parts.push({ text: body.join("\n\n"), type: "text" })
+      const seen = new Set<string>()
+      const body: string[] = []
+      for (const snippet of r.snippets ?? []) {
+        const text = snippet.trim()
+        const key = text.replace(/\s+/g, " ")
+        if (!key || seen.has(key)) continue
+        seen.add(key)
+        body.push(text)
       }
+      if (body.length > 0) parts.push({ text: body.join("\n\n"), type: "text" })
     }
 
     return parts

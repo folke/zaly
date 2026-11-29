@@ -11,7 +11,7 @@
  */
 import type { MetaPart, TextPart } from "@zaly/ai"
 
-import { describe, expect, test } from "vitest"
+import { describe, expect, test, vi } from "vitest"
 import { searchTool } from "../src/tools/search.ts"
 
 const enabled = Boolean(process.env.LIVE) && Boolean(process.env.BRAVE_API_KEY)
@@ -73,9 +73,41 @@ describe.skipIf(!enabled)("search: live", () => {
 })
 
 describe("search: offline (no API call)", () => {
-  test("validateParams applies defaults (count=10, country=us)", async () => {
+  test("validateParams applies search defaults", async () => {
     const v = await searchTool.validator.validateParams({ query: "x" })
-    expect(v).toEqual({ query: "x", count: 10, country: "us" })
+    expect(v).toEqual({ query: "x", count: 10, country: "us", maxTokens: 2048 })
+  })
+
+  test("caps distinct sources and sends the requested context budget", async () => {
+    const before = process.env.BRAVE_API_KEY
+    process.env.BRAVE_API_KEY = "offline-test-key"
+    const request = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      Response.json({
+        grounding: {
+          generic: [
+            { url: "https://example.com/a", title: "A", snippets: ["  First excerpt ", ""] },
+            { url: "https://example.com/a", snippets: ["First\nexcerpt", "Second excerpt"] },
+            { url: "https://example.com/b", snippets: ["Extra source"] },
+          ],
+        },
+      })
+    )
+    try {
+      const parts = await callSearch({ query: "x", count: 1, maxTokens: 4096 })
+      const url = request.mock.calls[0]?.[0]
+      if (!(url instanceof URL)) throw new Error("Expected fetch to receive a URL")
+      expect(url.searchParams.get("count")).toBe("20")
+      expect(url.searchParams.get("maximum_number_of_urls")).toBe("1")
+      expect(url.searchParams.get("maximum_number_of_tokens")).toBe("4096")
+      expect(parts.slice(1)).toEqual([
+        { data: { title: "A", url: "https://example.com/a" }, tag: "source", type: "meta" },
+        { text: "First excerpt\n\nSecond excerpt", type: "text" },
+      ])
+    } finally {
+      request.mockRestore()
+      if (before === undefined) delete process.env.BRAVE_API_KEY
+      else process.env.BRAVE_API_KEY = before
+    }
   })
 
   test("validateParams coerces string count to integer", async () => {
