@@ -768,22 +768,30 @@ export type TaskInfo = {
     id: string;
     type: string;
     desc: string;
+    elapsedMs: number;
 } & ({
     status: "running";
-    elapsedMs: number;
+    durationMs: number;
     hasNewOutput?: boolean;
 } | {
     status: "pending";
     waitingFor: string;
-    elapsedMs: number;
 } | {
     status: "done";
-    durationMs: number;
+    durationMs?: number;
     result: ToolResult;
 });
 
 // @public
 export function taskInfoPart(info: readonly TaskInfo[]): MetaPart;
+
+// @public (undocumented)
+export type TaskListTool = typeof taskListTool;
+
+// @public (undocumented)
+export type TaskListToolMeta = {
+    tasks?: TaskInfo[];
+};
 
 // @public
 export interface TaskMeta {
@@ -797,6 +805,9 @@ export interface TaskMeta {
         durationMs?: number;
     };
 }
+
+// @public (undocumented)
+export type TaskPollTool = typeof taskPollTool;
 
 // @public
 export class Tasks extends Emitter<TasksEvents> {
@@ -844,6 +855,9 @@ export type TasksEvents = {
 
 // @public
 export type TaskStatus = "pending" | "running" | "done";
+
+// @public (undocumented)
+export type TaskStopTool = typeof taskStopTool;
 
 // @public (undocumented)
 export type TokenContext = {

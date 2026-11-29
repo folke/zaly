@@ -1,11 +1,14 @@
 /** Humanized elapsed-time string between two epoch-ms timestamps. */
 export function formatDuration(
-  from: number,
-  opts: { to?: number; nowThreshold?: number } = {}
+  opts: { since?: number; to?: number; nowThreshold?: number; ms?: number } | number
 ): string {
-  const to = opts.to ?? Date.now()
-  const ms = Math.abs(to - from)
-  if (ms < (opts.nowThreshold ?? 60_000)) return "now"
+  const o = typeof opts === "number" ? { since: opts } : opts
+  if (!o.since && !o.ms) throw new Error("formatDuration: must provide either `since` or `ms`")
+
+  const now = Date.now()
+  const ms = o.ms ?? Math.abs((o.to ?? now) - (o.since ?? now))
+  if (ms < (o.nowThreshold ?? 60_000)) return "now"
+
   const s = Math.floor(ms / 1000)
   if (s < 60) return `${s}s`
   const m = Math.floor(s / 60)

@@ -10,6 +10,7 @@ import { statusline } from "../src/widgets/statusline.ts"
 
 const task = {
   desc: "build",
+  durationMs: 1,
   elapsedMs: 1,
   id: "task-1",
   status: "running",
@@ -58,6 +59,7 @@ test("ready shows the task count alone; paused keeps its label without becoming 
   const done = {
     desc: task.desc,
     durationMs: 1,
+    elapsedMs: 1,
     id: task.id,
     result: { content: "ok", isError: false },
     status: "done",

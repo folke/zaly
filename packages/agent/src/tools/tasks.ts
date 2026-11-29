@@ -1,9 +1,17 @@
 import type { ToolContext } from "@zaly/ai"
-import type { Tasks } from "../tasks.ts"
+import type { TaskInfo, Tasks } from "../tasks.ts"
 
 import { defineTool, AiError } from "@zaly/ai"
 import { Type } from "typebox"
 import { taskInfoPart } from "../tasks.ts"
+
+export type TaskListToolMeta = {
+  tasks?: TaskInfo[]
+}
+
+export type TaskListTool = typeof taskListTool
+export type TaskPollTool = typeof taskPollTool
+export type TaskStopTool = typeof taskStopTool
 
 /**
  * Generic task management surface for the model.
@@ -38,7 +46,7 @@ export const taskListTool = defineTool({
     ),
   }),
 
-  call(args, ctx) {
+  call(args, ctx: ToolContext<TaskListToolMeta>) {
     const tasks = requireTasks(ctx)
     // Routes through `taskInfoPart` so the `result` strip + line-per-task
     // JSON format stays consistent with heartbeat output. Done tasks
@@ -50,6 +58,7 @@ export const taskListTool = defineTool({
         (task) =>
           task.id !== ctx.taskId && ((args.includeFinished ?? false) || task.status !== "done")
       )
+    ctx.meta = { tasks: info }
     return taskInfoPart(info)
   },
 })

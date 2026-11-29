@@ -1,8 +1,10 @@
+import type { TaskListTool } from "@zaly/agent"
 import type { Tool } from "@zaly/ai"
 import type { Node } from "@zaly/tui"
 import type { ToolView } from "../tool.ts"
 
 import { createRegistry } from "@zaly/shared/registry"
+import { formatTasks } from "../../app/tasks.ts"
 import { bashRenderer } from "./bash.ts"
 import { defaultRenderer, genericRenderer } from "./default.ts"
 import { editRenderer } from "./edit.ts"
@@ -45,6 +47,11 @@ const builtin = {
   search: () => genericRenderer({ lang: "markdown" }) as ToolRenderer,
   session_search: () => sessionSearchRenderer as ToolRenderer,
   skill: () => skillRenderer as ToolRenderer,
+  task_list: () =>
+    genericRenderer<TaskListTool>({
+      content: (view) => formatTasks(view.result?.meta?.tasks ?? []),
+      lang: "markdown",
+    }) as ToolRenderer,
   write: () => writeRenderer as ToolRenderer,
 } as const satisfies Record<string, ToolResultLoader>
 

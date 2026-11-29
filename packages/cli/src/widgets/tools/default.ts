@@ -1,13 +1,16 @@
 import type { FileTool } from "@zaly/agent"
 import type { Tool } from "@zaly/ai"
-import type { ShikiLanguage } from "@zaly/tui"
+import type { AnyStyle, ShikiLanguage } from "@zaly/tui"
 import type { WrapMode } from "@zaly/tui/text"
 import type { ToolView } from "../tool.ts"
 
 import { stringifyContent } from "@zaly/ai"
 import { prettyPath } from "@zaly/shared"
 import { memo } from "@zaly/tui"
+import { box } from "@zaly/tui/widgets/box"
 import { code } from "@zaly/tui/widgets/code"
+import { markdown } from "@zaly/tui/widgets/markdown"
+import { show } from "@zaly/tui/widgets/show"
 import { toolPreview } from "../params.ts"
 
 const PREVIEW_LINE_LIMIT = 10
@@ -21,31 +24,53 @@ export function fileCall(props: Readonly<ToolView<FileTool>>) {
   return toolPreview(props.name, path)
 }
 
-export function genericRenderer(
-  opts: { limit?: number; lang?: ShikiLanguage; wrap?: WrapMode } = {}
+export function genericRenderer<T extends Tool = Tool>(
+  opts: {
+    limit?: number
+    lang?: ShikiLanguage
+    wrap?: WrapMode
+    content?: (view: Readonly<ToolView<T>>) => string
+    style?: AnyStyle
+  } = {}
 ) {
   return {
-    call<T extends Tool>(this: void, ctx: Readonly<ToolView<T>>) {
+    call(this: void, ctx: Readonly<ToolView<T>>) {
       return toolPreview(
         ctx.name,
         memo(() => ctx.params)
       )
     },
-    result<T extends Tool>(this: void, ctx: Readonly<ToolView<T>>) {
+    result(this: void, ctx: Readonly<ToolView<T>>) {
+      const limit = opts.limit ?? PREVIEW_LINE_LIMIT
+      const style = opts.style ?? { dim: opts.lang === undefined, style: "code" }
+      const wrap = opts.wrap ?? "word"
+
       const content = memo(() => {
         const r = ctx.result
         if (r === undefined) return ""
-        return stringifyContent(r.content)
+        return opts.content?.(ctx) ?? stringifyContent(r.content)
       })
-      return code({
-        code: content,
-        lang: opts.lang,
-        limit: opts.limit ?? PREVIEW_LINE_LIMIT,
-        more: (_more, msg) => `${msg} lines`,
-        numbered: false,
-        style: opts.lang ? undefined : { dim: true, style: "code" },
-        wrap: opts.wrap ?? "word",
-      })
+
+      return box(
+        { flexDirection: "column", padding: [0, 1], style, width: "fit" },
+        show(
+          { when: content },
+          {
+            use: () => markdown(content, { cwd: ctx.cwd, limit, wrap }),
+            when: opts.lang === "markdown",
+          },
+          () =>
+            code({
+              code: content,
+              lang: opts.lang,
+              limit,
+              more: (_more, msg) => `${msg} lines`,
+              numbered: false,
+              style: false,
+              wrap,
+            })
+        )
+      )
     },
   }
 }

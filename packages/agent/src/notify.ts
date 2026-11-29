@@ -95,7 +95,7 @@ export class Notifier {
       agent.notify("new-day", this.time(now))
     } else if (now - this.#lastStep > this.#opts.idle * 1000) {
       agent.notify("user-returned", {
-        idle: formatDuration(this.#lastStep, { to: now }),
+        idle: formatDuration({ since: this.#lastStep, to: now }),
         ...this.time(now),
       })
     } else if (now - this.#lastTime > this.#opts.periodic * 1000) {

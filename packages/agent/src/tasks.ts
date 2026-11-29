@@ -26,11 +26,9 @@ export type TaskStatus = "pending" | "running" | "done"
  *  fields visible at any moment are exactly the ones that make sense
  *  for that lifecycle stage:
  *
- *    - `running`: `elapsedMs` since start; `hasNewOutput` when the
- *      streamable signals that `task_poll` would yield bytes.
- *    - `pending`: queued behind another task (`waitingFor`); `elapsedMs`
- *      counts time-since-registration.
- *    - `done`: settled. Carries `durationMs` and the captured `result`.
+ *  `elapsedMs` includes queue time and stops counting at completion.
+ *  `durationMs` measures time since dispatch, and is absent when the
+ *  task never started.
  *
  *  This is the only public task type — the registry exposes it via
  *  `running()` / `finished()` / `get()`, events carry it (`task-done`
@@ -40,10 +38,11 @@ export type TaskInfo = {
   id: string
   type: string
   desc: string
+  elapsedMs: number
 } & (
-  | { status: "running"; elapsedMs: number; hasNewOutput?: boolean }
-  | { status: "pending"; waitingFor: string; elapsedMs: number }
-  | { status: "done"; durationMs: number; result: ToolResult }
+  | { status: "running"; durationMs: number; hasNewOutput?: boolean }
+  | { status: "pending"; waitingFor: string }
+  | { status: "done"; durationMs?: number; result: ToolResult }
 )
 
 /** A `TaskInfo` known to be in the `done` state. `task-done` event
@@ -89,8 +88,9 @@ interface InternalTask {
   type: string
   desc: string
   status: TaskStatus
-  /** Wallclock at registration. */
-  startedAt: number
+  queuedAt: number
+  /** Wallclock at dispatch; unset for tasks that never ran. */
+  startedAt?: number
   /** Wallclock at completion; set once status is `done`. */
   finishedAt?: number
   /** Captured result when status is `done`. */
@@ -420,7 +420,7 @@ export class Tasks extends Emitter<TasksEvents> {
     const task = this.#allocate({ id: uuidv7(), type: call.name, desc: call.name, round })
     task.status = "done"
     task.result = result
-    task.finishedAt = task.startedAt
+    task.finishedAt = task.queuedAt
     task.resolveDone()
     return task
   }
@@ -442,8 +442,8 @@ export class Tasks extends Emitter<TasksEvents> {
       donePromise,
       id: opts.id,
       ownerRound: opts.round,
+      queuedAt: Date.now(),
       resolveDone,
-      startedAt: Date.now(),
       status: "pending",
       type: opts.type,
       waitingFor: opts.waitingFor,
@@ -535,6 +535,7 @@ export class Tasks extends Emitter<TasksEvents> {
    *  or transitions to `done` (sync result or error). */
   #dispatch(task: InternalTask, tool: Tool, call: ToolCallPart, ctxBase: ToolContext): void {
     const ctx: ToolContext = { ...ctxBase, taskId: task.id, tasks: this }
+    task.startedAt = Date.now()
     task.status = "running"
 
     const dispatchPromise = runTool(tool, call.params, ctx, { preflight: false, streaming: true })
@@ -702,7 +703,10 @@ function stampTaskMeta(
     task: {
       dependsOn: task.waitingFor,
       desc: task.desc,
-      durationMs: task.finishedAt ? task.finishedAt - task.startedAt : undefined,
+      durationMs:
+        task.finishedAt !== undefined && task.startedAt !== undefined
+          ? task.finishedAt - task.startedAt
+          : undefined,
       id: task.id,
       status: task.status,
       type: task.type,
@@ -773,19 +777,29 @@ function omitResult(key: string, value: unknown): unknown {
 
 function toTaskInfo(task: InternalTask): TaskInfo {
   const { id, status, type, desc } = task
-  const ms = (task.finishedAt ?? Date.now()) - task.startedAt
+  const end = task.finishedAt ?? Date.now()
+  const elapsedMs = end - task.queuedAt
   if (status === "running") {
-    return { desc, elapsedMs: ms, hasNewOutput: task.streamable?.hasNew?.(), id, status, type }
+    return {
+      desc,
+      durationMs: end - task.startedAt!,
+      elapsedMs,
+      hasNewOutput: task.streamable?.hasNew?.(),
+      id,
+      status,
+      type,
+    }
   }
   if (status === "pending") {
-    return { desc, elapsedMs: ms, id, status, type, waitingFor: task.waitingFor ?? "" }
+    return { desc, elapsedMs, id, status, type, waitingFor: task.waitingFor ?? "" }
   }
   // status === "done" — `result` is set by `done()` before status flips,
   // so the `?? toErrorResult(...)` is just a defensive fallback for
   // a malformed record (shouldn't happen in practice).
   return {
     desc,
-    durationMs: ms,
+    durationMs: task.startedAt === undefined ? undefined : end - task.startedAt,
+    elapsedMs,
     id,
     result:
       task.result ??
@@ -802,7 +816,7 @@ function toTaskInfo(task: InternalTask): TaskInfo {
 
 /** Format a finished task as the parts of a system inject. Layout:
  *
- *    <task>{id, type, desc, status: "done", durationMs}</task>
+ *    <task>{id, type, desc, status: "done", elapsedMs, durationMs}</task>
  *    {result body}
  *
  *  The header is the standard `TaskInfo`-shaped JSON so consumers

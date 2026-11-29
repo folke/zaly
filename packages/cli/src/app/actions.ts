@@ -77,6 +77,22 @@ export function appActions({ app }: { app: App }) {
         await sessionInfo(app)
       },
     },
+    "agent.tasks": defineAction({
+      args: {
+        all: {
+          desc: "Show all tasks, including completed ones",
+          short: "a",
+          type: "boolean",
+        },
+      },
+      cmd: "tasks",
+      desc: "Show the current tasks.",
+      fn: async (ctx) => {
+        const { tasksInfo } = await import("./tasks.ts")
+        const info = await tasksInfo(app, { includeDone: ctx.args?.all })
+        app.ctx.info(info)
+      },
+    }),
     "app.cancel": {
       cmd: "cancel",
       desc: "Clear the composer, close the picker, or press twice to exit zaly.",

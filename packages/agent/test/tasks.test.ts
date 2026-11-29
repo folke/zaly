@@ -4,7 +4,7 @@ import type { DoneTaskInfo, TaskMeta, TasksEvents } from "../src/tasks.ts"
 
 import { AiError, defineTool } from "@zaly/ai"
 import { Type } from "typebox"
-import { afterEach, describe, expect, test } from "vitest"
+import { afterEach, describe, expect, test, vi } from "vitest"
 import { taskCompletionMessage, taskInfoPart, Tasks } from "../src/tasks.ts"
 import { taskListTool } from "../src/tools/tasks.ts"
 
@@ -275,16 +275,35 @@ describe("Tasks.run — chain", () => {
     const events: Envelope<TasksEvents>[] = []
     tasks.onAny((event) => events.push(event))
 
-    await tasks.run([callOf("first"), callOf("second")], {})
-    a.finish({ content: "ok" })
-    await flush()
+    const clock = vi.spyOn(Date, "now").mockReturnValue(100_000)
+    try {
+      await tasks.run([callOf("first"), callOf("second")], {})
+      clock.mockReturnValue(103_000)
+      expect(tasks.info().find((t) => t.type === "second")).toMatchObject({
+        elapsedMs: 3000,
+        status: "pending",
+      })
+      a.finish({ content: "ok" })
+      await flush()
 
-    const second = tasks.info().find((t) => t.type === "second")
-    expect(second?.status).toBe("running")
-    b.finish({ content: "ok-b" })
-    await flush()
-    // Both completions fire post-round.
-    expect(events.filter((e) => e.type === "task-done")).toHaveLength(2)
+      clock.mockReturnValue(104_000)
+      expect(tasks.info().find((t) => t.type === "second")).toMatchObject({
+        durationMs: 1000,
+        elapsedMs: 4000,
+        status: "running",
+      })
+      b.finish({ content: "ok-b" })
+      await flush()
+      clock.mockReturnValue(105_000)
+      expect(tasks.finished().find((t) => t.type === "second")).toMatchObject({
+        durationMs: 1000,
+        elapsedMs: 4000,
+        status: "done",
+      })
+      expect(events.filter((e) => e.type === "task-done")).toHaveLength(2)
+    } finally {
+      clock.mockRestore()
+    }
   })
 
   test("dependent gets UPSTREAM_FAILED when predecessor errors", async () => {
@@ -304,6 +323,8 @@ describe("Tasks.run — chain", () => {
     const after = tasks.finished().find((t) => t.type === "after")
     expect(after?.result.isError).toBe(true)
     expect(after?.result.error?.code).toBe("UPSTREAM_FAILED")
+    expect(after?.durationMs).toBeUndefined()
+    expect(after?.elapsedMs).toBeGreaterThanOrEqual(0)
   })
 
   test("parallel:true tool does NOT establish a chain head", async () => {
@@ -626,6 +647,7 @@ describe("taskInfoPart", () => {
     const done: DoneTaskInfo = {
       desc: "x",
       durationMs: 10,
+      elapsedMs: 20,
       id: "t1",
       result: { content: "secret-output", isError: false },
       status: "done",
@@ -643,6 +665,7 @@ describe("taskCompletionMessage", () => {
     const done: DoneTaskInfo = {
       desc: "demo",
       durationMs: 12,
+      elapsedMs: 12,
       id: "t-2",
       result: { content: "the body", isError: false },
       status: "done",
@@ -658,7 +681,7 @@ describe("taskCompletionMessage", () => {
   test("omits the body part when result content is empty", () => {
     const done: DoneTaskInfo = {
       desc: "empty",
-      durationMs: 1,
+      elapsedMs: 1,
       id: "t-3",
       result: { content: "", isError: false },
       status: "done",

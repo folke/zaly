@@ -73,10 +73,12 @@ export type FindUpOpts<T extends boolean = boolean> = {
 };
 
 // @public
-export function formatDuration(from: number, opts?: {
+export function formatDuration(opts: {
+    since?: number;
     to?: number;
     nowThreshold?: number;
-}): string;
+    ms?: number;
+} | number): string;
 
 // @public (undocumented)
 export function formatNumber(n: number, opts?: Intl.NumberFormatOptions): string;
