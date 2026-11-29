@@ -33,6 +33,14 @@ Show the current session's id, path, and settings.
 Action: `agent.session`
 
 
+## /tasks
+
+Show the current tasks.
+
+Action: `agent.tasks`
+
+- `--all`: Show all tasks, including completed ones (boolean)
+
 ## /clear
 
 Clear the current composer input.
