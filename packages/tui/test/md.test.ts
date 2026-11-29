@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest"
 import { renderMarkdown } from "#md"
+import { createCtx } from "../src/core/index.ts"
+import { createCallbacks } from "../src/markdown/callbacks.ts"
+import { MarkdownRenderer } from "../src/markdown/renderer.ts"
 import { encodeFenceInfoStrings, FENCE_MARKER } from "../src/markdown/utils.ts"
+import { styleBuilder } from "../src/style/builder.ts"
+import { Icons } from "../src/style/icons.ts"
 
 // ── callback-ordering / structural fixtures ──────────────────────────────
 //
@@ -10,6 +15,47 @@ import { encodeFenceInfoStrings, FENCE_MARKER } from "../src/markdown/utils.ts"
 // essential contract: the right callbacks fire for the right nodes with the
 // right metadata, and children pass through unchanged when callbacks are
 // omitted.
+
+describe("Markdown icons", () => {
+  test("only enables shortcode scanning when the source needs it and icons are allowed", async () => {
+    const ctx = await createCtx({ style: styleBuilder(false), width: 60 })
+    const enabled: boolean[] = []
+    const renderer = new MarkdownRenderer({
+      render: (source, callbacks, opts) => {
+        enabled.push(callbacks.text !== undefined)
+        return renderMarkdown(source, callbacks, opts)
+      },
+    })
+    expect(await renderer.render("- [x] Done", { ...ctx, icons: true })).toContain("[x] Done")
+    expect(await renderer.render(":icon-checked:", { ...ctx, icons: false })).toBe(":icon-checked:")
+    expect(await renderer.render(":icon-checked:", ctx)).toBe("[x]")
+    expect(enabled).toEqual([false, false, true])
+  })
+
+  test("shares glyphs between task lists and shortcodes in tables", async () => {
+    const style = styleBuilder(false, new Icons({ checked: "✓" }))
+    const ctx = await createCtx({ style, width: 60 })
+    const out = renderMarkdown(
+      "- [x] Done\n- [ ] Todo\n\n| Icon | State |\n| --- | --- |\n| :icon-checked: | done |\n| :icon-unchecked: | todo |",
+      createCallbacks(ctx)
+    )
+    expect(out).toContain("✓ Done")
+    expect(out).toContain("[ ] Todo")
+    expect(out).toMatch(/✓\s+│\s+done/)
+    expect(out).toMatch(/\[ \]\s+│\s+todo/)
+  })
+
+  test("leaves unknown names, code, and link destinations alone", async () => {
+    const ctx = await createCtx({ style: styleBuilder(false), width: 60 })
+    const out = renderMarkdown(
+      ":icon-unknown: :icon-checked-extra: `:icon-checked:` [link](https://example.com/:icon-checked:)\n\n```\n:icon-unchecked:\n```",
+      createCallbacks(ctx)
+    )
+    expect(out).toContain(":icon-unknown: :icon-checked-extra: :icon-checked:")
+    expect(out).toContain("https://example.com/:icon-checked:")
+    expect(out).toContain(":icon-unchecked:")
+  })
+})
 
 describe("renderMarkdown — callback dispatch", () => {
   test("heading callback fires with level meta", () => {

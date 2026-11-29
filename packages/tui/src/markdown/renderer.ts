@@ -11,6 +11,7 @@ export type MarkdownCtx = RenderCtx & {
   /** Base directory for relative file links. Defaults to process.cwd(). */
   cwd?: string
   images?: boolean
+  icons?: boolean
   highlight?: (code: string, lang?: string) => string
 }
 
@@ -34,7 +35,10 @@ export class MarkdownRenderer {
       import("./image.ts"),
     ])
 
-    const callbacks = createCallbacks(ctx)
+    const callbacks = createCallbacks({
+      ...ctx,
+      icons: ctx.icons !== false && source.includes(":icon-"),
+    })
 
     // Image handling: the callback emits `<img id=N>` markers during
     // rendering; a post-processing resolver then renders the referenced

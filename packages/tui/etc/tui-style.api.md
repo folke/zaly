@@ -52,6 +52,27 @@ export type ColorLightness = `${number}`;
 export type HexColor = `#${string}`;
 
 // @public (undocumented)
+export type Icon = {
+    symbol: string;
+    style?: AnyStyle;
+};
+
+// @public (undocumented)
+export type IconConfig = Partial<Record<IconName, string | Icon>>;
+
+// @public (undocumented)
+export type IconName = keyof typeof defaults;
+
+// @public (undocumented)
+export class Icons {
+    constructor(icons?: IconConfig);
+    // (undocumented)
+    get(name: IconName): Icon | undefined;
+    // (undocumented)
+    has(name: string): name is IconName;
+}
+
+// @public (undocumented)
 export function inspect(value: unknown, opts?: InspectOpts): string;
 
 // @public
@@ -94,6 +115,8 @@ export type Style<Ansi extends boolean = true> = Simplify<Omit<AnsiStyle, "fg" |
 // @public (undocumented)
 export type StyleBuilder<Ansi extends boolean = false> = {
     theme: Theme;
+    readonly icons: Icons;
+    icon: (name: IconName, style?: AnyStyle | false) => string;
     (text: string): string;
     fg: (color: Color<Ansi>) => StyleBuilder<Ansi>;
     bg: (color: Color<Ansi>) => StyleBuilder<Ansi>;
@@ -103,7 +126,7 @@ export type StyleBuilder<Ansi extends boolean = false> = {
 } & { readonly [K in AttrName | ChainSlot<Ansi> | `bg${Capitalize<ChainSlot<Ansi>>}` | `fg${Capitalize<ChainSlot<Ansi>>}`]: StyleBuilder<Ansi>; };
 
 // @public
-export function styleBuilder<Ansi extends boolean = false>(theme?: Theme | false): StyleBuilder<Ansi>;
+export function styleBuilder<Ansi extends boolean = false>(theme?: Theme | false, icons?: Icons): StyleBuilder<Ansi>;
 
 // @public (undocumented)
 export type ThemeKey = Exclude<keyof Theme<false, unknown>, "shiki" | "$schema" | "id" | "name" | "appearance">;

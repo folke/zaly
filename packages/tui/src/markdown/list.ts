@@ -49,8 +49,7 @@ export function createListCallbacks(ctx: RenderCtx): ListCallbacks {
         meta.ordered ? `${(meta.start ?? 1) + meta.index}.` : BULLETS[meta.depth % BULLETS.length]
       )
       if (meta.checked !== undefined) {
-        const ref = meta.checked ? "mdListChecked" : "mdListUnchecked"
-        marker += ` ${s.add(ref)(meta.checked ? "[x]" : "[ ]")}`
+        marker += ` ${s.icon(meta.checked ? "checked" : "unchecked")}`
       }
       const indent = "  ".repeat(stringWidth(marker))
       // Pull nested list output (if any) off the stack.

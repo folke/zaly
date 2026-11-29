@@ -2,11 +2,30 @@ import type { Theme } from "../../src/index.ts"
 
 import { describe, expect, test } from "vitest"
 import { styleBuilder } from "../../src/style/builder.ts"
+import { Icons } from "../../src/style/icons.ts"
 import { defaultTheme } from "../../src/themes/registry.ts"
 
 function sb(theme?: Theme) {
   return styleBuilder<true>(theme)
 }
+
+describe("style().icon", () => {
+  test("uses the icon style by default, with optional override or no styling", () => {
+    const s = sb()
+    expect(s.icon("checked")).toBe(s.mdListChecked("[x]"))
+    expect(s.bold.icon("checked", "warn")).toBe(s.bold.warn("[x]"))
+    expect(s.bold.icon("checked", false)).toBe("[x]")
+    expect(styleBuilder(false).icon("unchecked")).toBe("[ ]")
+  })
+
+  test("shares the registry across chains and keeps the default style for glyph overrides", () => {
+    const icons = new Icons({ checked: "✓", unchecked: { style: "warn", symbol: "○" } })
+    const s = styleBuilder(undefined, icons).bold.fg("primary")
+    expect(s.icons).toBe(icons)
+    expect(s.icon("checked")).toBe(s.mdListChecked("✓"))
+    expect(s.icon("unchecked")).toBe(s.warn("○"))
+  })
+})
 
 describe("style() — ANSI fg", () => {
   test("plain red", () => {
