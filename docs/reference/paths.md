@@ -40,7 +40,7 @@ takes precedence over platform/XDG defaults. These variables redirect user paths
 they do not replace project `.zaly/` discovery.
 
 Provider API keys are described under [authentication](../configuration/models.md).
-With `search.backend` set to `auto` (the default), Zaly checks `BRAVE_API_KEY`, `EXA_API_KEY`, `TAVILY_API_KEY`, and `FIRECRAWL_API_KEY` in that order.
+With `search.backend` set to `auto` (the default), Zaly checks `EXA_API_KEY`, `BRAVE_API_KEY`, `TAVILY_API_KEY`, and `FIRECRAWL_API_KEY` in that order.
 
 ## Safe cleanup
 

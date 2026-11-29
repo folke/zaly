@@ -667,11 +667,11 @@ export type SearchOptions = {
 
 // @public (undocumented)
 export const searchRegistry: Registry<() => SearchBackend, {
+readonly exa: () => SearchBackend;
 readonly brave: () => {
 envKey: string;
 search: typeof searchBrave;
 };
-readonly exa: () => SearchBackend;
 readonly tavily: () => SearchBackend;
 readonly firecrawl: () => SearchBackend;
 }>;

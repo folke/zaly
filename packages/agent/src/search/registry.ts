@@ -9,8 +9,8 @@ import { tavilySearchBackend } from "./tavily.ts"
 
 // oxlint-disable-next-line sort-keys -- registration order sets auto-selection priority
 export const searchRegistry = createRegistry<() => SearchBackend>("search backend").from({
-  brave: () => braveSearchBackend,
   exa: () => exaSearchBackend,
+  brave: () => braveSearchBackend,
   tavily: () => tavilySearchBackend,
   firecrawl: () => firecrawlSearchBackend,
 })

@@ -208,7 +208,7 @@ describe("search: offline (no API call)", () => {
     }
   })
 
-  test("auto prefers Brave, Exa, Tavily, and Firecrawl in order, then a ready plugin", async () => {
+  test("auto prefers Exa, Brave, Tavily, and Firecrawl in order, then a ready plugin", async () => {
     const brave = process.env.BRAVE_API_KEY
     const exa = process.env.EXA_API_KEY
     const tavily = process.env.TAVILY_API_KEY
@@ -244,19 +244,13 @@ describe("search: offline (no API call)", () => {
         backend: searchRegistry.load("tavily"),
         name: "tavily",
       })
-      process.env.EXA_API_KEY = "test-exa"
-      expect(resolveSearchBackend("auto")).toEqual({
-        backend: searchRegistry.load("exa"),
-        name: "exa",
-      })
       process.env.BRAVE_API_KEY = "test-brave"
-      expect(resolveSearchBackend("auto")).toEqual({
+      expect(resolveSearchBackend("auto").name).toBe("brave")
+      process.env.EXA_API_KEY = "test-exa"
+      expect(resolveSearchBackend("auto").name).toBe("exa")
+      expect(resolveSearchBackend("brave")).toEqual({
         backend: searchRegistry.load("brave"),
         name: "brave",
-      })
-      expect(resolveSearchBackend("exa")).toEqual({
-        backend: searchRegistry.load("exa"),
-        name: "exa",
       })
     } finally {
       unregister()
