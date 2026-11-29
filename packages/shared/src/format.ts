@@ -8,7 +8,7 @@ export function formatDuration(
   const now = Date.now()
   const ms = o.ms ?? Math.abs((o.to ?? now) - (o.since ?? now))
   if (ms < (o.nowThreshold ?? 60_000)) return "now"
-
+  if (ms < 1000) return `${ms}ms`
   const s = Math.floor(ms / 1000)
   if (s < 60) return `${s}s`
   const m = Math.floor(s / 60)
