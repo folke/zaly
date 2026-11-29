@@ -673,6 +673,7 @@ search: typeof searchBrave;
 };
 readonly exa: () => SearchBackend;
 readonly tavily: () => SearchBackend;
+readonly firecrawl: () => SearchBackend;
 }>;
 
 // @public (undocumented)

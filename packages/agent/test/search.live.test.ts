@@ -208,10 +208,11 @@ describe("search: offline (no API call)", () => {
     }
   })
 
-  test("auto prefers Brave, Exa, and Tavily in order, then a ready plugin", async () => {
+  test("auto prefers Brave, Exa, Tavily, and Firecrawl in order, then a ready plugin", async () => {
     const brave = process.env.BRAVE_API_KEY
     const exa = process.env.EXA_API_KEY
     const tavily = process.env.TAVILY_API_KEY
+    const firecrawl = process.env.FIRECRAWL_API_KEY
     let ready = false
     const plugin = { available: () => ready, search: async () => [] }
     const unregister = searchRegistry.register("test-keyless", () => plugin)
@@ -219,6 +220,7 @@ describe("search: offline (no API call)", () => {
       delete process.env.BRAVE_API_KEY
       delete process.env.EXA_API_KEY
       delete process.env.TAVILY_API_KEY
+      delete process.env.FIRECRAWL_API_KEY
       await expect(searchTool.call({ query: "x" }, {})).rejects.toMatchObject({
         code: "MISSING_SEARCH_BACKEND",
         message: expect.stringContaining(
@@ -228,13 +230,15 @@ describe("search: offline (no API call)", () => {
       await expect(callSearch({ query: "x" }, { backend: "auto" })).rejects.toMatchObject({
         code: "MISSING_SEARCH_BACKEND",
         message: expect.stringContaining(
-          "- [ ] `brave`: set `BRAVE_API_KEY`\n- [ ] `exa`: set `EXA_API_KEY`\n- [ ] `tavily`: set `TAVILY_API_KEY`\n- [ ] `test-keyless`: select explicitly"
+          "- [ ] `brave`: set `BRAVE_API_KEY`\n- [ ] `exa`: set `EXA_API_KEY`\n- [ ] `firecrawl`: set `FIRECRAWL_API_KEY`\n- [ ] `tavily`: set `TAVILY_API_KEY`\n- [ ] `test-keyless`: select explicitly"
         ),
       })
       ready = true
       expect(resolveSearchBackend("auto")).toEqual({ backend: plugin, name: "test-keyless" })
       const parts = (await searchTool.call({ query: "x" }, {})) as Parts
       expect(parts[0]).toMatchObject({ data: { backend: "test-keyless" }, tag: "search" })
+      process.env.FIRECRAWL_API_KEY = "test-firecrawl"
+      expect(resolveSearchBackend("auto").name).toBe("firecrawl")
       process.env.TAVILY_API_KEY = "test-tavily"
       expect(resolveSearchBackend("auto")).toEqual({
         backend: searchRegistry.load("tavily"),
@@ -262,6 +266,8 @@ describe("search: offline (no API call)", () => {
       else process.env.EXA_API_KEY = exa
       if (tavily === undefined) delete process.env.TAVILY_API_KEY
       else process.env.TAVILY_API_KEY = tavily
+      if (firecrawl === undefined) delete process.env.FIRECRAWL_API_KEY
+      else process.env.FIRECRAWL_API_KEY = firecrawl
     }
   })
 

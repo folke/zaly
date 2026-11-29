@@ -4,12 +4,15 @@ import { AiError } from "@zaly/ai"
 import { createRegistry } from "@zaly/shared/registry"
 import { braveSearchBackend } from "./brave.ts"
 import { exaSearchBackend } from "./exa.ts"
+import { firecrawlSearchBackend } from "./firecrawl.ts"
 import { tavilySearchBackend } from "./tavily.ts"
 
+// oxlint-disable-next-line sort-keys -- registration order sets auto-selection priority
 export const searchRegistry = createRegistry<() => SearchBackend>("search backend").from({
   brave: () => braveSearchBackend,
   exa: () => exaSearchBackend,
   tavily: () => tavilySearchBackend,
+  firecrawl: () => firecrawlSearchBackend,
 })
 
 const builtin = new Set(searchRegistry.keys())

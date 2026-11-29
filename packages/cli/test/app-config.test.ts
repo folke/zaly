@@ -65,7 +65,7 @@ test("cancelling the Shiki picker leaves configuration unchanged", async () => {
   expect(reload).not.toHaveBeenCalled()
 })
 
-test.each(["exa", "tavily", "plugin-search", "auto"])(
+test.each(["exa", "firecrawl", "tavily", "plugin-search", "auto"])(
   "selects search backend %s from the registry",
   async (selected) => {
     const unregister = searchRegistry.register("plugin-search", () => ({ search: async () => [] }))
@@ -76,6 +76,7 @@ test.each(["exa", "tavily", "plugin-search", "auto"])(
           "auto",
           "brave",
           "exa",
+          "firecrawl",
           "plugin-search",
           "tavily",
         ])
