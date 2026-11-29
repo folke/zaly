@@ -22,6 +22,19 @@ review their source/dependencies, and avoid logging secrets or entire contexts.
 For API details, follow the package links on the [Developer page](../developer.md)
 rather than treating this user guide as the full embedding reference.
 
+## Search backends
+
+Register a backend with `zaly.search.register(name, backend)`. The backend is a
+`SearchBackend` from `@zaly/agent`: its `search(request, signal)` method returns
+sources with URLs, optional titles and dates, and snippets. Zaly handles result
+formatting, deduplication, and excerpt budgets.
+
+The backend appears in the **Search Backend** picker and can be selected via
+`search.backend`. In `auto` mode, an available plugin backend can receive search
+queries when no built-in backend is available. Use `envKey` to declare a required
+API key or `available()` for a custom readiness check. Registration is removed
+when the plugin unloads. Names must be unique; `auto` is reserved.
+
 ## Installed plugins
 
 `/install`, `/plugins`, and `/update` manage plugins. `/install --project` and

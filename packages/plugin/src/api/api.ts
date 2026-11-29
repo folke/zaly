@@ -4,6 +4,7 @@ import { AgentApi } from "./agent.ts"
 import { EventsApi } from "./events.ts"
 import { ModelApi } from "./model.ts"
 import { PromptsApi } from "./prompts.ts"
+import { SearchApi } from "./search.ts"
 import { ToolsApi } from "./tools.ts"
 import { UiApi } from "./ui.ts"
 
@@ -14,6 +15,7 @@ export class PluginApi {
   #model?: ModelApi
   #tools?: ToolsApi
   #prompts?: PromptsApi
+  #search?: SearchApi
   #ui?: UiApi
 
   constructor(plugin: Plugin) {
@@ -48,6 +50,11 @@ export class PluginApi {
   get tools() {
     this.#plugin.assertLoaded()
     return (this.#tools ??= new ToolsApi(this.#plugin))
+  }
+
+  get search() {
+    this.#plugin.assertLoaded()
+    return (this.#search ??= new SearchApi(this.#plugin))
   }
 
   get log() {

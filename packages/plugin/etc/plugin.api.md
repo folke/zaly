@@ -36,6 +36,7 @@ import { PromptCollection } from '@zaly/agent';
 import { PromptLoader } from '@zaly/agent';
 import { ReasoningEffort } from '@zaly/ai';
 import { Renderer } from '@zaly/tui';
+import { SearchBackend } from '@zaly/agent';
 import { SendMode } from '@zaly/agent';
 import { Session } from '@zaly/agent/session';
 import { Static } from 'typebox/type';
@@ -141,6 +142,8 @@ export class PluginApi {
     // (undocumented)
     get prompts(): PromptsApi;
     // (undocumented)
+    get search(): SearchApi;
+    // (undocumented)
     get signal(): AbortSignal;
     // (undocumented)
     get tools(): ToolsApi;
@@ -220,6 +223,12 @@ export type PluginLoadResult = {
     error: Error;
     plugin: Plugin;
 };
+
+// @public (undocumented)
+export class SearchApi {
+    constructor(plugin: Plugin);
+    register(name: string, backend: SearchBackend): void;
+}
 
 // @public (undocumented)
 export function toLoader<T extends () => any>(value: T | Awaited<ReturnType<T>>): T;

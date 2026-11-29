@@ -1,5 +1,6 @@
 import type { PluginHost } from "../src/types.ts"
 
+import { searchRegistry } from "@zaly/agent"
 import { Emitter } from "@zaly/shared"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -278,6 +279,23 @@ describe("PluginApi", () => {
 
     await plugin.dispose()
     expect(pluginHost.$cleanup.every((fn) => fn.mock.calls.length === 1)).toBe(true)
+  })
+
+  test("search API registers a backend and removes it on unload", async () => {
+    const { api, plugin } = await loadApi()
+    const backend = { search: async () => [] }
+    const search = api.search
+    try {
+      search.register("plugin-test-search", backend)
+      expect(searchRegistry.load("plugin-test-search")).toBe(backend)
+      expect(() => search.register("plugin-test-search", backend)).toThrow(/already registered/)
+      expect(() => search.register("brave", backend)).toThrow(/already registered/)
+      expect(() => search.register("auto", backend)).toThrow(/Invalid search backend name/)
+    } finally {
+      await plugin.dispose()
+    }
+    expect(searchRegistry.has("plugin-test-search")).toBe(false)
+    expect(() => search.register("plugin-test-search", backend)).toThrow(/not loaded/)
   })
 
   test("prompt rendering returns empty when no model is active", async () => {
