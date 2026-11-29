@@ -1,46 +1,14 @@
 import type { MetaPart, TextPart } from "@zaly/ai"
 
-import { defineTool, AiError } from "@zaly/ai"
+import { AiError, defineTool } from "@zaly/ai"
 import { Type } from "typebox"
+import { estimateText, truncateText } from "../context/tokens.ts"
+import { searchRegistry } from "../search/registry.ts"
+import { SEARCH_FRESHNESS } from "../search/types.ts"
 
-/**
- * Web search via Brave's LLM Context API.
- *
- * Returns extracted snippets pre-chunked from each source page rather
- * than just titles + URLs, so the model gets grounding content in one
- * call without a follow-up `fetch`. Each result lands as one TextPart
- * (snippets joined per-source) preceded by a `<source>` MetaPart with
- * URL / title / age metadata.
- *
- * Authentication: reads `BRAVE_API_KEY` from the environment. Tools
- * don't get config-injected today, so the env var is the simplest
- * surface — same convention `fetch`-style tools use elsewhere.
- *
- * Endpoint: `https://api.search.brave.com/res/v1/llm/context`. Docs:
- * https://api.search.brave.com/app/documentation/llm-context/get-started
- */
-
-const ENDPOINT = "https://api.search.brave.com/res/v1/llm/context"
-const DEFAULT_MAX_TOKENS = 2048
-
-interface BraveSourceMeta {
-  title?: string
-  hostname?: string
-  age?: string[] | null
-}
-
-interface BraveResult {
-  url: string
-  title?: string
-  snippets?: string[]
-}
-
-interface BraveResponse {
-  grounding?: {
-    generic?: BraveResult[]
-  }
-  sources?: Record<string, BraveSourceMeta>
-}
+const DEFAULT_LIMIT = 10
+const DEFAULT_COUNTRY = "us"
+const MAX_SNIPPET_TOKENS = 2048
 
 // oxlint-disable-next-line sort-keys -- semantic field order: name, desc, params, call
 export const searchTool = defineTool({
@@ -58,92 +26,57 @@ export const searchTool = defineTool({
       maxLength: 400,
       minLength: 1,
     }),
-    count: Type.Optional(
+    limit: Type.Optional(
       Type.Integer({
-        default: 10,
+        default: DEFAULT_LIMIT,
         description: "Maximum number of source URLs in the response.",
         maximum: 50,
         minimum: 1,
       })
     ),
-    maxTokens: Type.Optional(
-      Type.Integer({
-        default: DEFAULT_MAX_TOKENS,
-        description: "Approximate token budget for excerpts. Increase for deeper research.",
-        maximum: 32_768,
-        minimum: 1024,
-      })
-    ),
     freshness: Type.Optional(
-      Type.Union([Type.Literal("pd"), Type.Literal("pw"), Type.Literal("pm"), Type.Literal("py")], {
-        description:
-          "Restrict to recent pages. `pd` = past 24h, `pw` = past week, " +
-          "`pm` = past month, `py` = past year. Omit for no filter.",
-      })
+      Type.Union(
+        SEARCH_FRESHNESS.map((value) => Type.Literal(value)),
+        {
+          description:
+            "Restrict to pages from the past day, week, month, or year. Omit for no filter.",
+        }
+      )
     ),
     country: Type.Optional(
       Type.String({
-        default: "us",
+        default: DEFAULT_COUNTRY,
         description: "Two-letter country code for region-specific results.",
       })
     ),
   }),
 
   async call(args, ctx): Promise<(MetaPart | TextPart)[]> {
-    const apiKey = process.env.BRAVE_API_KEY
-    if (!apiKey || apiKey === "") {
+    const name = ctx.search?.backend
+    if (!name || !searchRegistry.has(name)) {
+      const backends = searchRegistry
+        .keys()
+        .toSorted()
+        .map((id) => {
+          const { envKey } = searchRegistry.load(id)
+          return envKey ? `${id} (${envKey})` : id
+        })
       throw new AiError({
-        code: "MISSING_API_KEY",
+        code: name ? "UNKNOWN_SEARCH_BACKEND" : "MISSING_SEARCH_BACKEND",
         message:
-          "search requires BRAVE_API_KEY in the environment. Get a key at " +
-          "https://api.search.brave.com/.",
+          `${name ? `Unknown search backend ${JSON.stringify(name)}.` : "No search backend configured."} ` +
+          `Set search.backend to a registered backend. Available: ${backends.join(", ") || "none"}.`,
       })
     }
-
-    const url = new URL(ENDPOINT)
-    url.searchParams.set("q", args.query)
-    const count = args.count ?? 10
-    // Brave's count is the candidate pool, not the number of returned sources.
-    url.searchParams.set("count", String(Math.max(20, count)))
-    url.searchParams.set("maximum_number_of_urls", String(count))
-    url.searchParams.set("maximum_number_of_tokens", String(args.maxTokens ?? DEFAULT_MAX_TOKENS))
-    url.searchParams.set("country", args.country ?? "us")
-    if (args.freshness !== undefined) url.searchParams.set("freshness", args.freshness)
-
+    const backend = searchRegistry.load(name)
+    const limit = args.limit ?? DEFAULT_LIMIT
     const t0 = Date.now()
-    const res = await fetch(url, {
-      headers: {
-        accept: "application/json",
-        "x-subscription-token": apiKey,
-      },
-      signal: ctx.signal,
-    })
-
-    if (!res.ok) {
-      const body = await res.text().catch(() => "")
-      throw new AiError({
-        code: "SEARCH_FAILED",
-        data: { status: res.status, statusText: res.statusText },
-        message: `Brave search failed (${res.status} ${res.statusText}): ${body.slice(0, 200)}`,
-        retryable: res.status >= 500 || res.status === 429,
-      })
-    }
-
-    const json = (await res.json()) as BraveResponse
-    const unique = new Map<string, BraveResult>()
-    for (const result of json.grounding?.generic ?? []) {
-      const previous = unique.get(result.url)
-      if (previous) {
-        previous.title ??= result.title
-        previous.snippets = [...(previous.snippets ?? []), ...(result.snippets ?? [])]
-      } else {
-        unique.set(result.url, { ...result })
-      }
-    }
-    const results = [...unique.values()].slice(0, count)
-    const sources = json.sources ?? {}
+    const sources = await backend.search(
+      { ...args, country: args.country ?? DEFAULT_COUNTRY, limit },
+      ctx.signal
+    )
+    const results = sources.slice(0, limit)
     const durationMs = Date.now() - t0
-
     const parts: (MetaPart | TextPart)[] = [
       {
         data: { count: results.length, durationMs, query: args.query },
@@ -157,29 +90,70 @@ export const searchTool = defineTool({
       return parts
     }
 
-    for (const r of results) {
-      const meta = sources[r.url] ?? {}
-      const header: Record<string, unknown> = { url: r.url }
-      const title = r.title ?? meta.title
-      if (title) header.title = title
-      // `age` arrives as a 3-tuple [pretty, ISO, relative]; keep the
-      // ISO form (index 1) when available — most useful for the model.
-      if (meta.age && meta.age.length > 0) header.age = meta.age[1] ?? meta.age[0]
-
+    const seen = new Set<string>()
+    const snippets = results.map((result) => uniqueSnippets(result.snippets, seen))
+    const excerpts = snippets.map((body) => body.join("\n\n"))
+    const shares = shareBudget(excerpts.map(estimateText), MAX_SNIPPET_TOKENS)
+    for (const [index, result] of results.entries()) {
+      const header: Record<string, unknown> = { url: result.url }
+      if (result.title) header.title = result.title
+      if (result.age) header.age = result.age
       parts.push({ data: header, tag: "source", type: "meta" })
 
-      const seen = new Set<string>()
-      const body: string[] = []
-      for (const snippet of r.snippets ?? []) {
-        const text = snippet.trim()
-        const key = text.replace(/\s+/g, " ")
-        if (!key || seen.has(key)) continue
-        seen.add(key)
-        body.push(text)
-      }
-      if (body.length > 0) parts.push({ text: body.join("\n\n"), type: "text" })
+      const text = fitSnippets(snippets[index], excerpts[index], shares[index])
+      if (text) parts.push({ text, type: "text" })
     }
 
     return parts
   },
 })
+
+function uniqueSnippets(snippets: string[], seen: Set<string>): string[] {
+  const body: string[] = []
+  for (const snippet of snippets) {
+    const text = snippet.trim()
+    const key = text.replace(/\s+/g, " ")
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    body.push(text)
+  }
+  return body
+}
+
+function fitSnippets(snippets: string[], excerpt: string, budget: number): string {
+  if (estimateText(excerpt) <= budget) return excerpt
+  if (budget === 0) return ""
+
+  // If even one token per snippet won't fit, keep the earliest snippets.
+  let count = Math.min(snippets.length, budget)
+  let separators = estimateText("\n\n".repeat(count - 1))
+  while (count + separators > budget) {
+    count--
+    separators = estimateText("\n\n".repeat(count - 1))
+  }
+  const kept = snippets.slice(0, count)
+  const shares = shareBudget(kept.map(estimateText), budget - separators)
+  return kept.map((text, index) => truncateText(text, shares[index])).join("\n\n")
+}
+
+function shareBudget(costs: number[], budget: number): number[] {
+  const sorted = costs.toSorted((a, b) => a - b)
+  // Pay for short excerpts in full before splitting the rest among longer ones.
+  for (const [settled, smallest] of sorted.entries()) {
+    const remaining = sorted.length - settled
+    const share = Math.floor(budget / remaining)
+    if (smallest <= share) {
+      budget -= smallest
+      continue
+    }
+
+    let extra = budget % remaining
+    return costs.map((cost) => {
+      if (cost <= share) return cost
+      const limit = share + (extra > 0 ? 1 : 0)
+      if (extra > 0) extra--
+      return limit
+    })
+  }
+  return costs
+}

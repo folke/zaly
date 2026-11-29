@@ -2,7 +2,7 @@
 
 Generated from the configuration schema and default settings. CLI overrides project settings, which override user settings and built-in defaults. See [configuration](../configuration/index.md).
 
-Defaults for `system.npm` depend on the runtime: Bun under Bun, npm under Node. The `search` tool is additionally enabled when `BRAVE_API_KEY` is set.
+Defaults for `system.npm` depend on the runtime: Bun under Bun, npm under Node. The default tool list includes `search`. If `BRAVE_API_KEY` is set, Brave is the default backend; `search.backend` overrides that selection. With no backend, `search` reports how to configure one without sending a request.
 
 <!-- settings:start -->
 ## `$schema`
@@ -240,6 +240,18 @@ Values:
 }
 ```
 
+## `search`
+
+**Type:** `object`
+
+Backend configuration for the web search tool.
+
+## `search.backend`
+
+**Type:** `string`
+
+Name of a registered search backend.
+
 ## `skills`
 
 **Type:** `object`
@@ -300,7 +312,7 @@ Package manager command used for npm packs.
 
 **Type:** `Array<string>`
 
-**Default:** `["bash","edit","read","write","fetch","find","grep","session_search","task_list","task_poll","task_stop"]`
+**Default:** `["bash","edit","read","write","fetch","find","grep","session_search","task_list","task_poll","task_stop","search"]`
 
 ## `ui`
 

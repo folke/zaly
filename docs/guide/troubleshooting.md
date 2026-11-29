@@ -25,9 +25,10 @@ limits, or model-access restrictions.
 ## Tool is missing or asks for approval
 
 Check `tools`, the active permission preset/rules, and the model's capabilities.
-`search` additionally needs `BRAVE_API_KEY`. A provider/tool error is different
-from a denied permission. Do not solve an unexplained failure by blindly enabling
-yolo; inspect the relevant request and configuration first.
+The default tool list includes `search`, but it needs a configured backend to run.
+Set `BRAVE_API_KEY` to use Brave, or select a registered backend with `search.backend`.
+A provider/tool error is different from a denied permission. Do not solve an unexplained
+failure by blindly enabling yolo; inspect the relevant request and configuration first.
 
 ## Resources didn't appear
 

@@ -267,6 +267,7 @@ export interface AgentOptions extends CollectOptions {
     permissions?: Omit<PermissionOptions, "cwd"> | PermissionManager;
     prompt?: string[];
     request?: StreamOptions;
+    search?: MaybeGetter<SearchOptions | undefined>;
     session?: Session | SessionOptions;
     skills?: Skills;
     stop?: StopOptions;
@@ -390,6 +391,9 @@ export type EditToolMeta = FileMeta & {
 
 // @public (undocumented)
 export function estimatePart(p: AnyPart, ctx?: MessageTokenContext): TokenCount;
+
+// @public (undocumented)
+export function estimateText(text: string): number;
 
 // @public
 export function extractBashUsage(messages: readonly Message[], opts?: ToolStatOptions): BashUsage[];
@@ -644,6 +648,44 @@ export type Rule<T extends string = string> = {
     scope: T;
     pattern: string;
     policy: Verdict;
+};
+
+// @public (undocumented)
+export const SEARCH_FRESHNESS: readonly ["day", "week", "month", "year"];
+
+// @public (undocumented)
+export type SearchBackend = {
+    envKey?: string;
+    search: (request: SearchRequest, signal?: AbortSignal) => Promise<SearchSource[]>;
+};
+
+// @public (undocumented)
+export type SearchOptions = {
+    backend: string;
+};
+
+// @public (undocumented)
+export const searchRegistry: Registry<() => SearchBackend, {
+readonly brave: () => {
+envKey: string;
+search: typeof searchBrave;
+};
+}>;
+
+// @public (undocumented)
+export type SearchRequest = {
+    query: string;
+    limit: number;
+    freshness?: (typeof SEARCH_FRESHNESS)[number];
+    country: string;
+};
+
+// @public (undocumented)
+export type SearchSource = {
+    url: string;
+    title?: string;
+    age?: string;
+    snippets: string[];
 };
 
 // @public (undocumented)
@@ -974,6 +1016,9 @@ export type ToolStatOptions = {
     limit?: number;
     sort?: "score" | "count" | "key";
 };
+
+// @public (undocumented)
+export function truncateText(text: string, maxTokens: number): string;
 
 // @public (undocumented)
 export type TurnResult = {

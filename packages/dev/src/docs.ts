@@ -97,7 +97,7 @@ export function settingsReference(): string {
   }
   walk(root, "", {
     ...defaultSettings,
-    tools: defaultSettings.tools.filter((name) => name !== "search"),
+    search: undefined,
   })
   lines.push("## Permission presets", "")
   for (const [name, preset] of Object.entries(permissionPresets))

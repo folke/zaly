@@ -46,8 +46,19 @@ const ATTACHMENT_TOKENS: Record<Attachment["type"], number> = {
   video: 5000,
 }
 
-function fromText(text: string): number {
+export function estimateText(text: string): number {
   return Math.ceil(text.length / CHARS_PER_TOKEN)
+}
+
+export function truncateText(text: string, maxTokens: number): string {
+  const limit = Math.floor(maxTokens) * CHARS_PER_TOKEN
+  if (limit <= 0) return ""
+  if (text.length <= limit) return text
+  const prefix = text
+    .slice(0, limit - 1)
+    .replace(/[\uD800-\uDBFF]$/, "")
+    .trimEnd()
+  return `${prefix}…`
 }
 
 function sumTokens(stats: TokenCount[]): number {
@@ -91,7 +102,7 @@ function estimateReasoning(part: ReasoningPart, ctx: MessageTokenContext): numbe
 
   // If the reasoning part is not signed, or the message does not have a reported reasoning token count,
   // estimate the token count based on the text length.
-  return fromText(part.text)
+  return estimateText(part.text)
 }
 
 export function estimatePart(p: AnyPart, ctx: MessageTokenContext = {}): TokenCount {
@@ -100,12 +111,12 @@ export function estimatePart(p: AnyPart, ctx: MessageTokenContext = {}): TokenCo
       return { tokens: estimateReasoning(p, ctx), type: p.type }
     }
     case "text": {
-      return { tokens: fromText(p.text), type: p.type }
+      return { tokens: estimateText(p.text), type: p.type }
     }
     case "tool-call": {
       return {
         kind: p.name,
-        tokens: fromText(p.name) + fromText(JSON.stringify(p.params ?? {})),
+        tokens: estimateText(p.name) + estimateText(JSON.stringify(p.params ?? {})),
         type: p.type,
       }
     }
@@ -114,7 +125,7 @@ export function estimatePart(p: AnyPart, ctx: MessageTokenContext = {}): TokenCo
       return {
         children,
         kind: p.name,
-        tokens: fromText(p.name) + sumTokens(children),
+        tokens: estimateText(p.name) + sumTokens(children),
         type: p.type,
       }
     }
@@ -129,12 +140,12 @@ export function estimatePart(p: AnyPart, ctx: MessageTokenContext = {}): TokenCo
       return {
         children,
         kind: p.tag,
-        tokens: fromText(stringifyContent(p)),
+        tokens: estimateText(stringifyContent(p)),
         type: p.type,
       }
     }
     case "error": {
-      return { tokens: fromText(stringifyContent(p)), type: p.type }
+      return { tokens: estimateText(stringifyContent(p)), type: p.type }
     }
     default: {
       // @ts-expect-error: exhaustive check
@@ -147,7 +158,7 @@ function estimateContent(
   content: string | readonly AnyPart[],
   ctx: MessageTokenContext
 ): TokenCount[] {
-  if (typeof content === "string") return [{ tokens: fromText(content), type: "text" }]
+  if (typeof content === "string") return [{ tokens: estimateText(content), type: "text" }]
   let tokens = 0
   const children: TokenCount[] = []
   for (const p of content) {
@@ -173,13 +184,16 @@ function estimateMessage(m: Message, ctx: TokenContext): TokenCount {
 function estimatePrompt(prompt: (string | Prompt<string>)[], tools?: Tool[]): TokenCount {
   const children: TokenCount[] = prompt.map((p) => ({
     kind: typeof p === "string" ? undefined : p.name,
-    tokens: fromText(typeof p === "string" ? p : p.text),
+    tokens: estimateText(typeof p === "string" ? p : p.text),
     type: "prompt" as const,
   }))
   children.push(
     ...(tools?.map((t) => ({
       kind: t.name,
-      tokens: fromText(t.name) + fromText(t.desc ?? "") + fromText(JSON.stringify(t.params ?? {})),
+      tokens:
+        estimateText(t.name) +
+        estimateText(t.desc ?? "") +
+        estimateText(JSON.stringify(t.params ?? {})),
       type: "tool-schema" as const,
     })) ?? [])
   )

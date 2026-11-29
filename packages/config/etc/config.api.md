@@ -14,6 +14,7 @@ import { ModelsJson } from '@zaly/ai';
 import { PermissionPresetName } from '@zaly/agent';
 import { ProjectPaths } from '@zaly/shared/paths';
 import { ReasoningEffort } from '@zaly/ai';
+import { SearchOptions } from '@zaly/agent';
 import { ShikiSelection } from '@zaly/tui';
 import { Simplify } from '@zaly/shared';
 
@@ -131,7 +132,10 @@ export const defaultSettings: {
         git: string[];
         npm: string[];
     };
-    tools: ["bash", "edit", "read", "write", "fetch", "find", "grep", "session_search", "task_list", "task_poll", "task_stop", ...string[]];
+    search: {
+        backend: string;
+    } | undefined;
+    tools: ["bash", "edit", "read", "write", "fetch", "find", "grep", "session_search", "task_list", "task_poll", "task_stop", "search"];
 };
 
 // @public (undocumented)
@@ -150,6 +154,7 @@ export type ResolvedConfig = {
     model?: string;
     reasoning: ReasoningEffort;
     tools: string[];
+    search?: SearchOptions;
     ui: {
         mode: "scrollback" | "fullscreen";
         copyOnSelect: boolean;

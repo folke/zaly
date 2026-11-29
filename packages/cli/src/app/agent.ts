@@ -44,6 +44,7 @@ export async function loadAgent(app: App): Promise<Agent> {
           preset: ctx.flags.permission ?? perm.preset,
           rules: { allow: perm.allow, ask: perm.ask, deny: perm.deny },
         },
+    search: () => app.$.search,
     session,
   })
 

@@ -189,6 +189,7 @@ export class Agent extends Emitter<AgentEvents> {
       // explicitly opted out of.
       notify: this.#opts.notify,
       permissions: await this.ctx.permissions(),
+      search: this.#opts.search,
       skills: this.#ctx.skills, // shared catalog; child doesn't reload
       // Propagate the swarm so the child + every grandchild address
       // each other through the same registry. Override-able via
@@ -851,6 +852,7 @@ export class Agent extends Emitter<AgentEvents> {
       messages: this.session.messages,
       need: (scope, input) => this.#need(scope, input),
       perms: await this.ctx.permissions(),
+      search: toValue(this.#opts.search),
       sessionDir: this.session.dir,
       signal: this.#abortController?.signal,
       swarm: () => this.#ctx.swarm(),

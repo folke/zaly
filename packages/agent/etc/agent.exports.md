@@ -1,14 +1,15 @@
-# @zaly/agent (103)
+# @zaly/agent (115)
 
 ## Classes (2)
 
 - Commands
 - Skills
 
-## Functions (15)
+## Functions (17)
 
 - createAgent
 - estimatePart
+- estimateText
 - extractBashUsage
 - extractConversation
 - extractFileUsage
@@ -21,12 +22,14 @@
 - promptCollection
 - tokenStats
 - toolCollection
+- truncateText
 - uuidv7
 
-## Constants (3)
+## Constants (4)
 
 - handlerRegistry
 - promptRegistry
+- searchRegistry
 - toolRegistry
 
 ## Types Classes (8)
@@ -47,7 +50,11 @@
 - taskCompletionMessage
 - taskInfoPart
 
-## Types (71)
+## Types Constants (1)
+
+- SEARCH_FRESHNESS
+
+## Types (79)
 
 - AgentContextEvents
 - AgentEvents
@@ -95,6 +102,10 @@
 - ReadTool
 - ReadToolMeta
 - Rule
+- SearchBackend
+- SearchOptions
+- SearchRequest
+- SearchSource
 - SendMode
 - SessionSearchTool
 - SkillEntry
@@ -106,8 +117,12 @@
 - StopOptions
 - Suggestion
 - TaskInfo
+- TaskListTool
+- TaskListToolMeta
 - TaskMeta
+- TaskPollTool
 - TaskStatus
+- TaskStopTool
 - TasksEvents
 - TokenContext
 - TokenCount

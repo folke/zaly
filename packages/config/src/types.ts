@@ -1,4 +1,4 @@
-import type { AnyTool, PermissionPresetName } from "@zaly/agent"
+import type { AnyTool, PermissionPresetName, SearchOptions } from "@zaly/agent"
 import type { ReasoningEffort } from "@zaly/ai"
 import type { DeepPartial, Simplify } from "@zaly/shared"
 import type { KeyPatterns, ShikiSelection } from "@zaly/tui"
@@ -21,6 +21,8 @@ export type ResolvedConfig = {
   /** Default reasoning effort. */
   reasoning: ReasoningEffort
   tools: string[]
+  /** Backend configuration for the web search tool. */
+  search?: SearchOptions
   ui: {
     /** Terminal display mode. Scrollback preserves terminal history/search; fullscreen uses an alternate screen with a fixed footer. */
     mode: "scrollback" | "fullscreen"

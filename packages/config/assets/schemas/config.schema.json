@@ -82,6 +82,19 @@
       },
       "type": "object"
     },
+    "SearchOptions": {
+      "additionalProperties": false,
+      "properties": {
+        "backend": {
+          "description": "Name of a registered search backend.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "backend"
+      ],
+      "type": "object"
+    },
     "ShikiSelection": {
       "anyOf": [
         {
@@ -310,6 +323,10 @@
       },
       "description": "Resource configuration for zaly.",
       "type": "object"
+    },
+    "search": {
+      "$ref": "#/definitions/SearchOptions",
+      "description": "Backend configuration for the web search tool."
     },
     "skills": {
       "additionalProperties": false,

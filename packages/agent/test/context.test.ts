@@ -2,7 +2,13 @@ import type { Message, ModelSpec, Tool } from "@zaly/ai"
 
 import { describe, expect, test } from "vitest"
 import { ContextScoring } from "../src/context/scoring.ts"
-import { estimatePart, formatTokenStats, tokenStats } from "../src/context/tokens.ts"
+import {
+  estimatePart,
+  estimateText,
+  formatTokenStats,
+  tokenStats,
+  truncateText,
+} from "../src/context/tokens.ts"
 
 const text = (value: string) => ({ text: value, type: "text" as const })
 const user = (content: Message<"user">["content"]): Message<"user"> => ({ content, role: "user" })
@@ -25,6 +31,20 @@ function model(name = "gpt-6.1-sol"): ModelSpec {
     reasoning: true,
   }
 }
+
+describe("truncateText", () => {
+  test("preserves fitting text and counts the ellipsis against the budget", () => {
+    expect(truncateText("abcd", 1)).toBe("abcd")
+    const truncated = truncateText("abcde", 1)
+    expect(truncated).toBe("abc…")
+    expect(estimateText(truncated)).toBe(1)
+    expect(truncateText("abcde", 0)).toBe("")
+  })
+
+  test("does not split a surrogate pair", () => {
+    expect(truncateText("ab😀cd", 1)).toBe("ab…")
+  })
+})
 
 describe("tokenStats", () => {
   test("signed reasoning uses recorded usage, not just its visible summary or ciphertext length", () => {

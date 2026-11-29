@@ -50,6 +50,7 @@ export const defaultSettings = {
     git: ["git"],
     npm: process.versions.bun ? ["bun"] : ["npm"],
   },
+  search: process.env.BRAVE_API_KEY ? { backend: "brave" } : undefined,
   // FIXME: decide what default tools should be
   tools: [
     "bash",
@@ -67,6 +68,6 @@ export const defaultSettings = {
     "task_poll",
     "task_stop",
     // "wakeup",
-    ...(process.env.BRAVE_API_KEY ? ["search"] : []),
+    "search",
   ] as const,
 } satisfies ResolvedConfig

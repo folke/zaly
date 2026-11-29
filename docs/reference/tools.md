@@ -404,40 +404,33 @@ Web search optimised for agents. Returns extracted snippets from each source pag
       "maxLength": 400,
       "minLength": 1
     },
-    "count": {
+    "limit": {
       "type": "integer",
       "default": 10,
       "description": "Maximum number of source URLs in the response.",
       "maximum": 50,
       "minimum": 1
     },
-    "maxTokens": {
-      "type": "integer",
-      "default": 2048,
-      "description": "Approximate token budget for excerpts. Increase for deeper research.",
-      "maximum": 32768,
-      "minimum": 1024
-    },
     "freshness": {
       "anyOf": [
         {
           "type": "string",
-          "const": "pd"
+          "const": "day"
         },
         {
           "type": "string",
-          "const": "pw"
+          "const": "week"
         },
         {
           "type": "string",
-          "const": "pm"
+          "const": "month"
         },
         {
           "type": "string",
-          "const": "py"
+          "const": "year"
         }
       ],
-      "description": "Restrict to recent pages. `pd` = past 24h, `pw` = past week, `pm` = past month, `py` = past year. Omit for no filter."
+      "description": "Restrict to pages from the past day, week, month, or year. Omit for no filter."
     },
     "country": {
       "type": "string",

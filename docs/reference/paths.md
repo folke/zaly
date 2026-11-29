@@ -40,7 +40,7 @@ takes precedence over platform/XDG defaults. These variables redirect user paths
 they do not replace project `.zaly/` discovery.
 
 Provider API keys are described under [authentication](../configuration/models.md).
-`BRAVE_API_KEY` enables the built-in Brave search tool in the default tool list.
+`BRAVE_API_KEY` configures Brave as the default backend for `search` unless `search.backend` is set explicitly.
 
 ## Safe cleanup
 

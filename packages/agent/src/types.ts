@@ -18,6 +18,7 @@ import type { NotifyOptions } from "./notify.ts"
 import type { PermissionScope, PermissionScopes } from "./permissions/handlers/registry.ts"
 import type { PermissionManager, PermissionOptions } from "./permissions/manager.ts"
 import type { Suggestion } from "./permissions/types.ts"
+import type { SearchOptions } from "./search/types.ts"
 import type { Session } from "./session/session.ts"
 import type { SessionOptions } from "./session/types.ts"
 import type { Skills } from "./skills.ts"
@@ -53,6 +54,7 @@ declare module "@zaly/ai" {
      *  Tasks-unaware and return a `Streamable` instead. */
     tasks?: Tasks
     messages?: readonly Message[]
+    search?: SearchOptions
     /** Swarm registry — populated when the running agent was
      *  constructed with one (or inherited it from its parent). Tools
      *  that spawn or message subagents (`agent_spawn`, `agent_send`)
@@ -160,6 +162,8 @@ export interface AgentOptions extends CollectOptions {
    *  these to the provider on every step and dispatches calls against
    *  them. Mutable post-construction via `agent.tools = …`. */
   tools?: Tool[]
+  /** Backend selection for the built-in search tool. */
+  search?: MaybeGetter<SearchOptions | undefined>
   /** Stop-policy knobs — `maxSteps`, `tokenBudget`, `maxToolErrors`,
    *  loop-detection tuning. Grouped under one key to keep the agent's
    *  top-level surface focused. Omit to use defaults (see `StopPolicy`). */
