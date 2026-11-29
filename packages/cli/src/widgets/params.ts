@@ -42,9 +42,19 @@ export function toolParams(
     value = key ? rec[key] : params
   }
 
-  const ret =
-    typeof value === "string" && opts.quote === false
-      ? value
-      : inspect(value, { indent: 0, ...opts })
+  let ret = ""
+  if (typeof value === "string" && opts.quote === false) ret = value
+  else if (isEmptyObject(value)) ret = ""
+  else ret = inspect(value, { indent: 0, ...opts })
+
   return opts.width ? truncateAnsi(ret, opts.width) : ret
+}
+
+function isEmptyObject(value: unknown): boolean {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every((v) => v === undefined || v === null)
+  )
 }
