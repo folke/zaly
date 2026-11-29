@@ -6,7 +6,7 @@ import { truncateAnsi } from "@zaly/shared/ansi"
 import { inspect, unwrap } from "@zaly/tui"
 import { text } from "@zaly/tui/widgets/text"
 
-const COMMON_PARAMS = ["path", "command", "url", "pattern", "glob"]
+const COMMON_PARAMS = ["path", "command", "url", "pattern", "glob", "query"]
 
 /** Render a tool call preview: `toolName(param)` */
 export function toolPreview(tool: string, params: Reactive<string | Record<string, unknown>> = "") {
