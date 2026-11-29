@@ -14,7 +14,10 @@ export type SearchBackend = {
 
 export type SearchRequest = {
   query: string
+  /** Maximum number of sources to return. */
   limit: number
+  /** Maximum number of characters to return for each source. */
+  maxChars: number
   freshness?: (typeof SEARCH_FRESHNESS)[number]
   country: string
 }

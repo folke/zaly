@@ -37,7 +37,7 @@ export type TokenStats = {
 
 // ── token estimation ───────────────────────────────────────────────────
 
-const CHARS_PER_TOKEN = 4
+export const CHARS_PER_TOKEN = 4
 
 const ATTACHMENT_TOKENS: Record<Attachment["type"], number> = {
   audio: 3000,

@@ -1,8 +1,9 @@
-import type { TaskListTool } from "@zaly/agent"
+import type { SearchTool, TaskListTool } from "@zaly/agent"
 import type { Tool } from "@zaly/ai"
 import type { Node } from "@zaly/tui"
 import type { ToolView } from "../tool.ts"
 
+import { formatDuration } from "@zaly/shared"
 import { createRegistry } from "@zaly/shared/registry"
 import { formatTasks } from "../../app/tasks.ts"
 import { bashRenderer } from "./bash.ts"
@@ -44,7 +45,26 @@ const builtin = {
   find: () => bashRenderer as ToolRenderer,
   grep: () => bashRenderer as ToolRenderer,
   read: () => readRenderer as ToolRenderer,
-  search: () => genericRenderer({ lang: "markdown" }) as ToolRenderer,
+  search: () =>
+    genericRenderer<SearchTool>({
+      content: (view) =>
+        view.result?.meta?.results
+          ? view.result.meta.results
+              .map((s) => `# [${s.title ?? s.url}](${s.url})\n\n${s.snippet}`)
+              .join("\n\n")
+          : undefined,
+      header: (view) => {
+        const meta = view.result?.meta
+        if (!meta?.backend) return
+        return meta.count === 0
+          ? { content: "No results found", level: "warn" }
+          : {
+              content: `${meta.count} result${meta.count === 1 ? "" : "s"} in \`${formatDuration({ ms: meta.durationMs, nowThreshold: 0 })}\` **(${meta.backend})**`,
+              level: "info",
+            }
+      },
+      lang: "markdown",
+    }) as ToolRenderer,
   session_search: () => sessionSearchRenderer as ToolRenderer,
   skill: () => skillRenderer as ToolRenderer,
   task_list: () =>

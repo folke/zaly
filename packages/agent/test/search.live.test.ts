@@ -80,10 +80,10 @@ describe("search: offline (no API call)", () => {
 
   test("validateParams applies search defaults", async () => {
     const v = await searchTool.validator.validateParams({ query: "x" })
-    expect(v).toEqual({ query: "x", limit: 10, country: "us" })
+    expect(v).toEqual({ query: "x", limit: 5, country: "us" })
   })
 
-  test("caps distinct sources and sends the fixed context budget and filters", async () => {
+  test("caps distinct sources and sends per-URL and aggregate context budgets with filters", async () => {
     const before = process.env.BRAVE_API_KEY
     process.env.BRAVE_API_KEY = "offline-test-key"
     const request = vi.spyOn(globalThis, "fetch").mockResolvedValue(
@@ -103,12 +103,13 @@ describe("search: offline (no API call)", () => {
       if (!(url instanceof URL)) throw new Error("Expected fetch to receive a URL")
       expect(url.searchParams.get("count")).toBe("20")
       expect(url.searchParams.get("maximum_number_of_urls")).toBe("1")
-      expect(url.searchParams.get("maximum_number_of_tokens")).toBe("2048")
+      expect(url.searchParams.get("maximum_number_of_tokens")).toBe("1024")
+      expect(url.searchParams.get("maximum_number_of_tokens_per_url")).toBe("512")
       expect(url.searchParams.get("freshness")).toBe("pw")
       expect(url.searchParams.get("country")).toBe("be")
       expect(parts.slice(1)).toEqual([
         { data: { title: "A", url: "https://example.com/a" }, tag: "source", type: "meta" },
-        { text: "First excerpt\n\nSecond excerpt", type: "text" },
+        { text: "First excerpt\n\n[…]\n\nSecond excerpt", type: "text" },
       ])
     } finally {
       request.mockRestore()
@@ -136,7 +137,7 @@ describe("search: offline (no API call)", () => {
       const parts = await callSearch({ query: "x" })
       expect(parts.slice(1)).toEqual([
         { data: { url: "https://example.com/a" }, tag: "source", type: "meta" },
-        { text: `${shared.slice(0, 8175).trimEnd()}…`, type: "text" },
+        { text: `${shared.slice(0, 2047).trimEnd()}…`, type: "text" },
         { data: { url: "https://example.com/b" }, tag: "source", type: "meta" },
         { data: { url: "https://example.com/c" }, tag: "source", type: "meta" },
         { text: "Distinct excerpt", type: "text" },
@@ -148,10 +149,10 @@ describe("search: offline (no API call)", () => {
     }
   })
 
-  test("redistributes unused budget across sources and within each source", async () => {
+  test("keeps a fixed budget per source and shares it fairly among snippets", async () => {
     const before = process.env.BRAVE_API_KEY
     process.env.BRAVE_API_KEY = "offline-test-key"
-    const request = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    const request = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
       Response.json({
         grounding: {
           generic: [
@@ -168,11 +169,16 @@ describe("search: offline (no API call)", () => {
     )
     try {
       const parts = await callSearch({ query: "x" })
+      const single = await callSearch({ query: "x", limit: 1 })
+      expect(single.slice(1)).toEqual(parts.slice(1, 3))
       expect(parts.slice(1)).toEqual([
         { data: { url: "https://example.com/a" }, tag: "source", type: "meta" },
-        { text: `${"a".repeat(4095)}…`, type: "text" },
+        { text: `${"a".repeat(2047)}…`, type: "text" },
         { data: { url: "https://example.com/b" }, tag: "source", type: "meta" },
-        { text: `${"b".repeat(2039)}…\n\nintro\n\n${"c".repeat(2039)}…`, type: "text" },
+        {
+          text: `${"b".repeat(1014)}…\n\n[…]\n\nintro\n\n[…]\n\n${"c".repeat(1013)}…`,
+          type: "text",
+        },
         { data: { url: "https://example.com/c" }, tag: "source", type: "meta" },
         { text: "tiny", type: "text" },
         { data: { url: "https://example.com/d" }, tag: "source", type: "meta" },
@@ -189,7 +195,7 @@ describe("search: offline (no API call)", () => {
     expect(v.limit).toBe(5)
   })
 
-  test.each([0, 51])("rejects limit %i outside the existing range", async (limit) => {
+  test.each([0, 21])("rejects limit %i outside 1–20", async (limit) => {
     await expect(searchTool.validator.validateParams({ query: "x", limit })).rejects.toThrow(/❌/)
   })
 
@@ -272,7 +278,10 @@ describe("search: offline (no API call)", () => {
     const unregister = searchRegistry.register("test-search", () => ({ search }))
     try {
       const parts = await callSearch({ query: "x" }, { backend: "test-search" })
-      expect(search).toHaveBeenCalledWith({ country: "us", limit: 10, query: "x" }, undefined)
+      expect(search).toHaveBeenCalledWith(
+        { country: "us", limit: 5, maxChars: 2048, query: "x" },
+        undefined
+      )
       expect(parts.at(-1)).toEqual({ text: "From the backend", type: "text" })
     } finally {
       unregister()

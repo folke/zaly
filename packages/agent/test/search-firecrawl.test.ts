@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { firecrawlSearchBackend } from "../src/search/firecrawl.ts"
 
-const req = { country: "be", limit: 10, query: "Bun mocks documentation" }
+const req = { country: "be", limit: 10, maxChars: 2048, query: "Bun mocks documentation" }
 let previousKey: string | undefined
 
 beforeEach(() => {

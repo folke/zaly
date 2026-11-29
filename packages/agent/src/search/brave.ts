@@ -1,9 +1,9 @@
 import type { SearchBackend, SearchRequest, SearchSource } from "./types.ts"
 
 import { AiError } from "@zaly/ai"
+import { CHARS_PER_TOKEN } from "../context/tokens.ts"
 
 const ENDPOINT = "https://api.search.brave.com/res/v1/llm/context"
-const MAX_TOKENS = 2048
 const ENV_KEY = "BRAVE_API_KEY"
 
 export const braveSearchBackend = {
@@ -48,12 +48,15 @@ export async function searchBrave(
     })
   }
 
+  const tokensPerUrl = Math.min(8192, Math.max(512, Math.ceil(req.maxChars / CHARS_PER_TOKEN)))
+  const maxTokens = Math.min(32_768, Math.max(1024, tokensPerUrl * req.limit))
   const url = new URL(ENDPOINT)
   url.searchParams.set("q", req.query)
   // Brave's count is the candidate pool, not the number of returned sources.
   url.searchParams.set("count", String(Math.max(20, req.limit)))
   url.searchParams.set("maximum_number_of_urls", String(req.limit))
-  url.searchParams.set("maximum_number_of_tokens", String(MAX_TOKENS))
+  url.searchParams.set("maximum_number_of_tokens", String(maxTokens))
+  url.searchParams.set("maximum_number_of_tokens_per_url", String(tokensPerUrl))
   url.searchParams.set("country", req.country)
   if (req.freshness !== undefined) url.searchParams.set("freshness", FRESHNESS[req.freshness])
 

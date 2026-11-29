@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { tavilySearchBackend } from "../src/search/tavily.ts"
 
-const req = { country: "be", limit: 10, query: "Bun mocks documentation" }
+const req = { country: "be", limit: 10, maxChars: 2048, query: "Bun mocks documentation" }
 let previousKey: string | undefined
 
 beforeEach(() => {
@@ -15,21 +15,19 @@ afterEach(() => {
 })
 
 test("requests Basic search and normalizes Tavily chunks and dates", async () => {
-  const fetch = vi
-    .spyOn(globalThis, "fetch")
-    .mockResolvedValue(
-      Response.json({
-        results: [
-          {
-            content: "First chunk [...] Second chunk",
-            published_date: "2026-01-01",
-            title: "Docs",
-            url: "https://example.com/docs",
-          },
-          { url: "https://example.com/other" },
-        ],
-      })
-    )
+  const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json({
+      results: [
+        {
+          content: "First chunk [...] Second chunk",
+          published_date: "2026-01-01",
+          title: "Docs",
+          url: "https://example.com/docs",
+        },
+        { url: "https://example.com/other" },
+      ],
+    })
+  )
   const signal = new AbortController().signal
   const sources = await tavilySearchBackend.search(req, signal)
   const [url, init] = fetch.mock.calls[0]!

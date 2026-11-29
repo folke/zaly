@@ -2,6 +2,7 @@ import type { FileTool } from "@zaly/agent"
 import type { Tool } from "@zaly/ai"
 import type { AnyStyle, ShikiLanguage } from "@zaly/tui"
 import type { WrapMode } from "@zaly/tui/text"
+import type { LogState } from "@zaly/tui/widgets/log"
 import type { ToolView } from "../tool.ts"
 
 import { stringifyContent } from "@zaly/ai"
@@ -9,6 +10,7 @@ import { prettyPath } from "@zaly/shared"
 import { memo } from "@zaly/tui"
 import { box } from "@zaly/tui/widgets/box"
 import { code } from "@zaly/tui/widgets/code"
+import { log } from "@zaly/tui/widgets/log"
 import { markdown } from "@zaly/tui/widgets/markdown"
 import { show } from "@zaly/tui/widgets/show"
 import { toolPreview } from "../params.ts"
@@ -29,7 +31,8 @@ export function genericRenderer<T extends Tool = Tool>(
     limit?: number
     lang?: ShikiLanguage
     wrap?: WrapMode
-    content?: (view: Readonly<ToolView<T>>) => string
+    header?: (view: Readonly<ToolView<T>>) => LogState | undefined
+    content?: (view: Readonly<ToolView<T>>) => string | undefined
     style?: AnyStyle
   } = {}
 ) {
@@ -45,6 +48,8 @@ export function genericRenderer<T extends Tool = Tool>(
       const style = opts.style ?? { dim: opts.lang === undefined, style: "code" }
       const wrap = opts.wrap ?? "word"
 
+      const header = memo(() => opts.header?.(ctx))
+
       const content = memo(() => {
         const r = ctx.result
         if (r === undefined) return ""
@@ -55,6 +60,7 @@ export function genericRenderer<T extends Tool = Tool>(
 
       return box(
         { flexDirection: "column", padding: [0, 1], style, width: "fit" },
+        show({ when: header }, () => log(header()!)),
         show(
           { when: content },
           {

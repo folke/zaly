@@ -1,14 +1,28 @@
-import type { MetaPart, TextPart } from "@zaly/ai"
+import type { MetaPart, TextPart, ToolContext } from "@zaly/ai"
 
 import { defineTool } from "@zaly/ai"
 import { Type } from "typebox"
-import { estimateText, truncateText } from "../context/tokens.ts"
 import { resolveSearchBackend } from "../search/registry.ts"
 import { SEARCH_FRESHNESS } from "../search/types.ts"
 
-const DEFAULT_LIMIT = 10
+export type SearchTool = typeof searchTool
+
+export type SearchToolMeta = {
+  backend: string
+  count: number
+  durationMs: number
+  query: string
+  results: {
+    url: string
+    title?: string
+    age?: string
+    snippet: string
+  }[]
+}
+
+const DEFAULT_LIMIT = 5
 const DEFAULT_COUNTRY = "us"
-const MAX_SNIPPET_TOKENS = 2048
+const MAX_CHARS = 2048
 
 // oxlint-disable-next-line sort-keys -- semantic field order: name, desc, params, call
 export const searchTool = defineTool({
@@ -30,7 +44,7 @@ export const searchTool = defineTool({
       Type.Integer({
         default: DEFAULT_LIMIT,
         description: "Maximum number of source URLs in the response.",
-        maximum: 50,
+        maximum: 20,
         minimum: 1,
       })
     ),
@@ -51,23 +65,31 @@ export const searchTool = defineTool({
     ),
   }),
 
-  async call(args, ctx): Promise<(MetaPart | TextPart)[]> {
+  async call(args, ctx: ToolContext<SearchToolMeta>): Promise<(MetaPart | TextPart)[]> {
     const { backend, name } = resolveSearchBackend(ctx.search?.backend)
     const limit = args.limit ?? DEFAULT_LIMIT
     const t0 = Date.now()
     const sources = await backend.search(
-      { ...args, country: args.country ?? DEFAULT_COUNTRY, limit },
+      {
+        ...args,
+        country: args.country ?? DEFAULT_COUNTRY,
+        limit,
+        maxChars: MAX_CHARS,
+      },
       ctx.signal
     )
     const results = sources.slice(0, limit)
     const durationMs = Date.now() - t0
-    const parts: (MetaPart | TextPart)[] = [
-      {
-        data: { backend: name, count: results.length, durationMs, query: args.query },
-        tag: "search",
-        type: "meta",
-      },
-    ]
+    const summary: Omit<SearchToolMeta, "results"> = {
+      backend: name,
+      count: results.length,
+      durationMs,
+      query: args.query,
+    }
+
+    const parts: (MetaPart | TextPart)[] = [{ data: summary, tag: "search", type: "meta" }]
+
+    ctx.meta = { ...summary, results: [] }
 
     if (results.length === 0) {
       parts.push({ text: "No results found.", type: "text" })
@@ -75,17 +97,21 @@ export const searchTool = defineTool({
     }
 
     const seen = new Set<string>()
-    const snippets = results.map((result) => uniqueSnippets(result.snippets, seen))
-    const excerpts = snippets.map((body) => body.join("\n\n"))
-    const shares = shareBudget(excerpts.map(estimateText), MAX_SNIPPET_TOKENS)
-    for (const [index, result] of results.entries()) {
+    for (const result of results) {
+      const text = fitSnippets(uniqueSnippets(result.snippets, seen), MAX_CHARS)
+      const first = text.trimStart().split("\n", 1)[0].trimEnd()
       const header: Record<string, unknown> = { url: result.url }
-      if (result.title) header.title = result.title
       if (result.age) header.age = result.age
+      if (result.title && !first.includes(result.title)) header.title = result.title
       parts.push({ data: header, tag: "source", type: "meta" })
-
-      const text = fitSnippets(snippets[index], excerpts[index], shares[index])
       if (text) parts.push({ text, type: "text" })
+
+      ctx.meta.results.push({
+        age: result.age,
+        snippet: text,
+        title: result.title,
+        url: result.url,
+      })
     }
 
     return parts
@@ -104,20 +130,34 @@ function uniqueSnippets(snippets: string[], seen: Set<string>): string[] {
   return body
 }
 
-function fitSnippets(snippets: string[], excerpt: string, budget: number): string {
-  if (estimateText(excerpt) <= budget) return excerpt
-  if (budget === 0) return ""
+function fitSnippets(snippets: string[], budget: number): string {
+  const separator = "\n\n[…]\n\n"
+  const excerpt = snippets.join(separator)
+  if (excerpt.length <= budget) return excerpt
+  if (budget <= 0) return ""
 
-  // If even one token per snippet won't fit, keep the earliest snippets.
-  let count = Math.min(snippets.length, budget)
-  let separators = estimateText("\n\n".repeat(count - 1))
-  while (count + separators > budget) {
-    count--
-    separators = estimateText("\n\n".repeat(count - 1))
-  }
+  // Keep the earliest snippets if one character per snippet plus separators won't fit.
+  const count = Math.min(
+    snippets.length,
+    Math.floor((budget + separator.length) / (1 + separator.length))
+  )
   const kept = snippets.slice(0, count)
-  const shares = shareBudget(kept.map(estimateText), budget - separators)
-  return kept.map((text, index) => truncateText(text, shares[index])).join("\n\n")
+  const shares = shareBudget(
+    kept.map((text) => text.length),
+    budget - (count - 1) * separator.length
+  )
+  return kept
+    .map((text, index) => {
+      const limit = shares[index]
+      if (text.length <= limit) return text
+      const prefix = text
+        .slice(0, limit - 1)
+        .replace(/[\uD800-\uDBFF]$/, "")
+        .trimEnd()
+      return `${prefix}…`
+    })
+    .join(separator)
+    .trim()
 }
 
 function shareBudget(costs: number[], budget: number): number[] {

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { exaSearchBackend } from "../src/search/exa.ts"
 
-const req = { country: "be", limit: 10, query: "Bun mocks documentation" }
+const req = { country: "be", limit: 10, maxChars: 2048, query: "Bun mocks documentation" }
 
 let previousKey: string | undefined
 beforeEach(() => {
@@ -34,7 +34,7 @@ test("requests Lite highlights and normalizes the results without a date filter 
   expect(url).toBe("https://api.exa.ai/search")
   expect(init).toMatchObject({ headers: { "x-api-key": "test-key" }, method: "POST", signal })
   expect(JSON.parse(init?.body as string)).toEqual({
-    contents: { highlights: true },
+    contents: { highlights: { maxCharacters: req.maxChars } },
     query: req.query,
     type: "lite",
     userLocation: "BE",
@@ -52,7 +52,7 @@ test("maps explicit freshness to publication date and forwards a non-default res
     []
   )
   expect(JSON.parse(fetch.mock.calls[0]?.[1]?.body as string)).toMatchObject({
-    contents: { highlights: true },
+    contents: { highlights: { maxCharacters: req.maxChars } },
     numResults: 3,
     startPublishedDate: "2026-11-22T15:00:00.000Z",
   })

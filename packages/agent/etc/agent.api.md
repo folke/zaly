@@ -315,6 +315,9 @@ export type BuiltinScope = keyof typeof builtin$2;
 export type BuiltinTool = keyof typeof builtin;
 
 // @public (undocumented)
+export const CHARS_PER_TOKEN = 4;
+
+// @public (undocumented)
 export type CheckResult = {
     verdict: "allow";
 } | {
@@ -680,6 +683,7 @@ readonly firecrawl: () => SearchBackend;
 export type SearchRequest = {
     query: string;
     limit: number;
+    maxChars: number;
     freshness?: (typeof SEARCH_FRESHNESS)[number];
     country: string;
 };
@@ -690,6 +694,23 @@ export type SearchSource = {
     title?: string;
     age?: string;
     snippets: string[];
+};
+
+// @public (undocumented)
+export type SearchTool = typeof searchTool;
+
+// @public (undocumented)
+export type SearchToolMeta = {
+    backend: string;
+    count: number;
+    durationMs: number;
+    query: string;
+    results: {
+        url: string;
+        title?: string;
+        age?: string;
+        snippet: string;
+    }[];
 };
 
 // @public (undocumented)

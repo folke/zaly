@@ -406,9 +406,9 @@ Web search optimised for agents. Returns extracted snippets from each source pag
     },
     "limit": {
       "type": "integer",
-      "default": 10,
+      "default": 5,
       "description": "Maximum number of source URLs in the response.",
-      "maximum": 50,
+      "maximum": 20,
       "minimum": 1
     },
     "freshness": {

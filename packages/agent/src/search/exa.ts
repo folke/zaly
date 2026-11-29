@@ -32,7 +32,7 @@ async function searchExa(req: SearchRequest, signal?: AbortSignal): Promise<Sear
 
   const res = await fetch(ENDPOINT, {
     body: JSON.stringify({
-      contents: { highlights: true },
+      contents: { highlights: { maxCharacters: req.maxChars } },
       numResults: req.limit === 10 ? undefined : req.limit,
       query: req.query,
       startPublishedDate:

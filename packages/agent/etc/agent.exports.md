@@ -1,4 +1,4 @@
-# @zaly/agent (115)
+# @zaly/agent (118)
 
 ## Classes (2)
 
@@ -25,8 +25,9 @@
 - truncateText
 - uuidv7
 
-## Constants (4)
+## Constants (5)
 
+- CHARS_PER_TOKEN
 - handlerRegistry
 - promptRegistry
 - searchRegistry
@@ -54,7 +55,7 @@
 
 - SEARCH_FRESHNESS
 
-## Types (79)
+## Types (81)
 
 - AgentContextEvents
 - AgentEvents
@@ -106,6 +107,8 @@
 - SearchOptions
 - SearchRequest
 - SearchSource
+- SearchTool
+- SearchToolMeta
 - SendMode
 - SessionSearchTool
 - SkillEntry
