@@ -2,7 +2,7 @@
 
 Generated from the configuration schema and default settings. CLI overrides project settings, which override user settings and built-in defaults. See [configuration](../configuration/index.md).
 
-Defaults for `system.npm` depend on the runtime: Bun under Bun, npm under Node. The default tool list includes `search`. Select a backend in the config editor under **Search Backend**, or set `search.backend` directly. The default, `auto`, selects Brave if `BRAVE_API_KEY` is set, otherwise Exa if `EXA_API_KEY` is set. With no backend, `search` reports how to configure one without sending a request. Exa uses Lite search with cached highlights; an explicit `freshness` filter limits publication dates.
+Defaults for `system.npm` depend on the runtime: Bun under Bun, npm under Node. The default tool list includes `search`. Select a backend in the config editor under **Search Backend**, or set `search.backend` directly. The default, `auto`, checks Brave (`BRAVE_API_KEY`), Exa (`EXA_API_KEY`), and Tavily (`TAVILY_API_KEY`) in that order. With no backend, `search` reports how to configure one without sending a request. Exa uses Lite search with cached highlights; an explicit `freshness` filter limits publication dates. Tavily uses Basic search and returns up to 20 sources.
 
 <!-- settings:start -->
 ## `$schema`

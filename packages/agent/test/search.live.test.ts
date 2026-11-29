@@ -208,15 +208,17 @@ describe("search: offline (no API call)", () => {
     }
   })
 
-  test("auto uses a ready plugin when no built-in has credentials, then prefers Brave over Exa", async () => {
+  test("auto prefers Brave, Exa, and Tavily in order, then a ready plugin", async () => {
     const brave = process.env.BRAVE_API_KEY
     const exa = process.env.EXA_API_KEY
+    const tavily = process.env.TAVILY_API_KEY
     let ready = false
     const plugin = { available: () => ready, search: async () => [] }
     const unregister = searchRegistry.register("test-keyless", () => plugin)
     try {
       delete process.env.BRAVE_API_KEY
       delete process.env.EXA_API_KEY
+      delete process.env.TAVILY_API_KEY
       await expect(searchTool.call({ query: "x" }, {})).rejects.toMatchObject({
         code: "MISSING_SEARCH_BACKEND",
         message: expect.stringContaining(
@@ -226,13 +228,18 @@ describe("search: offline (no API call)", () => {
       await expect(callSearch({ query: "x" }, { backend: "auto" })).rejects.toMatchObject({
         code: "MISSING_SEARCH_BACKEND",
         message: expect.stringContaining(
-          "- [ ] `brave`: set `BRAVE_API_KEY`\n- [ ] `exa`: set `EXA_API_KEY`\n- [ ] `test-keyless`: select explicitly"
+          "- [ ] `brave`: set `BRAVE_API_KEY`\n- [ ] `exa`: set `EXA_API_KEY`\n- [ ] `tavily`: set `TAVILY_API_KEY`\n- [ ] `test-keyless`: select explicitly"
         ),
       })
       ready = true
       expect(resolveSearchBackend("auto")).toEqual({ backend: plugin, name: "test-keyless" })
       const parts = (await searchTool.call({ query: "x" }, {})) as Parts
       expect(parts[0]).toMatchObject({ data: { backend: "test-keyless" }, tag: "search" })
+      process.env.TAVILY_API_KEY = "test-tavily"
+      expect(resolveSearchBackend("auto")).toEqual({
+        backend: searchRegistry.load("tavily"),
+        name: "tavily",
+      })
       process.env.EXA_API_KEY = "test-exa"
       expect(resolveSearchBackend("auto")).toEqual({
         backend: searchRegistry.load("exa"),
@@ -253,6 +260,8 @@ describe("search: offline (no API call)", () => {
       else process.env.BRAVE_API_KEY = brave
       if (exa === undefined) delete process.env.EXA_API_KEY
       else process.env.EXA_API_KEY = exa
+      if (tavily === undefined) delete process.env.TAVILY_API_KEY
+      else process.env.TAVILY_API_KEY = tavily
     }
   })
 

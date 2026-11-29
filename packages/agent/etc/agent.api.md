@@ -672,6 +672,7 @@ envKey: string;
 search: typeof searchBrave;
 };
 readonly exa: () => SearchBackend;
+readonly tavily: () => SearchBackend;
 }>;
 
 // @public (undocumented)

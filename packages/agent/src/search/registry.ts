@@ -4,10 +4,12 @@ import { AiError } from "@zaly/ai"
 import { createRegistry } from "@zaly/shared/registry"
 import { braveSearchBackend } from "./brave.ts"
 import { exaSearchBackend } from "./exa.ts"
+import { tavilySearchBackend } from "./tavily.ts"
 
 export const searchRegistry = createRegistry<() => SearchBackend>("search backend").from({
   brave: () => braveSearchBackend,
   exa: () => exaSearchBackend,
+  tavily: () => tavilySearchBackend,
 })
 
 const builtin = new Set(searchRegistry.keys())

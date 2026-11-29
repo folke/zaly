@@ -65,14 +65,20 @@ test("cancelling the Shiki picker leaves configuration unchanged", async () => {
   expect(reload).not.toHaveBeenCalled()
 })
 
-test.each(["exa", "plugin-search", "auto"])(
+test.each(["exa", "tavily", "plugin-search", "auto"])(
   "selects search backend %s from the registry",
   async (selected) => {
     const unregister = searchRegistry.register("plugin-search", () => ({ search: async () => [] }))
     const { app, pick, reload, set } = setup("auto", undefined, "brave")
     pick.mockImplementation(async (opts) => {
       if (opts.title === "Search Backend") {
-        expect(opts.items.map((item) => item.id)).toEqual(["auto", "brave", "exa", "plugin-search"])
+        expect(opts.items.map((item) => item.id)).toEqual([
+          "auto",
+          "brave",
+          "exa",
+          "plugin-search",
+          "tavily",
+        ])
         expect(opts.items[opts.active!]?.id).toBe("brave")
         return opts.items.find((item) => item.id === selected)
       }
