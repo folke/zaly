@@ -36,9 +36,14 @@ export class Npm {
 
   async install(pkg: string | string[]) {
     const pkgs = Array.isArray(pkg) ? pkg : [pkg]
-    await this.run("install", this.pm === "bun" ? "--cwd" : "--prefix", this.dir, ...pkgs, {
-      cwd: undefined,
-    })
+    await this.run(
+      "install",
+      "--ignore-scripts",
+      this.pm === "bun" ? "--cwd" : "--prefix",
+      this.dir,
+      ...pkgs,
+      { cwd: undefined }
+    )
   }
 
   async version(name: string): Promise<string | undefined> {

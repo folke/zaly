@@ -155,6 +155,6 @@ export class GitPlugin extends Plugin<"git"> {
     if (!d?.isDirectory()) return
     const s = await safeStatAsync(join(this.source.dir, "package.json"))
     if (!s?.isFile()) return
-    await spawnCmd(...this.opts.npm, "install", { cwd: this.source.dir })
+    await spawnCmd(...this.opts.npm, "install", "--ignore-scripts", { cwd: this.source.dir })
   }
 }

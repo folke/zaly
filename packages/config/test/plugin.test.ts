@@ -1,10 +1,10 @@
 import type { PluginRef } from "../src/plugin/uri.ts"
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, test, vi } from "vitest"
-import { Git } from "../src/plugin/git.ts"
+import { Git, GitPlugin } from "../src/plugin/git.ts"
 import { Plugin, PluginManager, PluginStore } from "../src/plugin/manager.ts"
 import { Npm } from "../src/plugin/npm.ts"
 import { pluginRef, pluginUri } from "../src/plugin/uri.ts"
@@ -213,17 +213,64 @@ describe("Git", () => {
   })
 })
 
+test("Git pack install and update skip package lifecycle scripts", async () => {
+  const root = tmp()
+  const source = pluginRef("https://example.com/repo.git", {
+    cwd: root,
+    data: root,
+    scope: "user",
+  })
+  if (source.type !== "git") throw new Error("Expected a Git pack")
+  mkdirSync(join(source.dir, "plugins"), { recursive: true })
+  writeFileSync(
+    join(source.dir, "package.json"),
+    JSON.stringify({
+      name: "test-pack",
+      scripts: { postinstall: "node -e \"require('node:fs').writeFileSync('script-ran', '')\"" },
+    })
+  )
+  const head = "a".repeat(40)
+  vi.spyOn(Git.prototype, "clone").mockResolvedValue(undefined)
+  vi.spyOn(Git.prototype, "head").mockResolvedValue(head)
+  const remote = vi.spyOn(Git.prototype, "remote").mockResolvedValue(head)
+  vi.spyOn(Git.prototype, "fetch").mockResolvedValue(undefined)
+  vi.spyOn(Git.prototype, "checkout").mockResolvedValue(undefined)
+  const plugin = new GitPlugin(source, { git: ["git"], npm: ["npm", "--offline", "--no-audit"] })
+  const marker = join(source.dir, "script-ran")
+
+  await plugin.install()
+  expect(existsSync(marker)).toBe(false)
+  remote.mockResolvedValue("b".repeat(40))
+  await expect(plugin.update()).resolves.toBe(true)
+  expect(existsSync(marker)).toBe(false)
+})
+
 describe("Npm", () => {
-  test("install chooses --cwd for bun and --prefix for other package managers", async () => {
+  test("install disables scripts and chooses --cwd for bun and --prefix for npm", async () => {
     const bun = new Npm("/store", ["bun"])
     const bunRun = vi.spyOn(bun, "run").mockResolvedValue(undefined)
     await bun.install(["a", "b"])
-    expect(bunRun).toHaveBeenCalledWith("install", "--cwd", "/store", "a", "b", { cwd: undefined })
+    expect(bunRun).toHaveBeenCalledWith(
+      "install",
+      "--ignore-scripts",
+      "--cwd",
+      "/store",
+      "a",
+      "b",
+      { cwd: undefined }
+    )
 
     const npm = new Npm("/store", ["npm"])
     const npmRun = vi.spyOn(npm, "run").mockResolvedValue(undefined)
     await npm.install("pkg")
-    expect(npmRun).toHaveBeenCalledWith("install", "--prefix", "/store", "pkg", { cwd: undefined })
+    expect(npmRun).toHaveBeenCalledWith(
+      "install",
+      "--ignore-scripts",
+      "--prefix",
+      "/store",
+      "pkg",
+      { cwd: undefined }
+    )
   })
 
   test("detects package managers from command names", () => {

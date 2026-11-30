@@ -46,9 +46,11 @@ unique; `auto` is reserved.
 resources can be enabled or filtered separately with `/resources`.
 
 Supported reference forms include local paths, npm packages, and Git-based
-references. Review a source before installing it; installation and plugin loading
-can execute third-party code. Use `--no-plugins` or `--no-packs` for diagnosis
-when you need to separate behavior plugins from resource-pack loading.
+references. zaly disables package lifecycle scripts when installing or updating
+packs. If a plugin needs a build step, use a release that includes the built
+files. Enabled plugins still run code locally, so review their source before
+enabling them. Use `--no-plugins` or `--no-packs` to troubleshoot plugin and
+resource-pack loading separately.
 
 ## Resource packs
 
