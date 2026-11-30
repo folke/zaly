@@ -55,7 +55,8 @@ export class Commands {
     const { parseFrontmatter } = await import("@zaly/shared/yaml")
     try {
       const content = await safeReadFile(path)
-      if (!content) throw new Error(`Failed to read command file at ${path}`)
+      if (content === undefined) throw new Error(`Failed to read file`)
+      if (!content.trim()) throw new Error(`Command file is empty`)
 
       const { fm, body } = await parseFrontmatter(content)
 
@@ -86,7 +87,9 @@ export class Commands {
       if (this.catalog.has(name)) return
       this.catalog.set(name, cmd)
     } catch (error) {
-      this.#logger?.error(`Error loading **command** from ${path}: ${(error as Error).message}`)
+      this.#logger?.error(
+        `Error loading **command** from \`${prettyPath(path)}\`:\n${(error as Error).message}`
+      )
     }
   }
 
