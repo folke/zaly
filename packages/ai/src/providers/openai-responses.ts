@@ -57,12 +57,7 @@ const responsesTransform = ContentTransform.create()
   .pipe(sanitizeText())
   .pipe(truncateText())
 
-async function transformResponses(content: Content) {
-  const parts = typeof content === "string" ? [{ text: content, type: "text" as const }] : content
-  return responsesTransform.run(parts)
-}
-
-export type OpenAIResponsesContent = Awaited<ReturnType<typeof transformResponses>>
+export type OpenAIResponsesContent = Awaited<ReturnType<typeof responsesTransform.run>>
 
 /**
  * OpenAI Responses API adapter.
@@ -347,7 +342,7 @@ function toResponsesPdfBlock(part: Inlined<PdfPart>): ResponsesContentBlock {
 }
 
 async function toUserContent(content: Content): Promise<ResponsesContentBlock[]> {
-  const transformed = await transformResponses(content)
+  const transformed = await responsesTransform.run(content)
   const parts: ResponsesContentBlock[] = []
   for (const p of transformed) {
     if (p.type === "text") {
@@ -403,7 +398,6 @@ async function toToolOutput(
   content: Content,
   isError: boolean
 ): Promise<string | ResponsesContentBlock[]> {
-  if (typeof content === "string") return isError ? `ERROR: ${content}` : content
   const blocks = await toUserContent(content)
   if (blocks.every((block) => block.type === "input_text")) {
     const text = blocks.map((block) => block.text).join("\n")

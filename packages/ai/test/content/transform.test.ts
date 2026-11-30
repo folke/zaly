@@ -23,6 +23,26 @@ const image = (data = "AAA"): ImagePart => ({
   type: "image",
 })
 
+describe("ContentTransform — string content", () => {
+  test.each(["hello", ""])("normalizes %j to a text part in both runners", async (input) => {
+    const ct = ContentTransform.create().map("text", (part) => text(part.text.toUpperCase()))
+    const expected = [text(input.toUpperCase())]
+    expect(ct.runSync(input)).toEqual(expected)
+    await expect(ct.run(input)).resolves.toEqual(expected)
+  })
+
+  test("message runners preserve the envelope and return transformed parts", async () => {
+    const m = { content: "hello", id: "msg", role: "user" as const }
+    const ct = ContentTransform.create().map("text", (part) => [part, text("world")])
+    const expected = { ...m, content: [text("hello"), text("world")] }
+    expect(ct.runMessageSync(m)).toEqual(expected)
+    await expect(ct.runMessage(m)).resolves.toEqual(expected)
+    const drop = ct.drop("text")
+    expect(drop.runMessageSync(m)).toBeUndefined()
+    await expect(drop.runMessage(m)).resolves.toBeUndefined()
+  })
+})
+
 describe("ContentTransform — primitives", () => {
   test("empty pipeline passes content through unchanged", async () => {
     const ct = ContentTransform.create()

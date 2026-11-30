@@ -70,15 +70,10 @@ const anthropicTransform = ContentTransform.create()
   .pipe(sanitizeText())
   .pipe(truncateText())
 
-async function transformAnthropic(content: Content) {
-  const parts = typeof content === "string" ? [{ text: content, type: "text" as const }] : content
-  return anthropicTransform.run(parts)
-}
-
 /** Post-transform content shape Anthropic's wire layer consumes. The
  *  type is inferred from the chain — the wire layer below switches on
  *  the resulting `type` discriminator and TS verifies exhaustiveness. */
-export type AnthropicContent = Awaited<ReturnType<typeof transformAnthropic>>
+export type AnthropicContent = Awaited<ReturnType<typeof anthropicTransform.run>>
 
 /**
  * Anthropic Messages API adapter.
@@ -421,7 +416,7 @@ function toAnthropicImageBlock(part: Inlined<ImagePart>): AnthropicImageBlock {
 }
 
 /** Map a tool result's `content` to the shape Anthropic's
- *  `tool_result.content` accepts: a string (passes through) or an
+ *  `tool_result.content` accepts: a string or an
  *  array of text + image blocks. PDFs aren't allowed inside
  *  tool_result on Anthropic's wire — degrade to a text placeholder
  *  so the model still has *some* signal. (The full transform chain
@@ -429,11 +424,11 @@ function toAnthropicImageBlock(part: Inlined<ImagePart>): AnthropicImageBlock {
 async function toAnthropicToolResultContent(
   content: Content
 ): Promise<AnthropicToolResultBlock["content"]> {
-  // Anthropic accepts a bare string for tool_result content too —
-  // pass it through unchanged. Only structured arrays go through the
-  // transform + wire-loop below.
-  if (typeof content === "string") return content
-  const transformed = await transformAnthropic(content)
+  const transformed = await anthropicTransform.run(content)
+  if (typeof content === "string") {
+    const part = transformed.at(0)
+    return part?.type === "text" ? part.text : ""
+  }
   const out: (AnthropicTextBlock | AnthropicImageBlock)[] = []
   for (const p of transformed) {
     if (p.type === "text") {
@@ -470,7 +465,7 @@ async function toAnthropicMessage(
   switch (msg.role) {
     case "user": {
       const content: AnthropicContentBlock[] = []
-      const transformed = await transformAnthropic(msg.content)
+      const transformed = await anthropicTransform.run(msg.content)
       for (const p of transformed) {
         if (p.type === "text") {
           if (p.text !== "") content.push({ text: p.text, type: "text" })

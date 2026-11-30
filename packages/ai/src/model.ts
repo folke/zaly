@@ -93,7 +93,8 @@ export class Model<T extends AnyProvider = string> {
           mct = mct.map("tool-call", ({ wire: _wire, ...part }) => part)
       }
       const t = mct.runMessageSync(m)
-      if (t !== undefined) ret.push(t)
+      // These stages only drop parts or replace them with parts valid for the same role.
+      if (t !== undefined) ret.push(t as Message)
     }
     return ret
   }

@@ -47,11 +47,7 @@ export function messageExtractor(
 
   return (m: Message) => ({
     id: m.id,
-    message: stringifyContent(
-      transform.runSync(
-        typeof m.content === "string" ? [{ text: m.content, type: "text" }] : m.content
-      )
-    ).trim(),
+    message: stringifyContent(transform.runSync(m.content)).trim(),
     role: m.role,
     ts: m.ts,
   })

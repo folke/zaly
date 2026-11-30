@@ -193,12 +193,11 @@ export class ContentTransform<T extends AnyPart = ContentPart> {
     }> | R>;
     pipe<U extends AnyPart>(step: (ct: ContentTransform<T>) => ContentTransform<U>): ContentTransform<U>;
     rewrite(fn: (parts: T[]) => T[] | Promise<T[]>): ContentTransform<T>;
-    run(content: readonly AnyPart[]): Promise<T[]>;
+    run(content: AnyContent): Promise<T[]>;
+    runMessage<M extends Message = Message>(message: M): Promise<{ [K in keyof M]: K extends "content" ? T[] : M[K]; } | undefined>;
     // (undocumented)
-    runMessage<M extends Message = Message>(message: M): Promise<M | undefined>;
-    // (undocumented)
-    runMessageSync<M extends Message = Message>(message: M): M | undefined;
-    runSync(content: readonly AnyPart[]): T[];
+    runMessageSync<M extends Message = Message>(message: M): { [K in keyof M]: K extends "content" ? T[] : M[K]; } | undefined;
+    runSync(content: AnyContent): T[];
 }
 
 // @public

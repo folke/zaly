@@ -9,15 +9,7 @@ import type {
   TokenCount,
   ToolChoice,
 } from "../provider.ts"
-import type {
-  AudioPart,
-  Content,
-  ImagePart,
-  Message,
-  ProviderOptions,
-  Quirks,
-  Tool,
-} from "../types.ts"
+import type { AudioPart, ImagePart, Message, ProviderOptions, Quirks, Tool } from "../types.ts"
 
 import { safeStringify } from "@zaly/shared"
 import { resolveApiKey } from "../auth/manager.ts"
@@ -64,13 +56,8 @@ const openaiTransform = ContentTransform.create()
   .pipe(sanitizeText())
   .pipe(truncateText())
 
-async function transformOpenAI(content: Content) {
-  const parts = typeof content === "string" ? [{ text: content, type: "text" as const }] : content
-  return openaiTransform.run(parts)
-}
-
 /** Post-transform content shape OpenAI's wire layer consumes. */
-export type OpenAIContent = Awaited<ReturnType<typeof transformOpenAI>>
+export type OpenAIContent = Awaited<ReturnType<typeof openaiTransform.run>>
 
 /**
  * OpenAI Chat Completions adapter.
@@ -398,7 +385,7 @@ async function toOpenAIMessages(msg: Message): Promise<OpenAIMessage[]> {
     const out: OpenAIMessage[] = []
     for (const part of msg.content) {
       // eslint-disable-next-line no-await-in-loop
-      const transformed = await transformOpenAI(part.content)
+      const transformed = await openaiTransform.run(part.content)
       const textChunks: string[] = []
       const attachments: OpenAIContentPart[] = []
       for (const p of transformed) {
@@ -434,8 +421,11 @@ async function toOpenAIMessage(msg: Message): Promise<OpenAIMessage> {
     case "user": {
       // String shorthand stays a string; arrays stay arrays through
       // the transform — matches the wire-shape callers already use.
-      if (typeof msg.content === "string") return { content: msg.content, role: "user" }
-      const transformed = await transformOpenAI(msg.content)
+      const transformed = await openaiTransform.run(msg.content)
+      if (typeof msg.content === "string") {
+        const part = transformed.at(0)
+        return { content: part?.type === "text" ? part.text : "", role: "user" }
+      }
       const parts: OpenAIContentPart[] = []
       for (const p of transformed) {
         if (p.type === "text") parts.push({ text: p.text, type: "text" })

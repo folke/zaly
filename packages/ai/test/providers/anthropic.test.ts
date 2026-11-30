@@ -556,6 +556,41 @@ describe("anthropic: request translation", () => {
     })
   })
 
+  test("plain string tool results are sanitized and truncated without changing wire shape", async () => {
+    const { fetch, recorded } = recordFetch(sseResponse(basicStream()))
+    const provider = createAnthropic({ apiKey: "test", fetch })
+    await drain(
+      provider.stream(
+        streamReq({
+          messages: [
+            { content: "x", role: "user" },
+            {
+              content: [{ params: {}, id: "c1", name: "t", type: "tool-call" }],
+              role: "assistant",
+            },
+            {
+              content: [
+                {
+                  content: `\x1b[31m${"x".repeat(60_001)}\x1b[0m`,
+                  id: "c1",
+                  name: "t",
+                  type: "tool-result",
+                },
+              ],
+              role: "tool",
+            },
+          ],
+          model: "m",
+        })
+      )
+    )
+    const { messages } = recorded[0].body as { messages: { content: unknown[] }[] }
+    expect(messages[2].content[0]).toMatchObject({
+      content: "x".repeat(60_000),
+      type: "tool_result",
+    })
+  })
+
   test("isError tool result sets is_error flag", async () => {
     const { fetch, recorded } = recordFetch(sseResponse(basicStream()))
     const provider = createAnthropic({ apiKey: "test", fetch })

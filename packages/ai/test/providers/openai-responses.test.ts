@@ -230,6 +230,12 @@ test("Responses text-only tool results preserve strings and error prefixes", asy
   }
 })
 
+test("Responses plain string tool results are sanitized and truncated", async () => {
+  expect(await toolOutput(`\x1b[31m${"x".repeat(60_001)}\x1b[0m`, false)).toEqual([
+    { type: "function_call_output", call_id: "read-1", output: "x".repeat(60_000) },
+  ])
+})
+
 test("Responses attachment-bearing errors keep their error label", async () => {
   expect(
     await toolOutput(
