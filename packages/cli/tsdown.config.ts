@@ -19,7 +19,7 @@ export default defineConfig({
         name: "fix-shebang",
         renderChunk(code, chunk) {
           if (chunk.name === "zaly") {
-            return code.replace(/^#!.*\bbun\b.*/, "#!/usr/bin/env node")
+            return code.replace(/^#![^\n]*/, "#!/usr/bin/env node")
           }
         },
       },
