@@ -545,7 +545,11 @@ export class Agent extends Emitter<AgentEvents> {
   /** Run exactly one step. Useful for tests and custom drivers
    *  that want to interleave logic between steps. */
   async step(): Promise<StepResult> {
-    const compaction = this.#maybeCompact()
+    return this.#step()
+  }
+
+  async #step(opts: { skipCompaction?: boolean } = {}): Promise<StepResult> {
+    const compaction = opts.skipCompaction ? undefined : this.#maybeCompact()
     if (compaction) await compaction
     // Drain the notify queue into the inject queue as a single system message
     if (this.#notifyQueue.length > 0) {
@@ -771,6 +775,7 @@ export class Agent extends Emitter<AgentEvents> {
   // ── Internals ────────────────────────────────────────────────────────
 
   async #turn(): Promise<TurnResult> {
+    let recovering = false
     for (let step = 1; ; step++) {
       if (this.#abortController?.signal.aborted)
         return { kind: "aborted", reason: this.#abortController.signal.reason }
@@ -778,7 +783,7 @@ export class Agent extends Emitter<AgentEvents> {
         return { kind: "paused", reason: this.#pauseRequested }
 
       void this.emit("step-start", { step })
-      const outcome = await this.step()
+      const outcome = await (recovering ? this.#step({ skipCompaction: true }) : this.step())
       void this.emit("step-end", { outcome: outcome.kind, step })
 
       if (outcome.kind === "error") {
@@ -793,10 +798,9 @@ export class Agent extends Emitter<AgentEvents> {
       }
 
       if (outcome.kind === "context-overflow") {
-        // Auto-compaction also gates the overflow recovery path. With
-        // `auto: false`, overflow stops cleanly instead of attempting
-        // a recovery the user explicitly opted out of.
-        if (toValue(this.#opts.compaction)?.enabled === false) return { kind: "context-overflow" }
+        if (recovering || toValue(this.#opts.compaction)?.enabled === false)
+          return { kind: "context-overflow", reason: outcome.error }
+        recovering = true
         // A background summary may already have replaced the rejected context.
         if (this.#requestEpoch !== this.#contextEpoch) continue
         // Compactor mutates the conversation; the rejected message is
@@ -807,9 +811,12 @@ export class Agent extends Emitter<AgentEvents> {
             `context overflow detected (size ${this.contextSize}, limit ${this.pressure.limit}); running compaction`
           )
         await this.#compact({ trigger: "auto" })
+        if (this.#requestEpoch === this.#contextEpoch)
+          return { kind: "context-overflow", reason: outcome.error }
         continue
       }
 
+      recovering = false
       // outcome.kind === "tool-calls" — consult the policy.
       const stop = this.#stopPolicy.detect()
       if (stop) {

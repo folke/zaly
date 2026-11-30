@@ -245,6 +245,32 @@ describe("background compaction", () => {
     }
   )
 
+  test("stops after one retry when the compacted context still overflows", async () => {
+    const { agent, pending } = await setup({ backgroundEnabled: false })
+    const overflow = new Error("This model's maximum context length is 8192 tokens.")
+    const run = agent.run()
+    const foreground = await pending.next()
+    foreground.fail(overflow)
+    const summary = await pending.next()
+    expect(isSummary(summary.request)).toBe(true)
+    summary.finish()
+    const retry = await pending.next()
+    expect(isSummary(retry.request)).not.toBe(true)
+    retry.fail(overflow)
+    await expect(run).resolves.toBe("context-overflow")
+    expect(pending.count).toBe(3)
+  })
+
+  test("does not retry overflow if compaction leaves the context unchanged", async () => {
+    const pending = controlledModel()
+    const agent = await loadAgent({ mask: { enabled: false }, model: pending.model })
+    const run = agent.run()
+    const foreground = await pending.next()
+    foreground.fail(new Error("This model's maximum context length is 8192 tokens."))
+    await expect(run).resolves.toBe("context-overflow")
+    expect(pending.count).toBe(1)
+  })
+
   test("a no-op compaction does not clear usage", async () => {
     const pending = controlledModel()
     const agent = await loadAgent({ model: pending.model, messages: [], mask: { enabled: false } })
