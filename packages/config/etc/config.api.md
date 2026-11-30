@@ -133,8 +133,8 @@ export const defaultSettings: {
         npm: string[];
     };
     search: {
-        backend: string;
-    } | undefined;
+        provider: string;
+    };
     tools: ["bash", "edit", "read", "write", "fetch", "find", "grep", "session_search", "task_list", "task_poll", "task_stop", "search"];
 };
 

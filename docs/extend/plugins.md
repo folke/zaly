@@ -22,18 +22,22 @@ review their source/dependencies, and avoid logging secrets or entire contexts.
 For API details, follow the package links on the [Developer page](../developer.md)
 rather than treating this user guide as the full embedding reference.
 
-## Search backends
+## Search providers
 
-Register a backend with `zaly.search.register(name, backend)`. The backend is a
-`SearchBackend` from `@zaly/agent`: its `search(request, signal)` method returns
-sources with URLs, optional titles and dates, and snippets. Zaly handles result
-formatting, deduplication, and excerpt budgets.
+Register a provider with `zaly.search.register(name, provider)`. A `SearchProvider`
+from `@zaly/agent` supplies a `search(request, signal)` method that returns URLs,
+optional titles and dates, and snippets. Zaly formats the results, removes duplicate
+snippets, and limits excerpt length.
 
-The backend appears in the **Search Backend** picker and can be selected via
-`search.backend`. In `auto` mode, an available plugin backend can receive search
-queries when no built-in backend is available. Use `envKey` to declare a required
-API key or `available()` for a custom readiness check. Registration is removed
-when the plugin unloads. Names must be unique; `auto` is reserved.
+The provider appears in the **Search Backend** picker and can be selected via
+`search.provider`. API keys are required by default. List supported environment
+variables in `env`; Zaly passes the resolved key as `request.apiKey`. Set
+`needApiKey: false` for a keyless provider. Handle provider-specific errors in
+`search()`; Zaly doesn't probe providers before selection.
+
+In `auto` mode, plugin providers can receive queries if no built-in has usable
+credentials. Zaly unregisters a provider when its plugin unloads. Names must be
+unique; `auto` is reserved.
 
 ## Installed plugins
 

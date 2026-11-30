@@ -93,12 +93,18 @@ export class AuthManager {
         verify?: boolean;
     }): Promise<ApiKey | undefined>;
     // (undocumented)
+    getSecret(id: string, opts?: {
+        apiKey?: string;
+        env?: string[];
+        resolve?: boolean;
+    }): Promise<ApiKey | undefined>;
+    // (undocumented)
     static load(path: string, opts?: AuthManagerOpts): Promise<AuthManager>;
     // (undocumented)
     get logger(): Logger | undefined;
     login(provider: ModelProvider): Promise<AuthLogin[]>;
     needAuth(provider: ModelProvider): boolean;
-    resolve(secret: string, provider: ModelProvider): Promise<string | undefined>;
+    resolve(secret: string, id: string): Promise<string | undefined>;
     // (undocumented)
     set(name: string, secret: AuthSecret): Promise<void>;
 }
@@ -117,7 +123,7 @@ export type AuthSecret = ApiKeySecret | OAuthSecret;
 export type AuthSecrets = Record<string, AuthSecret>;
 
 // @public (undocumented)
-export type AuthSource = "store" | "env" | "oauth" | "model" | "provider";
+export type AuthSource = "store" | "env" | "oauth" | "model" | "provider" | "config";
 
 // @public (undocumented)
 export type CatalogModel = ModelInfo & {

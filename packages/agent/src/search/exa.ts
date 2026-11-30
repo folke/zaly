@@ -1,4 +1,4 @@
-import type { SearchBackend, SearchRequest, SearchSource } from "./types.ts"
+import type { SearchProvider, SearchRequest, SearchSource } from "./types.ts"
 
 import { AiError } from "@zaly/ai"
 
@@ -19,10 +19,10 @@ type ExaResponse = {
   }[]
 }
 
-export const exaSearchBackend: SearchBackend = { envKey: ENV_KEY, search: searchExa }
+export const exaSearchBackend: SearchProvider = { env: [ENV_KEY], search: searchExa }
 
 async function searchExa(req: SearchRequest, signal?: AbortSignal): Promise<SearchSource[]> {
-  const apiKey = process.env[ENV_KEY]
+  const apiKey = req.apiKey
   if (!apiKey) {
     throw new AiError({
       code: "MISSING_API_KEY",

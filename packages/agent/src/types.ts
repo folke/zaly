@@ -1,5 +1,6 @@
 import type {
   AssistantMessage,
+  AuthManager,
   CollectOptions,
   FinishReason,
   Message,
@@ -8,7 +9,7 @@ import type {
   TokenCount,
   Tool,
 } from "@zaly/ai"
-import type { MaybeGetter } from "@zaly/shared"
+import type { MaybeGetter, MaybePromise } from "@zaly/shared"
 import type { Logger } from "@zaly/shared/logger"
 import type { Agent } from "./agent.ts"
 import type { CompactionOptions } from "./compaction/compactions.ts"
@@ -55,6 +56,7 @@ declare module "@zaly/ai" {
     tasks?: Tasks
     messages?: readonly Message[]
     search?: SearchOptions
+    auth?: AuthManager
     /** Swarm registry — populated when the running agent was
      *  constructed with one (or inherited it from its parent). Tools
      *  that spawn or message subagents (`agent_spawn`, `agent_send`)
@@ -164,6 +166,7 @@ export interface AgentOptions extends CollectOptions {
   tools?: Tool[]
   /** Backend selection for the built-in search tool. */
   search?: MaybeGetter<SearchOptions | undefined>
+  auth?: MaybeGetter<MaybePromise<AuthManager>>
   /** Stop-policy knobs — `maxSteps`, `tokenBudget`, `maxToolErrors`,
    *  loop-detection tuning. Grouped under one key to keep the agent's
    *  top-level surface focused. Omit to use defaults (see `StopPolicy`). */

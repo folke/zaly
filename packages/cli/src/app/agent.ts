@@ -28,6 +28,7 @@ export async function loadAgent(app: App): Promise<Agent> {
       const { allow } = await import("./permissions.ts")
       return await allow(req, app)
     },
+    auth: async () => ctx.auth(),
     bash: settings.system.bash,
     compaction: () => app.$.compaction,
     cwd,

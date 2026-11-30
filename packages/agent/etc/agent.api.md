@@ -7,10 +7,12 @@
 import { AnyKey } from '@zaly/shared/registry';
 import { AnyPart } from '@zaly/ai';
 import { AnyType } from '@zaly/ai';
+import { ApiKey } from '@zaly/ai';
 import { ArgsOpts } from '@zaly/shared/args';
 import { ArgsResult } from '@zaly/shared/args';
 import { AssistantMessage } from '@zaly/ai';
 import { Attachment } from '@zaly/ai';
+import { AuthManager } from '@zaly/ai';
 import { BaseCollection } from '@zaly/shared/collection';
 import { CollectOptions } from '@zaly/ai';
 import { Content } from '@zaly/ai';
@@ -19,6 +21,7 @@ import { Envelope } from '@zaly/shared';
 import { FinishReason } from '@zaly/ai';
 import { Logger } from '@zaly/shared/logger';
 import { MaybeGetter } from '@zaly/shared';
+import { MaybePromise } from '@zaly/shared';
 import { Message } from '@zaly/ai';
 import { MetaOf } from '@zaly/ai';
 import { MetaPart } from '@zaly/ai';
@@ -248,6 +251,8 @@ export interface AgentInit extends Omit<AgentOptions, "session" | "skills" | "cw
 // @public
 export interface AgentOptions extends CollectOptions {
     allow?: (req: PermissionRequest) => Promise<boolean>;
+    // (undocumented)
+    auth?: MaybeGetter<MaybePromise<AuthManager>>;
     bash?: string[];
     // (undocumented)
     compaction?: MaybeGetter<Partial<CompactionOptions>>;
@@ -654,33 +659,44 @@ export type Rule<T extends string = string> = {
 };
 
 // @public (undocumented)
+export type Search = Omit<SearchProvider, "available"> & {
+    provider: SearchProvider;
+    name: string;
+    apiKey?: ApiKey;
+    available: boolean;
+    error?: Error;
+};
+
+// @public (undocumented)
 export const SEARCH_FRESHNESS: readonly ["day", "week", "month", "year"];
 
 // @public (undocumented)
-export type SearchBackend = {
-    envKey?: string;
-    search: (request: SearchRequest, signal?: AbortSignal) => Promise<SearchSource[]>;
-    available?: () => boolean;
-};
-
-// @public (undocumented)
 export type SearchOptions = {
-    backend: string;
+    provider: string;
+    apiKey?: string | Record<string, string>;
 };
 
 // @public (undocumented)
-export const searchRegistry: Registry<() => SearchBackend, {
-readonly exa: () => SearchBackend;
+export type SearchProvider = {
+    env?: string[];
+    search: (request: SearchRequest, signal?: AbortSignal) => Promise<SearchSource[]>;
+    needApiKey?: boolean;
+};
+
+// @public (undocumented)
+export const searchRegistry: Registry<() => SearchProvider, {
+readonly exa: () => SearchProvider;
 readonly brave: () => {
-envKey: string;
+env: string[];
 search: typeof searchBrave;
 };
-readonly tavily: () => SearchBackend;
-readonly firecrawl: () => SearchBackend;
+readonly tavily: () => SearchProvider;
+readonly firecrawl: () => SearchProvider;
 }>;
 
 // @public (undocumented)
 export type SearchRequest = {
+    apiKey?: string;
     query: string;
     limit: number;
     maxChars: number;
@@ -701,7 +717,7 @@ export type SearchTool = typeof searchTool;
 
 // @public (undocumented)
 export type SearchToolMeta = {
-    backend: string;
+    provider: string;
     count: number;
     durationMs: number;
     query: string;

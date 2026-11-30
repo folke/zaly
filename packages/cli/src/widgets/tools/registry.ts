@@ -55,11 +55,11 @@ const builtin = {
           : undefined,
       header: (view) => {
         const meta = view.result?.meta
-        if (!meta?.backend) return
+        if (!meta?.provider) return
         return meta.count === 0
           ? { content: "No results found", level: "warn" }
           : {
-              content: `${meta.count} result${meta.count === 1 ? "" : "s"} in \`${formatDuration({ ms: meta.durationMs, nowThreshold: 0 })}\` **(${meta.backend})**`,
+              content: `${meta.count} result${meta.count === 1 ? "" : "s"} in \`${formatDuration({ ms: meta.durationMs, nowThreshold: 0 })}\` **(${meta.provider})**`,
               level: "info",
             }
       },

@@ -1,18 +1,15 @@
-import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
 import { tavilySearchBackend } from "../src/search/tavily.ts"
 
-const req = { country: "be", limit: 10, maxChars: 2048, query: "Bun mocks documentation" }
-let previousKey: string | undefined
+const req = {
+  apiKey: "test-key",
+  country: "be",
+  limit: 10,
+  maxChars: 2048,
+  query: "Bun mocks documentation",
+}
 
-beforeEach(() => {
-  previousKey = process.env.TAVILY_API_KEY
-  process.env.TAVILY_API_KEY = "test-key"
-})
-afterEach(() => {
-  vi.restoreAllMocks()
-  if (previousKey === undefined) delete process.env.TAVILY_API_KEY
-  else process.env.TAVILY_API_KEY = previousKey
-})
+afterEach(() => vi.restoreAllMocks())
 
 test("requests Basic search and normalizes Tavily chunks and dates", async () => {
   const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
@@ -64,8 +61,9 @@ test("maps freshness, caps result count, and omits unsupported country hints", a
 })
 
 test("reports a missing key without sending a request", async () => {
-  delete process.env.TAVILY_API_KEY
   const fetch = vi.spyOn(globalThis, "fetch")
-  await expect(tavilySearchBackend.search(req)).rejects.toMatchObject({ code: "MISSING_API_KEY" })
+  await expect(tavilySearchBackend.search({ ...req, apiKey: undefined })).rejects.toMatchObject({
+    code: "MISSING_API_KEY",
+  })
   expect(fetch).not.toHaveBeenCalled()
 })

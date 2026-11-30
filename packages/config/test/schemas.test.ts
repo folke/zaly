@@ -26,8 +26,8 @@ test("config preserves nested partials and plugin-defined tool names", () => {
   expect(validateConfig(input)).toEqual({ ...input, keymap: {} })
 })
 
-test("config accepts a plugin-defined search backend name", () => {
-  const search = { backend: "plugin-search" }
+test("config accepts a plugin-defined search provider name", () => {
+  const search = { provider: "plugin-search" }
   expect(validateConfig({ search }).search).toEqual(search)
 })
 
@@ -44,7 +44,7 @@ test("config accepts exactly auto and the current bundled Shiki themes", async (
 
 test.each([
   { unknown: true },
-  { search: { backend: 42 } },
+  { search: { provider: 42 } },
   { ui: { unknown: true } },
   { ui: { shiki: "not-a-theme" } },
   { keymap: { action: [42] } },

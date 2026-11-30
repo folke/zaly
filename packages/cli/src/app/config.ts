@@ -220,11 +220,11 @@ export async function editConfig(app: App, opts: { scope?: "user" | "project" } 
       },
     }),
     option({
-      desc: "Backend that receives web search queries; unset uses the configured defaults",
+      desc: "Provider that receives web search queries; unset uses the configured defaults",
       // Explicit auto can override an inherited backend; reset clears the override.
       inherit: true,
       name: "Search Backend",
-      prop: ["search", "backend"],
+      prop: ["search", "provider"],
       async toggle() {
         const choices = [
           {
@@ -236,7 +236,8 @@ export async function editConfig(app: App, opts: { scope?: "user" | "project" } 
             .keys()
             .toSorted()
             .map((id) => {
-              const { envKey } = searchRegistry.load(id)
+              const { env } = searchRegistry.load(id)
+              const envKey = env?.[0]
               return {
                 desc: envKey ? `${envKey} (${process.env[envKey] ? "set" : "not set"})` : undefined,
                 id,

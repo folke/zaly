@@ -1,4 +1,4 @@
-import type { SearchBackend, SearchRequest, SearchSource } from "./types.ts"
+import type { SearchProvider, SearchRequest, SearchSource } from "./types.ts"
 
 import { AiError } from "@zaly/ai"
 import { CHARS_PER_TOKEN } from "../context/tokens.ts"
@@ -7,9 +7,9 @@ const ENDPOINT = "https://api.search.brave.com/res/v1/llm/context"
 const ENV_KEY = "BRAVE_API_KEY"
 
 export const braveSearchBackend = {
-  envKey: ENV_KEY,
+  env: [ENV_KEY],
   search: searchBrave,
-} satisfies SearchBackend
+} satisfies SearchProvider
 
 const FRESHNESS = { day: "pd", month: "pm", week: "pw", year: "py" } satisfies Record<
   NonNullable<SearchRequest["freshness"]>,
@@ -38,7 +38,7 @@ export async function searchBrave(
   req: SearchRequest,
   signal?: AbortSignal
 ): Promise<SearchSource[]> {
-  const apiKey = process.env[ENV_KEY]
+  const apiKey = req.apiKey
   if (!apiKey) {
     throw new AiError({
       code: "MISSING_API_KEY",

@@ -199,6 +199,38 @@ describe("AuthManager resolution", () => {
 })
 
 describe("AuthManager secret resolution", () => {
+  test("getSecret resolves configured, stored, and environment keys in order", async () => {
+    setEnv("TEST_SEARCH_KEY", "env-key")
+    setEnv("TEST_SEARCH_MISSING", undefined)
+    const auth = await AuthManager.load(authPath())
+    const id = "search:exa"
+    const env = ["TEST_SEARCH_KEY"]
+    await auth.set(id, { key: "stored-key", type: "api-key" })
+    await expect(auth.getSecret(id, { apiKey: "$TEST_SEARCH_KEY", env })).resolves.toEqual({
+      key: "env-key",
+      source: "config",
+    })
+    await expect(auth.getSecret(id, { apiKey: "$TEST_SEARCH_MISSING", env })).resolves.toEqual({
+      key: "stored-key",
+      source: "store",
+    })
+    await auth.delete(id)
+    await expect(auth.getSecret(id, { env })).resolves.toEqual({
+      details: "TEST_SEARCH_KEY",
+      key: "env-key",
+      source: "env",
+    })
+  })
+
+  test("getSecret can inspect credential sources without executing commands", async () => {
+    const auth = await AuthManager.load(authPath())
+    const key = "!printf resolved"
+    await auth.set("search:exa", { key, type: "api-key" })
+    await expect(auth.getSecret("search:exa", { resolve: false })).resolves.toMatchObject({
+      key,
+      source: "store",
+    })
+  })
   test("resolve expands env references and warns on missing variables", async () => {
     setEnv("TOKEN_A", "a")
     setEnv("TOKEN_B", "b")
@@ -208,28 +240,28 @@ describe("AuthManager secret resolution", () => {
     const auth = await AuthManager.load(authPath(), { logger })
 
     const secret = ["pre-$TOKEN_A-", "{TOKEN_B}"].join("$")
-    await expect(auth.resolve(secret, provider())).resolves.toBe("pre-a-b")
-    await expect(auth.resolve("$MISSING_TOKEN", provider())).resolves.toBeUndefined()
+    await expect(auth.resolve(secret, "test-secret")).resolves.toBe("pre-a-b")
+    await expect(auth.resolve("$MISSING_TOKEN", "test-secret")).resolves.toBeUndefined()
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("Missing env API key"))
   })
 
   test("resolve can leave env references untouched when env is disabled", async () => {
     setEnv("TOKEN_A", "a")
     const auth = await AuthManager.load(authPath(), { env: false })
-    await expect(auth.resolve("$TOKEN_A", provider())).resolves.toBe("$TOKEN_A")
+    await expect(auth.resolve("$TOKEN_A", "test-secret")).resolves.toBe("$TOKEN_A")
   })
 
-  test("resolve runs and caches bash secrets when env resolution is disabled", async () => {
-    const auth = await AuthManager.load(authPath(), { env: false })
-    await expect(auth.resolve("!printf secret", provider())).resolves.toBe("secret")
-    await expect(auth.resolve("!printf secret", provider())).resolves.toBe("secret")
+  test("resolve runs and caches bash secrets with default options", async () => {
+    const auth = await AuthManager.load(authPath())
+    await expect(auth.resolve("!printf secret", "test-secret")).resolves.toBe("secret")
+    await expect(auth.resolve("!printf secret", "test-secret")).resolves.toBe("secret")
   })
 
   test("resolve warns and returns undefined for empty bash output", async () => {
     const warn = vi.fn()
     const logger = { warn } as unknown as Logger
     const auth = await AuthManager.load(authPath(), { env: false, logger })
-    await expect(auth.resolve("!printf ''", provider())).resolves.toBeUndefined()
+    await expect(auth.resolve("!printf ''", "test-secret")).resolves.toBeUndefined()
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("Empty bash API key"))
   })
 })

@@ -177,6 +177,7 @@ export class Agent extends Emitter<AgentEvents> {
     const { createAgent } = await import("./ctx.ts")
 
     const ret = await createAgent({
+      auth: this.#opts.auth,
       cwd: this.cwd,
       depth: childDepth,
       mask: this.#opts.mask,
@@ -845,6 +846,7 @@ export class Agent extends Emitter<AgentEvents> {
     const masker = await this.#ctx.masker()
     return {
       agent: this,
+      auth: await toValue(this.#opts.auth),
       bash: this.#opts.bash,
       cwd: this.cwd,
       isMasked: (msgId?: string, partIdx?: number) =>

@@ -1,18 +1,15 @@
-import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
 import { firecrawlSearchBackend } from "../src/search/firecrawl.ts"
 
-const req = { country: "be", limit: 10, maxChars: 2048, query: "Bun mocks documentation" }
-let previousKey: string | undefined
+const req = {
+  apiKey: "test-key",
+  country: "be",
+  limit: 10,
+  maxChars: 2048,
+  query: "Bun mocks documentation",
+}
 
-beforeEach(() => {
-  previousKey = process.env.FIRECRAWL_API_KEY
-  process.env.FIRECRAWL_API_KEY = "test-key"
-})
-afterEach(() => {
-  vi.restoreAllMocks()
-  if (previousKey === undefined) delete process.env.FIRECRAWL_API_KEY
-  else process.env.FIRECRAWL_API_KEY = previousKey
-})
+afterEach(() => vi.restoreAllMocks())
 
 test("requests web results without scraping and preserves highlighted Markdown", async () => {
   const description = "## Example\n\n```ts\nmock.module('./lib', factory)\n```"
@@ -60,9 +57,8 @@ test("maps explicit freshness to Firecrawl's relative date filter", async () => 
 })
 
 test("reports a missing key without sending a request", async () => {
-  delete process.env.FIRECRAWL_API_KEY
   const fetch = vi.spyOn(globalThis, "fetch")
-  await expect(firecrawlSearchBackend.search(req)).rejects.toMatchObject({
+  await expect(firecrawlSearchBackend.search({ ...req, apiKey: undefined })).rejects.toMatchObject({
     code: "MISSING_API_KEY",
   })
   expect(fetch).not.toHaveBeenCalled()

@@ -36,7 +36,7 @@ import { PromptCollection } from '@zaly/agent';
 import { PromptLoader } from '@zaly/agent';
 import { ReasoningEffort } from '@zaly/ai';
 import { Renderer } from '@zaly/tui';
-import { SearchBackend } from '@zaly/agent';
+import { SearchProvider } from '@zaly/agent';
 import { SendMode } from '@zaly/agent';
 import { Session } from '@zaly/agent/session';
 import { Static } from 'typebox/type';
@@ -227,7 +227,7 @@ export type PluginLoadResult = {
 // @public (undocumented)
 export class SearchApi {
     constructor(plugin: Plugin);
-    register(name: string, backend: SearchBackend): void;
+    register(name: string, backend: SearchProvider): void;
 }
 
 // @public (undocumented)

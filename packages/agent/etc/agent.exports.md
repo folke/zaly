@@ -1,4 +1,4 @@
-# @zaly/agent (118)
+# @zaly/agent (119)
 
 ## Classes (2)
 
@@ -55,7 +55,7 @@
 
 - SEARCH_FRESHNESS
 
-## Types (81)
+## Types (82)
 
 - AgentContextEvents
 - AgentEvents
@@ -103,8 +103,9 @@
 - ReadTool
 - ReadToolMeta
 - Rule
-- SearchBackend
+- Search
 - SearchOptions
+- SearchProvider
 - SearchRequest
 - SearchSource
 - SearchTool

@@ -29,7 +29,7 @@ function setup(initial: ShikiSelection, selected?: ShikiSelection, backend?: str
         get: (prop: string[]) => {
           const key = prop.join(".")
           if (key === "ui.shiki") return initial
-          if (key === "search.backend") return backend
+          if (key === "search.provider") return backend
         },
         set,
       },
@@ -83,12 +83,12 @@ test.each(["exa", "firecrawl", "tavily", "plugin-search", "auto"])(
         expect(opts.items[opts.active!]?.id).toBe("brave")
         return opts.items.find((item) => item.id === selected)
       }
-      await opts.items.find((item) => item.prop?.join(".") === "search.backend")!.toggle!()
+      await opts.items.find((item) => item.prop?.join(".") === "search.provider")!.toggle!()
     })
     try {
       await editConfig(app)
       expect(set).toHaveBeenCalledTimes(1)
-      expect(set).toHaveBeenCalledWith(["search", "backend"], selected)
+      expect(set).toHaveBeenCalledWith(["search", "provider"], selected)
       expect(reload).toHaveBeenCalledTimes(1)
     } finally {
       unregister()

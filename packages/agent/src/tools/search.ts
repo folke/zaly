@@ -2,13 +2,13 @@ import type { MetaPart, TextPart, ToolContext } from "@zaly/ai"
 
 import { defineTool } from "@zaly/ai"
 import { Type } from "typebox"
-import { resolveSearchBackend } from "../search/registry.ts"
+import { loadSearch } from "../search/registry.ts"
 import { SEARCH_FRESHNESS } from "../search/types.ts"
 
 export type SearchTool = typeof searchTool
 
 export type SearchToolMeta = {
-  backend: string
+  provider: string
   count: number
   durationMs: number
   query: string
@@ -66,12 +66,14 @@ export const searchTool = defineTool({
   }),
 
   async call(args, ctx: ToolContext<SearchToolMeta>): Promise<(MetaPart | TextPart)[]> {
-    const { backend, name } = resolveSearchBackend(ctx.search?.backend)
+    const backend = await loadSearch({ auth: ctx.auth, search: ctx.search })
+    ctx.signal?.throwIfAborted()
     const limit = args.limit ?? DEFAULT_LIMIT
     const t0 = Date.now()
     const sources = await backend.search(
       {
         ...args,
+        apiKey: backend.apiKey?.key,
         country: args.country ?? DEFAULT_COUNTRY,
         limit,
         maxChars: MAX_CHARS,
@@ -81,9 +83,9 @@ export const searchTool = defineTool({
     const results = sources.slice(0, limit)
     const durationMs = Date.now() - t0
     const summary: Omit<SearchToolMeta, "results"> = {
-      backend: name,
       count: results.length,
       durationMs,
+      provider: backend.name,
       query: args.query,
     }
 

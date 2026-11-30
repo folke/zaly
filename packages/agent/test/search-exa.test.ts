@@ -1,18 +1,15 @@
-import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
 import { exaSearchBackend } from "../src/search/exa.ts"
 
-const req = { country: "be", limit: 10, maxChars: 2048, query: "Bun mocks documentation" }
+const req = {
+  apiKey: "test-key",
+  country: "be",
+  limit: 10,
+  maxChars: 2048,
+  query: "Bun mocks documentation",
+}
 
-let previousKey: string | undefined
-beforeEach(() => {
-  previousKey = process.env.EXA_API_KEY
-  process.env.EXA_API_KEY = "test-key"
-})
-afterEach(() => {
-  vi.restoreAllMocks()
-  if (previousKey === undefined) delete process.env.EXA_API_KEY
-  else process.env.EXA_API_KEY = previousKey
-})
+afterEach(() => vi.restoreAllMocks())
 
 test("requests Lite highlights and normalizes the results without a date filter by default", async () => {
   const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
@@ -59,8 +56,9 @@ test("maps explicit freshness to publication date and forwards a non-default res
 })
 
 test("reports a missing key without sending a request", async () => {
-  delete process.env.EXA_API_KEY
   const fetch = vi.spyOn(globalThis, "fetch")
-  await expect(exaSearchBackend.search(req)).rejects.toMatchObject({ code: "MISSING_API_KEY" })
+  await expect(exaSearchBackend.search({ ...req, apiKey: undefined })).rejects.toMatchObject({
+    code: "MISSING_API_KEY",
+  })
   expect(fetch).not.toHaveBeenCalled()
 })

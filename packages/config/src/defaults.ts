@@ -50,7 +50,7 @@ export const defaultSettings = {
     git: ["git"],
     npm: process.versions.bun ? ["bun"] : ["npm"],
   },
-  search: { backend: "auto" },
+  search: { provider: "auto" },
   tools: [
     "bash",
     "edit",

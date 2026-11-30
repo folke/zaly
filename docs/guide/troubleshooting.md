@@ -26,7 +26,7 @@ limits, or model-access restrictions.
 
 Check `tools`, the active permission preset/rules, and the model's capabilities.
 The default tool list includes `search`, but it needs a configured backend to run.
-Set `BRAVE_API_KEY` for Brave, `EXA_API_KEY` for Exa, `TAVILY_API_KEY` for Tavily, or `FIRECRAWL_API_KEY` for Firecrawl. To choose explicitly, use the **Search Backend** option in the config editor or set `search.backend`.
+Set `BRAVE_API_KEY` for Brave, `EXA_API_KEY` for Exa, `TAVILY_API_KEY` for Tavily, or `FIRECRAWL_API_KEY` for Firecrawl. To choose explicitly, use the **Search Backend** option in the config editor or set `search.provider`.
 A provider/tool error is different from a denied permission. Do not solve an unexplained
 failure by blindly enabling yolo; inspect the relevant request and configuration first.
 

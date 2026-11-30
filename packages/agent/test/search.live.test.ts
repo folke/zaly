@@ -13,7 +13,7 @@ import type { MetaPart, TextPart } from "@zaly/ai"
 import type { SearchOptions } from "../src/search/types.ts"
 
 import { describe, expect, test, vi } from "vitest"
-import { resolveSearchBackend, searchRegistry } from "../src/search/registry.ts"
+import { loadSearch, searchRegistry } from "../src/search/registry.ts"
 import { searchTool } from "../src/tools/search.ts"
 
 const enabled = process.env.LIVE === "1" && Boolean(process.env.BRAVE_API_KEY)
@@ -22,7 +22,7 @@ type Parts = (MetaPart | TextPart)[]
 
 const callSearch = async (
   args: Record<string, unknown>,
-  search: SearchOptions = { backend: "brave" }
+  search: SearchOptions = { provider: "brave" }
 ): Promise<Parts> => {
   const validated = await searchTool.validator.validateParams(args)
   return (await searchTool.call(validated, { search })) as Parts
@@ -202,11 +202,9 @@ describe("search: offline (no API call)", () => {
   test("lists available backends when the configured backend is unknown", async () => {
     const request = vi.spyOn(globalThis, "fetch")
     try {
-      await expect(callSearch({ query: "x" }, { backend: "unknown" })).rejects.toMatchObject({
-        code: "UNKNOWN_SEARCH_BACKEND",
-        message: expect.stringMatching(
-          /\*\*Available search backends\*\*\n\n- \[[ x]\] `brave`: set `BRAVE_API_KEY`\n- \[[ x]\] `exa`: set `EXA_API_KEY`/
-        ),
+      await expect(callSearch({ query: "x" }, { provider: "unknown" })).rejects.toMatchObject({
+        code: "UNKNOWN_SEARCH_PROVIDER",
+        message: expect.stringMatching(/Search providers:[\s\S]*\*\*exa\*\*[^\n]*EXA_API_KEY/),
       })
       expect(request).not.toHaveBeenCalled()
     } finally {
@@ -214,60 +212,32 @@ describe("search: offline (no API call)", () => {
     }
   })
 
-  test("auto prefers Exa, Brave, Tavily, and Firecrawl in order, then a ready plugin", async () => {
-    const brave = process.env.BRAVE_API_KEY
-    const exa = process.env.EXA_API_KEY
-    const tavily = process.env.TAVILY_API_KEY
-    const firecrawl = process.env.FIRECRAWL_API_KEY
-    let ready = false
-    const plugin = { available: () => ready, search: async () => [] }
+  test("auto prefers Exa, Brave, Tavily, and Firecrawl in order, then a keyless plugin", async () => {
+    const keys = ["EXA_API_KEY", "BRAVE_API_KEY", "TAVILY_API_KEY", "FIRECRAWL_API_KEY"]
+    const saved = keys.map((key) => process.env[key])
+    const plugin = { needApiKey: false, search: async () => [] }
     const unregister = searchRegistry.register("test-keyless", () => plugin)
     try {
-      delete process.env.BRAVE_API_KEY
-      delete process.env.EXA_API_KEY
-      delete process.env.TAVILY_API_KEY
-      delete process.env.FIRECRAWL_API_KEY
-      await expect(searchTool.call({ query: "x" }, {})).rejects.toMatchObject({
-        code: "MISSING_SEARCH_BACKEND",
-        message: expect.stringContaining(
-          "Set one of the environment variables below to use `auto`"
-        ),
-      })
-      await expect(callSearch({ query: "x" }, { backend: "auto" })).rejects.toMatchObject({
-        code: "MISSING_SEARCH_BACKEND",
-        message: expect.stringContaining(
-          "- [ ] `brave`: set `BRAVE_API_KEY`\n- [ ] `exa`: set `EXA_API_KEY`\n- [ ] `firecrawl`: set `FIRECRAWL_API_KEY`\n- [ ] `tavily`: set `TAVILY_API_KEY`\n- [ ] `test-keyless`: select explicitly"
-        ),
-      })
-      ready = true
-      expect(resolveSearchBackend("auto")).toEqual({ backend: plugin, name: "test-keyless" })
+      for (const key of keys) delete process.env[key]
       const parts = (await searchTool.call({ query: "x" }, {})) as Parts
-      expect(parts[0]).toMatchObject({ data: { backend: "test-keyless" }, tag: "search" })
-      process.env.FIRECRAWL_API_KEY = "test-firecrawl"
-      expect(resolveSearchBackend("auto").name).toBe("firecrawl")
-      process.env.TAVILY_API_KEY = "test-tavily"
-      expect(resolveSearchBackend("auto")).toEqual({
-        backend: searchRegistry.load("tavily"),
-        name: "tavily",
-      })
-      process.env.BRAVE_API_KEY = "test-brave"
-      expect(resolveSearchBackend("auto").name).toBe("brave")
-      process.env.EXA_API_KEY = "test-exa"
-      expect(resolveSearchBackend("auto").name).toBe("exa")
-      expect(resolveSearchBackend("brave")).toEqual({
-        backend: searchRegistry.load("brave"),
-        name: "brave",
-      })
+      expect(parts[0]).toMatchObject({ data: { provider: "test-keyless" }, tag: "search" })
+      for (const [key, name] of [
+        ["FIRECRAWL_API_KEY", "firecrawl"],
+        ["TAVILY_API_KEY", "tavily"],
+        ["BRAVE_API_KEY", "brave"],
+        ["EXA_API_KEY", "exa"],
+      ]) {
+        process.env[key] = "test-key"
+        expect(await loadSearch()).toMatchObject({ name, apiKey: { source: "env" } })
+      }
+      expect(await loadSearch({ search: { provider: "brave" } })).toMatchObject({ name: "brave" })
     } finally {
       unregister()
-      if (brave === undefined) delete process.env.BRAVE_API_KEY
-      else process.env.BRAVE_API_KEY = brave
-      if (exa === undefined) delete process.env.EXA_API_KEY
-      else process.env.EXA_API_KEY = exa
-      if (tavily === undefined) delete process.env.TAVILY_API_KEY
-      else process.env.TAVILY_API_KEY = tavily
-      if (firecrawl === undefined) delete process.env.FIRECRAWL_API_KEY
-      else process.env.FIRECRAWL_API_KEY = firecrawl
+      for (const [index, key] of keys.entries()) {
+        const previous = saved[index]
+        if (previous === undefined) delete process.env[key]
+        else process.env[key] = previous
+      }
     }
   })
 
@@ -275,9 +245,9 @@ describe("search: offline (no API call)", () => {
     const search = vi.fn(async () => [
       { snippets: ["From the backend"], url: "https://example.com/" },
     ])
-    const unregister = searchRegistry.register("test-search", () => ({ search }))
+    const unregister = searchRegistry.register("test-search", () => ({ needApiKey: false, search }))
     try {
-      const parts = await callSearch({ query: "x" }, { backend: "test-search" })
+      const parts = await callSearch({ query: "x" }, { provider: "test-search" })
       expect(search).toHaveBeenCalledWith(
         { country: "us", limit: 5, maxChars: 2048, query: "x" },
         undefined
@@ -295,7 +265,7 @@ describe("search: offline (no API call)", () => {
       await expect(callSearch({ query: "x" })).rejects.toMatchObject({
         code: "MISSING_API_KEY",
         message: expect.stringContaining(
-          "Search backend `brave` is configured, but `BRAVE_API_KEY` is not set."
+          "Search backend `brave` is configured, but `apiKey` is not set."
         ),
       })
     } finally {

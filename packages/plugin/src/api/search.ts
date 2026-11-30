@@ -1,4 +1,4 @@
-import type { SearchBackend } from "@zaly/agent"
+import type { SearchProvider } from "@zaly/agent"
 import type { Plugin } from "../plugin.ts"
 
 import { searchRegistry } from "@zaly/agent"
@@ -11,7 +11,7 @@ export class SearchApi {
   }
 
   /** Register a backend for the existing search tool until this plugin unloads. */
-  register(name: string, backend: SearchBackend): void {
+  register(name: string, backend: SearchProvider): void {
     this.#plugin.assertLoaded()
     if (!name.trim() || name === "auto")
       throw new Error(`Invalid search backend name: ${JSON.stringify(name)}`)

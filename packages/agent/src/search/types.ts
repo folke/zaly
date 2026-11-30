@@ -1,18 +1,22 @@
+import type { ApiKey } from "@zaly/ai"
+
 export const SEARCH_FRESHNESS = ["day", "week", "month", "year"] as const
 
 export type SearchOptions = {
-  /** Name of a registered search backend. */
-  backend: string
+  /** Name of a registered search provider. */
+  provider: string
+  apiKey?: string | Record<string, string>
 }
 
-export type SearchBackend = {
-  /** Environment variable used for authentication, if applicable. */
-  envKey?: string
+export type SearchProvider = {
+  /** Environment variables used for authentication, if applicable. */
+  env?: string[]
   search: (request: SearchRequest, signal?: AbortSignal) => Promise<SearchSource[]>
-  available?: () => boolean
+  needApiKey?: boolean
 }
 
 export type SearchRequest = {
+  apiKey?: string
   query: string
   /** Maximum number of sources to return. */
   limit: number
@@ -27,4 +31,12 @@ export type SearchSource = {
   title?: string
   age?: string
   snippets: string[]
+}
+
+export type Search = Omit<SearchProvider, "available"> & {
+  provider: SearchProvider
+  name: string
+  apiKey?: ApiKey
+  available: boolean
+  error?: Error
 }
