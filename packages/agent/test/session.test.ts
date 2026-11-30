@@ -592,6 +592,49 @@ describe("Session — JSONL persistence", () => {
 
     const loaded = await Session.load({ path: file })
     expect(bare([...loaded.messages])).toEqual([u("ok")])
+    const original = await fs.readFile(file, "utf8")
+    await expect(loaded.add(u("next"))).rejects.toThrow(/missing final newline/)
+    expect(await fs.readFile(file, "utf8")).toBe(original)
+    await loaded.close()
+  })
+
+  test("refuses to append even if only the final newline is missing", async () => {
+    const file = tmpPath("missing-newline")
+    const s = await Session.load({ path: file })
+    await s.add(u("original"))
+    await s.close()
+
+    const fs = await import("node:fs/promises")
+    const original = (await fs.readFile(file, "utf8")).slice(0, -1)
+    await fs.writeFile(file, original)
+    const loaded = await Session.load({ path: file })
+    expect(bare(loaded.messages)).toEqual([u("original")])
+    await expect(loaded.add(u("next"))).rejects.toThrow(/missing final newline/)
+    expect(await fs.readFile(file, "utf8")).toBe(original)
+    await loaded.close()
+  })
+
+  test("concurrent appends from two loaded sessions preserve both branches", async () => {
+    const file = tmpPath("concurrent-branches")
+    const s = await Session.load({ path: file })
+    const parentUuid = await s.add(u("original"))
+    await s.close()
+    const [left, right] = await Promise.all([
+      Session.load({ path: file }),
+      Session.load({ path: file }),
+    ])
+    const [leftId, rightId] = await Promise.all([left.add(u("left")), right.add(u("right"))])
+    await Promise.all([left.close(), right.close()])
+
+    const loaded = await Session.load({ path: file })
+    const branches = (await allNodes(loaded)).filter(
+      (node) => node.type === "session-resume" && node.parentUuid === parentUuid
+    )
+    expect(branches).toHaveLength(2)
+    await loaded.checkout(leftId)
+    expect(bare(loaded.messages)).toEqual([u("original"), u("left")])
+    await loaded.checkout(rightId)
+    expect(bare(loaded.messages)).toEqual([u("original"), u("right")])
     await loaded.close()
   })
 })

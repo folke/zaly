@@ -3,9 +3,10 @@ import type { SessionStore } from "./store.ts"
 import type { SessionNode } from "./types.ts"
 
 import { normPath, safeStringify, withLock } from "@zaly/shared"
-import { appendFile, open } from "node:fs/promises"
+import { open } from "node:fs/promises"
 
 const CHUNK_SIZE = 4 * 1024 * 1024
+const NEWLINE = 0x0a
 
 /**
  * JSONL-backed `SessionStore` — append-only file, one record per line.
@@ -63,7 +64,21 @@ export class JsonlStore implements SessionStore {
   async write(node: SessionNode): Promise<void> {
     const line = `${safeStringify(node)}\n`
     await withLock(this.path, async () => {
-      await appendFile(this.path, line, "utf8")
+      const fd = await open(this.path, "a+")
+      try {
+        const { size } = await fd.stat()
+        if (size > 0) {
+          const last = Buffer.alloc(1)
+          const { bytesRead } = await fd.read(last, 0, 1, size - 1)
+          if (bytesRead !== 1 || last[0] !== NEWLINE)
+            throw new Error(
+              `Cannot append to session file ${this.path}: missing final newline. File left unchanged.`
+            )
+        }
+        await fd.appendFile(line, "utf8")
+      } finally {
+        await fd.close()
+      }
     })
     this.#nodes.set(node.uuid, node)
     this.#root = node
