@@ -32,6 +32,7 @@ export async function loadAgent(app: App): Promise<Agent> {
     bash: settings.system.bash,
     compaction: () => app.$.compaction,
     cwd,
+    heartbeatMs: 30_000,
     loadModel: async (id) => {
       // Load the model using the proper model registry and auth manager
       const models = await ctx.models()
