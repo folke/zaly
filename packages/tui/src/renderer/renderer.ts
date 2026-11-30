@@ -448,7 +448,7 @@ export class Renderer extends Emitter<RenderEvents> {
     this.#syncSystemTheme()
     try {
       await this.#rendering
-      this.terminal.stop()
+      this.terminal.stop({ preserveImageData: true })
       return await fn()
     } finally {
       this.#terminalReleased = false

@@ -201,19 +201,16 @@ export class Terminal {
 
   deleteImages(opts: { data?: boolean } = {}): void {
     if (!this.#started) return
-    // Remove all Kitty images. KGP doesn't support selective deletion, so
-    // this is the only way to avoid orphaned images when the renderer
-    // crashes mid-paint.
+    // Lowercase `a` clears visible placements without freeing image data.
     this.write(`\x1b_Ga=d,d=${(opts.data ?? true) ? "A" : "a"},q=2\x1b\\`)
   }
 
   /** Restore terminal modes, detach listeners. Idempotent. */
-  stop(): void {
+  stop(opts: { preserveImageData?: boolean } = {}): void {
     if (!this.#started) return
 
     try {
-      // Remove all Kitty images and taskbar/window progress state.
-      this.deleteImages()
+      this.deleteImages({ data: !opts.preserveImageData })
       this.setProgress()
 
       // Clear scroll region (if set), disable paste/focus/color-scheme reporting,

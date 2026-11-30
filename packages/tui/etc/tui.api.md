@@ -972,7 +972,9 @@ export class Terminal {
     setReserveBottom(rows: number): void;
     setScrollRegion(top: number, bottom: number): void;
     start(): void;
-    stop(): void;
+    stop(opts?: {
+        preserveImageData?: boolean;
+    }): void;
     sync(fn: () => void): void;
     write(s: string): void;
 }

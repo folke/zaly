@@ -27,6 +27,8 @@ test("withTerminal pauses painting and restores the mounted UI after failure", a
     await expect(
       r.withTerminal(async () => {
         expect(n.mounted).toBe(true)
+        expect(stdout.all).toContain("\x1b_Ga=d,d=a,q=2\x1b\\")
+        expect(stdout.all).not.toContain("\x1b_Ga=d,d=A,q=2\x1b\\")
         stdout.clear()
         n.state.value = "after"
         await r.render()
@@ -37,9 +39,11 @@ test("withTerminal pauses painting and restores the mounted UI after failure", a
     await r.render()
     expect(n.mounted).toBe(true)
     expect(stdout.all).toContain("after")
+    expect(stdout.all).not.toContain("\x1b_Ga=d,d=A,q=2\x1b\\")
   } finally {
     r.stop()
   }
+  expect(stdout.all).toContain("\x1b_Ga=d,d=A,q=2\x1b\\")
 })
 
 test("stdin inactivity ends an unfinished paste without cutting off active chunks", async () => {
