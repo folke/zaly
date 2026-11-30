@@ -3,7 +3,6 @@ import type { Input } from "@zaly/tui/widgets/input"
 import type { App } from "../app/app.ts"
 import type { Composer } from "../app/composer.ts"
 
-import { extractFileUsage } from "@zaly/agent"
 import { memo, toAccessor } from "@zaly/tui"
 import { autocomplete } from "@zaly/tui/widgets/autocomplete"
 import { box } from "@zaly/tui/widgets/box"
@@ -43,8 +42,9 @@ export const autocompleteOverlay = (props: {
 }) => {
   const ac = autocomplete({
     enabled: props.enabled,
-    frecency: () => {
+    frecency: async () => {
       if (!props.app.ready) return () => 0
+      const { extractFileUsage } = await import("@zaly/agent")
       const usage = extractFileUsage(props.app.agent.messages)
       const scores = new Map<string, number>()
       for (const u of usage) scores.set(u.path, u.score)

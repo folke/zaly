@@ -11,7 +11,7 @@ export type SearchOptions<T extends SearchItem = SearchItem> = MatcherOptions & 
   sort?: boolean | readonly SortField<T>[]
   filter?: boolean
   sortEmpty?: boolean
-  frecency?: () => (file: string) => number
+  frecency?: () => MaybePromise<(file: string) => number>
   limit?: number
   throttle?: number
 }
@@ -83,7 +83,7 @@ export class Searcher<T extends SearchItem = SearchItem> {
 
     const m = this.#matcher
     m.init(query)
-    const f = this.#opts.frecency?.()
+    const f = await this.#opts.frecency?.()
     const s = this.#sorter
     const limit = this.limit
     const ret: ScoredItem<T>[] = []
