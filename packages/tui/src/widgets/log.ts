@@ -7,8 +7,11 @@ import type { TextContent } from "./text.ts"
 
 import { stringWidth } from "@zaly/shared/ansi"
 import { hasColors } from "@zaly/shared/env"
+import { memo, unwrap } from "../core/reactive.ts"
+import { isMarkdown } from "../style/inspect.ts"
 import { box } from "./box.ts"
 import { markdown } from "./markdown.ts"
+import { show } from "./show.ts"
 import { text } from "./text.ts"
 import { widget } from "./widget.ts"
 
@@ -116,14 +119,12 @@ export const log = widget((state: State<LogState>, ...children: Node[]) => {
       : undefined,
     width: "fill",
   } as const
-  if (state.content !== "") {
-    children = [
-      (state.markdown ?? true)
-        ? markdown(state.content, { ...style, cwd: state.cwd })
-        : text(state.content, style),
-      ...children,
-    ]
-  }
+
+  const useMarkdown = memo(() => {
+    const content = unwrap(state.content)
+    return (state.markdown ?? true) && (typeof content !== "string" || isMarkdown(content))
+  })
+
   return box(
     {
       ...(s.style === "notif"
@@ -133,7 +134,6 @@ export const log = widget((state: State<LogState>, ...children: Node[]) => {
             borderTitle: (ctx) => renderPrefix(state, ctx),
             borderTitleAlign: "center",
             padding: [0, 1],
-            //style: "overlay",
             width: "fill",
           }
         : undefined),
@@ -144,6 +144,16 @@ export const log = widget((state: State<LogState>, ...children: Node[]) => {
     s.style === "notif"
       ? undefined
       : text((ctx) => renderPrefix(state, ctx), { flexShrink: 0, wrap: "none" }),
-    box({ flexDirection: "column", flexGrow: 1, gap: 1 }, ...children)
+    box(
+      { flexDirection: "column", flexGrow: 1, gap: 1 },
+      show(
+        {
+          use: () => markdown(state.content, { ...style, cwd: state.cwd }),
+          when: useMarkdown,
+        },
+        () => text(state.content, style)
+      ),
+      ...children
+    )
   )
 })

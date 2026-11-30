@@ -70,9 +70,11 @@ export class ActionsComposer implements ComposerPlugin {
 
       if (err !== undefined || actionCtx.args?.help) {
         const usage = argsUsage(`:${name}`, def)
+        const style = ctx.app.renderer.ctx.style
+
         ctx.app.ctx[err === undefined ? "success" : "error"](
           ...(err === undefined ? [] : [err]),
-          text(async ({ style }) => (await this.format(usage, { ...ctx, style })) ?? usage),
+          text((await this.format(usage, { ...ctx, style })) ?? usage),
           text(await renderHelp(action, def))
         )
         return

@@ -127,7 +127,7 @@ export class Box<T extends object = {}> extends Node<BoxStyle & T> {
     if (bchars) {
       rows = drawBorder(rows, bchars, {
         borderStyle: ctx.style.add(style.borderStyle ?? "border"),
-        title: await textContent(style.borderTitle, ctx),
+        title: textContent(style.borderTitle, ctx),
         titleAlign: style.borderTitleAlign,
         titleStyle: ctx.style.add(style.borderTitleStyle ?? "borderTitle"),
       })

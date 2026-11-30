@@ -127,7 +127,7 @@ export class Markdown extends Node<MarkdownState> {
       const { MarkdownRenderer } = await import("../markdown/renderer.ts")
       this.#renderer = new MarkdownRenderer({ ...this.state.options, parent: this })
     }
-    let source = await textContent(this.state.content, ctx)
+    let source = textContent(this.state.content, ctx)
     source = expandTabs(source)
     let formatted: string
 
@@ -168,7 +168,7 @@ export class Markdown extends Node<MarkdownState> {
   }
 
   override async layout(ctx: RenderCtx) {
-    return calcLayout(await textContent(this.state.content, ctx))
+    return calcLayout(textContent(this.state.content, ctx))
   }
 }
 
