@@ -12,7 +12,7 @@
 ::: code-group
 
 ```sh [bun]
-bun add -g @zaly/cli
+bun install -g --trust @zaly/cli
 ```
 
 ```sh [npm]
@@ -26,7 +26,9 @@ pnpm add -g @zaly/cli
 :::
 
 Check the installation with `zaly --version` and available flags with `zaly --help`.
-Bun is an installation option; it is not required for the normal npm installation.
+Bun's `--trust` flag lets Zaly's postinstall hook switch the `zaly` launcher to
+Bun. The npm and pnpm installs use Node; the launcher already works without
+that hook.
 
 To update, run the same install command again. To uninstall, use
 `npm uninstall -g @zaly/cli`, `bun remove -g @zaly/cli`, or

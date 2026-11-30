@@ -12,7 +12,7 @@ terminal. See [installation](./installation.md) for supported platforms and term
 ::: code-group
 
 ```sh [bun]
-bun add -g @zaly/cli
+bun install -g --trust @zaly/cli
 ```
 
 ```sh [npm]

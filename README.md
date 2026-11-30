@@ -57,7 +57,7 @@ npm install -g @zaly/cli
 Or with Bun:
 
 ```sh
-bun add -g @zaly/cli
+bun install -g --trust @zaly/cli
 ```
 
 ## ⚡ Quick start

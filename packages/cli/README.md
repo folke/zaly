@@ -11,7 +11,7 @@ Hackable terminal coding agent.
 ```sh
 npm install -g @zaly/cli
 # or
-bun add -g @zaly/cli
+bun install -g --trust @zaly/cli
 ```
 
 Node.js 22.18.0 or newer is required.
