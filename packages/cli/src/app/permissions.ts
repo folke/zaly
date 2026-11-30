@@ -2,11 +2,8 @@ import type { PermissionRequest, Suggestion } from "@zaly/agent"
 import type { Option } from "@zaly/tui/widgets/select"
 import type { App } from "./app.ts"
 
-import { box } from "@zaly/tui/widgets/box"
-import { code } from "@zaly/tui/widgets/code"
 import { text } from "@zaly/tui/widgets/text"
 import { bubble } from "../widgets/bubble.ts"
-import { toolPreview } from "../widgets/params.ts"
 
 export async function allow(req: PermissionRequest, app: App): Promise<boolean> {
   const items: (Option & { value: boolean | Suggestion })[] = []
@@ -30,16 +27,7 @@ export async function allow(req: PermissionRequest, app: App): Promise<boolean> 
 
   const title = req.ask
   const details = () =>
-    bubble(
-      { box: { padding: [1, 0] }, type: "permission" },
-      req.scope === "bash"
-        ? box(
-            { flexDirection: "row", style: "code", width: "fit" },
-            text("❯ ", { style: "primary" }),
-            code({ code: req.input, lang: "bash", style: false })
-          )
-        : toolPreview(req.scope, req.input)
-    )
+    bubble({ box: { padding: [1, 0] }, type: "permission" }, text(req.access.path))
 
   const ret = await app.pick<(typeof items)[number]>({ details, items, title })
   if (ret === undefined || ret.value === false) return false

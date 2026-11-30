@@ -1,8 +1,9 @@
 # Permissions
 
-Permissions decide whether tool operations are allowed, denied, or need your
-approval. They are separate from the set of enabled tools and from instructions
-such as “don't edit files.” Review the actual request before approving it.
+File permissions decide whether structured file operations are allowed, denied,
+or need your approval. They are separate from the set of enabled tools and from
+instructions such as “don't edit files.” Review the actual request before
+approving it.
 
 ## Presets
 
@@ -12,22 +13,20 @@ Select a preset in configuration or for one invocation:
 zaly --permission readonly
 ```
 
-| Preset       | Intended behavior                                                          |
-| ------------ | -------------------------------------------------------------------------- |
-| `strict`     | Ask for tool/file operations rather than broadly auto-allowing them.       |
-| `readonly`   | Allow common inspection and development commands; writes require approval. |
-| `permissive` | Default: broader development commands and workspace writes are allowed.    |
-| `yolo`       | Allow everything without prompts.                                          |
+| Preset       | File policy                                                      |
+| ------------ | ---------------------------------------------------------------- |
+| `strict`     | Ask before file access.                                          |
+| `readonly`   | Allow ordinary workspace reads; ask before writes.               |
+| `permissive` | Default: allow ordinary workspace reads and non-sensitive writes. |
+| `yolo`       | Allow file access unless an explicit rule overrides it.           |
 
-`readonly` is **not a filesystem sandbox**: commands, tests, and build scripts can
-have side effects. `permissive` is a convenience trade-off, not a promise that
-all operations are harmless. Sensitive paths and workspace boundaries have
-additional handling outside the ordinary allow lists.
+These presets are **not a sandbox**. Bash runs with the host user's privileges
+and is not governed by these rules. Search tools check their starting paths;
+that check does not confine the recursive search to approved descendants.
 
 ::: danger Yolo
-`zaly --yolo` removes approval gates. It does not make model-selected commands safe,
-and stopping the agent does not undo side effects. Avoid it in untrusted projects
-or environments containing credentials you cannot afford to expose.
+`zaly --yolo` allows file access without prompting unless an explicit rule
+says otherwise. Stopping the agent does not undo side effects.
 :::
 
 ## Rules
@@ -36,17 +35,14 @@ or environments containing credentials you cannot afford to expose.
 {
   "permissions": {
     "preset": "readonly",
-    "allow": ["bash(git status:*)"],
-    "ask": ["write(*)"],
-    "deny": ["bash(sudo:*)"]
+    "allow": ["write(/docs/**)"],
+    "deny": ["read(/secrets/**)"]
   }
 }
 ```
 
-Rules address scopes such as `tool(read)`, `bash(git status:*)`, `read(*)`, and
-`write(*)`. File patterns, command matching, and handler-specific checks are not
-interchangeable. A rule permitting a tool does not necessarily bypass all its
-file/command checks.
+Rules address file access: `read(pattern)` or `write(pattern)`. Existing `bash(…)`
+and `tool(…)` rules are no longer enforced.
 
 Use the [generated settings reference](../reference/settings.md#permission-presets)
 for exact preset descriptions and current rule lists. Start with a preset rather

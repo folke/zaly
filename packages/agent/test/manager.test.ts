@@ -1,7 +1,4 @@
-import type { PermissionHandler } from "../src/permissions/types.ts"
-
 import { describe, expect, test } from "vitest"
-import { handlerRegistry } from "../src/permissions/index.ts"
 import { parseRules, PermissionManager } from "../src/permissions/manager.ts"
 
 const cwd = "/home/folke/projects/zaly"
@@ -55,27 +52,10 @@ describe("PermissionManager — rules", () => {
     expect(m.rules[0]).toMatchObject({ pattern: "ls", policy: "allow", scope: "bash" })
   })
 
-  test("invalidRules surfaces rules without a registered handler", () => {
+  test("invalidRules surfaces unsupported rules", () => {
     const m = new PermissionManager({ cwd })
     m.addRule({ pattern: "*", policy: "allow", scope: "no-such-scope" })
     expect(m.invalidRules.map((r) => r.scope)).toContain("no-such-scope")
-  })
-
-  test("validate throws for unregistered scopes", () => {
-    const m = new PermissionManager({ cwd })
-    expect(() => m.validate("no-such-scope", "anything")).toThrow(/no permission handler/)
-  })
-
-  test("custom handlers can be registered via manager.register", () => {
-    const m = new PermissionManager({ cwd })
-    const handler: PermissionHandler<"custom-test"> = {
-      validate: (input) =>
-        input === "ok" ? { verdict: "allow" } : { reason: "no", verdict: "deny" },
-    }
-
-    handlerRegistry.register("custom-test", () => handler)
-    expect(m.validate("custom-test", "ok").verdict).toBe("allow")
-    expect(m.validate("custom-test", "bad").verdict).toBe("deny")
   })
 })
 

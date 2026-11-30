@@ -255,7 +255,7 @@ export type AnyPart = Exclude<AnyContent[number], string>
  *  // in @zaly/agent/src/types.ts
  *  declare module "@zaly/ai" {
  *    interface ToolContext {
- *      perms?: PermissionManager
+ *      permissions?: ToolPermissions
  *      spawns?: SpawnRegistry
  *      files?: FileTracker
  *    }

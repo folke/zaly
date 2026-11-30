@@ -428,16 +428,12 @@ Maximum number of visible rows in the session tree.
 
 ### strict
 
-Ask for everything. No commands or file ops auto-allowed.
+Ask before reading or writing files.
 
 
 ```json
 {
-  "deny": [
-    "bash(sudo:*)"
-  ],
   "ask": [
-    "tool(*)",
     "read(*)",
     "write(*)"
   ]
@@ -446,87 +442,12 @@ Ask for everything. No commands or file ops auto-allowed.
 
 ### readonly
 
-Auto-allow read-only utilities, git read-only ops, and common build/test commands. Reads inside the workspace are allowed (sensitive paths ask); writes always ask.
+Allow ordinary workspace reads. Ask before writes and access outside the workspace.
 
 
 ```json
 {
-  "deny": [
-    "bash(sudo:*)"
-  ],
-  "allow": [
-    "tool(read)",
-    "tool(grep)",
-    "tool(find)",
-    "tool(session_search)",
-    "tool(task_list)",
-    "tool(task_poll)",
-    "bash(ls:*)",
-    "bash(cat:*)",
-    "bash(head:*)",
-    "bash(tail:*)",
-    "bash(wc:*)",
-    "bash(find:*)",
-    "bash(grep:*)",
-    "bash(rg:*)",
-    "bash(fd:*)",
-    "bash(sort:*)",
-    "bash(uniq:*)",
-    "bash(cut:*)",
-    "bash(diff:*)",
-    "bash(stat:*)",
-    "bash(file:*)",
-    "bash(realpath:*)",
-    "bash(readlink:*)",
-    "bash(basename:*)",
-    "bash(dirname:*)",
-    "bash(echo:*)",
-    "bash(printf:*)",
-    "bash(sed:*)",
-    "bash(awk:*)",
-    "bash(xxd:*)",
-    "bash(hexdump:*)",
-    "bash(od:*)",
-    "bash(tree:*)",
-    "bash(pwd)",
-    "bash(true)",
-    "bash(false)",
-    "bash(which:*)",
-    "bash(type:*)",
-    "bash(command:*)",
-    "bash(test:*)",
-    "bash(cd:*)",
-    "bash(git status:*)",
-    "bash(git log:*)",
-    "bash(git diff:*)",
-    "bash(git show:*)",
-    "bash(git show-ref:*)",
-    "bash(git branch:*)",
-    "bash(git remote:*)",
-    "bash(git rev-parse:*)",
-    "bash(git config --get:*)",
-    "bash(gh issue list:*)",
-    "bash(gh issue view:*)",
-    "bash(gh pr list:*)",
-    "bash(gh pr view:*)",
-    "bash(gh repo view:*)",
-    "bash(bun test:*)",
-    "bash(bun test:node:*)",
-    "bash(bun test:bun:*)",
-    "bash(bun check:*)",
-    "bash(bun run:*)",
-    "bash(bun build:*)",
-    "bash(bunx tsc:*)",
-    "bash(bun tsc:*)",
-    "bash(bun x tsc:*)",
-    "bash(bunx vitest:*)",
-    "bash(bun x vitest:*)",
-    "bash(bunx oxlint:*)",
-    "bash(bun x oxlint:*)",
-    "bash(oxlint:*)"
-  ],
   "ask": [
-    "tool(*)",
     "write(*)"
   ]
 }
@@ -534,103 +455,12 @@ Auto-allow read-only utilities, git read-only ops, and common build/test command
 
 ### permissive
 
-Readonly preset plus broader dev commands (file moves, ad-hoc bun/node evals, git mutations, network fetches) and writes inside the workspace.
+Allow ordinary workspace reads and writes. Ask before accessing sensitive files.
 
 
 ```json
 {
-  "deny": [
-    "bash(sudo:*)"
-  ],
   "allow": [
-    "tool(*)",
-    "bash(ls:*)",
-    "bash(cat:*)",
-    "bash(head:*)",
-    "bash(tail:*)",
-    "bash(wc:*)",
-    "bash(find:*)",
-    "bash(grep:*)",
-    "bash(rg:*)",
-    "bash(fd:*)",
-    "bash(sort:*)",
-    "bash(uniq:*)",
-    "bash(cut:*)",
-    "bash(diff:*)",
-    "bash(stat:*)",
-    "bash(file:*)",
-    "bash(realpath:*)",
-    "bash(readlink:*)",
-    "bash(basename:*)",
-    "bash(dirname:*)",
-    "bash(echo:*)",
-    "bash(printf:*)",
-    "bash(sed:*)",
-    "bash(awk:*)",
-    "bash(xxd:*)",
-    "bash(hexdump:*)",
-    "bash(od:*)",
-    "bash(tree:*)",
-    "bash(pwd)",
-    "bash(true)",
-    "bash(false)",
-    "bash(which:*)",
-    "bash(type:*)",
-    "bash(command:*)",
-    "bash(test:*)",
-    "bash(cd:*)",
-    "bash(git status:*)",
-    "bash(git log:*)",
-    "bash(git diff:*)",
-    "bash(git show:*)",
-    "bash(git show-ref:*)",
-    "bash(git branch:*)",
-    "bash(git remote:*)",
-    "bash(git rev-parse:*)",
-    "bash(git config --get:*)",
-    "bash(gh issue list:*)",
-    "bash(gh issue view:*)",
-    "bash(gh pr list:*)",
-    "bash(gh pr view:*)",
-    "bash(gh repo view:*)",
-    "bash(bun test:*)",
-    "bash(bun test:node:*)",
-    "bash(bun test:bun:*)",
-    "bash(bun check:*)",
-    "bash(bun run:*)",
-    "bash(bun build:*)",
-    "bash(bunx tsc:*)",
-    "bash(bun tsc:*)",
-    "bash(bun x tsc:*)",
-    "bash(bunx vitest:*)",
-    "bash(bun x vitest:*)",
-    "bash(bunx oxlint:*)",
-    "bash(bun x oxlint:*)",
-    "bash(oxlint:*)",
-    "bash(bun -e:*)",
-    "bash(bun:*)",
-    "bash(node:*)",
-    "bash(node -e:*)",
-    "bash(make:*)",
-    "bash(mkdir:*)",
-    "bash(cp:*)",
-    "bash(mv:*)",
-    "bash(touch:*)",
-    "bash(ln:*)",
-    "bash(chmod:*)",
-    "bash(git add:*)",
-    "bash(git commit:*)",
-    "bash(git checkout:*)",
-    "bash(git restore:*)",
-    "bash(git stash:*)",
-    "bash(git fetch:*)",
-    "bash(git pull:*)",
-    "bash(curl:*)",
-    "bash(jq:*)",
-    "bash(perl -e:*)",
-    "bash(timeout:*)",
-    "bash(for:*)",
-    "bash(while:*)",
     "write(*)"
   ]
 }
@@ -638,16 +468,14 @@ Readonly preset plus broader dev commands (file moves, ad-hoc bun/node evals, gi
 
 ### yolo
 
-Allow everything. No prompts. Use only when you trust the model and the task.
+Allow any file access unless overridden by an explicit rule.
 
 
 ```json
 {
   "allow": [
-    "bash",
     "read(*)",
-    "write(*)",
-    "tool(*)"
+    "write(*)"
   ]
 }
 ```

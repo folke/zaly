@@ -7,7 +7,7 @@ import type { WriteToolMeta } from "../tools/write.ts"
 import { extractToolCalls, extractToolResults, safeParseToolParams, toXml } from "@zaly/ai"
 import { formatDuration } from "@zaly/shared"
 import { parseBash } from "../utils/bash/parser.ts"
-import { TOOLS } from "../utils/bash/tools.ts"
+import { plumbingCommands } from "../utils/bash/tools.ts"
 import { messageExtractor } from "./transcript.ts"
 
 export type ToolStat = {
@@ -163,7 +163,7 @@ export function extractBashUsage(
     const w = weights[idx] ?? 0
     const t = turns[idx] ?? Infinity
     for (const seg of result.segments) {
-      if (TOOLS[seg.cmd]) continue
+      if (plumbingCommands.has(seg.cmd)) continue
       const key = `${seg.cmd} ${seg.args.join(" ")}`
       if (key.includes("\n")) continue
       const entry = map.get(key) ?? {

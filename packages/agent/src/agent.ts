@@ -17,6 +17,7 @@ import type {
 } from "@zaly/ai"
 import type { AgentContext } from "./ctx.ts"
 import type { AgentEvents, AgentStatus, AgentStop, AgentStopKind } from "./events.ts"
+import type { ResourceAccess } from "./permissions/types.ts"
 import type { Session } from "./session/session.ts"
 import type { AgentOptions, ContextPressure, SendMode, StepResult, TurnResult } from "./types.ts"
 
@@ -882,8 +883,10 @@ export class Agent extends Emitter<AgentEvents> {
       isMasked: (msgId?: string, partIdx?: number) =>
         msgId ? (masker?.isMasked(msgId, partIdx) ?? false) : false,
       messages: this.session.messages,
-      need: (scope, input) => this.#need(scope, input),
-      perms: await this.ctx.permissions(),
+      permissions: {
+        read: (path) => this.#requireAccess({ kind: "read", path }),
+        write: (path) => this.#requireAccess({ kind: "write", path }),
+      },
       search: toValue(this.#opts.search),
       sessionDir: this.session.dir,
       signal: this.#abortController?.signal,
@@ -892,27 +895,22 @@ export class Agent extends Emitter<AgentEvents> {
     }
   }
 
-  /** Implementation of `ctx.need(scope, input)`. Resolves on `allow`,
-   *  throws a `PERMISSION_DENIED` `AiError` on `deny`, and escalates
-   *  `ask` to `AgentOptions.allow` (treating it as `deny` when no
-   *  callback is configured). */
-  async #need(scope: string, input: string): Promise<void> {
+  async #requireAccess(access: ResourceAccess): Promise<void> {
     const perms = await this.ctx.permissions()
-    const r = perms.validate(scope, input)
+    const r = perms.check(access)
     if (r.verdict === "allow") return
     if (r.verdict === "ask" && this.#opts.allow) {
       const ok = await this.#opts.allow({
+        access,
         ask: r.ask,
-        input,
         reason: r.reason,
-        scope,
         suggestions: r.suggestions,
       })
       if (ok) return
     }
     throw new AiError({
       code: "PERMISSION_DENIED",
-      data: { input, scope, suggestions: r.suggestions, verdict: r.verdict },
+      data: { access, suggestions: r.suggestions, verdict: r.verdict },
       message: r.reason,
       // `ask` verdicts that the user denied this turn are retryable —
       // they may add a rule later. Hard `deny` is not.

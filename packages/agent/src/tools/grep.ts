@@ -71,10 +71,10 @@ export const grepTool = defineTool({
 
   async preflight(args, ctx: ToolContext<GrepToolMeta>) {
     const cwd = normPath(ctx.cwd, ".")
-    await ctx.need?.("read", cwd)
+    await ctx.permissions?.read(cwd)
 
     const paths = (args.paths?.length ? args.paths : ["."]).map((p) => normPath(cwd, p))
-    await Promise.all(paths.map((path) => Promise.resolve(ctx.need?.("read", path))))
+    await Promise.all(paths.map((path) => Promise.resolve(ctx.permissions?.read(path))))
   },
 
   async call(args, ctx: ToolContext<GrepToolMeta>): Promise<(MetaPart | TextPart)[]> {

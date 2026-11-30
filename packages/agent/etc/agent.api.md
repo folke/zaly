@@ -298,9 +298,6 @@ export type AgentStopKind = "natural" | "max-steps" | "token-budget" | "loop-det
 export type AnyPrompt = BuiltinPrompt | (string & {});
 
 // @public (undocumented)
-export type AnyScope = PermissionScope | (string & {});
-
-// @public (undocumented)
 export type AnyTool = AnyKey<BuiltinTool>;
 
 // @public (undocumented)
@@ -313,9 +310,6 @@ export type BashUsage = ToolStat & {
 
 // @public (undocumented)
 export type BuiltinPrompt = keyof typeof builtin$1;
-
-// @public (undocumented)
-export type BuiltinScope = keyof typeof builtin$2;
 
 // @public (undocumented)
 export type BuiltinTool = keyof typeof builtin;
@@ -439,6 +433,9 @@ export type FetchToolMeta = {
 };
 
 // @public (undocumented)
+export type FileAccess = "read" | "write";
+
+// @public (undocumented)
 export type FileMeta = {
     path: string;
     mtime: number;
@@ -492,14 +489,6 @@ export type GrepToolMeta = {
 };
 
 // @public (undocumented)
-export const handlerRegistry: Registry<HandlerLoader, {
-readonly bash: () => PermissionHandler<"bash">;
-readonly read: () => PermissionHandler<"read" | "write">;
-readonly tool: () => PermissionHandler<"tool">;
-readonly write: () => PermissionHandler<"read" | "write">;
-}>;
-
-// @public (undocumented)
 export function isUuidv7(s: string): boolean;
 
 // @public (undocumented)
@@ -516,18 +505,21 @@ export type MessageTokenContext = TokenContext & {
 };
 
 // @public (undocumented)
-export interface PermissionContext<T extends string> {
-    allowsAll?: (scope: string) => boolean;
+export interface PermissionContext<T extends FileAccess> {
+    // (undocumented)
     cwd: string;
+    // (undocumented)
     rules: readonly Rule<T>[];
+    // (undocumented)
     scope: T;
+    // (undocumented)
     sensitiveRules?: readonly Rule<T>[];
-    validate: (scope: string, input: string) => CheckResult;
+    // (undocumented)
     workspaces: readonly string[];
 }
 
 // @public (undocumented)
-export interface PermissionHandler<T extends string> {
+export interface PermissionHandler<T extends FileAccess> {
     // (undocumented)
     validate(input: string, ctx: PermissionContext<T>): CheckResult;
 }
@@ -539,7 +531,8 @@ export class PermissionManager {
     addRule(rule: Rule): void;
     // (undocumented)
     addWorkspace(path: string): void;
-    allowsAll(scope: string): boolean;
+    // (undocumented)
+    check(request: ResourceAccess): CheckResult;
     // (undocumented)
     readonly cwd: string;
     get invalidRules(): readonly Rule[];
@@ -547,8 +540,6 @@ export class PermissionManager {
     removeWorkspace(path: string): void;
     // (undocumented)
     get rules(): readonly Rule[];
-    // (undocumented)
-    validate(scope: string, input: string): CheckResult;
     // (undocumented)
     get workspaces(): readonly string[];
 }
@@ -569,36 +560,19 @@ export interface PermissionPreset {
     rules: Partial<Record<Verdict, string[]>>;
 }
 
-// @public
+// @public (undocumented)
 export type PermissionPresetName = "strict" | "readonly" | "permissive" | "yolo";
 
 // @public
 export interface PermissionRequest {
     // (undocumented)
-    ask: string;
+    access: ResourceAccess;
     // (undocumented)
-    input: string;
+    ask: string;
     // (undocumented)
     reason: string;
     // (undocumented)
-    scope: string;
-    // (undocumented)
     suggestions?: Suggestion[];
-}
-
-// @public (undocumented)
-export type PermissionScope = keyof PermissionScopes;
-
-// @public
-export interface PermissionScopes {
-    // (undocumented)
-    bash: string;
-    // (undocumented)
-    read: string;
-    // (undocumented)
-    tool: string;
-    // (undocumented)
-    write: string;
 }
 
 // @public (undocumented)
@@ -650,6 +624,12 @@ export type ReadTool = typeof readTool;
 export type ReadToolMeta = FileMeta & {
     offset: number;
     limit: number;
+};
+
+// @public (undocumented)
+export type ResourceAccess = {
+    kind: FileAccess;
+    path: string;
 };
 
 // @public (undocumented)
@@ -1024,6 +1004,14 @@ export interface ToolInit {
 export type ToolLoader = () => Promise<Tool>;
 
 // @public (undocumented)
+export interface ToolPermissions {
+    // (undocumented)
+    read: (path: string) => Promise<void>;
+    // (undocumented)
+    write: (path: string) => Promise<void>;
+}
+
+// @public (undocumented)
 export const toolRegistry: Registry<ToolLoader, {
 readonly agent_send: () => Promise<Tool<unknown, unknown, object>>;
 readonly agent_spawn: () => Promise<Tool<unknown, unknown, object>>;
@@ -1071,7 +1059,7 @@ export type TurnResult = {
 // @public
 export function uuidv7(): string;
 
-// @public
+// @public (undocumented)
 export type Verdict = "allow" | "deny" | "ask";
 
 // @public (undocumented)

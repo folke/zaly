@@ -78,7 +78,7 @@ but don't edit files yet.
 ## Decide what needs approval.
 
 Start with a permission preset, then refine the allow, ask, and deny rules.
-Permissions govern tool operations, not just what the prompt tells the model to do.
+File permissions govern structured file operations, not just what the prompt tells the model to do.
 Inspect requests and approve the work you actually want.
 
 [Understand permissions →](./configuration/permissions.md)
@@ -92,8 +92,8 @@ Inspect requests and approve the work you actually want.
 {
   "permissions": {
     "preset": "readonly",
-    "ask": ["write(*)"],
-    "deny": ["bash(sudo:*)"]
+    "allow": ["write(/docs/**)"],
+    "deny": ["read(/secrets/**)"]
   }
 }
 ```

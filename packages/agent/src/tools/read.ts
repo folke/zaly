@@ -81,7 +81,7 @@ export const readTool = defineTool({
 
   async preflight(args, ctx: ToolContext<ReadToolMeta>) {
     const path = normPath(ctx.cwd, args.path)
-    await ctx.need?.("read", path)
+    await ctx.permissions?.read(path)
   },
 
   async call(args, ctx: ToolContext<ReadToolMeta>): Promise<Content> {

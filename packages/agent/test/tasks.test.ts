@@ -247,13 +247,11 @@ describe("Tasks.run — chain", () => {
       first.finish({ content: "first result" })
       tasks.$tools = [
         streamableTool({ name: "first", parallel: false, produce: () => first.streamable }),
-        { ...syncTool, parallel: false },
+        { ...syncTool, parallel: false, preflight: preflight ? async () => {} : undefined },
       ]
       const done = vi.fn()
       tasks.on("task-done", done)
-      const parts = await tasks.run([callOf("first"), callOf("sync", { value: "second result" })], {
-        need: preflight ? async () => {} : undefined,
-      })
+      const parts = await tasks.run([callOf("first"), callOf("sync", { value: "second result" })], {})
       expect(parts.map((part) => part.content)).toEqual(["first result", "second result"])
       expect(done).not.toHaveBeenCalled()
     }

@@ -47,7 +47,7 @@ export const writeTool = defineTool({
 
   async preflight(args, ctx: ToolContext<WriteToolMeta>) {
     const path = normPath(ctx.cwd, args.path)
-    await ctx.need?.("write", path)
+    await ctx.permissions?.write(path)
   },
 
   async call(

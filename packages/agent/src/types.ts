@@ -16,9 +16,8 @@ import type { CompactionOptions } from "./compaction/compactions.ts"
 import type { AgentStopKind, StepKind } from "./events.ts"
 import type { MaskerOptions } from "./masker.ts"
 import type { NotifyOptions } from "./notify.ts"
-import type { PermissionScope, PermissionScopes } from "./permissions/handlers/registry.ts"
 import type { PermissionManager, PermissionOptions } from "./permissions/manager.ts"
-import type { Suggestion } from "./permissions/types.ts"
+import type { ResourceAccess, Suggestion, ToolPermissions } from "./permissions/types.ts"
 import type { SearchOptions } from "./search/types.ts"
 import type { Session } from "./session/session.ts"
 import type { SessionOptions } from "./session/types.ts"
@@ -45,9 +44,6 @@ declare module "@zaly/ai" {
     bash?: string[]
     /** Data directory for tools to read/write durable files. */
     sessionDir?: string
-    /** Permissions registry — manager.validate(scope, input) for tools
-     *  that gate themselves. */
-    perms?: PermissionManager
     /** ID of the task executing this tool call. */
     taskId?: string
     /** Long-running task registry. Tools that need to introspect (the
@@ -63,35 +59,19 @@ declare module "@zaly/ai" {
      *  read this. Absent on standalone agents and on test contexts
      *  that build a `ToolContext` by hand. */
     swarm?: () => Promise<Swarm>
-    /** Async permission check tools call before doing work. Resolves on
-     *  `allow`, throws a `AiError(PERMISSION_DENIED)` on `deny`. For
-     *  `ask` verdicts, the agent invokes `AgentOptions.allow` (when
-     *  configured); if that returns `true` we resolve, otherwise we
-     *  throw. Absent on contexts without an Agent (eval / direct
-     *  `runTool`) — tools should treat a missing `need` as "no
-     *  permission system, allow."
-     *
-     *  Two layers of gating exist:
-     *    - `Tasks` auto-checks `tool` scope with the tool name on every
-     *      dispatch (so `tool(bash)` rules globally gate by name).
-     *    - Tools may opt into richer per-input checks via specialized
-     *      scopes (`bash(args.command)`, `read(path)`, …).
-     *
-     *  Scope names autocomplete from the `PermissionScopes` interface;
-     *  add your own via declaration merging. */
-    need?: <S extends PermissionScope>(scope: S, input: PermissionScopes[S]) => Promise<void>
+    /** Resource checks for agent-managed tools; absent for standalone tool calls. */
+    permissions?: ToolPermissions
     isMasked?: (msgId?: string, partIdx?: number) => boolean
   }
 }
 
 /** Information passed to `AgentOptions.allow` when an `ask` verdict
  *  needs interactive resolution. Carry-everything shape so the harness
- *  can render a useful prompt: which scope, which input, why the
+ *  can render a useful prompt: which resource, why the
  *  manager paused, and what rule (if added) would have allowed it. */
 export interface PermissionRequest {
   ask: string
-  scope: string
-  input: string
+  access: ResourceAccess
   reason: string
   suggestions?: Suggestion[]
 }

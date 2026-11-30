@@ -175,7 +175,7 @@ export function mainCommand(cli: Cli) {
         type: "enum",
         options: ["strict", "readonly", "permissive", "yolo"] as PermissionPresetName[],
         description:
-          "Permission preset (strict=ask for operations, readonly=allow common inspection/dev commands and ask for writes, permissive=broader dev access, yolo=allow everything). Overrides `yolo` if both are present.",
+          "Permission preset (strict=ask for file access, readonly=allow workspace reads, permissive=allow ordinary workspace reads and writes, yolo=allow all file access). Overrides `yolo` if both are present.",
       },
       "print-config": {
         type: "boolean",

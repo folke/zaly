@@ -14,7 +14,6 @@ const validate = (
     cwd,
     rules: opts.rules ?? [],
     scope,
-    validate: () => ({ verdict: "allow" }),
     workspaces: opts.workspaces ?? [cwd],
   })
 

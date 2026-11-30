@@ -357,7 +357,7 @@ export class Tasks extends Emitter<TasksEvents> {
         continue
       }
 
-      if (this.#needsPreflight(tool, ctx)) {
+      if (tool.preflight) {
         // Preflight is intentionally sequential: permission prompts should
         // appear one at a time and should not register/background a task while
         // waiting for the user's answer.
@@ -499,10 +499,6 @@ export class Tasks extends Emitter<TasksEvents> {
     return task
   }
 
-  #needsPreflight(tool: Tool, ctx: ToolContext): boolean {
-    return ctx.need !== undefined || tool.preflight !== undefined
-  }
-
   /** Run schema validation and semantic/tool permission checks before a
    *  public task is allocated. Returns a formatted tool error when the
    *  call should short-circuit, otherwise undefined. */
@@ -515,7 +511,6 @@ export class Tasks extends Emitter<TasksEvents> {
     let params: unknown
     try {
       params = await tool.validator.validateParams(call.params)
-      await ctx.need?.("tool", tool.name)
       await tool.preflight?.(params, ctx)
     } catch (error) {
       return toErrorResult(error)
@@ -614,7 +609,7 @@ export class Tasks extends Emitter<TasksEvents> {
   async #startPending(task: InternalTask): Promise<void> {
     const pending = task.pending
     if (!pending) return
-    if (this.#needsPreflight(pending.tool, pending.ctx)) {
+    if (pending.tool.preflight) {
       const preflight = await this.#preflight(pending.tool, pending.call, pending.ctx)
       if (preflight) {
         this.done(task.id, preflight)

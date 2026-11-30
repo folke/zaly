@@ -1,8 +1,8 @@
 import type { PermissionPresetName } from "./presets.ts"
-import type { CheckResult, Rule, Verdict } from "./types.ts"
+import type { CheckResult, FileAccess, ResourceAccess, Rule, Verdict } from "./types.ts"
 
 import { normPath } from "@zaly/shared"
-import { handlerRegistry } from "./handlers/registry.ts"
+import { fileHandler } from "./handlers/files.ts"
 import { permissionPresets } from "./presets.ts"
 
 export type PermissionOptions = {
@@ -22,16 +22,7 @@ export type PermissionOptions = {
   workspaces?: readonly string[]
 }
 
-/**
- * Owns per-session permission state and dispatches `validate(scope, input)`
- * to the registered handler for `scope`. Handlers receive rules
- * pre-filtered to their scope plus the shared workspace list.
- *
- * Mutators (`addWorkspace`, `addRule`, …) are how the prompt UI promotes
- * an `ask` verdict — once the user picks "allow `Bash(git push:*)` for
- * this session", the TUI calls `manager.addRule(...)` and subsequent
- * `validate()` calls pick it up via the filter.
- */
+/** Owns per-session file permissions and approved rules. */
 export class PermissionManager {
   readonly cwd: string
   #rules: Rule[] = []
@@ -81,11 +72,9 @@ export class PermissionManager {
     return this.#rules
   }
 
-  /** Rules whose scope has no registered handler — surfaces config
-   *  errors (typos, unknown scopes, malformed pattern strings). The TUI
-   *  can render these as a startup warning. */
+  /** Unsupported or malformed rules, including legacy Bash and tool rules. */
   get invalidRules(): readonly Rule[] {
-    return this.#rules.filter((r) => !handlerRegistry.has(r.scope))
+    return this.#rules.filter((r) => r.scope !== "read" && r.scope !== "write")
   }
 
   addRule(rule: Rule): void {
@@ -95,29 +84,14 @@ export class PermissionManager {
 
   // ── Dispatch ────────────────────────────────────────────────────────
 
-  /** True only when a blanket allow has no earlier restrictive exceptions. */
-  allowsAll(scope: string): boolean {
-    for (const rule of this.#rules) {
-      if (rule.scope !== scope) continue
-      if (rule.policy !== "allow") return false
-      if (rule.pattern === "*") return true
-    }
-    return false
-  }
-
-  validate(scope: string, input: string): CheckResult {
-    if (!handlerRegistry.has(scope)) {
-      throw new Error(`no permission handler registered for scope "${scope}"`)
-    }
-    const handler = handlerRegistry.load(scope)
-    const rules = this.#rules.filter((r) => r.scope === scope)
-    return handler.validate(input, {
-      allowsAll: this.allowsAll.bind(this),
+  check(request: ResourceAccess): CheckResult {
+    const scope = request.kind
+    const matchesScope = (rule: Rule): rule is Rule<FileAccess> => rule.scope === scope
+    return fileHandler.validate(request.path, {
       cwd: this.cwd,
-      rules,
+      rules: this.#rules.filter(matchesScope),
       scope,
-      sensitiveRules: this.#sensitiveRules.filter((r) => r.scope === scope),
-      validate: this.validate.bind(this),
+      sensitiveRules: this.#sensitiveRules.filter(matchesScope),
       workspaces: this.#workspaces,
     })
   }
@@ -127,15 +101,14 @@ export class PermissionManager {
  *  pattern strings) into structured `Rule<string>[]`.
  *
  *  Pattern shapes accepted:
- *    "Bash(ls:*)"   → { scope: "bash", pattern: "ls:*" }
- *    "WebSearch"    → { scope: "websearch", pattern: "*" }   // bare name = scope-wide
+ *    "Read(src/**)" → { scope: "read", pattern: "src/**" }
+ *    "Write"        → { scope: "write", pattern: "*" }   // bare name = scope-wide
  *
  *  Scopes are normalized to lower-case so config can use either
- *  TitleCase ("Bash") or lowercase ("bash") interchangeably.
+ *  TitleCase ("Read") or lowercase ("read") interchangeably.
  *
  *  Malformed entries are pushed verbatim so `manager.invalidRules`
- *  surfaces them — typos in the scope ("Bahs(...)") are caught the same
- *  way (no handler registered → flagged invalid). */
+ *  surfaces them — typos in the scope ("Raed(...)") are caught the same way. */
 export function parseRules(rules: Partial<Record<Verdict, string[] | undefined>>): Rule[] {
   const ret: Rule[] = []
   for (const policy of Object.keys(rules) as Verdict[]) {
