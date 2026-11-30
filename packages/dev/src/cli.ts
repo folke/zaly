@@ -91,7 +91,7 @@ const main = defineCommand({
       run: async ({ args, rawArgs }) => {
         const pkg = await findPkg()
         const extras = rawArgs.filter((a) => a !== "--bun")
-        if (args.bun) await exec(["bun", "test"])
+        if (args.bun) await exec(["bun", "test", ...extras])
         if (pkg) {
           await exec(["vitest", "-r", workspace, "--project", pkg.name, "run", ...extras])
         } else {

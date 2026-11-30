@@ -16,7 +16,9 @@ bun z fmt
 ```
 
 Use `bun z ...` for project tooling; running it inside a package limits supported
-commands to that package. Root lint also requires `actionlint` on your PATH.
+commands to that package. Use `bun z test --bun <path>` to run a focused test on
+both runtimes. Extra arguments in that mode must be supported by both runners.
+Root lint also requires `actionlint` on your PATH.
 
 Keep changes focused and add tests for behavior changes. Import test APIs from
 `vitest`, not `bun:test`, so tests work in both runtimes. Commit generated changes
@@ -44,9 +46,9 @@ Run `bun docs:generate` after changing settings, tools, CLI arguments, or action
 You can commit the resulting changes with your code, but CI also regenerates them:
 differences do not block PR builds or deployment. Main builds deploy the fresh site
 and maintain one `chore(docs): sync generated references` PR to record the changes.
-Enable GitHub Actions PR creation in repository settings. As with Models, bot PRs
-use `GITHUB_TOKEN` and don't automatically trigger another CI run; the source run
-already built the regenerated site.
+Like Models and release-please, the docs sync workflow uses a GitHub App
+installation token, so bot-created PRs can trigger CI. See the [release guide](./packages/dev/docs/releases.md#one-time-setup)
+for the App setup.
 
 Restart `docs:dev` or regenerate manually after source-definition changes;
 VitePress watches Markdown, not generator inputs. `docs/nav.md` is a planning

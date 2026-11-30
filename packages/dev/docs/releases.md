@@ -4,7 +4,7 @@ Zaly uses one synchronized version for the product and all seven public npm pack
 
 ## One-time setup
 
-Enable **Allow GitHub Actions to create and approve pull requests** in the repository's Actions settings. Models and release-please use the built-in `GITHUB_TOKEN`; no GitHub App or automation secrets are needed. Their bot-created PRs do not automatically trigger CI. Ensure branch protection permits merging them without those checks; main CI verifies the merged commit before release creation and publishing.
+Install a GitHub App on the repository with write access to contents and pull requests. Set the repository variable `AUTOMATION_APP_ID` and secret `AUTOMATION_APP_PRIVATE_KEY`. The Models, docs sync, and release-please workflows use these to mint an installation token. App-created PRs can trigger CI normally; main CI still verifies the merged commit before release creation and publishing.
 
 For each public npm package, configure a GitHub trusted publisher for owner `folke`, repository `zaly`, workflow `ci.yml`, environment `npm`. Allow your maintainer account to publish locally if you want local recovery as a fallback.
 
@@ -26,7 +26,7 @@ Only the root is a release-please component. `separate-pull-requests: true` uses
 
 CI never commits generated files. Regeneration differences must be committed before release. Catalog fetching is separate from building and publishing.
 
-The shared `0.0.9` release already exists under `zaly-v0.0.9`. Versions stay at `0.0.9` until the next release PR. The root changelog starts with a curated overview of that alpha release; package changelogs were archived in commit `3c7e33075c873df0986c747ee8ffa1e52e9d63d3` and removed from the working tree. The root changelog links to that historical snapshot. Existing tags are not renamed or deleted. Because the tag format is changing, `bootstrap-sha` points to the `zaly-v0.0.9` release commit so the first bare-tag release only includes subsequent changes. After the first `v<version>` release, normal tag discovery takes over and the bootstrap setting can be removed.
+The current shared version is recorded in [the release-please manifest](../../../.github/release-please-manifest.json). New releases use `v<version>` tags; older component-prefixed tags remain as historical records. The `bootstrap-sha` still in the configuration is a legacy starting point from that transition, not the baseline to update for each release.
 
 ## Manual CI runs
 
@@ -61,7 +61,7 @@ If the automatic release tag differs from the CI commit, publication stops. Reco
 
 ## Catalog updates
 
-Models refreshes every 6 hours or on manual dispatch, updating one `automation/models-catalog` PR. Squash-merge when useful. Releases bundle the checked-in snapshot, not whatever models.dev serves at publish time.
+Models refreshes hourly (at minute 13) or on manual dispatch, updating one `automation/models-catalog` PR. Squash-merge when useful. Releases bundle the checked-in snapshot, not whatever models.dev serves at publish time.
 
 ## Local usage
 
