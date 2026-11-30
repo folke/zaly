@@ -513,7 +513,6 @@ async function* parseStream(
   const pendingToolCalls = new Map<number, { id: string; name: string; argsBuffer: string }>()
   let usage: TokenCount = { input: 0, output: 0 }
   let finishReason: FinishReason = "other"
-  let finished = false
 
   const reader = body.getReader()
   try {
@@ -530,17 +529,12 @@ async function* parseStream(
       while (idx !== -1) {
         const raw = buffer.slice(0, idx)
         buffer = buffer.slice(idx + 2)
-        const evt = parseSseEvent(raw)
-        if (evt !== undefined) {
-          for (const streamEvent of handleChunk(evt, pendingToolCalls, quirks)) {
-            if (streamEvent.type === "finish") {
-              finishReason = streamEvent.finishReason
-              usage = streamEvent.usage
-              finished = true
-            } else {
-              yield streamEvent
-            }
-          }
+        const chunk = parseSseEvent(raw) as OpenAIChunk | null | undefined
+        if (chunk) {
+          const reason = chunk.choices?.[0]?.finish_reason
+          if (typeof reason === "string") finishReason = mapFinishReason(reason)
+          if (chunk.usage) usage = usageFromChunk(chunk.usage)
+          yield* handleChunk(chunk, pendingToolCalls, quirks)
         }
         idx = buffer.indexOf("\n\n")
       }
@@ -557,11 +551,6 @@ async function* parseStream(
       params: pending.argsBuffer,
       type: "tool-call",
     }
-  }
-  if (!finished) {
-    // Stream ended without a finish chunk — still emit one so collect()
-    // sees terminal state.
-    finishReason = "other"
   }
   yield { finishReason, type: "finish", usage }
 }
@@ -593,7 +582,7 @@ interface OpenAIChunk {
     prompt_tokens?: number
     completion_tokens?: number
     prompt_tokens_details?: { cached_tokens?: number }
-  }
+  } | null
 }
 
 interface OpenAIDelta {
@@ -612,14 +601,13 @@ interface OpenAIDelta {
 }
 
 function* handleChunk(
-  raw: unknown,
+  chunk: OpenAIChunk,
   pendingToolCalls: Map<
     number,
     { id: string; name: string; argsBuffer: string; extra_content?: Record<string, unknown> }
   >,
   quirks: Quirks | undefined
 ): Iterable<StreamEvent> {
-  const chunk = raw as OpenAIChunk
   const choice = chunk.choices?.[0]
   if (choice !== undefined) {
     const delta = choice.delta
@@ -674,21 +662,6 @@ function* handleChunk(
         }
         pendingToolCalls.delete(index)
       }
-      yield {
-        finishReason: mapFinishReason(choice.finish_reason),
-        type: "finish",
-        usage: usageFromChunk(chunk.usage ?? {}),
-      }
-    }
-  } else if (chunk.usage !== undefined) {
-    // Final usage chunk arrives after the choice block on some
-    // deployments (`stream_options: { include_usage: true }`). Emit a
-    // synthetic finish if we haven't seen one — real finish already
-    // consumed the usage otherwise.
-    yield {
-      finishReason: "stop",
-      type: "finish",
-      usage: usageFromChunk(chunk.usage),
     }
   }
 }

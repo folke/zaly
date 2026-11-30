@@ -851,15 +851,25 @@ describe("openai: stream parsing", () => {
     expect(finish.usage).toEqual({ cacheRead: 80, input: 43, output: 7 })
   })
 
-  test("finish_reason length maps to 'length'", async () => {
+  test.each([
+    ["length", "length"],
+    ["tool_calls", "tool-calls"],
+    [undefined, "other"],
+  ])("a usage-only chunk preserves finish_reason %s", async (reason, finishReason) => {
     const { fetch } = recordFetch(
-      sseResponse([chunk({ content: "x" }), finishChunk({ finish_reason: "length" })])
+      sseResponse([
+        // oxlint-disable-next-line unicorn/no-null -- OpenAI sends null usage before the trailer.
+        { choices: [{ delta: { content: "x" }, finish_reason: reason }], usage: null },
+        { choices: [], usage: { completion_tokens: 7, prompt_tokens: 123 } },
+      ])
     )
     const provider = createOpenAI({ apiKey: "test", fetch })
     const events = await drain(
       provider.stream(streamReq({ messages: [{ content: "q", role: "user" }], model: "m" }))
     )
-    expect(events.find((e) => e.type === "finish")).toMatchObject({ finishReason: "length" })
+    expect(events.filter((e) => e.type === "finish")).toEqual([
+      { finishReason, type: "finish", usage: { input: 123, output: 7 } },
+    ])
   })
 
   test("non-ok response throws with status + body", async () => {
