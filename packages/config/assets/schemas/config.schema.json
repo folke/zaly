@@ -61,6 +61,10 @@
     "ResourceFilter": {
       "additionalProperties": false,
       "properties": {
+        "default": {
+          "description": "When no include list is set, whether to load resources that are not excluded. Defaults to true for user resources. Project and workspace resources require an include list.",
+          "type": "boolean"
+        },
         "enabled": {
           "description": "Whether the plugin is enabled. Defaults to true.",
           "type": "boolean"

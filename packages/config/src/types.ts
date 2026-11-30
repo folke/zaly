@@ -13,6 +13,9 @@ export type ResourceFilter = {
    * `["skills"]` will disable all skills from the plugin.
    * Exclude is applied after include. */
   exclude?: string[]
+  /** When no include list is set, whether to load resources that are not excluded.
+   * Defaults to true for user resources. Project and workspace resources require an include list. */
+  default?: boolean
 }
 
 export type ResolvedConfig = {

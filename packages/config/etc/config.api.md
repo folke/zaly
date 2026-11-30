@@ -218,6 +218,7 @@ export type ResourceFilter = {
     enabled?: boolean;
     include?: string[];
     exclude?: string[];
+    default?: boolean;
 };
 
 // @public
@@ -249,7 +250,7 @@ export class ResourceMatcher {
 
 // @public (undocumented)
 export class ResourcePack extends ResourceProvider {
-    constructor(ref: string | PluginRef, config: ConfigFile, opts?: {
+    constructor(ref: string | PluginRef, config: ConfigFile, scope: ConfigScope, opts?: {
         disabled?: ResourceType[];
     });
     // (undocumented)
@@ -268,6 +269,8 @@ export class ResourcePack extends ResourceProvider {
     get id(): string;
     // (undocumented)
     isPlugin(): boolean;
+    // (undocumented)
+    get matcher(): ResourceMatcher;
     // (undocumented)
     get plugin(): PluginRef | undefined;
     // (undocumented)

@@ -12,6 +12,12 @@ export function normPath(...paths: (string | undefined)[]) {
   )
 }
 
+export function homePath(path: string) {
+  path = normPath(path)
+  const home = normPath("~")
+  return path.startsWith(home) ? `~${path.slice(home.length)}` : path
+}
+
 export function prettyPath(path: string, to = ".") {
   to = normPath(to)
   let rel = relative(to, path)

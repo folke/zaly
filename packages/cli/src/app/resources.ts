@@ -169,7 +169,8 @@ class Resources {
         .map((path) => path.slice(pack.dir.length + 1))
 
       let filter: ResourceFilter = {}
-      if (total === enabled.length) filter = {}
+      if (pack.filter.default === false) filter = { include: enabled }
+      else if (total === enabled.length) filter = {}
       else if (enabled.length === 0) filter = { enabled: false }
       else if (enabled.length < total / 2) {
         filter = { include: enabled }

@@ -1,8 +1,8 @@
 # Resources and appearance
 
-Resources customize zaly without changing the agent's implementation. They are
-loaded from the user configuration directory, the project `.zaly/` directory,
-and configured plugins/packs.
+Resources customize zaly with commands, skills, plugins, and themes. zaly discovers
+them in your user configuration directory, the project `.zaly/` directory, and
+configured resource packs.
 
 ## Directory layout
 
@@ -31,10 +31,19 @@ roots; this compatibility discovery is for skills, not every zaly resource type.
 
 ## Inspect and enable resources
 
-Use `/resources` to select resources by scope or plugin and `/reload` to refresh
-plugins and resources. Filters under `resources` can enable/disable a source or
-include/exclude paths and resource categories. The [settings reference](../reference/settings.md)
-contains the current filter schema.
+Project and workspace resources start disabled. Run `/resources --project` to
+choose which project resources to use, or `/resources` to see all scopes. Your
+choices are saved in your user configuration, not in the project. If someone
+adds a new project resource later, it stays unchecked until you enable it—even
+if you previously enabled everything in that group.
+
+User resources are enabled by default. Use `/resources --user` to change those
+selections. If you prefer editing your user config directly, see the
+[`resources` setting](../reference/settings.md#resources). Use `/reload` to
+rediscover resources after files change.
+
+These selections control which resource files zaly loads. They don't disable
+project settings or prevent installation of a pack declared by the project.
 
 For diagnostics, `zaly --print-config` includes resolved resource locations. To
 start without a category, use `--no-skills`, `--no-commands`, `--no-themes`,

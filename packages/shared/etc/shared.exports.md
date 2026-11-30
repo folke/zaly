@@ -1,10 +1,10 @@
-# @zaly/shared (46)
+# @zaly/shared (47)
 
 ## Classes (1)
 
 - Emitter
 
-## Functions (29)
+## Functions (30)
 
 - atomicWriteFile
 - clamp
@@ -18,6 +18,7 @@
 - formatSize
 - gitRoot
 - hash
+- homePath
 - isInstance
 - isPromiseLike
 - normPath

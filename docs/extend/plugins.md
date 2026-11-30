@@ -56,10 +56,10 @@ A resource pack groups the standard `commands/`, `skills/`, `themes/`, and/or
 `plugins/` directories for reuse. It can distribute prompts and themes without
 requiring every user to copy files manually.
 
-Use the same [resource layout](../configuration/resources.md) as project/user
-resources. A pack's enabled state and include/exclude filters are configured under
-`resources`. A source being installed does not mean every one of its resources
-must be enabled.
+Use the same [resource layout](../configuration/resources.md) as project and user
+resources. Installing a pack and enabling its resources are separate. Use
+`/resources --plugin` to choose which resources to load. Selections are saved in
+your user config; resources from project packs start disabled.
 
 Start with a project-local resource directory. Package and distribute it only
 once its behavior and scope are clear.

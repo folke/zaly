@@ -17,18 +17,18 @@ export class ResourceManager extends ResourceProvider {
     this.#disabled = new Set(opts?.disabled)
 
     // Project resources have the highest precedence
-    this.#add(config.project, config.paths.dotAgents)
+    this.#add(config.user, config.project, config.paths.dotAgents)
 
     // Workspace resources have the next highest precedence
-    if (config.workspace) this.#add(config.workspace)
+    if (config.workspace) this.#add(config.user, config.workspace)
 
     // User resources have the lowest precedence
-    this.#add(config.user, ["~/.agents"])
+    this.#add(config.user, config.user, ["~/.agents"])
   }
 
-  #add(config: ConfigFile, dotAgents?: string[]) {
+  #add(user: ConfigFile, config: ConfigFile, dotAgents?: string[]) {
     // Add any file resources from this directory
-    this.#packs.push(new ResourcePack(config.dir, config))
+    this.#packs.push(new ResourcePack(config.dir, user, config.scope))
 
     // Add any packs from settings.resources.packs
     for (const uri of config.$.plugins ?? []) {
@@ -37,7 +37,7 @@ export class ResourceManager extends ResourceProvider {
         data: config.paths.data,
         scope: config.scope,
       })
-      const pack = new ResourcePack(plugin, config)
+      const pack = new ResourcePack(plugin, user, config.scope)
       this.#packs.push(pack)
     }
 
@@ -45,7 +45,7 @@ export class ResourceManager extends ResourceProvider {
     if (!this.#disabled.has("skills")) {
       for (const dir of dotAgents ?? []) {
         this.#packs.push(
-          new ResourcePack(dir, config, {
+          new ResourcePack(dir, user, config.scope, {
             disabled: RESOURCE_TYPES.filter((t) => t !== "skills"),
           })
         )

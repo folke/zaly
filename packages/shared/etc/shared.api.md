@@ -99,6 +99,9 @@ export function gitRoot(path: string): string | undefined;
 export function hash(content: string | Uint8Array, len?: number): string;
 
 // @public (undocumented)
+export function homePath(path: string): string;
+
+// @public (undocumented)
 export const isInstance: <T>(v: unknown) => v is T;
 
 // @public (undocumented)

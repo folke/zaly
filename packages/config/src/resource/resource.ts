@@ -4,7 +4,7 @@ import type { ConfigFile } from "../config.ts"
 import type { PluginRef } from "../plugin/uri.ts"
 import type { ConfigScope, ResourceFilter } from "../types.ts"
 
-import { normPath } from "@zaly/shared"
+import { homePath, normPath } from "@zaly/shared"
 import { globber } from "@zaly/shared/glob"
 import { stat } from "node:fs/promises"
 import { join } from "pathe"
@@ -67,10 +67,12 @@ export class ResourceMatcher {
   #exclude?: Globber
   #types = new Set<ResourceType>()
   #enabled: boolean
+  #default: boolean
 
   constructor(dir: string, opts: ResourceFilter = {}) {
     this.#dir = dir
     this.#enabled = opts.enabled ?? true
+    this.#default = opts.default ?? true
     for (const type of RESOURCE_TYPES) {
       if (!opts.exclude?.includes(type)) this.#types.add(type)
     }
@@ -91,11 +93,12 @@ export class ResourceMatcher {
 
   match(path: string) {
     if (!this.#enabled) return false
-    if (!path.startsWith(this.#dir)) return false
-    const rel = path.slice(this.#dir.length + 1)
-    if (this.#include && !this.#include(rel)) return false
+    const prefix = `${this.#dir}/`
+    if (!path.startsWith(prefix)) return false
+    const rel = path.slice(prefix.length)
     if (this.#exclude?.(rel)) return false
-    return true
+    if (this.#include) return this.#include(rel)
+    return this.#default
   }
 }
 
@@ -112,40 +115,49 @@ export class ResourcePack extends ResourceProvider {
   #dir: string
   #stat?: Stats | false
   #resources = new Map<ResourceType, string[]>()
-  #matcher: ResourceMatcher
+  #matcher?: ResourceMatcher
   #plugin?: PluginRef
   #disabled: Set<ResourceType>
+  #scope: ConfigScope
 
   constructor(
     ref: string | PluginRef,
     config: ConfigFile,
+    scope: ConfigScope,
     opts: { disabled?: ResourceType[] } = {}
   ) {
     super()
+    this.#scope = scope
     this.#config = config
     this.#dir = normPath(typeof ref === "string" ? ref : ref.dir)
     this.#plugin = typeof ref === "string" ? undefined : ref
-    this.#matcher = new ResourceMatcher(this.dir, this.filter)
     this.#disabled = new Set(opts.disabled)
   }
 
   get filter(): ResourceFilter {
-    return this.#config.$.resources?.[this.id] ?? {}
+    const ret = this.#config.$.resources?.[this.id] ?? {}
+    return this.scope === "user" ? ret : { ...ret, default: false }
+  }
+
+  get matcher() {
+    return (this.#matcher ??= new ResourceMatcher(this.dir, this.filter))
   }
 
   async updateFilter(filter: ResourceFilter) {
     await this.#config.set(["resources", this.id], filter)
-    this.#matcher = new ResourceMatcher(this.dir, this.filter)
+    this.#matcher = undefined
     this.refresh()
   }
 
   get id() {
-    if (this.#dir === this.#config.dir) return "."
-    return this.#plugin?.uri ?? this.#dir
+    const dir = homePath(this.#dir)
+    if (this.#plugin) return this.scope === "user" ? this.#plugin.uri : `${dir}|${this.#plugin.uri}`
+    if (this.scope === "user" && this.#dir === this.#config.dir) return "."
+    return dir
   }
 
   get enabled() {
-    return this.#matcher.enabled
+    return this.matcher.enabled
   }
 
   get plugin(): PluginRef | undefined {
@@ -153,7 +165,7 @@ export class ResourcePack extends ResourceProvider {
   }
 
   get scope(): ConfigScope {
-    return this.#config.scope
+    return this.#scope
   }
 
   get dir(): string {
@@ -168,16 +180,16 @@ export class ResourcePack extends ResourceProvider {
 
   async all(type: ResourceType): Promise<Map<string, boolean>> {
     const all = await this.#get(type, false)
-    return new Map(all.map((path) => [path, this.#matcher.match(path)]))
+    return new Map(all.map((path) => [path, this.matcher.match(path)]))
   }
 
   async #get(type: ResourceType, filter = true) {
     if (this.#disabled.has(type)) return []
-    if (filter && !this.#matcher.use(type)) return []
+    if (filter && !this.matcher.use(type)) return []
     if (!(await this.exists())) return []
     const ret = await expand(join(this.dir, type), type)
     if (!filter) return ret
-    return ret.filter((path) => this.#matcher.match(path))
+    return ret.filter((path) => this.matcher.match(path))
   }
 
   async exists() {
@@ -187,6 +199,7 @@ export class ResourcePack extends ResourceProvider {
 
   refresh() {
     this.#stat = undefined
+    this.#resources.clear()
   }
 
   isPlugin() {

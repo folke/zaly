@@ -60,6 +60,10 @@ describe("ResourceMatcher", () => {
     expect(matcher.match(join(dir, "commands/run.md"))).toBe(true)
     expect(matcher.match(join(dir, "plugins/index.ts"))).toBe(false)
     expect(matcher.match(join(tmp(), "other/skills/SKILL.md"))).toBe(false)
+    expect(matcher.match(`${dir}-other/skills/demo/SKILL.md`)).toBe(false)
+    expect(new ResourceMatcher(dir, { include: [] }).match(join(dir, "commands/run.md"))).toBe(
+      false
+    )
   })
 
   test("disabled matcher rejects every type and path", () => {
@@ -77,10 +81,10 @@ describe("ResourcePack", () => {
     touch(join(dir, "commands/run.md"))
     touch(join(dir, "plugins/index.ts"))
     touch(join(dir, "themes/moon.json"))
-    const pack = new ResourcePack(dir, config(dir, "project"))
+    const pack = new ResourcePack(dir, config(dir, "user"), "user")
 
     expect(pack.id).toBe(".")
-    expect(pack.scope).toBe("project")
+    expect(pack.scope).toBe("user")
     expect(pack.enabled).toBe(true)
     expect(pack.isPlugin()).toBe(false)
     await expect(pack.exists()).resolves.toBe(true)
@@ -92,7 +96,11 @@ describe("ResourcePack", () => {
     touch(join(dir, "commands/second.md"))
     await expect(pack.commands()).resolves.toEqual([join(dir, "commands/run.md")])
     pack.refresh()
-    await expect(pack.commands()).resolves.toEqual([join(dir, "commands/run.md")])
+    const commands = await pack.commands()
+    expect(commands.toSorted()).toEqual([
+      join(dir, "commands/run.md"),
+      join(dir, "commands/second.md"),
+    ])
   })
 
   test("applies filters, disabled resource types, plugin ids, and all() visibility", async () => {
@@ -116,6 +124,7 @@ describe("ResourcePack", () => {
         uri: "npm:@scope/demo",
       },
       cfg,
+      "user",
       { disabled: ["commands"] }
     )
 
@@ -134,12 +143,13 @@ describe("ResourcePack", () => {
     await pack.updateFilter({ enabled: false })
     expect(cfg.$set).toHaveBeenCalledWith(["resources", "npm:@scope/demo"], { enabled: false })
     expect(pack.enabled).toBe(false)
-    await expect(new ResourcePack(pack.plugin!, cfg).skills()).resolves.toEqual([])
+    await expect(pack.skills()).resolves.toEqual([])
+    await expect(new ResourcePack(pack.plugin!, cfg, "user").skills()).resolves.toEqual([])
   })
 
   test("missing pack directories return no resources", async () => {
     const dir = join(tmp(), "missing")
-    const pack = new ResourcePack(dir, config(tmp(), "project"))
+    const pack = new ResourcePack(dir, config(tmp(), "user"), "project")
     await expect(pack.exists()).resolves.toBe(false)
     await expect(pack.skills()).resolves.toEqual([])
   })
@@ -155,11 +165,13 @@ describe("ResourceManager", () => {
     touch(join(userDir, "commands/user.md"))
     touch(join(dotAgents, "skills/agent/SKILL.md"))
 
+    const project = config(projectDir, "project", { resources: { ".": { include: ["skills"] } } })
+    const user = config(userDir, "user")
     const manager = new ResourceManager(
       {
         paths: { dotAgents: [dotAgents] },
-        project: config(projectDir, "project"),
-        user: config(userDir, "user"),
+        project,
+        user,
         workspace: undefined,
       } as never,
       { disabled: ["themes"], logger: undefined as never }
@@ -168,8 +180,21 @@ describe("ResourceManager", () => {
     expect(manager.list().map((pack) => pack.scope)).toEqual(["project", "project", "user", "user"])
     expect(manager.list({ scope: "project" })).toHaveLength(2)
     expect(manager.list({ plugin: true })).toHaveLength(0)
+    await expect(manager.get("skills", "project")).resolves.toEqual([])
+    const [projectPack, agentsPack] = manager.list({ scope: "project" })
+    const skill = "skills/project/SKILL.md"
+    await expect(projectPack.all("skills")).resolves.toEqual(
+      new Map([[join(projectDir, skill), false]])
+    )
+    await projectPack.updateFilter({ include: [skill] })
+    expect(user.$set).toHaveBeenCalledWith(["resources", projectPack.id], { include: [skill] })
+    expect(project.$set).not.toHaveBeenCalled()
+    await agentsPack.updateFilter({ include: ["skills/agent/SKILL.md"] })
+
+    touch(join(projectDir, "skills/new/SKILL.md"))
+    manager.refresh()
     await expect(manager.get("skills", "project")).resolves.toEqual([
-      join(projectDir, "skills/project/SKILL.md"),
+      join(projectDir, skill),
       join(dotAgents, "skills/agent/SKILL.md"),
     ])
     await expect(manager.commands()).resolves.toEqual([join(userDir, "commands/user.md")])
