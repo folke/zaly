@@ -36,6 +36,10 @@ Page Up/Page Down scroll history, and Home/End jump to its ends when the history
 bindings handle those keys. The composer also uses cursor-motion keys, so focus
 and context matter. Use `/scroll-top` and `/scroll-bottom` as explicit alternatives.
 
+Long drafts grow to about a third of the terminal height, then scroll to keep
+the cursor visible. **↑/↓** move through wrapped rows and recall input history
+only at the top or bottom of the draft.
+
 Mouse selection and clipboard behavior depend on the terminal. `ui.copyOnSelect`
 is enabled by default; Ctrl+Y copies the selection or composer input. See
 [keybindings](../reference/keybindings.md) for the underlying action IDs.

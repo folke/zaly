@@ -1,5 +1,6 @@
 import type { RoutedKey, RoutedPaste } from "../../src/input/router.ts"
 
+import { stripAnsi } from "@zaly/shared/ansi"
 import { describe, expect, test } from "vitest"
 import { createCtx } from "../../src/core/ctx.ts"
 import { Actions } from "../../src/input/actions.ts"
@@ -704,6 +705,63 @@ describe("Input — render", () => {
     expect(rows.length).toBeGreaterThan(1)
     expect(rows.join("")).toContain("hello")
     expect(rows.join("")).toContain("world")
+  })
+
+  test("a long draft stays intact and scrolls to keep the cursor in view", async () => {
+    const value = "one\ntwo\nthree\nfour\nfive"
+    const n = input({ maxHeight: 3, value })
+    n.mount(mockMountCtx("ui"))
+    void n.emit("focus")
+    const renderCtx = cursorCtx(20)
+    const visible = async () => {
+      const rows = await n.render(renderCtx)
+      return rows.map((row) => stripAnsi(row))
+    }
+    expect(await visible()).toEqual(["four", "five█", "↑ 3"])
+    n.state.cursor = 0
+    expect(await visible()).toEqual(["One", "two", "↓ 3"])
+    n.actions["input.cursorDown"]()
+    n.actions["input.cursorDown"]()
+    expect(await visible()).toEqual(["two", "Three", "↑ 1  ↓ 2"])
+    expect(n.consume().value).toBe(value)
+  })
+
+  test("vertical movement follows soft wraps before recalling history", async () => {
+    const n = input({ cursor: 13, history: ["previous"], maxHeight: 2, value: "hello world again" })
+    await n.render(ctx(6))
+    n.actions["input.cursorUp"]()
+    expect(n.state.cursor).toBe(7)
+    n.actions["input.cursorUp"]()
+    expect(n.state.cursor).toBe(1)
+    n.actions["input.cursorDown"]()
+    expect(n.state.cursor).toBe(7)
+    await n.render(ctx(40))
+    n.actions["input.cursorUp"]()
+    expect(n.state.value).toBe("previous")
+  })
+
+  test("styled wrapping uses the same rows as cursor navigation", async () => {
+    const n = input({
+      cursor: 6,
+      format: (value) => `\x1b[1m${value}\x1b[22m`,
+      value: "hello world",
+    })
+    n.mount(mockMountCtx("ui"))
+    void n.emit("focus")
+    const rows = await n.render(cursorCtx(5))
+    expect(rows.map((row) => stripAnsi(row))).toEqual(["hello", "World"])
+    n.actions["input.cursorUp"]()
+    expect(n.state.cursor).toBe(0)
+  })
+
+  test("a one-row viewport keeps the cursor visible without an overflow indicator", async () => {
+    const n = input({ cursor: 0, maxHeight: 1, value: "one\ntwo" })
+    n.mount(mockMountCtx("ui"))
+    void n.emit("focus")
+    const renderCtx = cursorCtx(20)
+    expect(await n.render(renderCtx)).toEqual(["One"])
+    n.actions["input.cursorDown"]()
+    expect(await n.render(renderCtx)).toEqual(["Two"])
   })
 
   test("row width matches ctx width (padded)", async () => {

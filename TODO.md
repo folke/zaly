@@ -8,7 +8,7 @@
 ## UI and terminal
 
 - [ ] Consider showing the active node's details in the `/tree` picker.
-- [ ] Improve scroll behavior in long composer drafts; clarify where else scrolling is missing.
+- [ ] Check whether long composer drafts need mouse-wheel scrolling in addition to cursor-following.
 - [ ] Reproduce tool-result wrapping issues before changing the general renderer.
 - [ ] Add an input dialog widget; consider more widgets as specific use cases arise.
 - [ ] Consider a left border for user messages and dimmer context lines in diffs.

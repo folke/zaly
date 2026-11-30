@@ -63,8 +63,11 @@ export function formatText(
       // * preserve indentation when enabled
       // * pad wrapped lines with bg color if padding is enabled and the line is short
       for (let r = 0; r < wrapped.length; r++) {
-        let row = r > 0 && wrapped[r].startsWith(" ") ? wrapped[r].slice(1) : wrapped[r]
-        if (row === "" && r > 0 && r < wrapped.length - 1) continue
+        let row = wrapped[r]
+        if (r > 0) {
+          if (stripAnsi(row).startsWith(" ")) row = sliceAnsi(row, 1)
+          if (r < wrapped.length - 1 && stripAnsi(row) === "") continue
+        }
         if (indent) row = `${indent}${row}`
         if (opts.wrapBg) {
           const rowWidth = stringWidth(row)

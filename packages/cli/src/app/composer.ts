@@ -8,6 +8,7 @@ import type { CompletionSource } from "@zaly/tui/widgets/autocomplete"
 import type { Input, InputValue } from "@zaly/tui/widgets/input"
 import type { App } from "./app.ts"
 
+import { toAccessor } from "@zaly/tui"
 import { input } from "@zaly/tui/widgets/input"
 import { ActionsComposer } from "./composer/actions.ts"
 import { BashComposer } from "./composer/bash.ts"
@@ -183,6 +184,7 @@ export class Composer {
       },
       format: (value, ctx) => this.format(value, ctx),
       history: this.#app.config.state.$.inputHistory ?? [],
+      maxHeight: toAccessor(() => Math.max(1, Math.floor(this.#app.renderer.terminal.rows / 3))),
       placeholder: " Ask zaly anything… (/ for actions)",
       validate: (value: string) => this.validate(value),
     }).on("submit", (value) => this.submit(value)))

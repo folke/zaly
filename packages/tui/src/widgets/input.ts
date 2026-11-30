@@ -10,13 +10,13 @@ import type { Size } from "../layout/size.ts"
 import type { StyleBuilder } from "../style/builder.ts"
 
 import { hash, isPromiseLike } from "@zaly/shared"
-import { sliceAnsi, splitAnsi, stringWidth } from "@zaly/shared/ansi"
+import { sliceAnsi, stringWidth, stripAnsi } from "@zaly/shared/ansi"
 import { fileDetect } from "@zaly/shared/detect"
 import { basename } from "pathe"
 import { Node } from "../core/node.ts"
 import { untrack, unwrap } from "../core/reactive.ts"
 import { clipboard } from "../input/clipboard.ts"
-import { formatText } from "../layout/text.ts"
+import { expandTabs, formatText } from "../layout/text.ts"
 
 export interface InputState extends StyleState {
   /** Current text content. May include `\n` for multi-line input. */
@@ -27,6 +27,8 @@ export interface InputState extends StyleState {
   cursor?: number
   /** Render width. Defaults to `fill`. */
   width?: Size
+  /** Maximum visible rows, including an overflow indicator. Defaults to unlimited. */
+  maxHeight?: Reactive<number>
   /** Submitted input history, newest last. */
   history?: readonly string[]
   /** Threshold for showing pasted content as an attachment rather than raw text */
@@ -99,6 +101,8 @@ export class Input extends Node<InputState, InputEvents> {
   #historyDraft = ""
   #historyIndex: number | undefined
   #preferredCol: number | undefined
+  #viewportTop = 0
+  #visual?: { value: string; width: number; rows: VisualRow[] }
   #staged: ((InputAttachment | Paste) & { id: number; marker: string })[] = []
   #nextStageId = 1
   #editing = false
@@ -112,16 +116,7 @@ export class Input extends Node<InputState, InputEvents> {
    * default key bindings.
    */
   override actions = {
-    "input.cursorDown": (): void => {
-      const v = this.state.value ?? ""
-      const { col, line } = posToLineCol(v, this.#cursor())
-      if (line >= countLines(v) - 1) {
-        this.#historyNext()
-        return
-      }
-      this.#preferredCol ??= col
-      this.state.cursor = lineColToPos(v, line + 1, this.#preferredCol)
-    },
+    "input.cursorDown": (): void => this.#moveVertical(1),
     "input.cursorLeft": (): void => {
       const c = this.#cursor()
       this.#preferredCol = undefined
@@ -134,9 +129,8 @@ export class Input extends Node<InputState, InputEvents> {
     },
     "input.cursorLineStart": (): void => {
       const v = this.state.value ?? ""
-      const { line } = posToLineCol(v, this.#cursor())
       this.#preferredCol = undefined
-      this.state.cursor = lineColToPos(v, line, 0)
+      this.state.cursor = v.slice(0, this.#cursor()).lastIndexOf("\n") + 1
     },
     "input.cursorRight": (): void => {
       const v = this.state.value ?? ""
@@ -144,16 +138,7 @@ export class Input extends Node<InputState, InputEvents> {
       this.#preferredCol = undefined
       this.state.cursor = c < v.length ? c + 1 : c
     },
-    "input.cursorUp": (): void => {
-      const v = this.state.value ?? ""
-      const { col, line } = posToLineCol(v, this.#cursor())
-      if (line === 0) {
-        this.#historyPrev()
-        return
-      }
-      this.#preferredCol ??= col
-      this.state.cursor = lineColToPos(v, line - 1, this.#preferredCol)
-    },
+    "input.cursorUp": (): void => this.#moveVertical(-1),
     "input.deleteCharBack": (): void => {
       const v = this.state.value ?? ""
       const c = this.#cursor()
@@ -402,6 +387,29 @@ export class Input extends Node<InputState, InputEvents> {
     return { attachments: atts, value }
   }
 
+  #visualRows(value: string, width: number): VisualRow[] {
+    if (this.#visual?.value !== value || this.#visual.width !== width) {
+      this.#visual = { rows: visualRows(value, width), value, width }
+    }
+    return this.#visual.rows
+  }
+
+  #moveVertical(delta: -1 | 1): void {
+    const value = this.state.value ?? ""
+    const rows = this.#visualRows(value, this.#visual?.width ?? Infinity)
+    const { col, index } = visualCursor(rows, this.#cursor())
+    const nextIndex = index + delta
+    if (nextIndex < 0 || nextIndex >= rows.length) {
+      if (delta < 0) this.#historyPrev()
+      else this.#historyNext()
+      return
+    }
+    this.#preferredCol ??= col
+    const target = rows[nextIndex]
+    const offset = rowOffset(target, this.#preferredCol, rows.at(nextIndex + 1))
+    this.state.cursor = target.lineStart + rawOffset(target.line, offset)
+  }
+
   #cursor(): number {
     const v = this.state.value ?? ""
     return Math.max(0, Math.min(v.length, this.state.cursor ?? 0))
@@ -534,10 +542,7 @@ export class Input extends Node<InputState, InputEvents> {
     const cursor = this.#cursor()
     const focused = this.#focused
 
-    // Build the styled content string. Layout (word-wrap, split into
-    // rows, pad to width) is delegated to `Text` below — wrap-ansi knows
-    // how to close+reopen SGR across line breaks, so the inverse-cursor
-    // span survives wrapping.
+    const width = Math.max(1, ctx.width)
     let content: string
     if (value === "") {
       const ph = unwrap(placeholder)
@@ -551,27 +556,43 @@ export class Input extends Node<InputState, InputEvents> {
       content = this.#format(content, ctx)
     }
 
-    // Fake cursor. `cursor` is an absolute index in the raw value, while
-    // rendering is line-oriented: newlines consume string indices but not
-    // cells in any rendered row. Project the cursor to line/column before
-    // slicing the formatted line.
+    const layout = this.#visualRows(value, width)
+    const { col, index } = visualCursor(layout, cursor)
+    const rows = formatText(content, { width })
+    let cursorRow = index
     if (focused && this.ctx?.input.terminalFocus) {
-      const { col, line } = posToLineCol(value, cursor)
-      const lines = splitAnsi(content)
-      const target = Math.max(0, Math.min(line, lines.length - 1))
-      const row = lines[target] ?? ""
-      const head = sliceAnsi(row, 0, col)
-      const at = sliceAnsi(row, col, col + 1) || " "
-      const tail = sliceAnsi(row, col + 1)
-      lines[target] = head + ctx.style.inverse(at) + tail
-      content = lines.join("\n")
+      const row = rows[index] ?? ""
+      const rest = sliceAnsi(row, col)
+      const char = graphemes.segment(stripAnsi(rest)).containing(0)?.segment
+      const end = col + (char ? Math.max(1, stringWidth(char)) : 1)
+      const at = char ? sliceAnsi(rest, 0, end - col) : ""
+      if (!at && col >= width) {
+        rows.splice(++cursorRow, 0, ctx.style.inverse(" "))
+      } else {
+        rows[index] = sliceAnsi(row, 0, col) + ctx.style.inverse(at || " ") + sliceAnsi(row, end)
+      }
     }
 
-    return formatText(content, {
-      style: ctx.style.add(this.state),
-      width: ctx.width,
-      wrap: "word",
-    })
+    const maxHeight = Math.max(1, Math.floor(unwrap(this.state.maxHeight) ?? Infinity))
+    let visible = rows
+    if (rows.length > maxHeight) {
+      const height = maxHeight > 1 ? maxHeight - 1 : maxHeight
+      const top = Math.max(
+        cursorRow - height + 1,
+        Math.min(this.#viewportTop, cursorRow, rows.length - height)
+      )
+      this.#viewportTop = top
+      visible = rows.slice(top, top + height)
+      if (maxHeight > 1) {
+        const above = top > 0 ? `↑ ${top}` : ""
+        const below = top + height < rows.length ? `↓ ${rows.length - top - height}` : ""
+        visible.push(
+          ctx.style.quiet(sliceAnsi([above, below].filter(Boolean).join("  "), 0, width))
+        )
+      }
+    } else this.#viewportTop = 0
+    const style = ctx.style.add(this.state)
+    return visible.map((row) => style(row))
   }
 }
 
@@ -595,30 +616,57 @@ function isWhitespace(ch: string | undefined): boolean {
   return ch !== undefined && (ch === " " || ch === "\t" || ch === "\n")
 }
 
-function posToLineCol(value: string, cursor: number): { line: number; col: number } {
-  const prefix = value.slice(0, cursor)
-  const lineStart = prefix.lastIndexOf("\n") + 1
-  return {
-    col: stringWidth(prefix.slice(lineStart)),
-    line: prefix.split("\n").length - 1,
-  }
+type VisualRow = { line: string; lineStart: number; start: number; text: string }
+
+function visualRows(value: string, width: number): VisualRow[] {
+  let lineStart = 0
+  return value.split("\n").flatMap((line) => {
+    const expanded = expandTabs(line)
+    let end = 0
+    const rows = formatText(expanded, { width }).map((text) => {
+      // Word wrapping can omit a separator space; match each fragment in order
+      // rather than assuming consecutive rows cover consecutive characters.
+      const start = Math.max(end, expanded.indexOf(text, end))
+      end = start + text.length
+      return { line, lineStart, start, text }
+    })
+    lineStart += line.length + 1
+    return rows
+  })
 }
 
-function lineColToPos(value: string, line: number, col: number): number {
-  const lines = value.split("\n")
-  const clampLine = Math.max(0, Math.min(line, lines.length - 1))
-  let abs = 0
-  for (let i = 0; i < clampLine; i++) abs += lines[i].length + 1
+function visualCursor(rows: VisualRow[], cursor: number): { col: number; index: number } {
+  let index = rows.length - 1
+  while (rows[index].lineStart > cursor) index--
+  const { line, lineStart } = rows[index]
+  const offset = expandTabs(line.slice(0, cursor - lineStart)).length
+  while (index > 0 && rows[index - 1].lineStart === lineStart && rows[index].start > offset) index--
+  const row = rows[index]
+  return { col: stringWidth(row.text.slice(0, offset - row.start)), index }
+}
 
+function rowOffset(row: VisualRow, col: number, next?: VisualRow): number {
   let cells = 0
-  let offset = 0
-  for (const { segment } of graphemes.segment(lines[clampLine])) {
-    const width = stringWidth(segment)
-    if (cells + width > col) break
-    cells += width
-    offset += segment.length
+  let offset = row.start
+  for (const { segment } of graphemes.segment(row.text)) {
+    cells += stringWidth(segment)
+    const end = offset + segment.length
+    if (cells > col || (next?.lineStart === row.lineStart && end >= next.start)) break
+    offset = end
   }
-  return abs + offset
+  return offset
+}
+
+function rawOffset(line: string, expandedOffset: number): number {
+  if (!line.includes("\t")) return expandedOffset
+  let lo = 0
+  let hi = Math.min(line.length, expandedOffset)
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2)
+    if (expandTabs(line.slice(0, mid)).length <= expandedOffset) lo = mid
+    else hi = mid - 1
+  }
+  return lo
 }
 
 function lineEndPos(value: string, cursor: number): number {
