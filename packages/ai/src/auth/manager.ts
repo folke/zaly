@@ -84,7 +84,7 @@ export class AuthManager {
   }
 
   static async load(path: string, opts: AuthManagerOpts = {}): Promise<AuthManager> {
-    const json = await loadJsonFile<AuthSecrets, AuthSecrets>(path, { default: {} })
+    const json = await loadJsonFile<AuthSecrets, AuthSecrets>(path, { default: {}, mode: 0o600 })
     return new AuthManager(json, opts)
   }
 

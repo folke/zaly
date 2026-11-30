@@ -13,7 +13,9 @@ import { Stats } from 'node:fs';
 export type AnyFn<A extends any[] = never[], R = unknown> = (...args: A) => R;
 
 // @public
-export function atomicWriteFile(path: string, data: string): Promise<void>;
+export function atomicWriteFile(path: string, data: string, opts?: {
+    mode?: number;
+}): Promise<void>;
 
 // @public (undocumented)
 export function clamp(num: number, min?: number, max?: number): number;

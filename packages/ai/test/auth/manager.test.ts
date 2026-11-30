@@ -2,7 +2,7 @@ import type { Logger } from "@zaly/shared/logger"
 import type { AuthSecrets } from "../../src/auth/manager.ts"
 import type { ModelProvider, ModelSpec, ProviderOptions } from "../../src/types.ts"
 
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, test, vi } from "vitest"
@@ -104,6 +104,26 @@ describe("AuthManager store", () => {
     expect(auth.get("mock")).toBeUndefined()
     expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({})
   })
+
+  test.skipIf(process.platform === "win32")(
+    "keeps credentials private on create, refresh, and update",
+    async () => {
+      const path = authPath()
+      const auth = await AuthManager.load(path)
+      const mode = () => statSync(path).mode & 0o777
+
+      await auth.set("mock", { key: "stored", type: "api-key" })
+      expect(mode()).toBe(0o600)
+
+      chmodSync(path, 0o644)
+      const reloaded = await AuthManager.load(path)
+      expect(mode()).toBe(0o600)
+      expect(reloaded.get("mock")).toEqual({ key: "stored", type: "api-key" })
+
+      await reloaded.delete("mock")
+      expect(mode()).toBe(0o600)
+    }
+  )
 
   test("set/delete/login require a JSON store", async () => {
     const auth = AuthManager.basic()

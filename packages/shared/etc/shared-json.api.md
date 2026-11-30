@@ -62,7 +62,9 @@ export function safeReadJson<T extends JsonObject = JsonObject>(path: string, re
 export function safeWriteJson<T extends JsonObject = JsonObject>(path: string, data: T | ((prev?: T) => T)): Promise<T | undefined>;
 
 // @public
-export function writeJson<T extends JsonObject = JsonObject>(path: string, data: T | ((prev?: T) => T)): Promise<T>;
+export function writeJson<T extends JsonObject = JsonObject>(path: string, data: T | ((prev?: T) => T), opts?: {
+    mode?: number;
+}): Promise<T>;
 
 // (No @packageDocumentation comment for this package)
 

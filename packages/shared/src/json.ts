@@ -2,7 +2,7 @@ import type { Logger } from "./logger.ts"
 import type { PropPath, PropValue } from "./prop.ts"
 import type { MaybePromise } from "./types.ts"
 
-import { readFile, stat } from "node:fs/promises"
+import { chmod, readFile, stat } from "node:fs/promises"
 import { dirname } from "pathe"
 import { normPath, prettyPath } from "./path.ts"
 import { propGet, propSet } from "./prop.ts"
@@ -45,12 +45,13 @@ export async function readJson<T extends JsonObject = JsonObject>(
  */
 export async function writeJson<T extends JsonObject = JsonObject>(
   path: string,
-  data: T | ((prev?: T) => T)
+  data: T | ((prev?: T) => T),
+  opts: { mode?: number } = {}
 ): Promise<T> {
   return await withLock(path, async () => {
     const value = typeof data === "function" ? data(await safeReadJson<T>(path)) : data
     const text = safeStringify(value, undefined, 2)
-    await atomicWriteFile(path, `${text}\n`)
+    await atomicWriteFile(path, `${text}\n`, opts)
     return value
   })
 }
@@ -74,6 +75,7 @@ export type JsonFileOpts<T extends JsonObject = JsonObject, D extends T | undefi
   /** Reviver for JSON.parse. */
   reviver?: JsonReviver
   validate?: (data: unknown) => MaybePromise<T>
+  /** Mode for new writes. On POSIX, refresh also removes existing permissions outside this mode. */
   mode?: number
   logger?: Logger
 }
@@ -118,6 +120,12 @@ export class JsonFile<T extends JsonObject = JsonObject, D extends T | undefined
       this.#loaded = true
       const s = await stat(this.path).catch(() => undefined)
       if (!s?.isFile()) return this
+      const mode = this.#opts.mode
+      if (mode !== undefined && process.platform !== "win32") {
+        const current = s.mode & 0o777
+        const restricted = current & mode
+        if (current !== restricted) await chmod(this.path, restricted)
+      }
       let data = await withError(
         () => this.read(),
         `Failed to load json file at \`${prettyPath(this.path)}\``
@@ -136,7 +144,7 @@ export class JsonFile<T extends JsonObject = JsonObject, D extends T | undefined
   }
 
   async update(data: T | ((prev?: T) => T)): Promise<this> {
-    this.#data = await writeJson(this.#path, data)
+    this.#data = await writeJson(this.#path, data, { mode: this.#opts.mode })
     this.#loaded = true
     return this
   }

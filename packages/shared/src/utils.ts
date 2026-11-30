@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto"
+import { createHash, randomUUID } from "node:crypto"
 import { readFileSync, statSync } from "node:fs"
-import { mkdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises"
+import { mkdir, open, readFile, rename, stat, unlink } from "node:fs/promises"
 import { dirname, join, resolve } from "pathe"
 
 export type AnyFn<A extends any[] = never[], R = unknown> = (...args: A) => R
@@ -160,14 +160,22 @@ export async function withLock<T>(path: string, fn: () => Promise<T>): Promise<T
   }
 }
 
-/** Write to `<path>.<pid>.<ts>.tmp` then rename — atomic on POSIX (rename
- *  within same filesystem is a single syscall). Crashes mid-write leave
- *  the original file intact; the tmp file is cleaned up on error. */
-export async function atomicWriteFile(path: string, data: string): Promise<void> {
+/** Write to a fresh sibling file, then atomically rename it into place.
+ *  The mode applies before any bytes are written, subject to the process umask. */
+export async function atomicWriteFile(
+  path: string,
+  data: string,
+  opts: { mode?: number } = {}
+): Promise<void> {
   await mkdir(dirname(path), { recursive: true })
-  const tmp = `${path}.${process.pid}.${Date.now()}.tmp`
+  const tmp = `${path}.${randomUUID()}.tmp`
+  const file = await open(tmp, "wx", opts.mode)
   try {
-    await writeFile(tmp, data, "utf8")
+    try {
+      await file.writeFile(data, "utf8")
+    } finally {
+      await file.close()
+    }
     await rename(tmp, path)
   } catch (error) {
     await unlink(tmp).catch(() => undefined)
