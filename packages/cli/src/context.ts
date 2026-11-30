@@ -204,9 +204,9 @@ export class Context extends BaseLogger {
 
   async loadTheme(name?: string): Promise<Theme> {
     const { loadTheme } = await import("@zaly/tui/themes")
+    name ??= this.config.$.ui.theme
     const paths = await this.config.resources.themes()
     const path = paths.find((p) => p.endsWith(`${name}.json`))
-    name ??= this.config.$.ui.theme
     const theme = await loadTheme(path ?? name)
     const shiki = this.config.$.ui.shiki
     return shiki === "auto" ? theme : { ...theme, shiki }
