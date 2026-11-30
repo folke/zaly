@@ -185,13 +185,18 @@ export class Composer {
       history: this.#app.config.state.$.inputHistory ?? [],
       placeholder: " Ask zaly anything… (/ for actions)",
       validate: (value: string) => this.validate(value),
-    }).on("submit", (value) => this.submit(value))).on("history", ({ added }) =>
-      this.#app.config.state.update((s) => {
-        const history = [...(s?.inputHistory ?? []), added].slice(-100)
-        ret.history = history
-        return { ...s, inputHistory: history }
+    }).on("submit", (value) => this.submit(value)))
+      .on("attach", ({ attachment }) => {
+        if (attachment.type === "paste")
+          this.#app.notify("Paste again to expand the content.", { level: "info" })
       })
-    )
+      .on("history", ({ added }) =>
+        this.#app.config.state.update((s) => {
+          const history = [...(s?.inputHistory ?? []), added].slice(-100)
+          ret.history = history
+          return { ...s, inputHistory: history }
+        })
+      )
     return this.#input
   }
 

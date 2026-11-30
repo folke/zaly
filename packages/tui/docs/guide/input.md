@@ -157,13 +157,17 @@ Under SSH, `clipboard.write(text)` uses **OSC 52** instead of a native tool so t
 When the clipboard holds an image or file references, the [`input`](../widgets/input) widget's `input.paste` action doesn't try to stuff binary data into the buffer. Instead it emits an `attach` event with a discriminated payload — listeners decide how to handle it (upload, embed, render inline, …):
 
 ```ts
-input({ placeholder: "…" }).on("attach", (att) => {
-  if (att.kind === "image") stream.append(image(att.path))
-  if (att.kind === "file") stream.append(markdown(`*attached:* \`${att.path}\``))
+input({ placeholder: "…" }).on("attach", ({ attachment }) => {
+  if (attachment.type === "paste") return
+  if (attachment.kind === "image") stream.append(image(attachment.path))
+  if (attachment.kind === "file") stream.append(markdown(`*attached:* \`${attachment.path}\``))
 })
 ```
 
-Plain text pastes get inlined at the cursor as usual.
+Short text pastes go inline at the cursor. Long text pastes become a marker and emit
+`attach` with `{ attachment: { type: "paste", text } }`. Paste the same text again
+with the cursor immediately after the marker to expand it without emitting another
+`attach` event.
 
 ## See also
 

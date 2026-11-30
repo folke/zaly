@@ -343,6 +343,40 @@ describe("Input.actions — word deletion", () => {
   })
 })
 
+describe("Input.paste", () => {
+  const text = "a\nb\nc\nd\ne\nf"
+
+  test("pasting the same text after its marker expands it in place", () => {
+    const n = input({ cursor: 1, value: "xy" })
+    n.paste(text)
+    expect(n.state.value).toBe("x[Pasted text #1 +6 lines]y")
+    n.paste(text)
+    expect(n.state.value).toBe(`x${text}y`)
+    expect(n.state.cursor).toBe(1 + text.length)
+    expect(n.consume()).toEqual({ attachments: [], value: `x${text}y` })
+  })
+
+  test("pasting elsewhere or with different text inserts a new marker", () => {
+    const n = input()
+    const other = text.toUpperCase()
+    n.paste(text)
+    const afterFirst = n.state.cursor
+    n.paste(other)
+    n.state.cursor = 0
+    n.paste(text)
+    expect(n.state.value).toBe(
+      "[Pasted text #3 +6 lines][Pasted text #1 +6 lines][Pasted text #2 +6 lines]"
+    )
+    n.state.cursor! += afterFirst!
+    n.paste(text)
+    n.paste(other)
+    expect(n.state.value).toBe(
+      `[Pasted text #3 +6 lines]${text}[Pasted text #4 +6 lines][Pasted text #2 +6 lines]`
+    )
+    expect(n.consume().value).toBe(text + text + other + other)
+  })
+})
+
 describe("Input.actions — submit + newline", () => {
   test("submit emits with the current value", () => {
     const n = input({ value: "hi" })

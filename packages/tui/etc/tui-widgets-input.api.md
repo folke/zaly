@@ -72,7 +72,7 @@ export type InputEvents = BaseEvents & {
         attachments: InputAttachment[];
     };
     attach: {
-        attachment: InputAttachment;
+        attachment: InputAttachment | Paste;
     };
 };
 

@@ -38,6 +38,10 @@ Mouse selection and clipboard behavior depend on the terminal. `ui.copyOnSelect`
 is enabled by default; Ctrl+Y copies the selection or composer input. See
 [keybindings](../reference/keybindings.md) for the underlying action IDs.
 
+Long pastes appear as a `[Pasted text …]` marker. With the cursor immediately
+after that marker, paste the same text again to expand it in place without
+inserting a second copy.
+
 ## Status and visibility
 
 Model choice and reasoning effort affect future requests; changing them does not

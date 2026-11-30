@@ -54,15 +54,11 @@ export type InputEvents = BaseEvents & {
   history: { history: string[]; added: string }
   /** Fired when plain Enter is pressed. Payload is the current value. */
   submit: { value: string; attachments: InputAttachment[] }
-  /** Fired when the user pastes a non-text resource via the
-   *  `input.paste` action. Images and file references both land here,
-   *  discriminated by `attachment.kind`. One event fires per image
-   *  paste; one per file in a multi-file paste.
-   *
-   *  Wrapped under `attachment` because `InputAttachment` carries its
-   *  own `type` field (MIME) that would shadow the envelope's `type`
-   *  discriminator if spread directly. */
-  attach: { attachment: InputAttachment }
+  /** Fired when an image, file reference, or long text paste is staged as a marker.
+   * Check `attachment.type === "paste"` for collapsed text; otherwise `attachment.kind`
+   * distinguishes images from files. Expanding a paste marker does not emit this event.
+   * The `attachment` wrapper keeps its `type` separate from the event discriminator. */
+  attach: { attachment: InputAttachment | Paste }
 }
 
 type FormatEntry = { promise?: Promise<void>; result?: string; input: string }
@@ -104,6 +100,7 @@ export class Input extends Node<InputState, InputEvents> {
   #historyIndex: number | undefined
   #preferredCol: number | undefined
   #staged: ((InputAttachment | Paste) & { id: number; marker: string })[] = []
+  #nextStageId = 1
   #formatCache: Map<string, FormatEntry> & { version?: number } = new Map<string, FormatEntry>()
   #formatGen = 0
 
@@ -309,7 +306,7 @@ export class Input extends Node<InputState, InputEvents> {
       return this.insert(att.path)
     }
 
-    const id = this.#staged.length + 1
+    const id = this.#nextStageId++
     let prefix = att.type[0].toUpperCase() + att.type.slice(1)
     let suffix = ""
     if (att.type === "paste") {
@@ -320,10 +317,21 @@ export class Input extends Node<InputState, InputEvents> {
     this.#staged.push({ ...att, id, marker })
     this.insert(marker)
 
-    if (att.type !== "paste") void this.emit("attach", { attachment: att })
+    void this.emit("attach", { attachment: att })
   }
 
   paste(text: string): void {
+    const value = this.state.value ?? ""
+    const cursor = this.#cursor()
+    for (const [index, att] of this.#staged.entries()) {
+      if (att.type !== "paste" || att.text !== text) continue
+      const start = cursor - att.marker.length
+      if (start < 0 || !value.startsWith(att.marker, start)) continue
+      this.#staged.splice(index, 1)
+      this.#replaceRange(start, cursor, text)
+      return
+    }
+
     if (
       countLines(text) > (this.state.pasteMaxLines ?? PASTE_MAX_LINES) ||
       stringWidth(text) > (this.state.pasteMaxChars ?? PASTE_MAX_CHARS)
@@ -333,13 +341,17 @@ export class Input extends Node<InputState, InputEvents> {
   }
 
   insert(text: string): void {
-    const v = this.state.value ?? ""
-    const c = this.#cursor()
+    const cursor = this.#cursor()
+    this.#replaceRange(cursor, cursor, text)
+  }
+
+  #replaceRange(start: number, end: number, text: string): void {
+    const value = this.state.value ?? ""
     this.#historyEdit()
     this.#preferredCol = undefined
     this.state.set({
-      cursor: c + text.length,
-      value: v.slice(0, c) + text + v.slice(c),
+      cursor: start + text.length,
+      value: value.slice(0, start) + text + value.slice(end),
     })
   }
 
@@ -361,6 +373,7 @@ export class Input extends Node<InputState, InputEvents> {
       } else atts.push(att)
     }
     this.#staged = []
+    this.#nextStageId = 1
     this.#preferredCol = undefined
     this.state.set({ cursor: 0, value: "" })
     return { attachments: atts, value }
@@ -372,10 +385,7 @@ export class Input extends Node<InputState, InputEvents> {
   }
 
   #deleteRange(start: number, end: number): void {
-    const v = this.state.value ?? ""
-    this.#historyEdit()
-    this.#preferredCol = undefined
-    this.state.set({ cursor: start, value: v.slice(0, start) + v.slice(end) })
+    this.#replaceRange(start, end, "")
   }
 
   historyAdd(value: string): void {

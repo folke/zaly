@@ -13,8 +13,9 @@ input({ placeholder: "type a message…" })
     console.log("got:", value)
     self.setState({ cursor: 0, value: "" })
   })
-  .on("attach", (att) => {
-    console.log("pasted a", att.kind, "at", att.path)
+  .on("attach", ({ attachment }) => {
+    if (attachment.type === "paste") console.log("collapsed a long paste")
+    else console.log("pasted a", attachment.kind, "at", attachment.path)
   })
 ```
 
@@ -33,7 +34,7 @@ input({ placeholder: "type a message…" })
 | event    | payload           | when                                                                                                                                 |
 | -------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `submit` | `string`          | Plain `Enter` pressed (not `Shift-Enter`).                                                                                           |
-| `attach` | `InputAttachment` | User pasted a non-text resource via `input.paste`. Discriminated by `attachment.kind`: `"image"` (temp PNG) or `"file"` (real path). |
+| `attach` | `{ attachment: InputAttachment \| { type: "paste"; text: string } }` | An image, file, or long text paste was staged as a marker. Expanding the marker does not emit this event. |
 
 ## Actions
 
@@ -50,12 +51,12 @@ All editing commands live on `this.actions` and are routed by default keymaps. S
 | `input.cursorLeft` / `input.cursorRight`        | `left` / `right`                    |                                                                       |
 | `input.cursorUp` / `input.cursorDown`           | `up` / `down`                       | Column-preserving.                                                    |
 | `input.cursorLineStart` / `input.cursorLineEnd` | `home` / `end`, `ctrl-a` / `ctrl-e` |                                                                       |
-| `input.paste`                                   | `ctrl-v`                            | OS clipboard — text goes inline; images/files become `attach` events. |
+| `input.paste`                                   | `ctrl-v`                            | Paste from the OS clipboard. Images, files, and long text become markers. |
 
 ## Notes
 
 - Each keystroke batches its state writes via `setState`, so autocomplete and other `invalidate` listeners see exactly one signal per user action.
-- Multi-line paste works cleanly — pasted `\n` characters pass through to `value` unchanged.
+- Short text pastes go inline. Long pastes collapse into a marker; paste the same text again with the cursor immediately after the marker to expand it in place.
 
 > [!TIP]
 > Wire an [`autocomplete`](./autocomplete) directly above the input in your UI footer — its popup height auto-adjusts the UI surface.
