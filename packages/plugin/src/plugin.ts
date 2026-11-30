@@ -18,6 +18,7 @@ export function loadPlugin(path: string, host: PluginHost): Promise<PluginLoadRe
 
 class Plugin {
   #cleanup: (() => MaybePromise)[] = []
+  #disposal?: Promise<void>
   #path: string
   #api!: PluginApi
   #ac = new AbortController()
@@ -40,7 +41,7 @@ class Plugin {
       await loader(plugin.api)
       return { ok: true, plugin }
     } catch (error) {
-      await plugin.dispose()
+      await plugin.dispose().catch((cleanupError: unknown) => plugin.logger.error(cleanupError))
       return { error: toError(error), ok: false, plugin }
     }
   }
@@ -83,13 +84,27 @@ class Plugin {
     this.#cleanup.push(fn)
   }
 
-  async dispose(): Promise<void> {
-    if (!this.running) return
-    // LIFO so within-plugin override chains unwind correctly
-    // oxlint-disable-next-line no-await-in-loop
-    while (this.#cleanup.length > 0) await this.#cleanup.pop()!()
-    this.#cleanup = []
-    this.#ac.abort()
+  dispose(): Promise<void> {
+    return (this.#disposal ??= Promise.resolve().then(() => this.#dispose()))
+  }
+
+  async #dispose(): Promise<void> {
+    const errors: unknown[] = []
+    try {
+      // LIFO so within-plugin override chains unwind correctly.
+      while (this.#cleanup.length > 0) {
+        try {
+          // oxlint-disable-next-line no-await-in-loop
+          await this.#cleanup.pop()!()
+        } catch (error) {
+          errors.push(error)
+        }
+      }
+    } finally {
+      this.#ac.abort()
+    }
+    if (errors.length === 1) throw errors[0]
+    if (errors.length > 1) throw new AggregateError(errors, `Failed to dispose plugin ${this.path}`)
   }
 
   get api(): PluginApi {

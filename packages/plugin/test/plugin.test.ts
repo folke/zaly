@@ -180,6 +180,53 @@ describe("loadPlugin", () => {
     expect(() => result.plugin.api).toThrow("is not loaded")
   })
 
+  test("runs all cleanups LIFO and aborts even when cleanups fail", async () => {
+    const result = await loadPlugin(moduleFile("export default function plugin() {}"), host())
+    if (!result.ok) throw result.error
+    const { plugin } = result
+    const calls: string[] = []
+    const syncError = new Error("sync cleanup failed")
+    const asyncError = new Error("async cleanup failed")
+    plugin.signal.addEventListener("abort", () => calls.push("abort"))
+    plugin.cleanup(() => {
+      calls.push("first")
+    })
+    plugin.cleanup(async () => {
+      calls.push("second")
+      throw asyncError
+    })
+    plugin.cleanup(() => {
+      calls.push("third")
+      throw syncError
+    })
+
+    const disposal = plugin.dispose()
+    expect(plugin.dispose()).toBe(disposal)
+    await expect(disposal).rejects.toMatchObject({ errors: [syncError, asyncError] })
+    expect(calls).toEqual(["third", "second", "first", "abort"])
+    expect(plugin.running).toBe(false)
+  })
+
+  test("preserves the load error when a cleanup also fails", async () => {
+    const path = moduleFile(`
+      export default function plugin(api) {
+        api.ui.bind({ key: 'x', action: 'test' })
+        throw new Error('plugin failed to load')
+      }
+    `)
+    const h = host()
+    const cleanupError = new Error("cleanup failed")
+    h.renderer.bind = () => () => {
+      throw cleanupError
+    }
+
+    const result = await loadPlugin(path, h)
+    if (result.ok) throw new Error("expected plugin load failure")
+    expect(result.error.message).toBe("plugin failed to load")
+    expect(result.plugin.logger.error).toHaveBeenCalledWith(cleanupError)
+    expect(result.plugin.signal.aborted).toBe(true)
+  })
+
   test("returns an error result and disposes when plugin execution fails", async () => {
     const path = moduleFile("export default function plugin() { throw new Error('boom') }")
     const result = await loadPlugin(path, host())
