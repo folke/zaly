@@ -1,5 +1,6 @@
 import type { Node } from "../../src/core/node.ts"
 
+import { EventEmitter } from "node:events"
 import { describe, expect, test, vi } from "vitest"
 import { createRenderer } from "../../src/index.ts"
 import { box } from "../../src/widgets/box.ts"
@@ -38,6 +39,29 @@ test("withTerminal pauses painting and restores the mounted UI after failure", a
     expect(stdout.all).toContain("after")
   } finally {
     r.stop()
+  }
+})
+
+test("stdin inactivity ends an unfinished paste without cutting off active chunks", async () => {
+  const stdin = new EventEmitter()
+  const r = await createRenderer({ hookSignals: false, stdin, stdout: new MockWriter() })
+  r.start()
+  const dispatch = vi.spyOn(r.input, "dispatch")
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+  try {
+    stdin.emit("data", "\x1b[200~hello")
+    vi.advanceTimersByTime(750)
+    stdin.emit("data", " world")
+    vi.advanceTimersByTime(750)
+    expect(dispatch).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(250)
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect(dispatch).toHaveBeenCalledWith({ text: "hello world", type: "paste" })
+    stdin.emit("data", "x")
+    expect(dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ type: "key" }))
+  } finally {
+    r.stop()
+    vi.useRealTimers()
   }
 })
 

@@ -292,6 +292,34 @@ describe("Decoder — paste + focus", () => {
     expect(out[0]).toEqual({ text: "line1\nline2", type: "paste" })
   })
 
+  test("recognizes the paste terminator at every chunk boundary", () => {
+    const end = "\x1b[201~"
+    for (let split = 1; split < end.length; split++) {
+      const d = new Decoder()
+      expect(d.feed(`\x1b[200~hello${end.slice(0, split)}`)).toEqual([])
+      expect(d.flush()).toEqual([])
+      const events = d.feed(`${end.slice(split)}x`)
+      expect(events).toMatchObject([
+        { text: "hello", type: "paste" },
+        { event: { text: "x" }, type: "key" },
+      ])
+    }
+  })
+
+  test("preserves a partial match that turns out to be paste text", () => {
+    const d = new Decoder()
+    expect(d.feed("\x1b[200~hello\x1b[20")).toEqual([])
+    expect(d.feed("0~world\x1b[201~")).toEqual([{ text: "hello\x1b[200~world", type: "paste" }])
+  })
+
+  test("flushes unfinished paste as text and resumes decoding keys", () => {
+    const d = new Decoder()
+    expect(d.feed("\x1b[200~hello\nworld\x1b[20")).toEqual([])
+    expect(d.flushPaste()).toEqual([{ text: "hello\nworld", type: "paste" }])
+    expect(d.flushPaste()).toEqual([])
+    expect(keys(d, "\x1b[201~a")).toEqual([{ mods: "", name: "a" }])
+  })
+
   test("focus in / focus out", () => {
     const d = new Decoder()
     expect(d.feed("\x1b[I")).toEqual([{ gained: true, type: "focus" }])

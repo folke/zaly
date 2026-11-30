@@ -43,6 +43,10 @@ export class Decoder {
   // go into this buffer verbatim until we see `\x1b[201~`.
   #paste: string | undefined
 
+  get pasting(): boolean {
+    return this.#paste !== undefined
+  }
+
   feed(chunk: string): InputEvent[] {
     const out: InputEvent[] = []
     let buf = this.#pending + chunk
@@ -52,9 +56,13 @@ export class Decoder {
       if (this.#paste !== undefined) {
         const end = buf.indexOf(PASTE_END)
         if (end === -1) {
-          this.#paste += buf
-          buf = ""
-          continue
+          // Hold only a possible prefix of the terminator for the next chunk.
+          const start = buf.lastIndexOf("\x1b")
+          if (start !== -1 && PASTE_END.startsWith(buf.slice(start))) {
+            this.#pending = buf.slice(start)
+            this.#paste += buf.slice(0, start)
+          } else this.#paste += buf
+          return out
         }
         this.#paste += buf.slice(0, end)
         out.push({ text: this.#paste, type: "paste" })
@@ -84,14 +92,28 @@ export class Decoder {
     return out
   }
 
+  /** Finish an unterminated paste after stdin goes idle, without replaying it as keys. */
+  flushPaste(): InputEvent[] {
+    const text = this.#paste
+    if (text === undefined) return []
+    // A partial terminator is framing, not text to insert into the input.
+    this.reset()
+    return text ? [{ text, type: "paste" }] : []
+  }
+
+  reset(): void {
+    this.#pending = ""
+    this.#paste = undefined
+  }
+
   /**
-   * Force-emit any state we've been holding. Currently only the bare-ESC
-   * case: if `feed` ended on a lone `\x1b` we hold it in case `a` follows
+   * Flush a standalone ESC key:
+   * if `feed` ended on a lone `\x1b` we hold it in case `a` follows
    * (alt+a); call `flush` after a short idle timeout to commit it as an
    * `esc` key press.
    */
   flush(): InputEvent[] {
-    if (this.#pending === "\x1b") {
+    if (!this.pasting && this.#pending === "\x1b") {
       this.#pending = ""
       return [key({ name: "esc" })]
     }

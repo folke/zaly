@@ -147,7 +147,7 @@ export class Renderer extends Emitter<RenderEvents> {
   #terminalReleased = false
   #colorsWatcher: ColorsWatcher | undefined
   readonly #canQueryColors: boolean
-  #escTimer: ReturnType<typeof setTimeout> | undefined
+  #inputTimer: ReturnType<typeof setTimeout> | undefined
   #rendering?: Promise<void>
   #dirty = false
   #debug = false
@@ -433,9 +433,10 @@ export class Renderer extends Emitter<RenderEvents> {
   #detachInput(): void {
     this.#stdin.off("data", this.#onData)
     this.#stdin.pause?.()
-    if (this.#escTimer !== undefined) {
-      clearTimeout(this.#escTimer)
-      this.#escTimer = undefined
+    this.#decoder.reset()
+    if (this.#inputTimer !== undefined) {
+      clearTimeout(this.#inputTimer)
+      this.#inputTimer = undefined
     }
   }
 
@@ -672,14 +673,18 @@ export class Renderer extends Emitter<RenderEvents> {
       this.input.dispatch(ev)
     }
     if (this.#terminalReleased) return
-    // Any pending `\x1b` will hang in the decoder until more bytes
-    // arrive. Schedule a short timer so a lone ESC keypress commits as
-    // an `esc` event rather than waiting indefinitely.
-    if (this.#escTimer !== undefined) clearTimeout(this.#escTimer)
-    this.#escTimer = setTimeout(() => {
-      this.#escTimer = undefined
-      for (const ev of this.#decoder.flush()) this.input.dispatch(ev)
-    }, 25)
-    this.#escTimer.unref()
+    // A paste may span many chunks; only recover once stdin goes idle.
+    // Standalone Escape needs a much shorter delay to stay responsive.
+    const pasting = this.#decoder.pasting
+    if (this.#inputTimer !== undefined) clearTimeout(this.#inputTimer)
+    this.#inputTimer = setTimeout(
+      () => {
+        this.#inputTimer = undefined
+        const events = pasting ? this.#decoder.flushPaste() : this.#decoder.flush()
+        for (const ev of events) this.input.dispatch(ev)
+      },
+      pasting ? 1000 : 25
+    )
+    this.#inputTimer.unref()
   }
 }
