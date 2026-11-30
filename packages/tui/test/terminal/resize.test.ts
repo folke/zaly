@@ -34,6 +34,42 @@ describe("Renderer — resize", () => {
     h.dispose()
   })
 
+  test("keeps the uncommitted suffix of a growing message across width changes", async () => {
+    const h = await makeHarness({ cols: 12, rows: 4 })
+    const initial = "aaaaaa bbbbbb cccccc dddddd eeeeee ffffff"
+    const node = h.renderer.stream.append(() => text(initial))
+    const history = () => {
+      const rows: string[] = []
+      for (let i = 1; ; i++) {
+        const row = h.renderer.stream.getRow(i)
+        if (row === undefined) break
+        rows.push(row.trimEnd())
+      }
+      return rows
+    }
+    try {
+      await h.flush()
+      expect(h.scrollback().filter(Boolean)).toEqual(["aaaaaa", "bbbbbb"])
+      await h.resize(24, 4)
+      node.state.content = `${initial} gggggg`
+      await h.flush()
+      expect(history()).toEqual([
+        "aaaaaa",
+        "bbbbbb",
+        "cccccc",
+        "dddddd",
+        "eeeeee",
+        "ffffff",
+        "gggggg",
+      ])
+      await h.resize(5, 6)
+      expect(history().join("")).toBe(`${initial} gggggg`.replaceAll(" ", ""))
+      expect(h.viewport().filter(Boolean).join("")).toBe("eeeeeeffffffgggggg")
+    } finally {
+      h.dispose()
+    }
+  })
+
   test("footer (UI) re-anchors after resize to shorter viewport", async () => {
     const h = await makeHarness({ cols: 30, rows: 8 })
     h.renderer.ui.root.add(text("> footer"))

@@ -15,6 +15,7 @@ import {
   withOwner,
 } from "../core/reactive.ts"
 import { bumpPlacements as bumpKittyPlacements } from "../image/kitty.ts"
+import { formatText } from "../layout/text.ts"
 import { Surface } from "./surface.ts"
 
 export type StreamEvents = {
@@ -57,6 +58,7 @@ type RenderState = {
   boundary: SuspenseBoundary
   /** Undefined until the first render pass populates it. */
   rows?: string[]
+  width?: number
   freeze: () => void
 }
 
@@ -326,22 +328,23 @@ export class Stream extends Surface<StreamEvents> {
     return this.scroll(lines)
   }
 
-  async #render(): Promise<{ commitLimit: number; rows: string[] }> {
+  async #render(): Promise<{ commitLimit: number; rows: string[]; ends: number[] }> {
     const ctx = this.$r.ctx
 
     // Render tracked nodes. Node.render() owns cache invalidation, so clean
-    // nodes return cached rows immediately; Stream only preserves the
-    // previous row count when a node shrinks so stale terminal rows clear.
+    // nodes return cached rows immediately. Once a node has committed
+    // rows, keep its layout width: offsets into that layout cannot be
+    // applied to a fresh wrap at a different width.
     await Promise.all(
       this.#state.map(async (s) => {
         const prev = s.rows ?? []
-        const len = prev.length
+        const width = s.commit === 0 ? ctx.width : (s.width ?? ctx.width)
         const frozen = prev.slice(0, s.commit)
         s.dirty = false
-        const rendered = await s.node.render(ctx)
+        const rendered = await s.node.render(width === ctx.width ? ctx : { ...ctx, width })
         const mutableStart = s.commit === 0 ? 0 : findFrozenPrefixEnd(rendered, frozen)
+        s.width = width
         s.rows = [...frozen, ...rendered.slice(mutableStart)]
-        if (s.rows.length < len) s.rows.push(...Array(len - s.rows.length).fill(""))
       })
     )
 
@@ -362,19 +365,24 @@ export class Stream extends Surface<StreamEvents> {
     this.#state = [...states]
 
     const rows: string[] = []
+    const ends: number[] = []
     let commitLimit: number | undefined
     for (const s of this.#state) {
       if (commitLimit === undefined && s.live) commitLimit = rows.length
-      if (s.rows) rows.push(...s.rows)
+      const narrow = (s.width ?? ctx.width) > ctx.width
+      for (const row of s.rows?.slice(s.commit) ?? []) {
+        if (narrow) rows.push(...formatText(row.trimEnd(), { width: ctx.width, wrap: "char" }))
+        else rows.push(row)
+        ends.push(rows.length)
+      }
     }
-    return { commitLimit: commitLimit ?? rows.length, rows }
+    return { commitLimit: commitLimit ?? rows.length, ends, rows }
   }
 
   async _render(frame: RenderFrame): Promise<void> {
-    const { commitLimit, rows: allRows } = await this.#render()
+    const { commitLimit, ends, rows: allRows } = await this.#render()
     const old = this.#snapshot
     const liveHeight = this.liveHeight
-    const committed = this.#committedRows()
 
     // Commit threshold = the *full terminal minus the baseline footer
     // height*. Steady state (footer == fixedFooterHeight) keeps
@@ -384,8 +392,12 @@ export class Stream extends Surface<StreamEvents> {
     // shrinks back. `fixedFooterHeight = 0` reduces to "commit at the
     // full terminal" (old behavior).
     const commitThreshold = Math.max(1, this.terminal.rows - this.#opts.fixedFooterHeight)
-    const liveStart = Math.min(commitLimit, Math.max(committed, allRows.length - commitThreshold))
-    const commit = allRows.slice(committed, liveStart)
+    const target = Math.min(commitLimit, allRows.length - commitThreshold)
+    // Never commit only half of a source row after projecting it to a narrower screen.
+    const firstUncommitted = ends.findIndex((end) => end > target)
+    const count = firstUncommitted === -1 ? ends.length : firstUncommitted
+    const liveStart = count > 0 ? ends[count - 1] : 0
+    const commit = allRows.slice(0, liveStart)
     this.#scrollback.push(...commit)
     const liveRows = allRows.slice(liveStart)
     const historyLength = this.#scrollback.length + liveRows.length
@@ -443,7 +455,7 @@ export class Stream extends Surface<StreamEvents> {
     this.#paint(plan)
 
     this.#snapshot = next
-    this.#advanceCommits(commit.length)
+    this.#advanceCommits(count)
     this.#dropCommittedStates()
 
     if (!this.pending) void this.emit("idle")
@@ -554,10 +566,6 @@ export class Stream extends Surface<StreamEvents> {
     }
   }
 
-  #committedRows(): number {
-    return this.#state.reduce((sum, s) => sum + s.commit, 0)
-  }
-
   get pending() {
     return this.active
   }
@@ -569,8 +577,8 @@ export class Stream extends Surface<StreamEvents> {
   /**
    * Terminal was resized. Forget only the paint mirror that mapped stream
    * rows onto the old screen geometry. App scrollback and per-state commit
-   * boundaries are preserved; retained nodes re-render at the new width
-   * through Node.render()'s cache key.
+   * boundaries are preserved. Nodes that haven't committed reflow at the
+   * new width; partially committed nodes retain their original layout.
    *
    * Paired with a screen-clear in the Renderer's resize handler — this
    * method only resets our mirror of what's on screen; the actual wipe
