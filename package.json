@@ -65,9 +65,6 @@
     "bun": ">=1.2",
     "node": ">=22.18.0"
   },
-  "trustedDependencies": [
-    "sharp"
-  ],
   "patchedDependencies": {
     "@microsoft/api-extractor@7.60.2": "patches/@microsoft%2Fapi-extractor@7.60.2.patch"
   }

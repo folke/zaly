@@ -79,8 +79,5 @@
   "inlinedDependencies": {
     "citty": "0.2.2",
     "pathe": "2.0.3"
-  },
-  "trustedDependencies": [
-    "sharp"
-  ]
+  }
 }
