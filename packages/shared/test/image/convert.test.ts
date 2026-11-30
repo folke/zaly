@@ -1,5 +1,6 @@
 import type { ImageInfo } from "../../src/image/info.ts"
 
+import sharp from "sharp"
 import { describe, expect, test } from "vitest"
 import { imageCompress, imageConvert, isWritable } from "../../src/image/convert.ts"
 
@@ -50,11 +51,27 @@ describe("imageConvert", () => {
     await expect(imageConvert(img, "jpeg")).resolves.toBe(img)
   })
 
-  test("converts with sharp when the source format is not accepted", async () => {
-    const img = fakeImage("svg", svg(`convert-${Date.now()}`))
-    const out = await imageConvert(img, "png")
-    expect(out).toMatchObject({ format: "png", height: 10, width: 20 })
-    expect(out?.data.length).toBeGreaterThan(0)
+  test.each([
+    [20, 10, 1024, 512],
+    [4000, 2000, 1000, 500],
+  ])("rasterizes a %ix%i SVG at a bounded size with alpha", async (width, height, w, h) => {
+    const data = Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><circle cx="5" cy="5" r="4"/></svg>`
+    )
+    const out = await imageConvert(fakeImage("svg", data), "png")
+    expect(out).toMatchObject({ format: "png", height: h, width: w })
+    expect(await sharp(out!.data).metadata()).toMatchObject({ hasAlpha: true, height: h, width: w })
+  })
+
+  test("does not change the pixel dimensions of raster conversions", async () => {
+    const jpeg = await sharp({ create: { background: "red", channels: 3, height: 10, width: 20 } })
+      .jpeg()
+      .toBuffer()
+    await expect(imageConvert(fakeImage("jpeg", jpeg), "png")).resolves.toMatchObject({
+      format: "png",
+      height: 10,
+      width: 20,
+    })
   })
 })
 

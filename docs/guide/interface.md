@@ -17,7 +17,9 @@ previews such as changed lines, file excerpts, or command output.
 
 Some tools are collapsed to reduce noise. By default, `read` is collapsed: its
 call header still shows the file and returned line range. Configure
-`ui.collapsedTools` to choose which tool results stay collapsed.
+`ui.collapsedTools` to choose which tool results stay collapsed. Expanded `read`
+and `fetch` results show image attachments inline on supported terminals and a
+text placeholder otherwise.
 
 ## Pickers and commands
 

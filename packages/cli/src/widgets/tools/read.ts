@@ -10,6 +10,7 @@ import { log } from "@zaly/tui/widgets/log"
 import { show } from "@zaly/tui/widgets/show"
 import { text } from "@zaly/tui/widgets/text"
 import { fileCall } from "./default.ts"
+import { toolImages } from "./images.ts"
 
 const PREVIEW_LINE_LIMIT = 5
 
@@ -71,17 +72,21 @@ export const readRenderer: ToolRenderer<ReadTool> = {
             }),
           when: unchanged,
         },
-        () =>
-          code({
-            code: content,
-            limit: PREVIEW_LINE_LIMIT,
-            more: (_more, msg) => `${msg} read`,
-            numberOffset,
-            numbered: true,
-            path,
-            title,
-          })
-      )
+        {
+          use: () =>
+            code({
+              code: content,
+              limit: PREVIEW_LINE_LIMIT,
+              more: (_more, msg) => `${msg} read`,
+              numberOffset,
+              numbered: true,
+              path,
+              title,
+            }),
+          when: content,
+        }
+      ),
+      toolImages(() => props.result?.content)
     )
   },
 }

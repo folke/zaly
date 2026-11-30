@@ -22,6 +22,8 @@ const SHARP_WRITERS = {
   webp: (s: Sharp) => s.webp(),
 } as const satisfies Partial<Record<ImageFormat, (s: Sharp) => Sharp>>
 
+const SVG_MAX_DIMENSION = 1024
+
 export type WritableFormat = keyof typeof SHARP_WRITERS
 
 export function isWritable(img: DetectedFile): img is DetectedImage<WritableFormat> {
@@ -42,7 +44,8 @@ export async function imageConvert<T extends WritableFormat>(
 
   const hash = fileHash(img)
   const target = formats[0]
-  const tempPath = join(tmpdir(), `zaly-image-${hash}.${target}`)
+  const cachePrefix = img.format === "svg" ? `zaly-image-svg-${SVG_MAX_DIMENSION}` : "zaly-image"
+  const tempPath = join(tmpdir(), `${cachePrefix}-${hash}.${target}`)
 
   if (safeStat(tempPath)?.isFile()) {
     // Reuse the cached converted file. We synthesise a `DetectedImage`
@@ -54,7 +57,19 @@ export async function imageConvert<T extends WritableFormat>(
   }
 
   const sharp = await getSharp()
-  const pipeline = SHARP_WRITERS[target](sharp(img.data))
+  let source = sharp(img.data)
+  if (img.format === "svg") {
+    const { width, height } = await source.metadata()
+    // Set the rasterization density, rather than resizing an already rasterized SVG.
+    const density = Math.max(1, Math.floor((72 * SVG_MAX_DIMENSION) / Math.max(width, height)))
+    source = sharp(img.data, { density }).resize({
+      fit: "inside",
+      height: SVG_MAX_DIMENSION,
+      width: SVG_MAX_DIMENSION,
+      withoutEnlargement: true,
+    })
+  }
+  const pipeline = SHARP_WRITERS[target](source)
   const { data, info } = await pipeline.toBuffer({ resolveWithObject: true })
 
   await writeFile(tempPath, data)

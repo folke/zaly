@@ -11,6 +11,7 @@ import { log } from "@zaly/tui/widgets/log"
 import { markdown } from "@zaly/tui/widgets/markdown"
 import { show } from "@zaly/tui/widgets/show"
 import { text } from "@zaly/tui/widgets/text"
+import { toolImages } from "./images.ts"
 
 const PREVIEW_LINE_LIMIT = 10
 
@@ -66,6 +67,7 @@ export const fetchRenderer: ToolRenderer<FetchTool> = {
             wrap: "word",
           })
         ),
+        toolImages(() => result()?.content),
         show({ when: saved }, () => text(saved, { style: "quiet", wrap: "char" }))
       )
     })
