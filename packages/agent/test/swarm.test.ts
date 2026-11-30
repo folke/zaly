@@ -302,6 +302,22 @@ describe("Swarm — stop", () => {
     expect(swarm.children(root)).toHaveLength(0)
   })
 
+  test("disposing a parent drains and unregisters its descendant agents", async () => {
+    const root = await buildRoot()
+    const swarm = new Swarm()
+    swarm.attach(root, { desc: "root", name: "root" })
+    const child = await swarm.spawn(root, { desc: "child", name: "child", prompt: "p" })
+    const grandchild = await swarm.spawn(child.agent, {
+      desc: "nested",
+      name: "nested",
+      prompt: "p",
+    })
+    await root.dispose()
+    expect(swarm.entries).toEqual([])
+    await expect(child.agent.run()).resolves.toBe("aborted")
+    await expect(grandchild.agent.run()).resolves.toBe("aborted")
+  })
+
   test("stop on unknown id is a silent no-op", () => {
     const swarm = new Swarm()
     expect(() => swarm.stop("nope")).not.toThrow()

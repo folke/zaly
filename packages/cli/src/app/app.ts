@@ -33,7 +33,9 @@ export class App {
   plugins: Plugin[] = []
 
   #agent?: Agent
-  #exitPromise!: ReturnType<typeof Promise.withResolvers>
+  readonly #exitPromise = Promise.withResolvers<void>()
+  #exiting = false
+  #pluginLoad?: Promise<void>
   #notifier!: Notifier
   #picker!: Picker
   #prompt!: Prompt
@@ -113,8 +115,10 @@ export class App {
   static async start(cli: Cli): Promise<App> {
     const app = new App(cli.ctx)
     await app.#initRenderer()
+    process.on("SIGINT", () => app.exit(130))
+    process.on("SIGTERM", () => app.exit(143))
+    process.once("exit", () => app.#renderer.stop())
     void app.#initSessionAndAgent().catch((error) => app.#handleInitError(error))
-    app.#exitPromise = Promise.withResolvers()
     return app
   }
 
@@ -122,12 +126,39 @@ export class App {
     return this.#exitPromise.promise
   }
 
+  isExiting(): boolean {
+    return this.#exiting
+  }
+
   exit(code = 0): void {
+    if (this.#exiting) return
+    this.#exiting = true
     this.#renderer.stop()
-    if (code === 0) this.#exitPromise.resolve()
-    else this.#exitPromise.reject(new Error(`Exited with code ${code}`))
-    // Defer exit to allow pending renders and agent cleanup to complete.
-    setTimeout(() => process.exit(code), 100)
+    void this.#shutdown(code)
+  }
+
+  async #shutdown(code: number): Promise<void> {
+    // A stuck plugin or provider must not make quit hang indefinitely.
+    const deadline = setTimeout(() => process.exit(code), 8000)
+    try {
+      const { disposePlugins } = await import("./plugins.ts")
+      const results = await Promise.allSettled([
+        disposePlugins(this),
+        this.#pluginLoad,
+        this.#agent?.dispose(),
+      ])
+      for (const result of results) {
+        if (result.status === "rejected") this.ctx.logger.error(result.reason)
+      }
+      await this.#agent?.session.close()
+    } catch (error) {
+      this.ctx.logger.error(error)
+    } finally {
+      clearTimeout(deadline)
+      if (code === 0) this.#exitPromise.resolve()
+      else this.#exitPromise.reject(new Error(`Exited with code ${code}`))
+      setImmediate(() => process.exit(code))
+    }
   }
 
   async yank(text: string) {
@@ -152,6 +183,7 @@ export class App {
       altScreen: mode === "fullscreen",
       defaultStyle: { bg: "bg", fg: "fg" },
       fixedFooterHeight: 5,
+      hookSignals: false,
       images: toAccessor(() => this.$.ui.images),
       logger: this.#ctx.logger.child("renderer"),
       mouse: mode === "fullscreen",
@@ -287,10 +319,16 @@ export class App {
   }
 
   async initAgent(): Promise<void> {
-    this.#agent = await loadAgent(this)
-    attachState(this.#agent, this.#state)
+    const agent = await loadAgent(this)
+    if (this.isExiting()) {
+      await agent.dispose()
+      return
+    }
+    this.#agent = agent
+    attachState(agent, this.#state)
 
     await this.loadResources()
+    if (this.isExiting()) return
     const { bootstrapModel } = await import("./model.ts")
     await bootstrapModel(this.#agent, this, { notify: true })
 
@@ -306,11 +344,15 @@ export class App {
   }
 
   async loadResources(): Promise<void> {
-    const { pluginUpdates, installMissing } = await import("./plugins.ts")
+    if (this.isExiting()) return
+    const { pluginUpdates, installMissing, loadPlugins } = await import("./plugins.ts")
     const installed = await installMissing(this)
+    if (this.isExiting()) return
     if (!installed) void pluginUpdates(this)
 
-    await import("./plugins.ts").then(({ loadPlugins }) => loadPlugins(this))
+    this.#pluginLoad = loadPlugins(this)
+    await this.#pluginLoad
+    if (this.isExiting()) return
     await Promise.all([
       import("./skills.ts").then(({ loadSkills }) => loadSkills(this)),
       import("./commands.ts").then(({ loadCommands }) => loadCommands(this)),

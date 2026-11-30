@@ -190,6 +190,7 @@ export type AgentEvents = {
         status: AgentStatus;
     };
     start: {};
+    dispose: {};
     "stream-event": {
         event: StreamEvent;
     };

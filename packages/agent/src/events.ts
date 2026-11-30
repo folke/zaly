@@ -40,6 +40,7 @@ export type AgentStop = {
 export type AgentEvents = {
   status: { status: AgentStatus }
   start: {}
+  dispose: {}
   "stream-event": { event: StreamEvent }
   "tool-call": { call: ToolCallPart }
   "tool-calls": { calls: ToolCallPart[] }

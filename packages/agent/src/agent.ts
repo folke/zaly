@@ -59,6 +59,8 @@ export class Agent extends Emitter<AgentEvents> {
   #started = false
 
   #parent?: Agent
+  readonly #children = new Set<Agent>()
+  #disposal?: Promise<void>
 
   #injectQueue: Message[] = []
   #appendQueue: Message[][] = []
@@ -136,6 +138,7 @@ export class Agent extends Emitter<AgentEvents> {
   }
 
   async reset(): Promise<void> {
+    if (this.#disposal) return
     this.#compactionAttempt = undefined
     this.#contextEpoch++
     this.stop({ abort: true, reason: "reset" })
@@ -167,6 +170,8 @@ export class Agent extends Emitter<AgentEvents> {
    *  bottoms out cleanly. The model just doesn't see the tool — no
    *  error path. */
   async child(overrides: Partial<AgentOptions> = {}): Promise<Agent> {
+    const signal = this.signal
+    this.#checkChildStart(signal)
     const childDepth = overrides.depth ?? this.depth + 1
     // Inherit the *effective* step tool list (includes the loaded
     // `skill` tool). The child opts out of its own skill scan since
@@ -201,11 +206,24 @@ export class Agent extends Emitter<AgentEvents> {
       ...overrides,
     })
     ret.#parent = this
+    this.#children.add(ret)
     // Children are spawned ready — subagent dispatch typically calls
     // `.send()` immediately after, and inspecting `child.tools` /
     // `child.prompt` before sending should just work.
-    await ret.start()
-    return ret
+    try {
+      this.#checkChildStart(signal)
+      await ret.start()
+      this.#checkChildStart(signal)
+      return ret
+    } catch (error) {
+      await ret.dispose()
+      throw error
+    }
+  }
+
+  #checkChildStart(signal?: AbortSignal): void {
+    signal?.throwIfAborted()
+    if (this.#disposal) throw new DOMException("Agent disposed", "AbortError")
   }
 
   // ── Read ──────────────────────────────────────────────────────────────
@@ -313,6 +331,7 @@ export class Agent extends Emitter<AgentEvents> {
    *  With `run: false`, only enqueue; omit messages to start/resume
    *  processing already queued work. */
   send(message?: Message | Message[], opts: { mode?: SendMode; run?: boolean } = {}): void {
+    if (this.#disposal) return
     this.#enqueue(message ?? [], opts)
     if (opts.run === false) return
     if (this.#status === "idle" || this.#status === "paused") void this.run()
@@ -439,6 +458,7 @@ export class Agent extends Emitter<AgentEvents> {
    *  picks the loop back up. If a run is already in flight, returns
    *  the existing promise. */
   run(): Promise<AgentStopKind> {
+    if (this.#disposal) return Promise.resolve("aborted")
     if (this.#running) return this.#running
     this.#pauseRequested = undefined
     this.#abortController = undefined
@@ -732,6 +752,9 @@ export class Agent extends Emitter<AgentEvents> {
     if (opts.abort ?? true) {
       this.#abortController?.abort(opts.reason)
       this.#compaction?.controller.abort(opts.reason)
+      for (const child of this.#children) {
+        void child.dispose().catch((error) => this.#opts.logger?.child("dispose").error(error))
+      }
     }
   }
 
@@ -893,10 +916,21 @@ export class Agent extends Emitter<AgentEvents> {
   /** Tear down session-scoped resources. Called on agent disposal — the
    *  agent doesn't auto-dispose today, so callers (TUI on quit, headless
    *  runner on completion) should invoke this explicitly. */
-  async dispose(): Promise<void> {
-    this.clearListeners()
-    this.#cancelAllWakeups()
-    await this.#tasks.killAll()
+  dispose(): Promise<void> {
+    return (this.#disposal ??= Promise.resolve().then(async () => {
+      this.stop({ reason: "agent disposed" })
+      this.#cancelAllWakeups()
+      this.#tasks.heartbeatMs = undefined
+      await Promise.all([
+        this.waitIdle(),
+        this.#compaction?.promise,
+        this.#tasks.killAll(),
+        ...Array.from(this.#children, (child) => child.dispose()),
+      ])
+      await this.emit("dispose")
+      this.clearListeners()
+      if (this.#parent) this.#parent.#children.delete(this)
+    }))
   }
 
   #setStatus(status: AgentStatus): void {

@@ -116,11 +116,16 @@ export const subagentTool = defineTool({
       stopReason = kind
     })
 
-    child.send({ content: args.task, role: "user" })
-    const runDone = child.run().catch((error: unknown) => {
-      stopReason = "error"
-      throw error
-    })
+    const abort = () => child.stop({ reason: "subagent cancelled" })
+    ctx.signal?.addEventListener("abort", abort, { once: true })
+    const runDone = (async () => {
+      if (ctx.signal?.aborted) {
+        stopReason = "aborted"
+        return
+      }
+      child.send({ content: args.task, role: "user" })
+      await child.run()
+    })()
 
     const buildMeta = (running: boolean): SubagentMeta => ({
       depth,
@@ -172,21 +177,21 @@ export const subagentTool = defineTool({
     }
 
     return {
-      abort: () => {
-        child.stop()
-      },
-      done: runDone.then(
-        async () => {
+      abort,
+      done: runDone
+        .then(async () => {
+          await child.dispose()
           // Flush + close the JSONL writer so the file is fully on disk
           // by the time the parent reads `sessionPath`.
           await child.session.close()
           finalResult = buildResult(false)
-        },
-        async (error: unknown) => {
+        })
+        .catch(async (error: unknown) => {
           // Surface the error as a subagent result with isError: true.
           // Don't reject the `done` promise — the harness's contract is
           // "completion is a final snapshot, not a throw."
           stopReason ??= "error"
+          await child.dispose().catch(() => undefined)
           await child.session.close().catch(() => undefined)
           const meta = buildMeta(false)
           const message = error instanceof Error ? error.message : String(error)
@@ -197,8 +202,8 @@ export const subagentTool = defineTool({
             ],
             isError: true,
           }
-        }
-      ),
+        })
+        .finally(() => ctx.signal?.removeEventListener("abort", abort)),
       hasNew: () => textBuffer.length > cursor,
       poll: () => buildResult(child.status !== "idle" && child.status !== "paused"),
     }

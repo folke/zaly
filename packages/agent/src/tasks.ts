@@ -101,6 +101,7 @@ interface InternalTask {
   /** Streamable returned by the tool, if any — held so we can `abort()`
    *  on cancellation and call `poll()` for partial snapshots. */
   streamable?: TStreamable
+  controller?: AbortController
   /** Resolves when the task transitions to `done`. Used by the round
    *  race in `run()`. */
   donePromise: Promise<void>
@@ -283,6 +284,7 @@ export class Tasks extends Emitter<TasksEvents> {
   async killAll(): Promise<void> {
     const active = [...this.#map.values()].filter((t) => t.status !== "done")
     for (const t of active) {
+      t.controller?.abort(new DOMException("Agent disposed", "AbortError"))
       if (t.streamable) t.streamable.abort()
       if (t.status === "pending") {
         this.done(
@@ -534,9 +536,22 @@ export class Tasks extends Emitter<TasksEvents> {
    *  Async resolution either keeps it `running` (streamable returned)
    *  or transitions to `done` (sync result or error). */
   #dispatch(task: InternalTask, tool: Tool, call: ToolCallPart, ctxBase: ToolContext): void {
-    const ctx: ToolContext = { ...ctxBase, taskId: task.id, tasks: this }
+    if (task.status === "done") return
+    const controller = new AbortController()
+    task.controller = controller
+    const signal = ctxBase.signal
+      ? AbortSignal.any([ctxBase.signal, controller.signal])
+      : controller.signal
+    const ctx: ToolContext = { ...ctxBase, signal, taskId: task.id, tasks: this }
     task.startedAt = Date.now()
     task.status = "running"
+    if (signal.aborted) {
+      this.done(
+        task.id,
+        toErrorResult(new AiError({ code: "TASK_ABORTED", message: "task cancelled" }))
+      )
+      return
+    }
 
     const dispatchPromise = runTool(tool, call.params, ctx, { preflight: false, streaming: true })
 
@@ -546,6 +561,7 @@ export class Tasks extends Emitter<TasksEvents> {
           // Long-running — hold the streamable for partial snapshots /
           // abort, wire its completion back through done().
           task.streamable = settled
+          if (controller.signal.aborted) settled.abort()
           settled.done.then(
             () => {
               const snap = settled.poll()

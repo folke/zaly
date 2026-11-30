@@ -127,6 +127,7 @@ export class Swarm {
     this.#entries.set(id, entry)
     this.#byAgent.set(agent, entry)
     this.#wireForwarding(entry)
+    agent.once("dispose", () => this.#detach(entry))
     return entry
   }
 
@@ -172,14 +173,17 @@ export class Swarm {
     to.send(message)
   }
 
-  /** Stop a registered subagent. Aborts its in-flight run and removes
-   *  the entry. The `Agent` itself is NOT disposed — call
-   *  `agent.dispose()` separately if you need its resources released. */
+  /** Remove a registered agent and start disposing its resources. */
   stop(id: string): void {
     const entry = this.#entries.get(id)
     if (!entry) return
-    entry.agent.stop()
-    this.#entries.delete(id)
+    this.#detach(entry)
+    void entry.agent.dispose().catch((error: unknown) => entry.agent.ctx.opts.logger?.error(error))
+  }
+
+  #detach(entry: SwarmEntry): void {
+    if (this.#entries.get(entry.id) !== entry) return
+    this.#entries.delete(entry.id)
     this.#byAgent.delete(entry.agent)
   }
 

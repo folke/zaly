@@ -7,8 +7,8 @@ import type { App } from "./app.ts"
 import { loadPlugin } from "@zaly/plugin"
 import { createProgressive, signal } from "@zaly/tui"
 
-export async function loadPlugins(app: App): Promise<void> {
-  for (const plugin of app.plugins) {
+export async function disposePlugins(app: App, plugins = app.plugins.splice(0)): Promise<void> {
+  for (const plugin of plugins) {
     try {
       // oxlint-disable-next-line no-await-in-loop
       await plugin.dispose()
@@ -16,6 +16,11 @@ export async function loadPlugins(app: App): Promise<void> {
       app.ctx.logger.child("plugins").error(`Failed to dispose plugin \`${plugin.path}\`:`, error)
     }
   }
+}
+
+export async function loadPlugins(app: App): Promise<void> {
+  await disposePlugins(app)
+  if (app.isExiting()) return
 
   const host: PluginHost = {
     ctx: app.agent.ctx,
@@ -31,9 +36,16 @@ export async function loadPlugins(app: App): Promise<void> {
     tools: await app.ctx.tools(),
   }
 
-  app.plugins = []
   const paths = await app.config.resources.plugins()
+  if (app.isExiting()) return
   const results = await Promise.all(paths.map((path) => loadPlugin(path, host)))
+  if (app.isExiting()) {
+    await disposePlugins(
+      app,
+      results.flatMap((result) => (result.ok ? [result.plugin] : []))
+    )
+    return
+  }
   for (const result of results) {
     if (result.ok) app.plugins.push(result.plugin)
     else

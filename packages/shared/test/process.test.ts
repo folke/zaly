@@ -1,3 +1,4 @@
+import { once } from "node:events"
 import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "pathe"
@@ -111,6 +112,34 @@ describe("Spawn — basics", () => {
     expect(r.killed).toBe(true)
     expect(r.killReason).toBe("timeout")
   })
+
+  test.skipIf(process.platform === "win32")(
+    "timeout closes pipes inherited by a shell descendant",
+    async () => {
+      const p = new Spawn("sleep 4 & printf ready; wait", [], { bash: ["sh"], timeout: 500 })
+      const result = await p.result
+      expect(result.killReason).toBe("timeout")
+      expect(result.stdout.toString()).toBe("ready")
+    },
+    2500
+  )
+
+  test.skipIf(process.platform === "win32")(
+    "abort escalates against descendants even after the shell exits",
+    async () => {
+      const p = new Spawn("sh", ["-c", "(trap '' TERM; printf ready; exec sleep 4) & wait"])
+      try {
+        await once(p.child.stdout!, "data")
+        p.abort({ delay: 50 })
+        const result = await p.result
+        expect(result.killReason).toBe("manual")
+        expect(result.signal).toBe("SIGTERM")
+      } finally {
+        if (!p.done) p.kill("SIGKILL")
+      }
+    },
+    2500
+  )
 
   test("AbortSignal terminates a running process", async () => {
     const ac = new AbortController()

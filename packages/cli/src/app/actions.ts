@@ -261,6 +261,7 @@ export function appActions({ app }: { app: App }) {
     "global.quit": {
       cmd: "quit",
       desc: "Quit zaly.",
+      fn: () => app.exit(),
       keys: [],
     },
     "plugins.install": defineAction({
