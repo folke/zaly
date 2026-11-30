@@ -106,7 +106,7 @@ Run a bash command. Returns its output once the command exits, or a partial snap
 
 ## edit
 
-Apply one or more exact-text replacements to a file. All matches are resolved against the original content (not sequentially), each `oldText` must be unique, and edits must not overlap. Atomic: all-or-nothing.
+Apply exact-text or JavaScript regex replacements to a file. All matches are resolved against the original content and must not overlap. Each edit must match once unless it sets multi: true. If any edit is invalid or fails to match, nothing is written. Batches with regex or multi edits return match counts in edit order and up to 20 changed line ranges in the updated file, using 1-based offset and limit for targeted reads.
 
 ### Parameters
 
@@ -125,23 +125,58 @@ Apply one or more exact-text replacements to a file. All matches are resolved ag
     "edits": {
       "type": "array",
       "items": {
-        "type": "object",
-        "required": [
-          "oldText",
-          "newText"
-        ],
-        "properties": {
-          "oldText": {
-            "type": "string",
-            "description": "Exact text to find. Must occur once."
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "newText",
+              "oldText"
+            ],
+            "properties": {
+              "multi": {
+                "type": "boolean",
+                "description": "Replace all non-overlapping matches. Defaults to false (require one match)."
+              },
+              "newText": {
+                "type": "string",
+                "description": "Literal replacement text."
+              },
+              "oldText": {
+                "type": "string",
+                "description": "Exact text to find."
+              }
+            },
+            "additionalProperties": false
           },
-          "newText": {
-            "type": "string",
-            "description": "Replacement text."
+          {
+            "type": "object",
+            "required": [
+              "pattern",
+              "replacement"
+            ],
+            "properties": {
+              "flags": {
+                "type": "string",
+                "description": "Optional JavaScript regex flags: i, m, s, u, or v. Use multi instead of g."
+              },
+              "multi": {
+                "type": "boolean",
+                "description": "Replace all non-overlapping matches. Defaults to false (require one match)."
+              },
+              "pattern": {
+                "type": "string",
+                "description": "JavaScript regex source without slash delimiters, matched against the file as-is. Must match non-empty text."
+              },
+              "replacement": {
+                "type": "string",
+                "description": "Replacement text. Supports $$, $&, $1–$99, and $<name>."
+              }
+            },
+            "additionalProperties": false
           }
-        }
+        ]
       },
-      "description": "Edits to apply atomically.",
+      "description": "Edits to apply together.",
       "minItems": 1
     }
   }
