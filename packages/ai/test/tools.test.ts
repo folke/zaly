@@ -39,6 +39,16 @@ describe("defineTool", () => {
     expect(typeof Adder.call).toBe("function")
   })
 
+  test.each(["", " \n\t"])(
+    "blank tool arguments are treated as an empty object (%j)",
+    async (raw) => {
+      const tool = defineTool({ call: noopCall, name: "noop", params: Type.Object({}) })
+      await expect(tool.validator.cleanParams(raw)).resolves.toEqual({})
+      await expect(tool.validator.validateParams(raw)).resolves.toEqual({})
+      await expect(Adder.validator.validateParams(raw)).rejects.toThrow(/❌/)
+    }
+  )
+
   test("validateInput coerces stringified primitives", async () => {
     const input = await Adder.validator.validateParams({ a: "3", b: "4" })
     expect(input).toEqual({ a: 3, b: 4 })

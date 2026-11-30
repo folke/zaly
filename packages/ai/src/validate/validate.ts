@@ -43,11 +43,15 @@ export class Validator<
   async #coerce(raw: unknown, opts: Parameters<typeof coerce>[2] = {}): Promise<unknown> {
     let args = raw
     if (typeof args === "string") {
-      const parsed = await parseJson(args)
-      if (!parsed.success) {
-        throw new AiError({ code: "INVALID_INPUT", message: `invalid JSON: ${parsed.error}` })
+      // A streamed tool call with no argument deltas arrives as an empty buffer.
+      if (args.trim() === "") args = {}
+      else {
+        const parsed = await parseJson(args)
+        if (!parsed.success) {
+          throw new AiError({ code: "INVALID_INPUT", message: `invalid JSON: ${parsed.error}` })
+        }
+        args = parsed.data
       }
-      args = parsed.data
     }
 
     const { coerce } = await import("./coerce.ts")

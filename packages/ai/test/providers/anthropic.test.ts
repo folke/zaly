@@ -1,8 +1,10 @@
 import type { Message, ReasoningOption, Tool } from "../../src/types.ts"
 
+import { Type } from "typebox"
 import { describe, expect, test } from "vitest"
 import { collect } from "../../src/provider.ts"
 import { createAnthropic } from "../../src/providers/anthropic.ts"
+import { defineTool, runTool } from "../../src/tools.ts"
 import { recordFetch, sseResponse, streamReq } from "../helpers/sse.ts"
 
 // ── Request translation ──────────────────────────────────────────────────
@@ -972,6 +974,26 @@ describe("anthropic: stream parsing", () => {
       type: "tool-call",
     })
     expect(events.find((e) => e.type === "finish")).toMatchObject({ finishReason: "tool-calls" })
+  })
+
+  test("runs a tool with no argument deltas", async () => {
+    const tool = defineTool({ call: () => "done", name: "noop", params: Type.Object({}) })
+    const { fetch } = recordFetch(
+      sseResponse([
+        messageStart({ input_tokens: 5, output_tokens: 0 }),
+        contentBlockStart(0, { id: "tu_1", input: {}, name: tool.name, type: "tool_use" }),
+        contentBlockStop(0),
+        messageDelta("tool_use", { output_tokens: 8 }),
+        messageStop(),
+      ])
+    )
+    const provider = createAnthropic({ apiKey: "test", fetch })
+    const events = await drain(
+      provider.stream(streamReq({ messages: [{ content: "q", role: "user" }], model: "m" }))
+    )
+    const call = events.find((event) => event.type === "tool-call")
+    expect(call?.params).toBe("")
+    await expect(runTool(tool, call?.params, {})).resolves.toMatchObject({ isError: false })
   })
 
   test("thinking + signature deltas surface as reasoning events", async () => {
