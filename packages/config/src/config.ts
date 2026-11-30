@@ -4,19 +4,25 @@ import type { EnvPaths, ProjectPaths } from "@zaly/shared/paths"
 import type { ResourceType } from "./resource/resource.ts"
 import type { Config, ConfigScope, ResolvedConfig, State } from "./types.ts"
 
-import { normPath } from "@zaly/shared"
-import { JsonFile, loadJsonFile } from "@zaly/shared/json"
+import { homePath, normPath } from "@zaly/shared"
+import { JsonFile, loadJsonFile, writeJson } from "@zaly/shared/json"
 import { zalyPaths } from "@zaly/shared/paths"
+import { createHash } from "node:crypto"
+import { readFile, realpath } from "node:fs/promises"
 import { defaultSettings } from "./defaults.ts"
 import { ResourceManager } from "./resource/manager.ts"
+import { ResourceMatcher } from "./resource/resource.ts"
 import { settingsReviver } from "./reviver.ts"
 import { merge } from "./utils.ts"
 
 export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Config, Config> {
   #scope: T
   #paths: EnvPaths
+  #user?: ConfigFile<"user">
+  #revision?: string
+  #approved = false
 
-  protected constructor(paths: EnvPaths, scope: T, logger: Logger) {
+  protected constructor(paths: EnvPaths, scope: T, logger: Logger, user?: ConfigFile<"user">) {
     super(normPath(paths.config, "config.json"), {
       default: {},
       logger: logger.child(`config:${scope}`),
@@ -26,14 +32,16 @@ export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Co
     })
     this.#paths = paths
     this.#scope = scope
+    this.#user = user
   }
 
   static async load<T extends ConfigScope>(
     paths: EnvPaths,
     scope: T,
-    logger: Logger
+    logger: Logger,
+    user?: ConfigFile<"user">
   ): Promise<ConfigFile<T>> {
-    const file = new ConfigFile<T>(paths, scope, logger)
+    const file = new ConfigFile<T>(paths, scope, logger, user)
     return await file.refresh()
   }
 
@@ -45,8 +53,39 @@ export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Co
     return this.#scope
   }
 
+  get revision(): string | undefined {
+    return this.#revision
+  }
+
+  get approved(): boolean {
+    return this.#approved
+  }
+
+  override async refresh(): Promise<this> {
+    this.#revision = undefined
+    this.#approved = false
+    return super.refresh()
+  }
+
+  protected override async read(): Promise<unknown> {
+    if (this.scope === "user") return super.read()
+    const path = await realpath(this.path)
+    const bytes = await readFile(path)
+    // Bind approval to both the file location and the bytes passed to the parser.
+    this.#revision = createHash("sha256").update(path).update("\0").update(bytes).digest("hex")
+    const filter = this.#user?.$.resources?.[homePath(this.dir)]
+    if (filter?.configHash !== this.#revision) return
+    if (!new ResourceMatcher(this.dir, { ...filter, default: false }).match(this.path)) return
+    const data: unknown = JSON.parse(bytes.toString("utf8"), settingsReviver)
+    this.#approved = true
+    return data
+  }
+
   override async update(patch: Config | ((prev?: Config) => Config)): Promise<this> {
-    return super.update(typeof patch === "function" ? patch : (prev) => merge({}, patch, prev))
+    const update = typeof patch === "function" ? patch : (prev?: Config) => merge({}, patch, prev)
+    if (this.scope === "user") return super.update(update)
+    await writeJson(this.path, update)
+    return this.refresh()
   }
 }
 
@@ -133,17 +172,23 @@ export class ConfigManager {
 
   async refresh(): Promise<this> {
     this.#user = await ConfigFile.load(zalyPaths.env, "user", this.#opts.logger)
-    this.#project = await ConfigFile.load(this.#paths.env, "project", this.#opts.logger)
+    this.#project = await ConfigFile.load(this.#paths.env, "project", this.#opts.logger, this.#user)
     this.#models = await loadJsonFile(zalyPaths.models, {
       default: {} as ModelsJson,
       logger: this.#opts.logger.child("models"),
       validate: (data) =>
         import("./schemas/models.ts").then(({ validateModels }) => validateModels(data)),
     })
+    this.#workspace = undefined
     if (this.#opts.workspace) {
       const wsPaths = zalyPaths.project(this.#opts.workspace)
       if (wsPaths.dotZaly !== this.#paths.dotZaly) {
-        this.#workspace = await ConfigFile.load(wsPaths.env, "workspace", this.#opts.logger)
+        this.#workspace = await ConfigFile.load(
+          wsPaths.env,
+          "workspace",
+          this.#opts.logger,
+          this.#user
+        )
       }
     }
     this.#state = new JsonFile(zalyPaths.state, {

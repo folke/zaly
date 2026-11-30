@@ -1,10 +1,12 @@
-import type { ConfigFile } from "../src/config.ts"
 import type { Config, ConfigScope } from "../src/types.ts"
 
+import { Logger } from "@zaly/shared/logger"
+import { zalyPaths } from "@zaly/shared/paths"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterEach, describe, expect, test, vi } from "vitest"
+import { ConfigFile } from "../src/config.ts"
 import { ResourceManager } from "../src/resource/manager.ts"
 import { ResourceMatcher, ResourcePack } from "../src/resource/resource.ts"
 
@@ -152,6 +154,53 @@ describe("ResourcePack", () => {
     const pack = new ResourcePack(dir, config(tmp(), "user"), "project")
     await expect(pack.exists()).resolves.toBe(false)
     await expect(pack.skills()).resolves.toEqual([])
+  })
+})
+
+describe("Project config resource", () => {
+  test("loads only approved bytes and discovers packs only while the config is approved", async () => {
+    const logger = new Logger()
+    const user = await ConfigFile.load({ ...zalyPaths.env, config: tmp() }, "user", logger)
+    const dir = tmp()
+    const path = join(dir, "config.json")
+    const paths = { ...zalyPaths.env, config: dir, data: join(dir, "data") }
+    const raw = JSON.stringify({ plugins: ["npm:example"], reasoning: "high" })
+    writeFileSync(path, raw)
+    const project = await ConfigFile.load(paths, "project", logger, user)
+    const manager = () => new ResourceManager({ paths: { dotAgents: [] }, project, user } as never)
+    const [pack] = manager().list({ scope: "project" })
+    expect(project.revision).toMatch(/^[a-f0-9]{64}$/)
+    expect(project.approved).toBe(false)
+    expect(project.$).toEqual({})
+    expect(manager().list({ plugin: true })).toEqual([])
+
+    await pack.updateFilter({ include: ["config.json"] })
+    await project.refresh()
+    expect(project.$).toEqual({})
+
+    const revision = project.revision
+    await pack.updateFilter({ configHash: revision, include: ["config.json"] })
+    await project.refresh()
+    expect(project.approved).toBe(true)
+    expect(project.$.reasoning).toBe("high")
+    expect(
+      manager()
+        .list({ plugin: true })
+        .map(({ plugin }) => plugin.uri)
+    ).toEqual(["npm:example"])
+
+    writeFileSync(path, `${raw}\n`)
+    await project.refresh()
+    expect(project.revision).not.toBe(revision)
+    expect(project.approved).toBe(false)
+    expect(project.$).toEqual({})
+    expect(manager().list({ plugin: true })).toEqual([])
+
+    await pack.updateFilter({ configHash: project.revision, include: ["config.json"] })
+    await project.refresh()
+    await project.set(["reasoning"], "low")
+    expect(project.approved).toBe(false)
+    expect(project.$).toEqual({})
   })
 })
 

@@ -19,6 +19,8 @@ export class JsonFile<T extends JsonObject = JsonObject, D extends T | undefined
     // (undocumented)
     get path(): string;
     // (undocumented)
+    protected read(): Promise<unknown>;
+    // (undocumented)
     refresh(): Promise<this>;
     // (undocumented)
     set<K extends PropPath<T>>(path: K, value: PropValue<T, K>): Promise<this>;

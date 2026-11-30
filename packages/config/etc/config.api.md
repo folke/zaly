@@ -25,11 +25,19 @@ export type Config = Simplify<DeepPartial<ResolvedConfig> & {
 
 // @public (undocumented)
 export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Config, Config> {
-    protected constructor(paths: EnvPaths, scope: T, logger: Logger);
+    protected constructor(paths: EnvPaths, scope: T, logger: Logger, user?: ConfigFile<"user">);
     // (undocumented)
-    static load<T extends ConfigScope>(paths: EnvPaths, scope: T, logger: Logger): Promise<ConfigFile<T>>;
+    get approved(): boolean;
+    // (undocumented)
+    static load<T extends ConfigScope>(paths: EnvPaths, scope: T, logger: Logger, user?: ConfigFile<"user">): Promise<ConfigFile<T>>;
     // (undocumented)
     get paths(): EnvPaths;
+    // (undocumented)
+    protected read(): Promise<unknown>;
+    // (undocumented)
+    refresh(): Promise<this>;
+    // (undocumented)
+    get revision(): string | undefined;
     // (undocumented)
     get scope(): T;
     // (undocumented)
@@ -219,6 +227,7 @@ export type ResourceFilter = {
     include?: string[];
     exclude?: string[];
     default?: boolean;
+    configHash?: string;
 };
 
 // @public

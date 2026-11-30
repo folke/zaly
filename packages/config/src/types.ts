@@ -16,6 +16,8 @@ export type ResourceFilter = {
   /** When no include list is set, whether to load resources that are not excluded.
    * Defaults to true for user resources. Project and workspace resources require an include list. */
   default?: boolean
+  /** Approved revision of a project or workspace config. Managed by the resource picker. */
+  configHash?: string
 }
 
 export type ResolvedConfig = {

@@ -210,11 +210,13 @@ export class Context extends BaseLogger {
   }
 
   async packs(): Promise<PluginManager> {
+    const { defaultSettings } = await import("@zaly/config")
     const { PluginManager } = await import("@zaly/config/plugin")
+    const system = this.config.user.$.system
     const plugins = this.config.resources.list({ plugin: true }).map((p) => p.plugin)
     return new PluginManager(plugins, {
-      git: this.config.$.system.git,
-      npm: this.config.$.system.npm,
+      git: system?.git ?? defaultSettings.system.git,
+      npm: system?.npm ?? defaultSettings.system.npm,
     })
   }
 }

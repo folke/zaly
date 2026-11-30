@@ -314,6 +314,7 @@ export class App {
     await Promise.all([
       import("./skills.ts").then(({ loadSkills }) => loadSkills(this)),
       import("./commands.ts").then(({ loadCommands }) => loadCommands(this)),
+      import("./resources.ts").then(({ notifyProjectResources }) => notifyProjectResources(this)),
     ])
   }
 }

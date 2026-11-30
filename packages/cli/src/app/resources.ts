@@ -18,7 +18,7 @@ type ResourceItem = Option & {
     | { kind: "root" }
     | { kind: "pack"; pack: ResourcePack }
     | { kind: "type"; type: ResourceType }
-    | { kind: "resource"; path: string }
+    | { kind: "resource" | "config"; path: string }
   )
 
 const icons = {
@@ -33,19 +33,20 @@ function resourceGroup(item: ResourceItem): ResourceItem {
   return {
     ...item,
     get enabled() {
-      return this.children?.some((c) => c.enabled) ?? false
+      return this.children?.some((c) => c.kind !== "config" && c.enabled) ?? false
     },
     set enabled(value: boolean) {
       const current = this.enabled
       if (current === value) return
       for (const child of this.children ?? []) {
-        child.enabled = value
+        if (child.kind !== "config") child.enabled = value
       }
     },
     icon(color: AnyStyle, ctx: RenderCtx) {
       const s = ctx.style
-      const count = this.children?.length ?? 0
-      const enabled = this.children?.filter((c) => c.enabled).length ?? 0
+      const children = this.children?.filter((c) => c.kind !== "config") ?? []
+      const count = children.length
+      const enabled = children.filter((c) => c.enabled).length
       return s.add(color)(
         // oxlint-disable-next-line no-nested-ternary
         enabled === count ? icons.enabled : enabled === 0 ? icons.disabled : icons.partial
@@ -57,6 +58,7 @@ function resourceGroup(item: ResourceItem): ResourceItem {
 type PackState = {
   prev: Map<string, boolean>
   next: Map<string, boolean>
+  config?: { path: string; hash: string }
 }
 
 class Resources {
@@ -64,9 +66,12 @@ class Resources {
   constructor(public app: App) {}
 
   async packResources(pack: ResourcePack, type: ResourceType): Promise<ResourceItem[]> {
-    const all = await pack.all(type)
+    return this.packItems(pack, await pack.all(type), type)
+  }
+
+  packItems(pack: ResourcePack, all: Map<string, boolean>, type?: ResourceType): ResourceItem[] {
     if (!all.size) return []
-    const group = this.#packs.get(pack) ?? { next: new Map(), prev: new Map() }
+    const group: PackState = this.#packs.get(pack) ?? { next: new Map(), prev: new Map() }
     this.#packs.set(pack, group)
     for (const [path, enabled] of all) {
       group.prev.set(path, enabled)
@@ -80,17 +85,17 @@ class Resources {
       set enabled(value: boolean) {
         group.next.set(path, value)
       },
-      kind: "resource" as const,
-      name: prettyPath(path, `${pack.dir}/${type}`),
+      kind: type ? ("resource" as const) : ("config" as const),
       path,
       render(ctx: RenderCtx) {
         const s = ctx.style
-        let name = prettyPath(path, `${pack.dir}/${type}`)
+        let name = type ? prettyPath(path, `${pack.dir}/${type}`) : "config.json"
         if (type === "skills") name = dirname(name)
         else if (type === "commands") name = basename(name, ".md")
         const ref = this.enabled ? "mdListChecked" : "mdListUnchecked"
         const marker = s.add(ref)(this.enabled ? icons.checked : icons.unchecked)
-        return `${marker} ${this.enabled ? name : s.muted(name)}`
+        const hint = type ? "" : s.muted(" (applies settings and installs declared packs)")
+        return `${marker} ${this.enabled ? name : s.muted(name)}${hint}`
       },
       text: path,
     }))
@@ -123,6 +128,12 @@ class Resources {
 
   async pack(pack: ResourcePack): Promise<ResourceItem | undefined> {
     const children = await this.packTypes(pack)
+    const config = pack.scope === "user" ? undefined : this.app.ctx.config[pack.scope]
+    if (!pack.isPlugin() && config?.dir === pack.dir && config.revision) {
+      children.unshift(...this.packItems(pack, new Map([[config.path, config.approved]])))
+      const state = this.#packs.get(pack)!
+      state.config = { hash: config.revision, path: config.path }
+    }
     if (!children.length) return
     return resourceGroup({
       children,
@@ -177,11 +188,29 @@ class Resources {
       } else {
         filter = { exclude: disabled }
       }
+      if (state.config && state.next.get(state.config.path)) filter.configHash = state.config.hash
       // oxlint-disable-next-line no-await-in-loop
       await pack.updateFilter(filter)
       reload = true
     }
     if (reload) await this.app.reload()
+  }
+}
+
+export async function notifyProjectResources(app: App) {
+  const config = app.ctx.config
+  const saved = config.user.$.resources ?? {}
+  if (config.resources.list({ scope: "project" }).some((pack) => Object.hasOwn(saved, pack.id)))
+    return
+
+  const root = await new Resources(app).tree({ scope: "project" })
+  if (root.children?.length) {
+    app.notify(
+      "This project provides Zaly settings or resources. Run `/resources -p` to choose what to enable.",
+      {
+        level: "info",
+      }
+    )
   }
 }
 

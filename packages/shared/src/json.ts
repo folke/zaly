@@ -108,6 +108,10 @@ export class JsonFile<T extends JsonObject = JsonObject, D extends T | undefined
     return ret as D extends undefined ? T | undefined : T
   }
 
+  protected async read(): Promise<unknown> {
+    return readJson(this.path, this.#opts.reviver)
+  }
+
   async refresh(): Promise<this> {
     try {
       this.#data = undefined
@@ -115,9 +119,10 @@ export class JsonFile<T extends JsonObject = JsonObject, D extends T | undefined
       const s = await stat(this.path).catch(() => undefined)
       if (!s?.isFile()) return this
       let data = await withError(
-        () => readJson(this.path, this.#opts.reviver),
+        () => this.read(),
         `Failed to load json file at \`${prettyPath(this.path)}\``
       )
+      if (data === undefined) return this
       if (this.#opts.validate) data = await this.#opts.validate(data)
       this.#data = data as T | undefined
       return this

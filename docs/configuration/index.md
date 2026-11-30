@@ -4,7 +4,7 @@ zaly combines built-in defaults, user configuration, project configuration, and
 CLI overrides. Higher priority wins:
 
 1. CLI overrides.
-2. Project `config.json`.
+2. Approved project `config.json`.
 3. User `config.json`.
 4. Built-in defaults.
 
@@ -23,6 +23,10 @@ The project configuration is `config.json` in the project's `.zaly/` directory.
 zaly searches upward for the closest `.zaly/`, stopping at the Git root (or the
 home-directory boundary outside a Git checkout). When none exists, the default
 location is the Git root's `.zaly/config.json`, or the working directory's outside Git.
+
+Project settings are off until you approve `config.json` in
+[`/resources --project`](./resources.md#inspect-and-enable-resources). Edits to the
+file require approval again.
 
 Use `/config --user` or `/config --project` to edit the intended scope. Paths can
 be overridden with XDG and `ZALY_*` variables; see [paths](../reference/paths.md).
