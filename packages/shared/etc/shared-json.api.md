@@ -24,8 +24,7 @@ export class JsonFile<T extends JsonObject = JsonObject, D extends T | undefined
     refresh(): Promise<this>;
     // (undocumented)
     set<K extends PropPath<T>>(path: K, value: PropValue<T, K>): Promise<this>;
-    // (undocumented)
-    update(data: T | ((prev?: T) => T)): Promise<this>;
+    update(data: T | ((prev?: T) => MaybePromise<T | undefined>)): Promise<this>;
 }
 
 // @public (undocumented)

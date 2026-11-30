@@ -50,10 +50,14 @@ export async function writeJson<T extends JsonObject = JsonObject>(
 ): Promise<T> {
   return await withLock(path, async () => {
     const value = typeof data === "function" ? data(await safeReadJson<T>(path)) : data
-    const text = safeStringify(value, undefined, 2)
-    await atomicWriteFile(path, `${text}\n`, opts)
+    await persistJson(path, value, opts)
     return value
   })
+}
+
+async function persistJson(path: string, value: JsonObject, opts: { mode?: number }) {
+  const text = safeStringify(value, undefined, 2)
+  await atomicWriteFile(path, `${text}\n`, opts)
 }
 
 export async function safeReadJson<T extends JsonObject = JsonObject>(
@@ -143,10 +147,27 @@ export class JsonFile<T extends JsonObject = JsonObject, D extends T | undefined
     }
   }
 
-  async update(data: T | ((prev?: T) => T)): Promise<this> {
-    this.#data = await writeJson(this.#path, data, { mode: this.#opts.mode })
-    this.#loaded = true
-    return this
+  /** Run the updater under the file lock. Return undefined to reload without writing. */
+  async update(data: T | ((prev?: T) => MaybePromise<T | undefined>)): Promise<this> {
+    return await withLock(this.#path, async () => {
+      let value: T | undefined
+      if (typeof data === "function") {
+        const previous = await readJson<T>(this.#path).catch((error: unknown) => {
+          if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
+          return undefined
+        })
+        value = await data(previous)
+        if (value === undefined) {
+          this.#data = previous
+          this.#loaded = true
+          return this
+        }
+      } else value = data
+      await persistJson(this.#path, value, { mode: this.#opts.mode })
+      this.#data = value
+      this.#loaded = true
+      return this
+    })
   }
 
   get<K extends PropPath<T>>(path: K): PropValue<T, K> | undefined {

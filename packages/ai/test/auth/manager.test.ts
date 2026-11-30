@@ -203,6 +203,65 @@ describe("AuthManager resolution", () => {
     })
   })
 
+  test("separate managers refresh a shared OAuth token only once", async () => {
+    const path = authPath()
+    const first = await AuthManager.load(path)
+    await first.set("mock", {
+      key: "expired",
+      token: { access: "expired", expires: 0, refresh: "single-use" },
+      type: "oauth",
+    })
+    const second = await AuthManager.load(path)
+    await second.set("other", { key: "keep", type: "api-key" })
+    const p = provider({
+      oauth: {
+        apiKey: (token) => ({ key: token.access, source: "oauth" }),
+        clientId: "client",
+        name: "Mock OAuth",
+        tokenUrl: "https://example.com/token",
+      },
+    })
+    const request = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () =>
+        Response.json({ access_token: "new-access", expires_in: 30, refresh_token: "new-refresh" })
+      )
+
+    const expected = { key: "new-access", source: "oauth" }
+    await expect(Promise.all([first.getAuth(p), second.getAuth(p)])).resolves.toEqual([
+      expected,
+      expected,
+    ])
+    expect(request).toHaveBeenCalledTimes(1)
+    const stored = await AuthManager.load(path)
+    expect(stored.get("mock")).toMatchObject({ token: { refresh: "new-refresh" } })
+    expect(stored.get("other")).toEqual({ key: "keep", type: "api-key" })
+  })
+
+  test("never refreshes a stale cached token after another manager logs out", async () => {
+    const path = authPath()
+    const first = await AuthManager.load(path)
+    await first.set("mock", {
+      key: "expired",
+      token: { access: "expired", expires: 0, refresh: "single-use" },
+      type: "oauth",
+    })
+    const second = await AuthManager.load(path)
+    await second.delete("mock")
+    const p = provider({
+      oauth: {
+        apiKey: (token) => ({ key: token.access, source: "oauth" }),
+        clientId: "client",
+        name: "Mock OAuth",
+        tokenUrl: "https://example.com/token",
+      },
+    })
+    const request = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("unexpected refresh"))
+    await expect(first.getAuth(p)).resolves.toBeUndefined()
+    expect(first.get("mock")).toBeUndefined()
+    expect(request).not.toHaveBeenCalled()
+  })
+
   test("model apiKey object preserves headers", async () => {
     const auth = AuthManager.basic()
     const p = provider()

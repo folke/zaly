@@ -49,6 +49,10 @@ export type AuthManagerOpts = {
 
 const REFRESH_LEEWAY_MS = 60_000
 
+function needsRefresh(token: OAuthToken): boolean {
+  return !!token.refresh && token.expires - Date.now() < REFRESH_LEEWAY_MS
+}
+
 /** Resolve an API key from a string, function, or object.
  * This does NOT resolve env vars or bash commands; use `AuthManager.resolve` for that. */
 export async function resolveApiKey(
@@ -116,9 +120,7 @@ export class AuthManager {
 
     // 3. oauth from the store
     if (secret?.type === "oauth") {
-      const ret = await this.#serialize(provider.id, () =>
-        this.#fromOauth(secret, provider, { refresh: opts.verify })
-      )
+      const ret = await this.#fromOauth(secret, provider, { refresh: opts.verify })
       if (ret) return ret
     }
 
@@ -252,18 +254,42 @@ export class AuthManager {
     provider: ModelProvider,
     opts: { refresh?: boolean } = {}
   ): Promise<ApiKey | undefined> {
-    const token = secret.token
-    const expired = token.expires - Date.now() < REFRESH_LEEWAY_MS
-    if (!expired || !token.refresh || opts.refresh === false)
+    if (!needsRefresh(secret.token) || opts.refresh === false)
       return { headers: secret.headers, key: secret.key, source: "oauth" }
-    const oauth = await this.#oauthOpts(provider)
-    if (!oauth) return
+    if (!this.#json) return
+
     const id = provider.id
-    const { refreshToken } = await import("./oauth/token.ts")
-    const current = await refreshToken(token, oauth)
-    const apiKey = await oauth.apiKey(current)
-    await this.set(id, { token: current, ...apiKey, type: "oauth" })
-    return { ...apiKey, source: "oauth" }
+    let result: AuthSecret | undefined
+    // Keep the read, rotation, and atomic write under the same lock as set/delete.
+    await this.#json.update(async (secrets) => {
+      const stored = secrets?.[id]
+      if (!stored) return
+      if (stored.type === "api-key" || !needsRefresh(stored.token)) {
+        result = stored
+        return
+      }
+      const { token } = stored
+      // Another process may have rotated to a token whose lifetime is shorter than our leeway.
+      if (
+        token.expires > Date.now() &&
+        (token.access !== secret.token.access ||
+          token.refresh !== secret.token.refresh ||
+          token.expires !== secret.token.expires)
+      ) {
+        result = stored
+        return
+      }
+      const oauth = await this.#oauthOpts(provider)
+      if (!oauth) return
+      const { refreshToken } = await import("./oauth/token.ts")
+      const current = await refreshToken(token, oauth)
+      const { source: _source, ...key } = await oauth.apiKey(current)
+      result = { ...key, token: current, type: "oauth" }
+      return { ...secrets, [id]: result }
+    })
+    if (result?.type === "api-key")
+      return this.#resolve({ ...result, source: "store" }, provider.name)
+    if (result) return { headers: result.headers, key: result.key, source: "oauth" }
   }
 
   /** Check for any configured environment variables for the provider and return the first one that is set. */
