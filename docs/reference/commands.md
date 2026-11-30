@@ -112,6 +112,13 @@ Choose a color theme for the current TUI session.
 Action: `app.theme`
 
 
+## /edit
+
+Edit the draft in an external editor.
+
+Action: `composer.edit`
+
+
 ## /history
 
 Browse and pick from recent composer inputs.

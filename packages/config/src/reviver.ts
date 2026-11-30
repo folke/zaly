@@ -19,7 +19,8 @@ export function settingsReviverIssues(settings: Config) {
 }
 
 function reviver(key: string, value: unknown, ctx?: ReviverCtx) {
-  if (typeof value !== "string") return value
+  // The editor command must not interpolate variables loaded from the project.
+  if (key === "editor" || typeof value !== "string") return value
   if (value.includes("$")) return envReviver(key, value, ctx)
   return value
 }

@@ -15,6 +15,32 @@ async function renderer() {
   })
 }
 
+test("withTerminal pauses painting and restores the mounted UI after failure", async () => {
+  const stdout = new MockWriter(40, 20)
+  const r = await createRenderer({ hookSignals: false, stdin: new MockReader(), stdout })
+  const n = input({ value: "before" })
+  r.ui.root.add(n)
+  r.start()
+  try {
+    await r.render()
+    await expect(
+      r.withTerminal(async () => {
+        expect(n.mounted).toBe(true)
+        stdout.clear()
+        n.state.value = "after"
+        await r.render()
+        expect(stdout.all).toBe("")
+        throw new Error("editor failed")
+      })
+    ).rejects.toThrow("editor failed")
+    await r.render()
+    expect(n.mounted).toBe(true)
+    expect(stdout.all).toContain("after")
+  } finally {
+    r.stop()
+  }
+})
+
 describe("renderer.getNode — lookup by id", () => {
   test("finds a node tagged with id anywhere in the UI tree", async () => {
     const r = await renderer()

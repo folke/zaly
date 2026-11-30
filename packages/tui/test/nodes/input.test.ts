@@ -377,6 +377,45 @@ describe("Input.paste", () => {
   })
 })
 
+describe("Input.edit", () => {
+  test("expands pasted text, preserves retained attachments, and does not submit", async () => {
+    const pasted = "a\nb\nc\nd\ne\nf $&"
+    const seen: string[] = []
+    const n = input()
+    const kept = {
+      data: new Uint8Array(),
+      format: "plain",
+      path: "/tmp/keep.txt",
+      type: "text",
+    } as const
+    n.paste(pasted)
+    n.attach(kept)
+    n.attach({ data: new Uint8Array(), format: "png", path: "/tmp/drop.png", type: "image" })
+    const submitted: string[] = []
+    n.on("submit", ({ value }) => submitted.push(value))
+    await n.edit(async (draft) => {
+      seen.push(draft)
+      return `Edited: ${draft.replace("[Image #3]", "")}`
+    })
+    expect(seen).toEqual([`${pasted}[Text #2 keep.txt][Image #3]`])
+    expect(n.state.cursor).toBe(n.state.value?.length)
+    expect(submitted).toEqual([])
+    expect(n.consume()).toMatchObject({
+      attachments: [kept],
+      value: `Edited: ${pasted}[Text #2 keep.txt]`,
+    })
+  })
+
+  test("leaves the original draft and staged paste untouched when editing is cancelled", async () => {
+    const n = input()
+    const pasted = "a\nb\nc\nd\ne\nf"
+    n.paste(pasted)
+    await n.edit(() => undefined)
+    expect(n.state.value).toBe("[Pasted text #1 +6 lines]")
+    expect(n.consume().value).toBe(pasted)
+  })
+})
+
 describe("Input.actions — submit + newline", () => {
   test("submit emits with the current value", () => {
     const n = input({ value: "hi" })

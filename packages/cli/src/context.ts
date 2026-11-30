@@ -42,6 +42,7 @@ export class Context extends BaseLogger {
   #flush: (() => Promise<void>)[] = []
   #dispose: (() => Promise<void> | void)[] = []
   #config?: ConfigManager
+  #userEnv?: NodeJS.ProcessEnv
   #startupLogs: LogEntry[] = []
 
   constructor(public args: CliArgs) {
@@ -117,6 +118,7 @@ export class Context extends BaseLogger {
             .catch(() => ({}))
         )
       )
+      this.#userEnv = { ...envs[1], ...process.env }
       for (let i = 0; i < paths.length; i++) {
         const env = envs[i]
         const entries = Object.entries(env)
@@ -124,6 +126,7 @@ export class Context extends BaseLogger {
         const path = paths[i]
         ret[path] = []
         for (const [key, value] of entries) {
+          if (i === 0 && /^(EDITOR|VISUAL)$/i.test(key)) continue
           if (value === undefined || process.env[key] !== undefined) continue
           ret[path].push(key)
           process.env[key] = value
@@ -131,6 +134,11 @@ export class Context extends BaseLogger {
       }
       return ret
     })
+  }
+
+  /** Inherited environment plus user dotenv, without project dotenv. */
+  get userEnv(): NodeJS.ProcessEnv {
+    return this.#userEnv ?? process.env
   }
 
   get config(): ConfigManager {

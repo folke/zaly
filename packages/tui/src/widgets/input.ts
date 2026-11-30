@@ -101,6 +101,7 @@ export class Input extends Node<InputState, InputEvents> {
   #preferredCol: number | undefined
   #staged: ((InputAttachment | Paste) & { id: number; marker: string })[] = []
   #nextStageId = 1
+  #editing = false
   #formatCache: Map<string, FormatEntry> & { version?: number } = new Map<string, FormatEntry>()
   #formatGen = 0
 
@@ -360,17 +361,39 @@ export class Input extends Node<InputState, InputEvents> {
     this.insert(text)
   }
 
+  /** Edit the draft with expanded pastes and attachment markers, without submitting.
+   * Return undefined to leave it untouched, or an empty string to clear it. */
+  async edit(editor: (draft: string) => MaybePromise<string | undefined>): Promise<void> {
+    if (this.#editing) return
+    this.#editing = true
+    try {
+      const edited = await editor(this.#expandedValue())
+      if (edited === undefined) return
+      this.#staged = this.#staged.filter(
+        (att) => att.type !== "paste" && edited.includes(att.marker)
+      )
+      this.#replaceRange(0, (this.state.value ?? "").length, edited)
+    } finally {
+      this.#editing = false
+    }
+  }
+
+  #expandedValue(): string {
+    let value = this.state.value ?? ""
+    for (const att of this.#staged) {
+      if (att.type === "paste") value = value.replace(att.marker, () => att.text)
+    }
+    return value
+  }
+
   /** Consume the input's current value and attachments.
    * Pastes are replaced inline with their text; file/image
    * attachments are returned in the `attachments` array and removed from the value. */
   consume(): InputValue {
-    let value = this.state.value ?? ""
+    const value = this.#expandedValue()
     const atts: InputAttachment[] = []
     for (const att of this.#staged) {
-      if (!value.includes(att.marker)) continue
-      if (att.type === "paste") {
-        value = value.replace(att.marker, att.text)
-      } else atts.push(att)
+      if (att.type !== "paste" && value.includes(att.marker)) atts.push(att)
     }
     this.#staged = []
     this.#nextStageId = 1

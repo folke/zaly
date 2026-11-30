@@ -35,6 +35,7 @@ export class Input extends Node<InputState, InputEvents> {
     // (undocumented)
     attach(att: InputAttachment | Paste): void;
     consume(): InputValue;
+    edit(editor: (draft: string) => MaybePromise<string | undefined>): Promise<void>;
     // (undocumented)
     get history(): readonly string[];
     set history(v: readonly string[]);

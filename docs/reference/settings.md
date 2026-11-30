@@ -97,6 +97,12 @@ Context ratio at which the agent waits for compaction before continuing.
 
 **Default:** `0.95`
 
+## `editor`
+
+**Type:** `string`
+
+External editor command for Ctrl+G. Set in user config; defaults to $EDITOR, then $VISUAL.
+
 ## `keymap`
 
 **Type:** `object`

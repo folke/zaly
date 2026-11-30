@@ -42,6 +42,26 @@ Long pastes appear as a `[Pasted text …]` marker. With the cursor immediately
 after that marker, paste the same text again to expand it in place without
 inserting a second copy.
 
+## Edit a draft in an external editor
+
+Press **Ctrl+G** in the composer to edit your draft, or run `/edit` to start
+with an empty draft. Save and close the editor to return to Zaly; the draft
+isn’t sent until you press Enter. Collapsed text
+pastes expand in the editor. Keep file and image markers for attachments you
+want to send.
+
+Recent user and assistant messages appear below the “Anything below this line is
+for reference only” heading, newest first. If the separator is present, only the
+text above it comes back into the composer. If you replace the whole buffer or
+remove the separator, Zaly imports all the saved text, including any reference
+text you left in the buffer.
+
+Zaly uses `editor` from your **user config**, then `$EDITOR`, then `$VISUAL`.
+Set a command such as `"editor": "nvim"` or `"editor": "code --wait"`. Zaly
+adds `--wait` for `code` and `code-insiders` if it’s missing. Other GUI editors
+may need their own wait flag so Zaly doesn’t read the draft before you finish.
+Project settings and the working directory’s `.env` don’t select the editor.
+
 ## Status and visibility
 
 Model choice and reasoning effort affect future requests; changing them does not

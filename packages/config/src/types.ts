@@ -21,6 +21,8 @@ export type ResourceFilter = {
 }
 
 export type ResolvedConfig = {
+  /** External editor command for Ctrl+G. Set in user config; defaults to $EDITOR, then $VISUAL. */
+  editor?: string
   /** Default model to use for the agent. */
   model?: string
   /** Default reasoning effort. */

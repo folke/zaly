@@ -144,6 +144,7 @@ export class Renderer extends Emitter<RenderEvents> {
    *  scopes) are visible to every widget body in the tree. */
   readonly #rootOwner: Owner
   #running = false
+  #terminalReleased = false
   #colorsWatcher: ColorsWatcher | undefined
   readonly #canQueryColors: boolean
   #escTimer: ReturnType<typeof setTimeout> | undefined
@@ -278,29 +279,7 @@ export class Renderer extends Emitter<RenderEvents> {
     //      (`onResize`). Node state is preserved — we still have every
     //      stream node — so the re-render just replays them from
     //      scratch at the new geometry.
-    this.terminal.onResize(() => {
-      this.#ctxVersion++
-      this.#ctx = undefined
-      this.terminal.sync(() => {
-        // Drop DECSTBM so ED clears the entire display (some terminals
-        // honour the region for ED; full reset avoids ambiguity), wipe
-        // the screen, then reissue DECSTBM against the NEW row count
-        // if a footer is reserved. `setReserveBottom` would early-return
-        // (the stored `#reserveBottom` hasn't changed), so we bypass it
-        // and talk to `setScrollRegion` directly.
-        this.terminal.clearScrollRegion()
-        const defaults = this.frame.defaultStyle
-        this.terminal.write(
-          `${defaults ? RESET + defaults : ""}${this.terminal.moveTo(1, 1)}\x1b[2J${defaults ? RESET : ""}`
-        )
-        if (this.terminal.reserveBottom > 0) {
-          this.terminal.setScrollRegion(1, this.terminal.scrollBottom)
-        }
-      })
-      this.frame.reset()
-      this.stream.onResize()
-      this.ui.onResize()
-    })
+    this.terminal.onResize(() => this.#resetPaint())
 
     this.#stdin = (opts.stdin ?? (process.stdin as unknown as TerminalReader)) as TerminalReader & {
       setEncoding?: (enc: string) => void
@@ -387,7 +366,7 @@ export class Renderer extends Emitter<RenderEvents> {
   }
 
   #syncSystemTheme() {
-    if (!this.#running || !this.#canQueryColors) {
+    if (!this.#running || this.#terminalReleased || !this.#canQueryColors) {
       this.#colorsWatcher?.stop()
       this.#colorsWatcher = undefined
       return
@@ -447,13 +426,65 @@ export class Renderer extends Emitter<RenderEvents> {
     void this.emit("stop")
     this.#running = false
     this.#syncSystemTheme()
+    this.#detachInput()
+    this.terminal.stop()
+  }
+
+  #detachInput(): void {
     this.#stdin.off("data", this.#onData)
     this.#stdin.pause?.()
     if (this.#escTimer !== undefined) {
       clearTimeout(this.#escTimer)
       this.#escTimer = undefined
     }
-    this.terminal.stop()
+  }
+
+  /** Hand the terminal to a foreground program without unmounting the UI. */
+  async withTerminal<T>(fn: () => Promise<T>): Promise<T> {
+    if (!this.#running || this.#terminalReleased) throw new Error("Terminal is not available")
+    this.#terminalReleased = true
+    this.#detachInput()
+    this.#syncSystemTheme()
+    try {
+      await this.#rendering
+      this.terminal.stop()
+      return await fn()
+    } finally {
+      this.#terminalReleased = false
+      if (this.running) {
+        this.terminal.start()
+        this.#stdin.on("data", this.#onData)
+        this.#stdin.resume?.()
+        this.#syncSystemTheme()
+        this.#resetPaint()
+        this.overlay.invalidate()
+        this.#schedule()
+      }
+    }
+  }
+
+  #resetPaint(): void {
+    this.#ctxVersion++
+    this.#ctx = undefined
+    this.terminal.sync(() => {
+      // Drop DECSTBM so ED clears the entire display (some terminals
+      // honour the region for ED; full reset avoids ambiguity), wipe
+      // the screen, then reissue DECSTBM against the NEW row count
+      // if a footer is reserved. `setReserveBottom` would early-return
+      // (the stored `#reserveBottom` hasn't changed), so we bypass it
+      // and talk to `setScrollRegion` directly.
+      this.terminal.clearScrollRegion()
+      const defaults = this.frame.defaultStyle
+      this.terminal.write(
+        `${defaults ? RESET + defaults : ""}${this.terminal.moveTo(1, 1)}\x1b[2J${defaults ? RESET : ""}`
+      )
+      if (this.terminal.reserveBottom > 0) {
+        this.terminal.setScrollRegion(1, this.terminal.scrollBottom)
+      }
+    })
+    this.frame.reset()
+    this.stream.onResize()
+    this.ui.onResize()
   }
 
   /** Look up a node by its `id`. Returns `undefined` if nothing matches. */
@@ -542,7 +573,7 @@ export class Renderer extends Emitter<RenderEvents> {
     // Nothing to paint until the renderer is actually running.
     // Tracked `#dirty` is preserved so `start()` picks it up via the
     // initial mount-triggered flush (or the first invalidate after).
-    if (!this.#running) return
+    if (!this.#running || this.#terminalReleased) return
     if (this.#rendering !== undefined) return
 
     this.#rendering = (async () => {
@@ -552,7 +583,7 @@ export class Renderer extends Emitter<RenderEvents> {
         // may or may not happen early enough for synchronous follow-up
         // invalidates to land in the same pass.
         await Promise.resolve()
-        while (this.#dirty && this.#running) {
+        while (this.#dirty && this.#running && !this.#terminalReleased) {
           this.#dirty = false
           try {
             this.stats.inc("render")
@@ -636,7 +667,11 @@ export class Renderer extends Emitter<RenderEvents> {
   readonly #onData = (chunk: unknown): void => {
     // stdin may deliver strings (when setEncoding was called) or Buffers.
     const text = typeof chunk === "string" ? chunk : String(chunk)
-    for (const ev of this.#decoder.feed(text)) this.input.dispatch(ev)
+    for (const ev of this.#decoder.feed(text)) {
+      if (this.#terminalReleased) return
+      this.input.dispatch(ev)
+    }
+    if (this.#terminalReleased) return
     // Any pending `\x1b` will hang in the decoder until more bytes
     // arrive. Schedule a short timer so a lone ESC keypress commits as
     // an `esc` event rather than waiting indefinitely.

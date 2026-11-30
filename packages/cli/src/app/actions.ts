@@ -218,6 +218,17 @@ export function appActions({ app }: { app: App }) {
         await pickTheme(app)
       },
     },
+    "composer.edit": {
+      cmd: "edit",
+      desc: "Edit the draft in an external editor.",
+      fn: async ({ source, target }) => {
+        const input = app.composer.input
+        if (source === "key" && target !== input) return
+        const { editDraft } = await import("./composer/editor.ts")
+        await input.edit((draft) => editDraft(app, draft))
+      },
+      keys: ["ctrl-g"],
+    },
     "composer.history": {
       cmd: "history",
       desc: "Browse and pick from recent composer inputs.",

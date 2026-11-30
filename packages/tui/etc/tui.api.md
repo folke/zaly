@@ -690,6 +690,7 @@ export class Renderer extends Emitter<RenderEvents> {
     // (undocumented)
     readonly ui: UI;
     walk(visit: NodeVisitor): void;
+    withTerminal<T>(fn: () => Promise<T>): Promise<T>;
 }
 
 // @public (undocumented)

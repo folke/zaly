@@ -1,12 +1,13 @@
-# @zaly/config (24)
+# @zaly/config (25)
 
 ## Classes (2)
 
 - ConfigFile
 - ConfigManager
 
-## Functions (3)
+## Functions (4)
 
+- defaultEditor
 - loadConfig
 - merge
 - settingsReviverIssues

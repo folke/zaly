@@ -1,7 +1,12 @@
 import type { ResolvedConfig } from "./types.ts"
 
+export function defaultEditor(env = process.env): string | undefined {
+  return [env.EDITOR, env.VISUAL].map((value) => value?.trim()).find(Boolean)
+}
+
 // oxlint-disable-next-line sort-keys
 export const defaultSettings = {
+  editor: defaultEditor(),
   permissions: {
     preset: "permissive",
   },

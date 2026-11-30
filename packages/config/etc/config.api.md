@@ -91,7 +91,11 @@ export type ConfigManagerOpts = {
 export type ConfigScope = "user" | "workspace" | "project";
 
 // @public (undocumented)
+export function defaultEditor(env?: NodeJS.ProcessEnv): string | undefined;
+
+// @public (undocumented)
 export const defaultSettings: {
+    editor: string | undefined;
     permissions: {
         preset: "permissive";
     };
@@ -159,6 +163,7 @@ export type PluginPack = ResourcePack & {
 
 // @public (undocumented)
 export type ResolvedConfig = {
+    editor?: string;
     model?: string;
     reasoning: ReasoningEffort;
     tools: string[];
