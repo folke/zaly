@@ -147,24 +147,22 @@ export class JsonFile<T extends JsonObject = JsonObject, D extends T | undefined
     }
   }
 
-  /** Run the updater under the file lock. Return undefined to reload without writing. */
+  /** Run the updater under the file lock with raw data. Return undefined to reload without writing. */
   async update(data: T | ((prev?: T) => MaybePromise<T | undefined>)): Promise<this> {
     return await withLock(this.#path, async () => {
+      let previous: T | undefined
       let value: T | undefined
       if (typeof data === "function") {
-        const previous = await readJson<T>(this.#path).catch((error: unknown) => {
+        previous = await readJson<T>(this.#path).catch((error: unknown) => {
           if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
           return undefined
         })
         value = await data(previous)
-        if (value === undefined) {
-          this.#data = previous
-          this.#loaded = true
-          return this
-        }
       } else value = data
-      await persistJson(this.#path, value, { mode: this.#opts.mode })
-      this.#data = value
+      if (value !== undefined) await persistJson(this.#path, value, { mode: this.#opts.mode })
+      // Revived or validated values belong in the cache, not on disk.
+      if (this.#opts.reviver || this.#opts.validate) return this.refresh()
+      this.#data = value ?? previous
       this.#loaded = true
       return this
     })
