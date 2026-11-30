@@ -238,6 +238,27 @@ describe("Tasks.run — streamable exceeds grace", () => {
 // ── Chaining (parallel: false) ──────────────────────────────────────────
 
 describe("Tasks.run — chain", () => {
+  test.each([false, true])(
+    "reports a dependent's in-round result only once (preflight=%s)",
+    async (preflight) => {
+      const tasks = new Tasks()
+      tasks.graceMs = 1000
+      const first = makeStreamable()
+      first.finish({ content: "first result" })
+      tasks.$tools = [
+        streamableTool({ name: "first", parallel: false, produce: () => first.streamable }),
+        { ...syncTool, parallel: false },
+      ]
+      const done = vi.fn()
+      tasks.on("task-done", done)
+      const parts = await tasks.run([callOf("first"), callOf("sync", { value: "second result" })], {
+        need: preflight ? async () => {} : undefined,
+      })
+      expect(parts.map((part) => part.content)).toEqual(["first result", "second result"])
+      expect(done).not.toHaveBeenCalled()
+    }
+  )
+
   test("two non-parallel calls: second waits for first", async () => {
     const tasks = new Tasks()
     tasks.graceMs = GRACE

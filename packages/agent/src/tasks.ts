@@ -614,26 +614,18 @@ export class Tasks extends Emitter<TasksEvents> {
   async #startPending(task: InternalTask): Promise<void> {
     const pending = task.pending
     if (!pending) return
-    if (!this.#needsPreflight(pending.tool, pending.ctx)) {
-      task.pending = undefined
-      task.waitingFor = undefined
-      task.ownerRound = undefined
-      this.#dispatch(task, pending.tool, pending.call, pending.ctx)
-      return
+    if (this.#needsPreflight(pending.tool, pending.ctx)) {
+      const preflight = await this.#preflight(pending.tool, pending.call, pending.ctx)
+      if (preflight) {
+        this.done(task.id, preflight)
+        return
+      }
     }
 
-    const preflight = await this.#preflight(pending.tool, pending.call, pending.ctx)
-    if (preflight) {
-      this.done(task.id, preflight)
-      return
-    }
-
-    // Restart as a regular task. The round that originally registered
-    // this task has already returned its placeholder, so whatever happens
-    // now flows through normal `task-done`.
+    // Starting a dependent doesn't end its round. Only run() releases
+    // ownership when it returns a placeholder rather than a final result.
     task.pending = undefined
     task.waitingFor = undefined
-    task.ownerRound = undefined
     this.#dispatch(task, pending.tool, pending.call, pending.ctx)
   }
 
