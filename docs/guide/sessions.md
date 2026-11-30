@@ -14,7 +14,9 @@ zaly --session SESSION_ID
 
 The CLI also accepts session paths and other selection forms; see
 [CLI options](../reference/cli.md). `/session` shows the active session's details,
-and `/tree` displays its message history. Session history can contain source code,
+and `/tree` displays its message history. Press **Enter** to resume from the
+highlighted message or **Esc** to close without changing branches. The picker
+shows the current bindings if you remap them. Session history can contain source code,
 command output, attachments, and other sensitive material: treat it accordingly.
 
 ## What the model sees

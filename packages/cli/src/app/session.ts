@@ -319,6 +319,10 @@ export async function sessionTree(app: App, opts: SessionTreeOpts = {}) {
     },
     title: "Session Tree",
     tree: root,
+    whichKey: {
+      id: /^select\.(accept|close)$/,
+      labels: { "select.accept": "Resume from here" },
+    },
   })
 
   if (!node?.node) return

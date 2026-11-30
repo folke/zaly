@@ -45,7 +45,9 @@ export type PickOpts<T extends Option = Option> = {
     details?: Widget | string;
     clearInput?: boolean;
     restoreInput?: boolean;
-    whichKey?: boolean | ActionFilter;
+    whichKey?: boolean | (ActionFilter & {
+        labels?: Record<string, string>;
+    });
 } & (Omit<PickerSelectProps<T>, "input"> | Omit<PickerTreeProps<T>, "input">);
 
 // @public (undocumented)
