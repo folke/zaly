@@ -206,11 +206,10 @@ export class Box<T extends object = {}> extends Node<BoxStyle & T> {
    * at each child's `min-content` floor.
    *
    * Sizing strategy per child:
-   *   1. `node.layout(ctx)` — sync, content-derived. If implemented,
-   *      use directly; no render needed for measurement.
-   *   2. Otherwise fall back to render-at-innerWidth and measure the
-   *      widest emitted row. Cached; the paint pass reuses the result
-   *      whenever the allocated width matches the measurement width.
+   *   1. Use `node.layout(ctx)` when available. Fixed-width children and
+   *      non-fit `fill` children don't need a measurement render either.
+   *   2. If a natural width is still needed, render at innerWidth and
+   *      measure the widest row. Node caches measurement and paint widths.
    *
    * In `fit` mode the parent has no slack to give, so the allocator's
    * available is capped at the natural sum.
@@ -221,25 +220,14 @@ export class Box<T extends object = {}> extends Node<BoxStyle & T> {
     ctx: RenderCtx,
     gap: number
   ): Promise<string[]> {
-    // Phase 1: figure out each child's intrinsic size.
-    // - `layout()` short-circuits — sync, no render.
-    // - Fallback: render at the upper bound (innerWidth or fixed spec)
-    //   and measure rows.
+    const fit = this.state.width === "fit"
     const intrinsics = await Promise.all(children.map((c) => c.getLayout(ctx)))
-    // For children with intrinsic sizing, skip the measure render
-    // entirely. Others fall back to render-at-upper-bound (their fixed
-    // width, or innerWidth if fluid).
-    const measureWidths = children.map((c, i) => {
-      if (intrinsics[i] !== undefined) return -1
-      if (isFixedWidth(c.state.width)) {
-        return resolveSize(c.state.width, innerWidth) ?? innerWidth
-      }
-      return innerWidth
-    })
     const measureRows = await Promise.all(
-      children.map((c, i): Promise<string[] | undefined> => {
-        if (measureWidths[i] === -1) return Promise.resolve(undefined)
-        return c.render({ ...ctx, width: measureWidths[i] })
+      children.map((c, i) => {
+        const width = c.state.width
+        if (intrinsics[i] !== undefined || isFixedWidth(width) || (!fit && width === "fill"))
+          return Promise.resolve(undefined)
+        return c.render({ ...ctx, width: innerWidth })
       })
     )
     const naturals = children.map((c, i) => {
@@ -268,17 +256,16 @@ export class Box<T extends object = {}> extends Node<BoxStyle & T> {
         width: s.width,
       }
     })
-    const allocAvailable =
-      this.state.width === "fit"
-        ? naturals.reduce((a, b) => a + b, 0) + gap * Math.max(0, children.length - 1)
-        : innerWidth
+    const allocAvailable = fit
+      ? naturals.reduce((a, b) => a + b, 0) + gap * Math.max(0, children.length - 1)
+      : innerWidth
     const widths = allocateRow(items, { contentWidth: allocAvailable, gap })
     // Phase 2: paint at allocated widths. Reuse the measure-render when
     // the allocation matches; otherwise render fresh (cached).
     const childRows = await Promise.all(
       children.map((c, i): Promise<string[]> => {
         const cached = measureRows[i]
-        if (cached !== undefined && widths[i] === measureWidths[i]) {
+        if (cached !== undefined && widths[i] === innerWidth) {
           return Promise.resolve(cached)
         }
         return c.render({ ...ctx, width: widths[i] })

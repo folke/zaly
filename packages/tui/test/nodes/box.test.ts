@@ -1,8 +1,10 @@
+import type { RenderCtx } from "../../src/core/ctx.ts"
 import type { Color } from "../../src/index.ts"
 
 import { RESET } from "@zaly/shared/ansi"
 import { describe, expect, test, vi } from "vitest"
 import { createCtx } from "../../src/core/ctx.ts"
+import { Node } from "../../src/core/node.ts"
 import { openStyle, resolveStyle } from "../../src/style/style.ts"
 import { defaultTheme } from "../../src/themes/registry.ts"
 import { Box } from "../../src/widgets/box.ts"
@@ -210,6 +212,43 @@ describe("Box — border", () => {
 })
 
 describe("Box — row layout", () => {
+  class Measured extends Node<{ content: string; width?: number | "fill"; maxWidth?: number }> {
+    widths: number[] = []
+
+    protected _render(context: RenderCtx): string[] {
+      this.widths.push(context.width)
+      return [this.state.content]
+    }
+  }
+
+  test("reuses both measurement and allocated renders when a sibling changes", async () => {
+    const b = new Box({ flexDirection: "row" })
+    const measured = new Measured({ content: "abc" })
+    const sibling = new Text({ content: "x", width: 1 })
+    b.add(measured).add(sibling)
+    const context = ctx(10)
+    expect(await b.render(context)).toEqual(["abcx      "])
+    expect(measured.widths).toEqual([10, 3])
+
+    sibling.state.content = "y"
+    expect(await b.render(context)).toEqual(["abcy      "])
+    expect(measured.widths).toEqual([10, 3])
+
+    measured.state.content = "ab"
+    expect(await b.render(context)).toEqual(["aby       "])
+    expect(measured.widths).toEqual([10, 3, 10, 2])
+  })
+
+  test("does not measure fixed or fill children before painting", async () => {
+    const b = new Box({ flexDirection: "row" })
+    const fixed = new Measured({ content: "ab", maxWidth: 2, width: 3 })
+    const fill = new Measured({ content: "cd", width: "fill" })
+    b.add(fixed).add(fill)
+    expect(await b.render(ctx(10))).toEqual(["abcd      "])
+    expect(fixed.widths).toEqual([2])
+    expect(fill.widths).toEqual([8])
+  })
+
   test("two text children sit at natural widths; slack pads to box inner", async () => {
     // CSS `flex: 0 1 auto` default — without `flexGrow`/`width: "fill"`,
     // text children stay at natural content width and the row's
