@@ -461,16 +461,11 @@ Ask before reading or writing files.
 
 ### readonly
 
-Allow reads anywhere, including home directory files. Ask before writes.
+Allow reads except protected credentials. Ask before writes and unapproved network access.
 
 
 ```json
 {
-  "network": {
-    "allow": [
-      "*"
-    ]
-  },
   "read": {
     "allow": [
       "*"
@@ -481,16 +476,11 @@ Allow reads anywhere, including home directory files. Ask before writes.
 
 ### permissive
 
-Allow reads anywhere, including home directory files. Allow workspace writes and ask before writes outside it.
+Allow reads except protected credentials and allow workspace writes. Ask before other writes and unapproved network access.
 
 
 ```json
 {
-  "network": {
-    "allow": [
-      "*"
-    ]
-  },
   "read": {
     "allow": [
       "*"

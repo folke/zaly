@@ -1,6 +1,8 @@
 import type { PermissionOptions } from "../src/permissions/index.ts"
 import type { permissionPresets } from "../src/permissions/presets.ts"
 
+import { normPath } from "@zaly/shared"
+import { zalyPaths } from "@zaly/shared/paths"
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "pathe"
@@ -42,9 +44,44 @@ test.each(["readonly", "permissive"] as const)(
     expect(m.search(cwd)).toEqual({ denyRead: [join(cwd, "secret")], kind: "exclude" })
     expect(m.shell(cwd)).toMatchObject({
       allowRead: [],
-      denyRead: [join(cwd, "secret")],
+      denyRead: expect.arrayContaining([join(cwd, "secret")]),
       readAll: true,
     })
+  }
+)
+
+test.each(["strict", "readonly", "permissive", "yolo"] as const)(
+  "%s credential and network defaults",
+  (preset) => {
+    const m = manager(preset, { read: { allow: ["*"] } })
+    const shell = m.shell(cwd)
+    const { CLAUDE_CONFIG_DIR: claude, CODEX_HOME: codex, XDG_DATA_HOME: data } = process.env
+    for (const path of [
+      normPath(claude?.length ? claude : "~/.claude", ".credentials.json"),
+      normPath(codex?.length ? codex : "~/.codex", "auth.json"),
+      normPath(data?.length ? data : "~/.local/share", "opencode", "auth.json"),
+      join(zalyPaths.env.state, "auth.json"),
+    ]) {
+      expect(m.check({ kind: "read", path }).verdict).toBe(preset === "yolo" ? "allow" : "deny")
+      if (preset !== "yolo") expect(shell?.denyRead).toContain(path)
+    }
+    for (const path of [
+      "~/.ssh",
+      "~/.gnupg",
+      "~/.gitconfig",
+      "~/.git-credentials",
+      "~/.config/gh/hosts.yml",
+      "~/.netrc",
+      "~/.aws/credentials",
+      "~/.aws/sso/cache",
+    ]) {
+      const target = normPath(path)
+      expect(m.check({ kind: "read", path: target }).verdict).toBe("allow")
+      expect(shell?.denyRead ?? []).not.toContain(target)
+    }
+    expect(m.check({ kind: "network", path: "example.com:443" }).verdict).toBe(
+      preset === "yolo" ? "allow" : "ask"
+    )
   }
 )
 

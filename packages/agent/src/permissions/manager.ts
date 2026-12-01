@@ -16,7 +16,12 @@ import { statSync } from "node:fs"
 import { dirname } from "pathe"
 import { matchesHost } from "./hosts.ts"
 import { canonicalPath, containsPath, validatePermissionPaths } from "./policy.ts"
-import { gitWritePaths, permissionPresets, protectedWritePaths } from "./presets.ts"
+import {
+  gitWritePaths,
+  permissionPresets,
+  protectedReadPaths,
+  protectedWritePaths,
+} from "./presets.ts"
 
 type ResolvedPolicy = Record<FileAccess, { allow: string[]; deny: string[] }> & { readAll: boolean }
 
@@ -65,7 +70,13 @@ export class PermissionManager {
     const readAllow = grants("read")
     const scope = (kind: FileAccess, allow: readonly string[]) => ({
       allow: resolve(allow, false),
-      deny: resolve(this.#config[kind]?.deny ?? [], true),
+      deny: resolve(
+        [
+          ...(this.#config[kind]?.deny ?? []),
+          ...(kind === "read" && !this.unrestricted ? protectedReadPaths() : []),
+        ],
+        true
+      ),
     })
     // Yolo still uses a sandbox when explicit denies need enforcement.
     const write = scope(

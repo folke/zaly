@@ -1,4 +1,4 @@
-import type { Attachment, MetaPart, TextPart } from "@zaly/ai"
+import type { Attachment, MetaPart, TextPart, ToolContext } from "@zaly/ai"
 
 import { runTool, zalyUserAgent } from "@zaly/ai"
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
@@ -13,7 +13,12 @@ const html = `<html><head><title>Test page</title></head><body><nav>Menu</nav>
 const xml = '<?xml version="1.0" encoding="UTF-8"?><VOTABLE><RESOURCE/></VOTABLE>'
 const large = Array.from({ length: 25 }, (_, i) => `line ${i + 1}`).join("\n")
 const server = createServer((req, res) => {
-  const path = new URL(req.url!, "http://localhost").pathname
+  const url = new URL(req.url!, "http://localhost")
+  const path = url.pathname
+  if (path === "/redirect-to") {
+    res.writeHead(307, { location: url.searchParams.get("to")! }).end()
+    return
+  }
   if (path === "/redirect") {
     res.writeHead(302, { location: "/docs/page" }).end()
     return
@@ -130,6 +135,49 @@ test("HTML defaults to readable Markdown and resolves against the final response
   expect(text?.format).toBe("markdown")
   expect(text?.text).toContain(`# Hello\n\nRead [the guide](${origin}/guide).`)
   expect(text?.text).not.toContain("Menu")
+})
+
+test("fetch approves a destination only once for same-host redirects", async () => {
+  const seen: string[] = []
+  const permissions = {
+    fetch: async (url: URL) => {
+      seen.push(url.origin)
+    },
+  } as ToolContext["permissions"]
+  const result = await runTool(fetchTool, { url: `${origin}/redirect` }, { permissions })
+  expect(result.isError).toBe(false)
+  expect(seen).toEqual([origin])
+})
+
+test("fetch checks a redirected port before sending the request", async () => {
+  let hits = 0
+  const target = createServer((_req, res) => {
+    hits++
+    res.end("hello")
+  })
+  await new Promise<void>((resolve) => target.listen(0, "127.0.0.1", resolve))
+  try {
+    const address = target.address()
+    if (!address || typeof address === "string") throw new Error("Missing server address")
+    const next = `http://127.0.0.1:${address.port}`
+    const seen: string[] = []
+    const permissions = {
+      fetch: async (url: URL) => {
+        seen.push(url.origin)
+        if (url.origin === next) throw new Error("Blocked redirect destination")
+      },
+    } as ToolContext["permissions"]
+    const result = await runTool(
+      fetchTool,
+      { url: `${origin}/redirect-to?to=${encodeURIComponent(next)}` },
+      { permissions }
+    )
+    expect(result.isError).toBe(true)
+    expect(seen).toEqual([origin, next])
+    expect(hits).toBe(0)
+  } finally {
+    await new Promise<void>((resolve) => target.close(() => resolve()))
+  }
 })
 
 test("raw returns the original HTML or JSON; forced markdown handles unrecognized HTML", async () => {

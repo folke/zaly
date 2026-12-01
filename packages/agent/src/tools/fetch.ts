@@ -6,7 +6,64 @@ import { mkdir, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "pathe"
 import { Type } from "typebox"
+import { fetchDestination } from "../permissions/hosts.ts"
 import { truncate } from "../utils/truncate.ts"
+
+async function fetchWithPermissions(
+  url: URL,
+  opts: RequestInit & { headers: Headers },
+  authorize?: (url: URL) => Promise<void>
+): Promise<Response> {
+  if (!authorize) return fetch(url, opts)
+  const approved = new Set<string>()
+  const { headers } = opts
+  let { body, method } = opts
+  // Each response determines the next destination, which must be approved before sending.
+  /* oxlint-disable no-await-in-loop */
+  for (let redirects = 0; ; redirects++) {
+    const destination = fetchDestination(url)
+    opts.signal?.throwIfAborted()
+    if (!approved.has(destination)) {
+      await authorize(url)
+      approved.add(destination)
+    }
+    const res = await fetch(url, { ...opts, body, method, redirect: "manual" })
+    const location = res.headers.get("location")
+    if (location === null || ![301, 302, 303, 307, 308].includes(res.status)) return res
+    await res.body?.cancel()
+    if (redirects === 20) throw new Error("Too many HTTP redirects")
+    const next = new URL(location, url)
+    if (
+      !next.hostname ||
+      !["http:", "https:"].includes(next.protocol) ||
+      next.username ||
+      next.password
+    ) {
+      throw new Error("Invalid HTTP redirect destination")
+    }
+    if (
+      ((res.status === 301 || res.status === 302) && method === "POST") ||
+      (res.status === 303 && method !== "GET" && method !== "HEAD")
+    ) {
+      method = "GET"
+      body = undefined
+      for (const name of [
+        "content-encoding",
+        "content-language",
+        "content-length",
+        "content-location",
+        "content-type",
+      ])
+        headers.delete(name)
+    }
+    if (url.origin !== next.origin) {
+      for (const name of ["authorization", "cookie", "host", "proxy-authorization"])
+        headers.delete(name)
+    }
+    url = next
+  }
+  /* oxlint-enable no-await-in-loop */
+}
 
 export type FetchTool = typeof fetchTool
 export type FetchToolMeta = {
@@ -28,10 +85,6 @@ export type FetchToolMeta = {
  * Fetch APIs or static pages. HTML becomes readable Markdown; raw mode
  * preserves the response text. Conversion never runs page scripts.
  * Truncated text is saved in full alongside the session, like bash output.
- *
- * Permissions: routes through the `fetch` scope when the agent wires up
- * tool-side permission checks. Until then, callers should restrict via
- * a wrapping permission layer (rule-based or explicit allowlist).
  */
 // oxlint-disable-next-line sort-keys
 export const fetchTool = defineTool({
@@ -105,19 +158,22 @@ export const fetchTool = defineTool({
     if (!url.hostname || !["http:", "https:"].includes(url.protocol)) {
       throw new Error("fetch requires an HTTP or HTTPS URL")
     }
-    await ctx.permissions?.fetch(url)
     if (args.query) {
       for (const [k, v] of Object.entries(args.query)) url.searchParams.set(k, v)
     }
 
     const headers = new Headers(args.headers)
     if (!headers.has("user-agent")) headers.set("User-Agent", zalyUserAgent)
-    const res = await fetch(url, {
-      body: args.body,
-      headers,
-      method: args.method,
-      signal: ctx.signal,
-    })
+    const res = await fetchWithPermissions(
+      url,
+      {
+        body: args.body,
+        headers,
+        method: args.method,
+        signal: ctx.signal,
+      },
+      ctx.permissions?.fetch
+    )
 
     const contentType = res.headers.get("content-type") ?? ""
     const bytes = new Uint8Array(await res.arrayBuffer())

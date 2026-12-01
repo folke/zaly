@@ -1,5 +1,7 @@
 import type { PermissionOptions } from "./types.ts"
 
+import { normPath } from "@zaly/shared"
+import { zalyPaths } from "@zaly/shared/paths"
 import { lstatSync } from "node:fs"
 import { join } from "pathe"
 
@@ -35,13 +37,14 @@ export const permissionPresets = {
     rules: {},
   },
   readonly: {
-    description: "Allow reads anywhere, including home directory files. Ask before writes.",
-    rules: { network: { allow: ["*"] }, read: { allow: ["*"] } },
+    description:
+      "Allow reads except protected credentials. Ask before writes and unapproved network access.",
+    rules: { read: { allow: ["*"] } },
   },
   permissive: {
     description:
-      "Allow reads anywhere, including home directory files. Allow workspace writes and ask before writes outside it.",
-    rules: { network: { allow: ["*"] }, read: { allow: ["*"] }, write: { allow: ["."] } },
+      "Allow reads except protected credentials and allow workspace writes. Ask before other writes and unapproved network access.",
+    rules: { read: { allow: ["*"] }, write: { allow: ["."] } },
   },
   yolo: {
     description: "Allow any file access unless overridden by an explicit rule.",
@@ -56,6 +59,20 @@ export function gitWritePaths(root: string) {
     allow: entry?.isDirectory() ? path : undefined,
     deny: entry && !entry.isDirectory() ? [path] : [join(path, "hooks"), join(path, "config")],
   }
+}
+
+export function protectedReadPaths(): string[] {
+  const env = process.env
+  const dataHome = normPath(env.XDG_DATA_HOME?.length ? env.XDG_DATA_HOME : "~/.local/share")
+  return [
+    normPath(
+      env.CLAUDE_CONFIG_DIR?.length ? env.CLAUDE_CONFIG_DIR : "~/.claude",
+      ".credentials.json"
+    ),
+    normPath(env.CODEX_HOME?.length ? env.CODEX_HOME : "~/.codex", "auth.json"),
+    join(dataHome, "opencode", "auth.json"),
+    join(zalyPaths.env.state, "auth.json"),
+  ]
 }
 
 export function protectedWritePaths(root: string): string[] {

@@ -13,12 +13,17 @@ Select a preset in configuration or for one invocation:
 zaly --permission readonly
 ```
 
-| Preset       | File policy                                             |
-| ------------ | ------------------------------------------------------- |
-| `strict`     | Ask before file access.                                 |
-| `readonly`   | Read anywhere; ask before writes.                       |
-| `permissive` | Default: read anywhere; allow workspace writes.         |
-| `yolo`       | Allow file access unless an explicit rule overrides it. |
+| Preset       | File policy                                                         |
+| ------------ | ------------------------------------------------------------------- |
+| `strict`     | Ask before file access.                                             |
+| `readonly`   | Read except protected credentials; ask before writes.               |
+| `permissive` | Default: read except protected credentials; allow workspace writes. |
+| `yolo`       | Allow file access unless an explicit rule overrides it.             |
+
+Restricted presets deny reads of the local auth files for Zaly, Claude Code,
+Codex, and OpenCode. Other credentials, such as SSH keys, GitHub CLI tokens,
+AWS credentials, and `~/.netrc`, are not denied by default. Add explicit read
+denies for any other credential paths you want to protect.
 
 `find` and `grep` check requested starting paths and resolved symlink targets.
 They don't follow symlinks during recursive search. The Bash tool uses an OS
@@ -77,14 +82,14 @@ read access too, because those tools inspect the original contents.
 `permissions.network` applies to both `fetch` and sandboxed Bash. Use a host,
 a subdomain pattern such as `*.example.com`, or `*`. Append `:port` to restrict
 a rule to that destination port; without a port, it matches all ports. For
-`fetch`, omitted URL ports mean 80 for HTTP and 443 for HTTPS. The check applies
-to the initial URL, not to redirects, URL paths, or HTTP methods.
+`fetch`, omitted URL ports mean 80 for HTTP and 443 for HTTPS. Each new destination in a redirect chain is checked before the request is sent.
+Rules don’t match URL paths or HTTP methods.
 
 Denies win, then allows, and otherwise Zaly asks. Without an approval handler,
-unmatched destinations are blocked. `strict` has no default network grants;
-`readonly`, `permissive`, and `yolo` default to `allow: ["*"]`. Set
-`network.deny: ["*"]` to block all destinations without prompting. Bash uses
-SRT's proxy, which also applies its own restrictions on resolved addresses.
+unmatched destinations are blocked. Only `yolo` allows all destinations by
+default. Set `network.deny: ["*"]` to block all destinations without prompting.
+Bash uses SRT's proxy, which also applies its own restrictions on resolved
+addresses. Configured web search providers are not subject to these rules.
 
 ## Approvals
 
