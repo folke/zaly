@@ -43,13 +43,15 @@ the agent does not undo side effects.
 ```
 
 Read and write rules are separate. A deny wins even if a more specific allow
-matches. Paths are literal and cover their descendants: `.` covers a whole
-workspace when used in project settings, `~/docs` is home-relative, and `/docs`
-is absolute. Relative rules in user settings start at the user config directory.
-In project settings they start at the directory that owns `.zaly`: with
-`/repo/.zaly/config.json`, `docs` means `/repo/docs`, and `../shared` names a
-sibling directory. User and project allow and deny lists are combined, so a
-project grant cannot override a user deny. In user rules,
+matches. Paths are literal and cover their descendants. Relative paths in both
+user and project settings start at the parent of the nearest `.zaly` directory.
+With `/repo/apps/web/.zaly/config.json`, `.` means `/repo/apps/web`, `docs` means
+`/repo/apps/web/docs`, and `../shared` means `/repo/apps/shared`. A user rule
+such as `read.deny: [".env"]` protects `.env` at that base in each project.
+Without a `.zaly` directory, the base is the Git worktree root or the starting
+directory outside Git. `~/docs` is home-relative, and `/docs` is absolute.
+User and project allow and deny lists are combined, so a project grant cannot
+override a user deny. Parent `.zaly` configs are not inherited. In user rules,
 `read.allow: ["*"]` is the exception to literal paths: it allows reads anywhere
 unless an explicit read deny applies. The built-in `yolo` preset uses `*` for
 both reads and writes.

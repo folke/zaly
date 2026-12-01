@@ -182,25 +182,23 @@ export class ConfigManager {
     )
     const projectBase = dirname(this.#project.dir)
     const layers = [
-      { base: projectBase, rules: this.#opts.settings?.permissions },
-      { base: projectBase, rules: this.#project.$.permissions },
-      { base: this.#user.dir, rules: this.#user.$.permissions },
+      this.#opts.settings?.permissions,
+      this.#project.$.permissions,
+      this.#user.$.permissions,
     ]
     validatePermissionPaths(this.#opts.settings?.permissions)
     const permissions: ResolvedConfig["permissions"] = { preset: config.permissions.preset }
     for (const kind of ["read", "write", "network"] as const) {
-      const scoped = layers.flatMap(({ base, rules }) =>
-        rules?.[kind] ? [{ base, rules: rules[kind] }] : []
-      )
+      const scoped = layers.flatMap((rules) => (rules?.[kind] ? [rules[kind]] : []))
       if (!scoped.length) continue
       permissions[kind] = {}
       for (const effect of ["allow", "deny"] as const) {
-        if (!scoped.some(({ rules }) => rules[effect] !== undefined)) continue
+        if (!scoped.some((rules) => rules[effect] !== undefined)) continue
         permissions[kind][effect] = [
           ...new Set(
-            scoped.flatMap(({ base, rules }) =>
+            scoped.flatMap((rules) =>
               (rules[effect] ?? []).map((path) =>
-                kind === "network" || path === "*" ? path : normPath(base, path)
+                kind === "network" || path === "*" ? path : normPath(projectBase, path)
               )
             )
           ),

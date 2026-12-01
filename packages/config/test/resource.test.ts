@@ -169,7 +169,7 @@ test("config loading does not fall back to defaults for invalid permission rules
   ).rejects.toThrow(/permissions\.deny/)
 })
 
-test("permissions keep their config anchors and combine lists across layers", async () => {
+test("permissions share the selected project config anchor and combine lists across layers", async () => {
   const dir = tmp()
   const project = normPath(dir, "repo", "project")
   const cwd = normPath(project, "src")
@@ -186,10 +186,11 @@ test("permissions keep their config anchors and combine lists across layers", as
       permissions: {
         network: { deny: ["blocked.example.com"] },
         preset: "strict",
+        read: { deny: [".env"] },
         write: { allow: ["docs"], deny: ["private"] },
       },
     })
-    expect(manager.$.permissions.write?.allow).toEqual([normPath(user, "docs")])
+    expect(manager.$.permissions.write?.allow).toEqual([normPath(project, "docs")])
     await manager.update(
       {
         permissions: {
@@ -209,9 +210,10 @@ test("permissions keep their config anchors and combine lists across layers", as
         deny: ["other.example.com", "blocked.example.com"],
       },
       preset: "readonly",
+      read: { deny: [normPath(project, ".env")] },
       write: {
         allow: [normPath(project, "docs"), normPath(dir, "repo", "shared"), normPath(user, "docs")],
-        deny: [normPath(project, "generated"), normPath(user, "private")],
+        deny: [normPath(project, "generated"), normPath(project, "private")],
       },
     })
     expect(manager.user.$.permissions?.write?.allow).toEqual(["docs"])
