@@ -7,6 +7,8 @@ import { memo } from "@zaly/tui"
 import { formatLines } from "@zaly/tui/text"
 import { box } from "@zaly/tui/widgets/box"
 import { code } from "@zaly/tui/widgets/code"
+import { log } from "@zaly/tui/widgets/log"
+import { show } from "@zaly/tui/widgets/show"
 import { text } from "@zaly/tui/widgets/text"
 
 const PREVIEW_LINE_LIMIT = 10
@@ -26,7 +28,7 @@ const ignore = new Set(["limit", "max_columns", "pattern", "paths", "glob"])
  *    2. The output — no lang, so it gets the same backdrop without
  *       being mis-tokenized when the captured text happens to contain
  *       shell-shaped fragments. */
-export const bashRenderer: ToolRenderer<BashTool | FindTool | GrepTool> = {
+export const bashRenderer: ToolRenderer<BashTool> = {
   result(props) {
     const command = memo(() => {
       if (props.name === "bash") {
@@ -64,26 +66,37 @@ export const bashRenderer: ToolRenderer<BashTool | FindTool | GrepTool> = {
       return ""
     })
 
+    const violations = memo(() => {
+      const vv = new Set((props.result?.meta?.violations ?? []).map((v) => v.line))
+      if (props.name !== "bash" || !vv.size) return ""
+      if (vv.size === 1) return `Sandbox violation: ${[...vv][0]}`
+      return ["Sandbox violations:", ...[...vv].map((v) => `- ${v}`)].join("\n")
+    })
+
     return box(
-      { flexDirection: "column", padding: [0, 1], style: "code", width: "fit" },
+      { flexDirection: "column" },
       box(
-        { flexDirection: "row", width: "fit" },
-        text("❯ ", { style: "primary" }),
-        code({ code: command, lang: "bash", style: false })
+        { flexDirection: "column", padding: [0, 1], style: "code", width: "fit" },
+        box(
+          { flexDirection: "row", width: "fit" },
+          text("❯ ", { style: "primary" }),
+          code({ code: command, lang: "bash", style: false })
+        ),
+        text({
+          content: (ctx) =>
+            memo(() => {
+              const content = props.result?.content
+              if (!content) return "…"
+              return formatLines(justText(content), {
+                limit: PREVIEW_LINE_LIMIT,
+                maxLineLength: ctx.width,
+                style: ctx.style.muted,
+              }).join("\n")
+            }),
+          style: "muted",
+        })
       ),
-      text({
-        content: (ctx) =>
-          memo(() => {
-            const content = props.result?.content
-            if (!content) return "…"
-            return formatLines(justText(content), {
-              limit: PREVIEW_LINE_LIMIT,
-              maxLineLength: ctx.width,
-              style: ctx.style.muted,
-            }).join("\n")
-          }),
-        style: "muted",
-      })
+      show({ when: violations }, () => log({ content: violations, level: "error" }))
     )
   },
 }

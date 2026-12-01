@@ -31,6 +31,7 @@ import { ParamsOf } from '@zaly/ai';
 import { ReasoningEffort } from '@zaly/ai';
 import { Registry } from '@zaly/shared/registry';
 import { Role } from '@zaly/ai';
+import { SandboxViolationEvent } from '@anthropic-ai/sandbox-runtime';
 import { StreamEvent } from '@zaly/ai';
 import { StreamOptions } from '@zaly/ai';
 import { TokenCount as TokenCount_2 } from '@zaly/ai';
@@ -126,6 +127,8 @@ export class AgentContext extends Emitter<AgentContextEvents> {
     // (undocumented)
     get cwd(): string;
     set cwd(c: string);
+    // (undocumented)
+    invalidate(key: keyof Slots): void;
     // (undocumented)
     masker(): Promise<Masker | undefined>;
     // (undocumented)
@@ -270,7 +273,7 @@ export interface AgentOptions extends CollectOptions {
     // (undocumented)
     model?: Model;
     notify?: boolean | NotifyOptions;
-    permissions?: Omit<PermissionOptions, "cwd"> | PermissionManager;
+    permissions?: MaybeGetter<Omit<PermissionOptions, "cwd"> | PermissionManager>;
     prompt?: string[];
     request?: StreamOptions;
     search?: MaybeGetter<SearchOptions | undefined>;

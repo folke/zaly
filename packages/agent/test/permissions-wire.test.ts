@@ -110,7 +110,15 @@ describe("real tools do not leave the agent stuck in running-tools", () => {
           tools: [bashTool],
         })
         await runWithTimeout(agent, 5000)
-        const text = stripAnsi(justText(lastToolPart(agent)?.content ?? ""))
+        const part = lastToolPart(agent)
+        if (process.platform === "linux") {
+          expect(part?.meta).toMatchObject({
+            violations: expect.arrayContaining([
+              expect.objectContaining({ line: expect.stringContaining(blocked) }),
+            ]),
+          })
+        }
+        const text = stripAnsi(justText(part?.content ?? ""))
         expect(text).toContain("workspace-ok")
         expect(text).not.toContain("outside-marker")
         expect(text).not.toContain("private-marker")

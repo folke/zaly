@@ -27,8 +27,7 @@ async function acquire() {
     ready ??= (async () => {
       await resetting
       const { SandboxManager } = await import("@anthropic-ai/sandbox-runtime")
-      // The Linux observation socket isn't visible through the root read mask.
-      await SandboxManager.initialize(baseline, undefined, process.platform === "darwin")
+      await SandboxManager.initialize(baseline, undefined, true)
       return SandboxManager
     })()
     return await ready
@@ -153,7 +152,7 @@ export async function sandboxShell(
         }
       },
       env,
-      observed: () => runtimeManager.annotateStderrWithSandboxFailures(id, "").trim(),
+      violations: () => runtimeManager.getSandboxViolationStore().getViolationsForCommand(id),
     }
   } catch (error) {
     if (manager) await release(manager)

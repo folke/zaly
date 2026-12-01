@@ -1,4 +1,5 @@
-import type { MetaOf, MetaPart, Streamable, TextPart, ToolResult } from "@zaly/ai"
+import type { SandboxViolationEvent } from "@anthropic-ai/sandbox-runtime"
+import type { MetaPart, Streamable, TextPart, ToolContext, ToolResult } from "@zaly/ai"
 
 import { defineTool } from "@zaly/ai"
 import { normPath, randomHash } from "@zaly/shared"
@@ -11,7 +12,9 @@ import { sandboxShell } from "../utils/sandbox.ts"
 import { truncate } from "../utils/truncate.ts"
 
 export type BashTool = typeof bashTool
-export type BashToolMeta = MetaOf<BashTool>
+export type BashToolMeta = {
+  violations?: SandboxViolationEvent[]
+}
 
 /**
  * Run a bash command and capture its output.
@@ -89,7 +92,7 @@ export const bashTool = defineTool({
     ),
   }),
 
-  async call(args, ctx): Promise<Streamable> {
+  async call(args, ctx: ToolContext<BashToolMeta>): Promise<Streamable> {
     const cwd = normPath(ctx.cwd)
     const timeout = args.timeout
     const startedAt = Date.now()
@@ -131,7 +134,7 @@ export const bashTool = defineTool({
       await sandbox?.close()
       throw error
     }
-    let violations = ""
+    const violations: SandboxViolationEvent[] = []
     let reported = false
     const done = proc.result
       .then(
@@ -141,13 +144,13 @@ export const bashTool = defineTool({
       .then(async () => {
         if (!sandbox) return
         try {
-          violations = sandbox.observed()
+          violations.push(...sandbox.violations())
         } finally {
           await sandbox.close()
         }
       })
       .catch((error: unknown) => {
-        violations += `\nSandbox cleanup failed: ${String(error)}`
+        violations.push({ line: `Sandbox cleanup failed: ${String(error)}`, timestamp: new Date() })
       })
 
     const cursor = { combined: 0 }
@@ -164,11 +167,11 @@ export const bashTool = defineTool({
       hasNew: () => proc.stdout.length > cursor.combined,
       poll: () => {
         const result = snapshot({ cursor, logPath, maxLines: args.limit ?? 200, proc, startedAt })
-        if (violations && !reported && Array.isArray(result.content)) {
+        if (violations.length && !reported && Array.isArray(result.content)) {
           reported = true
-          result.content.push({ text: cleanTextTui(violations), type: "text" })
+          result.content.push({ data: violations, tag: "sandbox-violations", type: "meta" })
         }
-        return result
+        return violations.length ? { ...result, meta: { violations } } : result
       },
     }
   },
