@@ -40,12 +40,10 @@ export async function loadAgent(app: App): Promise<Agent> {
     },
     logger: ctx.logger.child("agent"),
     mask: () => app.$.masking,
-    permissions: ctx.flags.yolo
-      ? { preset: "yolo" }
-      : {
-          preset: ctx.flags.permission ?? perm.preset,
-          rules: { allow: perm.allow, ask: perm.ask, deny: perm.deny },
-        },
+    permissions: {
+      ...perm,
+      preset: ctx.flags.permission ?? (ctx.flags.yolo ? "yolo" : perm.preset),
+    },
     search: () => app.$.search,
     session,
   })

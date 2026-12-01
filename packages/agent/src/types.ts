@@ -16,8 +16,13 @@ import type { CompactionOptions } from "./compaction/compactions.ts"
 import type { AgentStopKind, StepKind } from "./events.ts"
 import type { MaskerOptions } from "./masker.ts"
 import type { NotifyOptions } from "./notify.ts"
-import type { PermissionManager, PermissionOptions } from "./permissions/manager.ts"
-import type { ResourceAccess, Suggestion, ToolPermissions } from "./permissions/types.ts"
+import type { PermissionManager } from "./permissions/manager.ts"
+import type {
+  PermissionOptions,
+  ResourceAccess,
+  Suggestion,
+  ToolPermissions,
+} from "./permissions/types.ts"
 import type { SearchOptions } from "./search/types.ts"
 import type { Session } from "./session/session.ts"
 import type { SessionOptions } from "./session/types.ts"

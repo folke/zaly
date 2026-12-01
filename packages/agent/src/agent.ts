@@ -17,7 +17,7 @@ import type {
 } from "@zaly/ai"
 import type { AgentContext } from "./ctx.ts"
 import type { AgentEvents, AgentStatus, AgentStop, AgentStopKind } from "./events.ts"
-import type { ResourceAccess } from "./permissions/types.ts"
+import type { CheckResult, ResourceAccess } from "./permissions/types.ts"
 import type { Session } from "./session/session.ts"
 import type { AgentOptions, ContextPressure, SendMode, StepResult, TurnResult } from "./types.ts"
 
@@ -875,6 +875,7 @@ export class Agent extends Emitter<AgentEvents> {
    *  long-running spawn registry are all surfaced here. */
   async #toolContext(): Promise<ToolContext> {
     const masker = await this.#ctx.masker()
+    const permissions = await this.ctx.permissions()
     return {
       agent: this,
       auth: await toValue(this.#opts.auth),
@@ -885,6 +886,7 @@ export class Agent extends Emitter<AgentEvents> {
       messages: this.session.messages,
       permissions: {
         read: (path) => this.#requireAccess({ kind: "read", path }),
+        search: (path) => permissions.search(path),
         write: (path) => this.#requireAccess({ kind: "write", path }),
       },
       search: toValue(this.#opts.search),
@@ -897,7 +899,10 @@ export class Agent extends Emitter<AgentEvents> {
 
   async #requireAccess(access: ResourceAccess): Promise<void> {
     const perms = await this.ctx.permissions()
-    const r = perms.check(access)
+    await this.#authorize(access, perms.check(access))
+  }
+
+  async #authorize(access: ResourceAccess, r: CheckResult): Promise<void> {
     if (r.verdict === "allow") return
     if (r.verdict === "ask" && this.#opts.allow) {
       const ok = await this.#opts.allow({
@@ -910,7 +915,11 @@ export class Agent extends Emitter<AgentEvents> {
     }
     throw new AiError({
       code: "PERMISSION_DENIED",
-      data: { access, suggestions: r.suggestions, verdict: r.verdict },
+      data: {
+        access,
+        suggestions: r.verdict === "ask" ? r.suggestions : undefined,
+        verdict: r.verdict,
+      },
       message: r.reason,
       // `ask` verdicts that the user denied this turn are retryable —
       // they may add a rule later. Hard `deny` is not.

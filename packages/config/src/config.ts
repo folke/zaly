@@ -21,14 +21,26 @@ export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Co
   #user?: ConfigFile<"user">
   #revision?: string
   #approved = false
+  #permissionError?: Error
 
   protected constructor(paths: EnvPaths, scope: T, logger: Logger, user?: ConfigFile<"user">) {
     super(normPath(paths.config, "config.json"), {
       default: {},
       logger: logger.child(`config:${scope}`),
       reviver: settingsReviver,
-      validate: (data) =>
-        import("./schemas/config.ts").then(({ validateConfig }) => validateConfig(data)),
+      validate: async (data) => {
+        const { validateConfig } = await import("./schemas/config.ts")
+        try {
+          return validateConfig(data)
+        } catch (error) {
+          if (!data || typeof data !== "object" || !("permissions" in data)) throw error
+          this.#permissionError = new Error(
+            `Invalid config with permissions in ${this.path}: ${String(error)}`,
+            { cause: error }
+          )
+          throw this.#permissionError
+        }
+      },
     })
     this.#paths = paths
     this.#scope = scope
@@ -64,7 +76,16 @@ export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Co
   override async refresh(): Promise<this> {
     this.#revision = undefined
     this.#approved = false
-    return super.refresh()
+    this.#permissionError = undefined
+    await super.refresh()
+    // JsonFile normally logs validation errors and falls back to defaults.
+    // Doing that for permissions could discard an explicit deny.
+    this.#assertPermissionsValid()
+    return this
+  }
+
+  #assertPermissionsValid() {
+    if (this.#permissionError) throw this.#permissionError
   }
 
   protected override async read(): Promise<unknown> {

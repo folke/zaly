@@ -265,6 +265,8 @@ export type AnyPart = Exclude<AnyContent[number], string>
  *  After the augmenting module is imported anywhere in the project,
  *  tools see fully-typed access to those keys without casts. */
 export interface ToolContext<M extends object = object> {
+  /** Tool name — matches the `ToolDef.name` that produced this call. */
+  name?: string
   /** Session cwd — anchor for path resolution and bash-spawn cwd. */
   cwd?: string
   /** Agent-level abort. Tools that spawn long-running work should pass

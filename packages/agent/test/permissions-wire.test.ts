@@ -1,17 +1,31 @@
 import type { StreamEvent } from "@zaly/ai"
 import type { Agent } from "../src/agent.ts"
 
-import { defineTool } from "@zaly/ai"
+import { defineTool, justText } from "@zaly/ai"
+import { stripAnsi } from "@zaly/shared/ansi"
+import { shellQuote } from "@zaly/shared/shell"
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "pathe"
 import { Type } from "typebox"
-import { describe, expect, test } from "vitest"
+import { describe, expect, test, vi } from "vitest"
 import { bashTool } from "../src/tools/bash.ts"
 import { findTool } from "../src/tools/find.ts"
+import { grepTool } from "../src/tools/grep.ts"
 import { loadAgent, mockModel } from "./helpers.ts"
 
 /** Two-script model: turn 1 calls the named tool, turn 2 stops naturally. */
-const callThenStop = (toolName: string): StreamEvent[][] => [
+const callThenStop = (toolName: string, params = {}): StreamEvent[][] => [
   [
-    { id: "c1", name: toolName, params: {}, type: "tool-call" },
+    { id: "c1", name: toolName, params, type: "tool-call" },
     { finishReason: "tool-calls", type: "finish", usage: { input: 1, output: 1 } },
   ],
   [
@@ -36,7 +50,7 @@ const runWithTimeout = async (agent: Agent, ms = 2000) => {
 }
 
 describe("real tools do not leave the agent stuck in running-tools", () => {
-  test("bash runs without a command approval gate", async () => {
+  test("yolo Bash runs without a command approval gate", async () => {
     const agent = await loadAgent({
       model: mockModel([
         [
@@ -50,7 +64,7 @@ describe("real tools do not leave the agent stuck in running-tools", () => {
         ],
         [{ finishReason: "stop", type: "finish", usage: { input: 1, output: 1 } }],
       ]),
-      permissions: { preset: "strict" },
+      permissions: { preset: "yolo" },
       tools: [bashTool],
     })
 
@@ -61,6 +75,51 @@ describe("real tools do not leave the agent stuck in running-tools", () => {
     if (!part) throw new Error("expected tool-result")
     expect(part.isError).toBe(false)
   })
+
+  test("strict Bash does not fall back to an unrestricted shell", async () => {
+    const agent = await loadAgent({
+      model: mockModel(callThenStop("bash", { command: "echo must-not-run" })),
+      permissions: { preset: "strict" },
+      tools: [bashTool],
+    })
+    await runWithTimeout(agent)
+    expect(lastToolPart(agent)?.error?.code).toBe("PERMISSION_DENIED")
+  })
+
+  test.skipIf(process.env.ZALY_TEST_SRT !== "1")(
+    "Bash uses the SRT API for workspace isolation",
+    async () => {
+      const root = realpathSync(mkdtempSync(join(tmpdir(), "zaly-bash-sandbox-")))
+      const cwd = join(root, "workspace")
+      const outside = join(root, "outside.txt")
+      const blocked = join(root, "not-created.txt")
+      try {
+        mkdirSync(cwd)
+        writeFileSync(outside, "outside-marker")
+        writeFileSync(join(cwd, "private.txt"), "private-marker")
+        const command = [
+          "printf workspace-ok > local.txt && cat local.txt",
+          "cat private.txt",
+          `cat ${await shellQuote([outside])}`,
+          `touch ${await shellQuote([blocked])}`,
+        ].join("; ")
+        const agent = await loadAgent({
+          cwd,
+          model: mockModel(callThenStop("bash", { command })),
+          permissions: { preset: "permissive", read: { deny: ["private.txt", outside] } },
+          tools: [bashTool],
+        })
+        await runWithTimeout(agent, 5000)
+        const text = stripAnsi(justText(lastToolPart(agent)?.content ?? ""))
+        expect(text).toContain("workspace-ok")
+        expect(text).not.toContain("outside-marker")
+        expect(text).not.toContain("private-marker")
+        expect(existsSync(blocked)).toBe(false)
+      } finally {
+        rmSync(root, { force: true, recursive: true })
+      }
+    }
+  )
 
   test("find with default permissions commits a tool result and stops", async () => {
     const agent = await loadAgent({
@@ -78,7 +137,124 @@ describe("real tools do not leave the agent stuck in running-tools", () => {
   })
 })
 
-describe("sensitive file confirmation", () => {
+describe("search permissions", () => {
+  test.each([findTool, grepTool])(
+    "$name searches a whole workspace without asking",
+    async (tool) => {
+      const cwd = realpathSync(mkdtempSync(join(tmpdir(), "zaly-search-policy-")))
+      const allow = vi.fn(async () => false)
+      try {
+        writeFileSync(join(cwd, ".env"), "needle")
+        const params = tool.name === "grep" ? { paths: [".env"], pattern: "needle" } : {}
+        const agent = await loadAgent({
+          allow,
+          cwd,
+          model: mockModel(callThenStop(tool.name, params)),
+          tools: [tool],
+        })
+        await runWithTimeout(agent)
+        const part = lastToolPart(agent)
+        expect(part?.isError).toBe(false)
+        expect(justText(part?.content ?? "")).toContain(".env")
+        expect(allow).not.toHaveBeenCalled()
+      } finally {
+        rmSync(cwd, { force: true, recursive: true })
+      }
+    }
+  )
+
+  test("rejects a glob deny before dispatch", async () => {
+    await expect(loadAgent({ permissions: { read: { deny: ["**/*.secret"] } } })).rejects.toThrow(
+      /literal path/
+    )
+  })
+
+  test.each([findTool, grepTool])(
+    "$name excludes denied subtrees outside the command cwd",
+    async (tool) => {
+      const cwd = realpathSync(mkdtempSync(join(tmpdir(), "zaly-search-policy-")))
+      try {
+        mkdirSync(join(cwd, "private "))
+        mkdirSync(join(cwd, "private"))
+        mkdirSync(join(cwd, "subdir"))
+        mkdirSync(join(cwd, ".git"))
+        writeFileSync(join(cwd, "private ", "blocked.txt"), "needle blocked")
+        writeFileSync(join(cwd, "private", "visible.txt"), "needle visible")
+        const params = {
+          glob: ["*.txt"],
+          paths: [cwd],
+          ...(tool.name === "grep" ? { pattern: "needle" } : {}),
+        }
+        const agent = await loadAgent({
+          cwd: join(cwd, "subdir"),
+          model: mockModel(callThenStop(tool.name, params)),
+          permissions: { read: { deny: ["private "] } },
+          tools: [tool],
+        })
+        await runWithTimeout(agent)
+        const part = lastToolPart(agent)
+        expect(part?.isError).toBe(false)
+        const text = stripAnsi(justText(part?.content ?? ""))
+        expect(text).toContain("visible.txt")
+        expect(text).not.toContain("blocked.txt")
+      } finally {
+        rmSync(cwd, { force: true, recursive: true })
+      }
+    }
+  )
+
+  test.each([findTool, grepTool])("$name rejects an explicitly denied file", async (tool) => {
+    const cwd = realpathSync(mkdtempSync(join(tmpdir(), "zaly-search-policy-")))
+    try {
+      writeFileSync(join(cwd, "blocked.txt"), "needle blocked")
+      const allow = vi.fn(async () => true)
+      const params = {
+        paths: ["blocked.txt"],
+        ...(tool.name === "grep" ? { pattern: "needle" } : {}),
+      }
+      const agent = await loadAgent({
+        allow,
+        cwd,
+        model: mockModel(callThenStop(tool.name, params)),
+        permissions: { read: { deny: ["blocked.txt"] } },
+        tools: [tool],
+      })
+      await runWithTimeout(agent)
+      expect(lastToolPart(agent)?.error?.code).toBe("PERMISSION_DENIED")
+      expect(allow).not.toHaveBeenCalled()
+    } finally {
+      rmSync(cwd, { force: true, recursive: true })
+    }
+  })
+
+  test.each([findTool, grepTool])(
+    "$name refuses an explicit symlink to a denied directory",
+    async (tool) => {
+      const cwd = realpathSync(mkdtempSync(join(tmpdir(), "zaly-search-policy-")))
+      try {
+        mkdirSync(join(cwd, "private"))
+        symlinkSync(join(cwd, "private"), join(cwd, "alias"), "dir")
+        const agent = await loadAgent({
+          cwd,
+          model: mockModel(
+            callThenStop(tool.name, {
+              paths: ["alias"],
+              ...(tool.name === "grep" ? { pattern: "needle" } : {}),
+            })
+          ),
+          permissions: { read: { deny: ["private/"] } },
+          tools: [tool],
+        })
+        await runWithTimeout(agent)
+        expect(lastToolPart(agent)?.error?.code).toBe("PERMISSION_DENIED")
+      } finally {
+        rmSync(cwd, { force: true, recursive: true })
+      }
+    }
+  )
+})
+
+describe("missing file grant confirmation", () => {
   test.each([
     { preset: "permissive", approve: undefined, runs: false },
     { preset: "permissive", approve: false, runs: false },
@@ -121,7 +297,7 @@ describe("sensitive file confirmation", () => {
           {
             scope,
             input: "/workspace/.env",
-            reason: "/workspace/.env: potentially sensitive file",
+            reason: `/workspace/.env: no ${scope} grant`,
           },
         ])
     }

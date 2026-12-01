@@ -13,20 +13,21 @@ Select a preset in configuration or for one invocation:
 zaly --permission readonly
 ```
 
-| Preset       | File policy                                                      |
-| ------------ | ---------------------------------------------------------------- |
-| `strict`     | Ask before file access.                                          |
-| `readonly`   | Allow ordinary workspace reads; ask before writes.               |
-| `permissive` | Default: allow ordinary workspace reads and non-sensitive writes. |
-| `yolo`       | Allow file access unless an explicit rule overrides it.           |
+| Preset       | File policy                                             |
+| ------------ | ------------------------------------------------------- |
+| `strict`     | Ask before file access.                                 |
+| `readonly`   | Allow all workspace reads; ask before writes.           |
+| `permissive` | Default: allow all workspace reads and writes.          |
+| `yolo`       | Allow file access unless an explicit rule overrides it. |
 
-These presets are **not a sandbox**. Bash runs with the host user's privileges
-and is not governed by these rules. Search tools check their starting paths;
-that check does not confine the recursive search to approved descendants.
+`find` and `grep` check requested starting paths and resolved symlink targets.
+They don't follow symlinks during recursive search. The Bash tool uses an OS
+sandbox, but plugins and other in-process tools do not run inside it.
 
 ::: danger Yolo
-`zaly --yolo` allows file access without prompting unless an explicit rule
-says otherwise. Stopping the agent does not undo side effects.
+`zaly --yolo` allows file access without prompting and disables Bash sandboxing
+when no explicit denies are configured. Explicit denies still apply. Stopping
+the agent does not undo side effects.
 :::
 
 ## Rules
@@ -35,14 +36,21 @@ says otherwise. Stopping the agent does not undo side effects.
 {
   "permissions": {
     "preset": "readonly",
-    "allow": ["write(/docs/**)"],
-    "deny": ["read(/secrets/**)"]
+    "read": { "deny": ["secrets", ".env", "~/.ssh"] },
+    "write": { "allow": ["docs"], "deny": ["docs/generated"] }
   }
 }
 ```
 
-Rules address file access: `read(pattern)` or `write(pattern)`. Existing `bash(…)`
-and `tool(…)` rules are no longer enforced.
+Read and write rules are separate. A deny wins even if a more specific allow
+matches. Paths are literal and cover their descendants: `.` covers a whole
+workspace, `docs` and `./docs` are workspace-relative, `~/docs` is home-relative,
+and `/docs` is absolute. Relative rules apply to each workspace root. The
+primary root is the Git worktree root, or the starting directory outside a worktree.
+
+Legacy `permissions.allow`, `permissions.deny`, and `permissions.ask` lists,
+including rules like `write(/docs/**)`, are rejected. For example, migrate that
+rule to `permissions.write.allow: ["docs"]`. Globs and `//` paths are not supported.
 
 Use the [generated settings reference](../reference/settings.md#permission-presets)
 for exact preset descriptions and current rule lists. Start with a preset rather
@@ -50,21 +58,37 @@ than copying a large allow list that will become stale.
 
 ## Sensitive files
 
-Paths that look potentially sensitive—such as `.env`, `.ssh/config`, `.npmrc`,
-`.git/config`, or files under `secrets/`—require confirmation in `strict`,
-`readonly`, and `permissive`. Being inside a workspace or covered by a preset's
-ordinary write allowance does not bypass this check. The prompt distinguishes
-reading from writing and offers a rule for that specific file.
+Workspace grants include dotfiles. Put `.env` in `permissions.read.deny` to
+block reads of that file in each workspace. A missing grant can prompt for
+approval; a deny cannot. `edit` and overwriting a file with `write` require
+read access too, because those tools inspect the original contents.
 
-Explicit user rules take precedence, including rules added through an approval
-prompt. For example, `read(~/.ssh/config)` can allow reading your SSH configuration
-without allowing access to private keys. Sensitive files are allowed without
-prompts under `yolo`, unless an explicit user rule requires confirmation or denies
-access. Without an approval callback, requests that need confirmation fail rather
-than being silently allowed.
+## Bash sandbox
 
-This is a path-based warning heuristic, not a sandbox or a guarantee that other
-files and commands cannot expose secrets.
+On Linux and macOS, the Bash tool uses the bundled Sandbox Runtime library.
+Linux requires `bubblewrap`, `socat`, and `rg`; the kernel must also permit the
+namespaces the sandbox uses. macOS uses the system sandbox. There is no
+unrestricted fallback if sandbox setup fails or the platform is unsupported.
+
+Bash hides `/home` on Linux or `/Users` on macOS, and the actual home directory
+if different. It reopens granted read paths and selected runtime files. This is
+not a workspace-only read sandbox: paths outside those home directories remain
+readable unless explicitly denied. On Linux, SRT applies read masks to paths
+that exist at launch; a denied path created afterward may not be masked in
+that invocation.
+
+Writes need a grant or must target the command's scratch space. `readonly`
+doesn't grant workspace writes; `permissive` does. `strict` needs an explicit
+read grant for the working directory to start Bash. Network access is blocked,
+and child processes receive only a small allowlist of environment variables.
+
+## Recursive search
+
+The agent's `find` and `grep` require ripgrep (`rg`) on `PATH`. Explicit paths
+are checked before launching `rg`; denied files and directories under an allowed
+root are excluded by ripgrep itself, after user-supplied globs. Recursive search
+doesn't follow symlinks or use SRT. Ripgrep still reads ignore files for traversal
+metadata, even when they are excluded from search results.
 
 ## Project code and extensions
 

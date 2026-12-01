@@ -47,7 +47,13 @@ export const writeTool = defineTool({
 
   async preflight(args, ctx: ToolContext<WriteToolMeta>) {
     const path = normPath(ctx.cwd, args.path)
-    await ctx.permissions?.write(path)
+    if (!ctx.permissions) return
+    await ctx.permissions.write(path)
+    const existing = await stat(path).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error
+    })
+    // Overwrites inspect and retain the original content for the diff.
+    if (existing?.isFile()) await ctx.permissions.read(path)
   },
 
   async call(

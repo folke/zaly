@@ -1,4 +1,4 @@
-import type { AnyTool, PermissionPresetName, SearchOptions } from "@zaly/agent"
+import type { AnyTool, PathRules, PermissionPresetName, SearchOptions } from "@zaly/agent"
 import type { ReasoningEffort } from "@zaly/ai"
 import type { DeepPartial, Simplify } from "@zaly/shared"
 import type { KeyPatterns, ShikiSelection } from "@zaly/tui"
@@ -106,9 +106,8 @@ export type ResolvedConfig = {
   permissions: {
     /** Permissions preset to use. Defaults to "permissive". */
     preset: PermissionPresetName
-    allow?: string[]
-    deny?: string[]
-    ask?: string[]
+    read?: PathRules
+    write?: PathRules
   }
   plugins?: string[]
   keymap?: Record<string, KeyPatterns>

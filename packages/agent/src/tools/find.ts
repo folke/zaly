@@ -5,6 +5,7 @@ import { normPath } from "@zaly/shared"
 import { find, FindError } from "@zaly/shared/find"
 import { cleanTextTui } from "@zaly/shared/text"
 import { Type } from "typebox"
+import { searchPaths } from "../permissions/rg.ts"
 import { truncate } from "../utils/truncate.ts"
 
 const DEFAULT_LIMIT = 200
@@ -22,7 +23,7 @@ export type FindToolMeta = {
 export const findTool = defineTool({
   name: "find",
   desc:
-    "Find files using fd/fdfind or rg --files. `glob` is a filename/path glob, " +
+    "Find files using ripgrep (rg --files). `glob` is a filename/path glob, " +
     "array of globs, or plain substring; empty, `*`, or `**/*` lists all files. " +
     "Includes hidden files and respects .gitignore by default. Does not follow directory symlinks; " +
     "prefer this over bash find for file discovery.",
@@ -60,13 +61,6 @@ export const findTool = defineTool({
     ),
   }),
 
-  async preflight(args, ctx: ToolContext<FindToolMeta>) {
-    const cwd = normPath(ctx.cwd, ".")
-    await ctx.permissions?.read(cwd)
-    const paths = (args.paths?.length ? args.paths : ["."]).map((p) => normPath(cwd, p))
-    await Promise.all(paths.map((path) => Promise.resolve(ctx.permissions?.read(path))))
-  },
-
   async call(args, ctx: ToolContext<FindToolMeta>): Promise<(MetaPart | TextPart)[]> {
     const cwd = normPath(ctx.cwd, ".")
 
@@ -74,9 +68,11 @@ export const findTool = defineTool({
     const result: string[] = []
     let warning: FindError | undefined
     try {
+      const search = await searchPaths(ctx, args.paths)
       for await (const batch of find({
         ...args,
-        cwd,
+        ...search,
+        backend: "rg",
         limit: limit + 1,
         pattern: args.glob,
         signal: ctx.signal,

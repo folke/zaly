@@ -3,7 +3,8 @@ import type { Agent } from "./agent.ts"
 import type { AgentStatus } from "./events.ts"
 import type { Masker } from "./masker.ts"
 import type { Notifier, NotifyOptions } from "./notify.ts"
-import type { PermissionManager, PermissionOptions } from "./permissions/manager.ts"
+import type { PermissionManager } from "./permissions/manager.ts"
+import type { PermissionOptions } from "./permissions/types.ts"
 import type { Session } from "./session/session.ts"
 import type { Skills } from "./skills.ts"
 import type { Swarm } from "./swarm.ts"
@@ -243,7 +244,8 @@ export class AgentContext extends Emitter<AgentContextEvents> {
   async permissions(): Promise<PermissionManager> {
     return this.#cache.need(
       "permissions",
-      async (opts?: PermissionOptions) => {
+      async (opts?: PermissionOptions | PermissionManager) => {
+        if (isInstance<PermissionManager>(opts)) return opts
         const { PermissionManager } = await import("./permissions/manager.ts")
         return new PermissionManager({ ...opts, cwd: this.cwd })
       },
@@ -262,7 +264,9 @@ async function loadSession(spec?: AgentOptions["session"]): Promise<Session> {
 
 export async function createAgentContext(opts: AgentOptions): Promise<AgentContext> {
   const session = await loadSession(opts.session)
-  return new AgentContext({ ...opts, session })
+  const ctx = new AgentContext({ ...opts, session })
+  await ctx.permissions()
+  return ctx
 }
 
 export async function createAgent(opts: AgentOptions): Promise<Agent> {

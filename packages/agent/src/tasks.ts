@@ -507,7 +507,7 @@ export class Tasks extends Emitter<TasksEvents> {
     call: ToolCallPart,
     ctxBase: ToolContext
   ): Promise<ToolResult | undefined> {
-    const ctx: ToolContext = { ...ctxBase, tasks: this }
+    const ctx: ToolContext = { ...ctxBase, name: tool.name, tasks: this }
     let params: unknown
     try {
       params = await tool.validator.validateParams(call.params)

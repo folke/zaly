@@ -53,6 +53,7 @@
     "test": "z test"
   },
   "dependencies": {
+    "@anthropic-ai/sandbox-runtime": "0.0.83",
     "@zaly/ai": "workspace:*",
     "@zaly/shared": "workspace:*",
     "pathe": "^2.0.3"
@@ -105,7 +106,6 @@
       "8.1.0"
     ],
     "htmlparser2": "10.1.0",
-    "ignore": "7.0.17",
     "jsonpath-plus": "11.3.0",
     "linkedom": "0.18.15",
     "nth-check": "3.0.1",

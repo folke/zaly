@@ -10,19 +10,10 @@ export async function allow(req: PermissionRequest, app: App): Promise<boolean> 
   items.push({ text: "Allow", value: true })
   items.push({ text: "Deny", value: false })
   for (const s of req.suggestions ?? []) {
-    if (s.kind === "rule") {
-      items.push({
-        desc: s.description,
-        text: `Allow \`${s.scope}(${s.pattern})\``,
-        value: { kind: "rule", pattern: s.pattern, scope: s.scope },
-      })
-    } else {
-      items.push({
-        desc: s.description,
-        text: `Add workspace ${s.path}`,
-        value: { kind: "workspace", path: s.path },
-      })
-    }
+    items.push({
+      text: `Allow ${s.access.kind} access to ${s.access.path} for this session`,
+      value: s,
+    })
   }
 
   const title = req.ask
@@ -32,11 +23,8 @@ export async function allow(req: PermissionRequest, app: App): Promise<boolean> 
   const ret = await app.pick<(typeof items)[number]>({ details, items, title })
   if (ret === undefined || ret.value === false) return false
   if (ret.value !== true) {
-    // FIXME: save in (project) config
     const perms = await app.agent.ctx.permissions()
-    const s = ret.value
-    if (s.kind === "rule") perms.addRule({ ...s, policy: "allow" })
-    else perms.addWorkspace(s.path)
+    perms.grant(ret.value.access)
   }
   return true
 }

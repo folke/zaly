@@ -36,8 +36,25 @@
       ],
       "type": "string"
     },
+    "PathRules": {
+      "additionalProperties": false,
+      "properties": {
+        "allow": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "deny": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
     "PermissionPresetName": {
-      "description": "Permission presets — verdict-keyed pattern lists in the same shape `parseRules` accepts. The TUI exposes these as `--preset strict`, `--preset readonly`, etc.; the manager resolves the chosen preset to the structured `Rule<string>[]` at construction.\n\nPattern grammar:   \"bash(ls:*)\"     → bash command pattern   \"read(/src/**)\"  → workspace-relative gitignore pattern   \"read(*)\"        → matches every read in any workspace   \"bash\"           → bare scope, equivalent to `bash(*)` (match any cmd)\n\nScope names are exact matches against the tool name they gate (snake_case). Underscored scopes work too (`task_stop`, `task_poll`).",
       "enum": [
         "strict",
         "readonly",
@@ -307,27 +324,15 @@
     "permissions": {
       "additionalProperties": false,
       "properties": {
-        "allow": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "ask": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "deny": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
         "preset": {
           "$ref": "#/definitions/PermissionPresetName",
           "description": "Permissions preset to use. Defaults to \"permissive\"."
+        },
+        "read": {
+          "$ref": "#/definitions/PathRules"
+        },
+        "write": {
+          "$ref": "#/definitions/PathRules"
         }
       },
       "type": "object"

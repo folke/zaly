@@ -282,7 +282,7 @@ Fetch a URL and return the response. JSON responses are parsed; use `jsonpath` (
 
 ## find
 
-Find files using fd/fdfind or rg --files. `glob` is a filename/path glob, array of globs, or plain substring; empty, `*`, or `**/*` lists all files. Includes hidden files and respects .gitignore by default. Does not follow directory symlinks; prefer this over bash find for file discovery.
+Find files using ripgrep (rg --files). `glob` is a filename/path glob, array of globs, or plain substring; empty, `*`, or `**/*` lists all files. Includes hidden files and respects .gitignore by default. Does not follow directory symlinks; prefer this over bash find for file discovery.
 
 ### Parameters
 
@@ -335,7 +335,7 @@ Find files using fd/fdfind or rg --files. `glob` is a filename/path glob, array 
 
 ## grep
 
-Search file contents using rg/grep. Respects .gitignore by default when ripgrep is available; prefer this over bash grep/find for code search. Returns human-readable grouped matches with line numbers.
+Search file contents using ripgrep. Respects .gitignore by default; prefer this over bash grep/find for code search. Returns human-readable grouped matches with line numbers.
 
 ### Parameters
 

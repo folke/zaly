@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { parseRules, PermissionManager } from "../src/permissions/manager.ts"
+import { PermissionManager } from "../src/permissions/manager.ts"
 
 const cwd = "/home/folke/projects/zaly"
 
@@ -42,58 +42,23 @@ describe("PermissionManager — workspaces", () => {
   })
 })
 
-describe("PermissionManager — rules", () => {
-  test("addRule prepends to the rule list", () => {
-    const m = new PermissionManager({
-      cwd,
-      rules: [{ pattern: "*", policy: "ask", scope: "bash" }],
-    })
-    m.addRule({ pattern: "ls", policy: "allow", scope: "bash" })
-    expect(m.rules[0]).toMatchObject({ pattern: "ls", policy: "allow", scope: "bash" })
-  })
-
-  test("invalidRules surfaces unsupported rules", () => {
-    const m = new PermissionManager({ cwd })
-    m.addRule({ pattern: "*", policy: "allow", scope: "no-such-scope" })
-    expect(m.invalidRules.map((r) => r.scope)).toContain("no-such-scope")
-  })
+test("rejects legacy options and non-literal paths at construction", () => {
+  const legacy = { cwd, deny: ["read(/docs)"] }
+  expect(() => new PermissionManager(legacy)).toThrow(/permissions.deny/)
+  for (const path of ["**/.env", "../outside", "//old/absolute", ""]) {
+    expect(() => new PermissionManager({ read: { deny: [path] } })).toThrow(/permissions.read.deny/)
+  }
 })
 
-describe("parseRules", () => {
-  test("bash(ls:*) → bash scope, ls:* pattern", () => {
-    expect(parseRules({ allow: ["bash(ls:*)"] })).toEqual([
-      { pattern: "ls:*", policy: "allow", scope: "bash" },
-    ])
+test("relative rules expand for each workspace; absolute rules do not", () => {
+  const m = new PermissionManager({
+    cwd,
+    read: { deny: ["docs", "/etc/passwd"] },
+    workspaces: ["/other"],
   })
-
-  test("snake_case scope names round-trip (task_stop)", () => {
-    expect(parseRules({ allow: ["task_stop"] })).toEqual([
-      { pattern: "*", policy: "allow", scope: "task_stop" },
-    ])
-  })
-
-  test("bare scope name → wildcard pattern", () => {
-    expect(parseRules({ allow: ["bash"] })).toEqual([
-      { pattern: "*", policy: "allow", scope: "bash" },
-    ])
-  })
-
-  test("scopes are lower-cased so config can mix cases", () => {
-    const r = parseRules({ deny: ["BASH(rm:*)"] })
-    expect(r[0].scope).toBe("bash")
-  })
-
-  test("multiple verdicts and patterns parse together", () => {
-    const r = parseRules({
-      allow: ["bash(ls)", "read(*)"],
-      deny: ["bash(sudo)"],
-    })
-    expect(r).toHaveLength(3)
-    expect(r.map((x) => x.policy).toSorted()).toEqual(["allow", "allow", "deny"])
-  })
-
-  test("malformed entries are flagged with scope: 'invalid'", () => {
-    const r = parseRules({ allow: ["this is not a rule!!"] })
-    expect(r[0].scope).toBe("invalid")
-  })
+  expect(m.check({ kind: "read", path: `${cwd}/docs/file` }).verdict).toBe("deny")
+  expect(m.check({ kind: "read", path: "/other/docs/file" }).verdict).toBe("deny")
+  expect(m.check({ kind: "read", path: "/etc/passwd" }).verdict).toBe("deny")
+  expect(m.check({ kind: "read", path: `${cwd}/etc/passwd` }).verdict).toBe("allow")
+  expect(m.check({ kind: "read", path: "/docs/file" }).verdict).toBe("ask")
 })

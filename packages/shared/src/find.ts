@@ -10,6 +10,7 @@ export type FindOptions = {
   backend?: "fd" | "rg" | "glob"
   cwd?: string
   depth?: number
+  /** Exclusion patterns, without a leading `!`. In ripgrep these override search globs. */
   exclude?: string[]
   follow?: boolean
   hidden?: boolean
@@ -148,7 +149,7 @@ async function* spawnFind(cmd: string, args: string[], opts: FindOptions): Async
   const cwd = normPath(opts.cwd)
   const stdout = new TextStream()
   const stderr = new TextStream()
-  const proc = new Spawn(cmd, args, {
+  const proc = new Spawn(normPath(which(cmd) ?? cmd), args, {
     cwd,
     signal: opts.signal,
     stderr,
@@ -169,7 +170,7 @@ async function* spawnFind(cmd: string, args: string[], opts: FindOptions): Async
 
       const paths = opts.limit ? batch.slice(0, opts.limit - count) : batch
       count += paths.length
-      yield paths
+      yield cmd === "rg" ? paths.map((path) => path.replace(/^\.\//, "")) : paths
 
       if (opts.limit && count >= opts.limit) {
         stoppedEarly = true
@@ -223,15 +224,18 @@ function fdArgs(opts: FindOptions): string[] {
 
 function rgFilesArgs(opts: FindOptions): string[] {
   const globs = normalizeGlobs(opts.pattern)
-  const ret = ["--files", "--color", "never"]
+  const ret = ["--no-config", "--files", "--color", "never"]
   if (opts.hidden) ret.push("--hidden")
   if (!opts.ignore) ret.push("--no-ignore")
   if (opts.follow) ret.push("--follow")
   const paths = opts.paths ?? []
-  for (const e of [...defaultExcludes(paths), ...(opts.exclude ?? [])]) ret.push("--glob", `!${e}`)
+  const globFlag = process.platform === "win32" ? "--iglob" : "--glob"
   for (const root of paths.length > 0 ? paths : ["."]) {
     const prefix = escapeGlob(relative(normPath(opts.cwd), normPath(opts.cwd, root)))
-    for (const glob of globs) ret.push("--glob", prefix ? `${prefix}/${glob}` : glob)
+    for (const glob of globs) ret.push(globFlag, prefix ? `${prefix}/${glob}` : glob)
+  }
+  for (const exclude of [...defaultExcludes(paths), ...(opts.exclude ?? [])]) {
+    ret.push(globFlag, `!${exclude}`)
   }
   ret.push("--", ...paths)
   return ret

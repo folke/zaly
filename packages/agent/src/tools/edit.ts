@@ -84,7 +84,9 @@ export const editTool = defineTool({
   }),
 
   async preflight(args, ctx: ToolContext<EditToolMeta>) {
-    await ctx.permissions?.write(normPath(ctx.cwd, args.path))
+    const path = normPath(ctx.cwd, args.path)
+    await ctx.permissions?.write(path)
+    await ctx.permissions?.read(path)
   },
 
   async call(args, ctx: ToolContext<EditToolMeta>): Promise<EditResult> {

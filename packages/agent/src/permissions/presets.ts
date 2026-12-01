@@ -1,29 +1,30 @@
-import type { Verdict } from "./types.ts"
+import type { FilePolicy } from "./types.ts"
 
 export type PermissionPresetName = "strict" | "readonly" | "permissive" | "yolo"
 
 export interface PermissionPreset {
   description: string
-  rules: Partial<Record<Verdict, string[]>>
+  rules: FilePolicy
 }
 
 // oxlint-disable-next-line sort-keys -- ordered from most to least restrictive
 export const permissionPresets = {
   strict: {
     description: "Ask before reading or writing files.",
-    rules: { ask: ["read(*)", "write(*)"] },
+    rules: {},
   },
   readonly: {
     description:
-      "Allow ordinary workspace reads. Ask before writes and access outside the workspace.",
-    rules: { ask: ["write(*)"] },
+      "Read the whole workspace, including dotfiles. Ask before writes and access outside the workspace.",
+    rules: { read: { allow: ["."] } },
   },
   permissive: {
-    description: "Allow ordinary workspace reads and writes. Ask before accessing sensitive files.",
-    rules: { allow: ["write(*)"] },
+    description:
+      "Read and write the whole workspace, including dotfiles. Ask before accessing paths outside it.",
+    rules: { read: { allow: ["."] }, write: { allow: ["."] } },
   },
   yolo: {
     description: "Allow any file access unless overridden by an explicit rule.",
-    rules: { allow: ["read(*)", "write(*)"] },
+    rules: { read: { allow: ["."] }, write: { allow: ["."] } },
   },
 } as const satisfies Record<PermissionPresetName, PermissionPreset>

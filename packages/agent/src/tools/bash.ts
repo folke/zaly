@@ -2,11 +2,12 @@ import type { MetaOf, MetaPart, Streamable, TextPart, ToolResult } from "@zaly/a
 
 import { defineTool } from "@zaly/ai"
 import { normPath, randomHash } from "@zaly/shared"
-import { bufferedTailStream, Spawn, TextStream } from "@zaly/shared/process"
+import { bash, bufferedTailStream, Spawn, TextStream } from "@zaly/shared/process"
 import { cleanTextTui } from "@zaly/shared/text"
 import { tmpdir } from "node:os"
 import { join } from "pathe"
 import { Type } from "typebox"
+import { sandboxShell } from "../utils/sandbox.ts"
 import { truncate } from "../utils/truncate.ts"
 
 export type BashTool = typeof bashTool
@@ -108,15 +109,46 @@ export const bashTool = defineTool({
       return logState.path
     }
 
-    const proc = new Spawn(args.command, [], {
-      bash: true,
-      cwd,
-      maxBuffer: DEFAULT_MAX_BUFFER,
-      signal: ctx.signal,
-      stderr: stream,
-      stdout: stream,
-      timeout,
-    })
+    const shell = ctx.bash ?? bash()
+    const permissions = await ctx.agent?.ctx.permissions()
+    const policy = permissions?.shell(cwd)
+    const sandbox = policy
+      ? await sandboxShell(args.command, { cwd, policy, shell, signal: ctx.signal })
+      : undefined
+    let proc: Spawn<string, string>
+    try {
+      proc = new Spawn(sandbox?.argv[0] ?? args.command, sandbox?.argv.slice(1) ?? [], {
+        bash: sandbox ? undefined : shell,
+        cwd,
+        env: sandbox?.env,
+        maxBuffer: DEFAULT_MAX_BUFFER,
+        signal: ctx.signal,
+        stderr: stream,
+        stdout: stream,
+        timeout,
+      })
+    } catch (error) {
+      await sandbox?.close()
+      throw error
+    }
+    let violations = ""
+    let reported = false
+    const done = proc.result
+      .then(
+        () => undefined,
+        () => undefined
+      )
+      .then(async () => {
+        if (!sandbox) return
+        try {
+          violations = sandbox.observed()
+        } finally {
+          await sandbox.close()
+        }
+      })
+      .catch((error: unknown) => {
+        violations += `\nSandbox cleanup failed: ${String(error)}`
+      })
 
     const cursor = { combined: 0 }
 
@@ -124,16 +156,20 @@ export const bashTool = defineTool({
       abort: () => {
         if (!proc.done) proc.abort({ delay: 5000 })
       },
-      done: proc.result.then(
-        () => undefined,
-        () => undefined
-      ),
+      done,
       // Non-consuming check used by heartbeats: is there incremental
       // output the model hasn't seen since the last `poll()`? Lets the
       // heartbeat flag this task with `*new*` without advancing the
       // cursor (which would consume the bytes for any later poll).
       hasNew: () => proc.stdout.length > cursor.combined,
-      poll: () => snapshot({ cursor, logPath, maxLines: args.limit ?? 200, proc, startedAt }),
+      poll: () => {
+        const result = snapshot({ cursor, logPath, maxLines: args.limit ?? 200, proc, startedAt })
+        if (violations && !reported && Array.isArray(result.content)) {
+          reported = true
+          result.content.push({ text: cleanTextTui(violations), type: "text" })
+        }
+        return result
+      },
     }
   },
 })

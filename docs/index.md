@@ -77,7 +77,7 @@ but don't edit files yet.
 
 ## Decide what needs approval.
 
-Start with a permission preset, then refine the allow, ask, and deny rules.
+Start with a permission preset, then add literal read and write grants or denies.
 File permissions govern structured file operations, not just what the prompt tells the model to do.
 Inspect requests and approve the work you actually want.
 
@@ -92,8 +92,8 @@ Inspect requests and approve the work you actually want.
 {
   "permissions": {
     "preset": "readonly",
-    "allow": ["write(/docs/**)"],
-    "deny": ["read(/secrets/**)"]
+    "read": { "deny": ["secrets"] },
+    "write": { "allow": ["docs"] }
   }
 }
 ```

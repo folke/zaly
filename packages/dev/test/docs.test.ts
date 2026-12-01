@@ -33,7 +33,7 @@ test("settings include nested defaults, resolved resource filters, and permissio
   expect(page).toContain("**Default:** `0.95`")
   expect(page).toContain('"enabled"')
   expect(page).toContain("### readonly")
-  expect(page).toContain("write(*)")
+  expect(page).toContain("permissions.write.allow")
   expect(page).not.toContain("bash(sudo:*)")
   expect(page).toContain("runtime-dependent")
   expect(page).toContain('"catppuccin-mocha"')

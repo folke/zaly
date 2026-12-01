@@ -179,18 +179,6 @@ Default model to use for the agent.
 
 **Type:** `object`
 
-## `permissions.allow`
-
-**Type:** `Array<string>`
-
-## `permissions.ask`
-
-**Type:** `Array<string>`
-
-## `permissions.deny`
-
-**Type:** `Array<string>`
-
 ## `permissions.preset`
 
 **Type:** `"strict" | "readonly" | "permissive" | "yolo"`
@@ -198,6 +186,30 @@ Default model to use for the agent.
 Permissions preset to use. Defaults to "permissive".
 
 **Default:** `"permissive"`
+
+## `permissions.read`
+
+**Type:** `object`
+
+## `permissions.read.allow`
+
+**Type:** `Array<string>`
+
+## `permissions.read.deny`
+
+**Type:** `Array<string>`
+
+## `permissions.write`
+
+**Type:** `object`
+
+## `permissions.write.allow`
+
+**Type:** `Array<string>`
+
+## `permissions.write.deny`
+
+**Type:** `Array<string>`
 
 ## `plugins`
 
@@ -432,37 +444,41 @@ Ask before reading or writing files.
 
 
 ```json
-{
-  "ask": [
-    "read(*)",
-    "write(*)"
-  ]
-}
+{}
 ```
 
 ### readonly
 
-Allow ordinary workspace reads. Ask before writes and access outside the workspace.
+Read the whole workspace, including dotfiles. Ask before writes and access outside the workspace.
 
 
 ```json
 {
-  "ask": [
-    "write(*)"
-  ]
+  "read": {
+    "allow": [
+      "."
+    ]
+  }
 }
 ```
 
 ### permissive
 
-Allow ordinary workspace reads and writes. Ask before accessing sensitive files.
+Read and write the whole workspace, including dotfiles. Ask before accessing paths outside it.
 
 
 ```json
 {
-  "allow": [
-    "write(*)"
-  ]
+  "read": {
+    "allow": [
+      "."
+    ]
+  },
+  "write": {
+    "allow": [
+      "."
+    ]
+  }
 }
 ```
 
@@ -473,10 +489,16 @@ Allow any file access unless overridden by an explicit rule.
 
 ```json
 {
-  "allow": [
-    "read(*)",
-    "write(*)"
-  ]
+  "read": {
+    "allow": [
+      "."
+    ]
+  },
+  "write": {
+    "allow": [
+      "."
+    ]
+  }
 }
 ```
 <!-- settings:end -->

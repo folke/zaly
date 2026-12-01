@@ -48,7 +48,6 @@ test.each([
   { ui: { unknown: true } },
   { ui: { shiki: "not-a-theme" } },
   { keymap: { action: [42] } },
-  { permissions: { preset: "invalid" } },
   { resources: { plugin: { include: [false] } } },
   { compaction: { threshold: "high" } },
   { compaction: { backgroundThreshold: "high" } },
@@ -99,4 +98,19 @@ test("state validation is strict, optional, and does not modify values", () => {
   expect(() => validateState({ lastModel: 1 })).toThrow(/lastModel/)
   expect(() => validateState({ inputHistory: [false] })).toThrow(/inputHistory/)
   expect(() => validateState({ unknown: true })).toThrow(/unknown/)
+})
+
+test("config validates permission path lists and rejects the legacy grammar", () => {
+  const permissions = {
+    read: { allow: ["."], deny: ["~/.ssh", ".env"] },
+    write: { allow: ["src/"] },
+  }
+  expect(validateConfig({ permissions }).permissions).toEqual(permissions)
+  expect(() => validateConfig({ permissions: { preset: "invalid" } })).toThrow(/permission preset/)
+  expect(() => validateConfig({ permissions: { deny: ["read(/docs)"] } })).toThrow(
+    /permissions.deny/
+  )
+  expect(() => validateConfig({ permissions: { read: { deny: ["**/.env"] } } })).toThrow(
+    /literal path/
+  )
 })

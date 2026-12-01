@@ -1,129 +1,134 @@
 import type { PermissionPresetName } from "./presets.ts"
-import type { CheckResult, FileAccess, ResourceAccess, Rule, Verdict } from "./types.ts"
+import type {
+  CheckResult,
+  FileAccess,
+  FilePolicy,
+  PermissionOptions,
+  ResourceAccess,
+  SearchPolicy,
+  ShellPolicy,
+} from "./types.ts"
 
-import { normPath } from "@zaly/shared"
-import { fileHandler } from "./handlers/files.ts"
+import { AiError } from "@zaly/ai"
+import { gitRoot, normPath } from "@zaly/shared"
+import { canonicalPath, containsPath, validatePermissionPaths } from "./policy.ts"
 import { permissionPresets } from "./presets.ts"
 
-export type PermissionOptions = {
-  /** Session cwd — anchor for resolving relative paths and the default
-   *  spawn cwd for bash subprocesses. Pinned at construction; the agent
-   *  never mutates `process.cwd()`, and there's no `cd` tool. Defaults
-   *  to `process.cwd()`. */
-  cwd?: string
-  /** Named preset — supplies a baseline rule set. Explicit `rules` win
-   *  over preset rules on conflict (first-match-wins resolution; user
-   *  rules are listed before preset rules at construction). */
-  preset?: PermissionPresetName
-  rules?: Rule[] | Partial<Record<Verdict, string[] | undefined>>
-  /** Initial workspace list. `cwd` is auto-added so the user doesn't
-   *  have to repeat it. Pass paths absolute (or relative — they'll be
-   *  resolved against `cwd`). */
-  workspaces?: readonly string[]
+type ResolvedPolicy = Record<FileAccess, { allow: string[]; deny: string[] }>
+
+function allowedRoots({ allow, deny }: ResolvedPolicy[FileAccess]): string[] {
+  return allow.filter((path) => !deny.some((root) => containsPath(root, path)))
 }
 
-/** Owns per-session file permissions and approved rules. */
 export class PermissionManager {
   readonly cwd: string
-  #rules: Rule[] = []
-  #sensitiveRules: Rule[] = []
+  readonly #preset: PermissionPresetName
+  readonly #config: FilePolicy
   #workspaces: string[]
+  #grants: Record<FileAccess, string[]> = { read: [], write: [] }
+  #paths: ResolvedPolicy
 
-  constructor(opts?: PermissionOptions) {
-    this.cwd = normPath(opts?.cwd)
-    if (opts?.rules) {
-      const more = Array.isArray(opts.rules) ? opts.rules : parseRules(opts.rules)
-      this.#rules.push(...more)
-      this.#sensitiveRules.push(...more)
-    }
-    if (opts?.preset) {
-      const rules = parseRules(permissionPresets[opts.preset].rules)
-      this.#rules.push(...rules)
-      this.#sensitiveRules.push(
-        ...rules.filter((r) => opts.preset === "yolo" || r.policy !== "allow")
-      )
-    }
-    this.#workspaces = (opts?.workspaces ?? []).map((p) => normPath(this.cwd, p))
-    // Auto-include cwd so users don't have to repeat it. Listed first so
-    // longest-prefix lookup in handlers stays predictable.
-    if (!this.#workspaces.includes(this.cwd)) this.#workspaces.unshift(this.cwd)
+  constructor(opts: PermissionOptions = {}) {
+    const { cwd, workspaces, ...config } = opts
+    validatePermissionPaths(config)
+    this.cwd = canonicalPath(normPath(cwd))
+    this.#preset = opts.preset ?? "readonly"
+    this.#config = config
+    this.#workspaces = [
+      ...new Set([
+        gitRoot(this.cwd) ?? this.cwd,
+        ...(workspaces ?? []).map((p) => canonicalPath(normPath(this.cwd, p))),
+      ]),
+    ]
+    this.#paths = this.#resolve()
   }
-
-  // ── Workspaces ──────────────────────────────────────────────────────
 
   get workspaces(): readonly string[] {
     return this.#workspaces
   }
 
   addWorkspace(path: string): void {
-    const abs = normPath(this.cwd, path)
+    const abs = canonicalPath(normPath(this.cwd, path))
     if (!this.#workspaces.includes(abs)) this.#workspaces.push(abs)
+    this.#paths = this.#resolve()
   }
 
   removeWorkspace(path: string): void {
-    const abs = normPath(this.cwd, path)
-    const i = this.#workspaces.indexOf(abs)
-    if (i !== -1) this.#workspaces.splice(i, 1)
+    const abs = canonicalPath(normPath(this.cwd, path))
+    this.#workspaces = this.#workspaces.filter((p) => p !== abs)
+    this.#paths = this.#resolve()
   }
 
-  // ── Rules ───────────────────────────────────────────────────────────
-
-  get rules(): readonly Rule[] {
-    return this.#rules
+  grant(access: ResourceAccess): void {
+    this.#grants[access.kind].push(canonicalPath(normPath(this.cwd, access.path)))
+    this.#paths = this.#resolve()
   }
 
-  /** Unsupported or malformed rules, including legacy Bash and tool rules. */
-  get invalidRules(): readonly Rule[] {
-    return this.#rules.filter((r) => r.scope !== "read" && r.scope !== "write")
-  }
-
-  addRule(rule: Rule): void {
-    this.#rules.unshift(rule)
-    this.#sensitiveRules.unshift(rule)
-  }
-
-  // ── Dispatch ────────────────────────────────────────────────────────
-
-  check(request: ResourceAccess): CheckResult {
-    const scope = request.kind
-    const matchesScope = (rule: Rule): rule is Rule<FileAccess> => rule.scope === scope
-    return fileHandler.validate(request.path, {
-      cwd: this.cwd,
-      rules: this.#rules.filter(matchesScope),
-      scope,
-      sensitiveRules: this.#sensitiveRules.filter(matchesScope),
-      workspaces: this.#workspaces,
+  #resolve(): ResolvedPolicy {
+    const defaults: FilePolicy = permissionPresets[this.#preset].rules
+    const resolve = (paths: readonly string[], deny: boolean) => [
+      ...new Set(
+        paths.flatMap((p) => {
+          const absolute = p.startsWith("/") || p.startsWith("~") || /^[A-Za-z]:[\\/]/.test(p)
+          const names = absolute ? [normPath(p)] : this.#workspaces.map((root) => normPath(root, p))
+          return names.flatMap((name) =>
+            deny ? [name, canonicalPath(name)] : [canonicalPath(name)]
+          )
+        })
+      ),
+    ]
+    const scope = (kind: FileAccess) => ({
+      allow: [
+        ...resolve([...(defaults[kind]?.allow ?? []), ...(this.#config[kind]?.allow ?? [])], false),
+        ...this.#grants[kind],
+      ],
+      deny: resolve(this.#config[kind]?.deny ?? [], true),
     })
+    return { read: scope("read"), write: scope("write") }
   }
-}
 
-/** Parse Claude-Code-style permission config (a verdict-keyed map of
- *  pattern strings) into structured `Rule<string>[]`.
- *
- *  Pattern shapes accepted:
- *    "Read(src/**)" → { scope: "read", pattern: "src/**" }
- *    "Write"        → { scope: "write", pattern: "*" }   // bare name = scope-wide
- *
- *  Scopes are normalized to lower-case so config can use either
- *  TitleCase ("Read") or lowercase ("read") interchangeably.
- *
- *  Malformed entries are pushed verbatim so `manager.invalidRules`
- *  surfaces them — typos in the scope ("Raed(...)") are caught the same way. */
-export function parseRules(rules: Partial<Record<Verdict, string[] | undefined>>): Rule[] {
-  const ret: Rule[] = []
-  for (const policy of Object.keys(rules) as Verdict[]) {
-    const patterns = rules[policy]
-    if (!Array.isArray(patterns)) continue
-    for (const raw of patterns) {
-      const m = raw.match(/^(\w+)(?:\((.+)\))?$/)
-      if (m) {
-        const [, scope, pat = "*"] = m
-        ret.push({ pattern: pat, policy, scope: scope.toLowerCase() })
-      } else {
-        // Truly malformed — preserve verbatim so invalidRules surfaces it.
-        ret.push({ pattern: raw, policy, scope: "invalid" })
-      }
+  shell(cwd: string): ShellPolicy | undefined {
+    const { read, write } = this.#paths
+    if (this.#preset === "yolo" && !read.deny.length && !write.deny.length) return undefined
+    if (this.check({ kind: "read", path: cwd }).verdict !== "allow") {
+      throw new AiError({
+        code: "PERMISSION_DENIED",
+        message: "Sandboxed Bash requires read access to its working directory.",
+      })
+    }
+    // SRT's read carve-outs must never reopen a user-denied subtree.
+    return {
+      allowRead: allowedRoots(read),
+      allowWrite: allowedRoots(write),
+      denyRead: read.deny,
+      denyWrite: write.deny,
     }
   }
-  return ret
+
+  /** The root is authorized separately, including any one-time read grant. */
+  search(path: string): SearchPolicy {
+    const root = canonicalPath(normPath(this.cwd, path))
+    const denies = this.#paths.read.deny
+    if (denies.some((denied) => containsPath(denied, root))) return { kind: "deny" }
+    const denyRead = denies.filter((denied) => containsPath(root, denied))
+    return denyRead.length ? { denyRead, kind: "exclude" } : { kind: "native" }
+  }
+
+  check({ kind, path }: ResourceAccess): CheckResult {
+    const name = normPath(this.cwd, path)
+    const target = canonicalPath(name)
+    const { allow, deny } = this.#paths[kind]
+    if (deny.some((root) => containsPath(root, name) || containsPath(root, target))) {
+      return { reason: `${name}: denied by ${kind} policy`, verdict: "deny" }
+    }
+    if (this.#preset === "yolo" || allow.some((root) => containsPath(root, target))) {
+      return { verdict: "allow" }
+    }
+    return {
+      ask: `Allow ${kind} access to ${target}?`,
+      reason: `${target}: no ${kind} grant`,
+      suggestions: [{ access: { kind, path: target } }],
+      verdict: "ask",
+    }
+  }
 }

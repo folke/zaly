@@ -83,6 +83,19 @@ test("can include ignored files without dropping default exclusions", async () =
   expect(files.some((file) => file.startsWith("node_modules/"))).toBe(false)
 })
 
+test("ripgrep exclusions override matching search globs", async () => {
+  const batches = await Array.fromAsync(
+    findFiles({
+      backend: "rg",
+      cwd: dir,
+      exclude: ["/src/main.ts"],
+      pattern: ["**/*.ts", "**/*.yml"],
+    })
+  )
+  expect(batches.flat()).toContain(".github/config.yml")
+  expect(batches.flat()).not.toContain("src/main.ts")
+})
+
 test("supports absolute search paths and filename globs", async () => {
   const files = await find({ glob: "*.ts", paths: [join(dir, "src")] })
   expect(files).toHaveLength(1)

@@ -157,6 +157,17 @@ describe("ResourcePack", () => {
   })
 })
 
+test("config loading does not fall back to defaults for invalid permission rules", async () => {
+  const dir = tmp()
+  writeFileSync(
+    join(dir, "config.json"),
+    JSON.stringify({ permissions: { deny: ["read(/private)"] } })
+  )
+  await expect(ConfigFile.load({ ...zalyPaths.env, config: dir }, "user", new Logger())).rejects.toThrow(
+    /permissions\.deny/
+  )
+})
+
 describe("Project config resource", () => {
   test("loads only approved bytes and discovers packs only while the config is approved", async () => {
     const logger = new Logger()

@@ -1076,6 +1076,7 @@ export type ToolChoice = "auto" | "required" | "none" | {
 export interface ToolContext<M extends object = object> {
     cwd?: string;
     meta?: M;
+    name?: string;
     signal?: AbortSignal;
 }
 

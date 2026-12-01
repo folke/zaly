@@ -323,7 +323,6 @@ export type CheckResult = {
 } | {
     verdict: "deny";
     reason: string;
-    suggestions?: Suggestion[];
 } | {
     verdict: "ask";
     reason: string;
@@ -445,6 +444,9 @@ export type FileMeta = {
 };
 
 // @public (undocumented)
+export type FilePolicy = Partial<Record<FileAccess, PathRules>>;
+
+// @public (undocumented)
 export type FileTool = Tool<{
     path: string;
 }, unknown, FileMeta>;
@@ -505,50 +507,35 @@ export type MessageTokenContext = TokenContext & {
 };
 
 // @public (undocumented)
-export interface PermissionContext<T extends FileAccess> {
-    // (undocumented)
-    cwd: string;
-    // (undocumented)
-    rules: readonly Rule<T>[];
-    // (undocumented)
-    scope: T;
-    // (undocumented)
-    sensitiveRules?: readonly Rule<T>[];
-    // (undocumented)
-    workspaces: readonly string[];
-}
+export type PathRules = {
+    allow?: readonly string[];
+    deny?: readonly string[];
+};
 
 // @public (undocumented)
-export interface PermissionHandler<T extends FileAccess> {
-    // (undocumented)
-    validate(input: string, ctx: PermissionContext<T>): CheckResult;
-}
-
-// @public
 export class PermissionManager {
     constructor(opts?: PermissionOptions);
     // (undocumented)
-    addRule(rule: Rule): void;
-    // (undocumented)
     addWorkspace(path: string): void;
     // (undocumented)
-    check(request: ResourceAccess): CheckResult;
+    check(input: ResourceAccess): CheckResult;
     // (undocumented)
     readonly cwd: string;
-    get invalidRules(): readonly Rule[];
+    // (undocumented)
+    grant(access: ResourceAccess): void;
     // (undocumented)
     removeWorkspace(path: string): void;
+    search(path: string): SearchPolicy;
     // (undocumented)
-    get rules(): readonly Rule[];
+    shell(cwd: string): ShellPolicy | undefined;
     // (undocumented)
     get workspaces(): readonly string[];
 }
 
 // @public (undocumented)
-export type PermissionOptions = {
+export type PermissionOptions = FilePolicy & {
     cwd?: string;
     preset?: PermissionPresetName;
-    rules?: Rule[] | Partial<Record<Verdict, string[] | undefined>>;
     workspaces?: readonly string[];
 };
 
@@ -557,7 +544,7 @@ export interface PermissionPreset {
     // (undocumented)
     description: string;
     // (undocumented)
-    rules: Partial<Record<Verdict, string[]>>;
+    rules: FilePolicy;
 }
 
 // @public (undocumented)
@@ -633,13 +620,6 @@ export type ResourceAccess = {
 };
 
 // @public (undocumented)
-export type Rule<T extends string = string> = {
-    scope: T;
-    pattern: string;
-    policy: Verdict;
-};
-
-// @public (undocumented)
 export type Search = Omit<SearchProvider, "available"> & {
     provider: SearchProvider;
     name: string;
@@ -655,6 +635,14 @@ export const SEARCH_FRESHNESS: readonly ["day", "week", "month", "year"];
 export type SearchOptions = {
     provider: string;
     apiKey?: string | Record<string, string>;
+};
+
+// @public (undocumented)
+export type SearchPolicy = {
+    kind: "native" | "deny";
+} | {
+    kind: "exclude";
+    denyRead: string[];
 };
 
 // @public (undocumented)
@@ -715,6 +703,14 @@ export type SendMode = "inject" | "append";
 
 // @public (undocumented)
 export type SessionSearchTool = typeof sessionSearchTool;
+
+// @public (undocumented)
+export type ShellPolicy = {
+    allowRead: readonly string[];
+    allowWrite: readonly string[];
+    denyRead: readonly string[];
+    denyWrite: readonly string[];
+};
 
 // @public
 export interface SkillEntry {
@@ -812,16 +808,9 @@ export class StopPolicy {
     get usage(): TokenCount_2;
 }
 
-// @public
+// @public (undocumented)
 export type Suggestion = {
-    kind: "rule";
-    scope: string;
-    pattern: string;
-    description?: string;
-} | {
-    kind: "workspace";
-    path: string;
-    description?: string;
+    access: ResourceAccess;
 };
 
 // @public
@@ -1008,6 +997,8 @@ export interface ToolPermissions {
     // (undocumented)
     read: (path: string) => Promise<void>;
     // (undocumented)
+    search: (path: string) => SearchPolicy;
+    // (undocumented)
     write: (path: string) => Promise<void>;
 }
 
@@ -1060,7 +1051,7 @@ export type TurnResult = {
 export function uuidv7(): string;
 
 // @public (undocumented)
-export type Verdict = "allow" | "deny" | "ask";
+export function validatePermissionPaths(input: unknown): void;
 
 // @public (undocumented)
 export type WriteTool = typeof writeTool;

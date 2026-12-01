@@ -206,7 +206,7 @@ export async function runTool<I, O>(
   ctx: ToolContext,
   opts?: { preflight?: boolean; streaming?: boolean }
 ): Promise<ToolResult | Streamable> {
-  ctx = { ...ctx, meta: {} }
+  ctx = { ...ctx, meta: {}, name: tool.name }
   const streaming = opts?.streaming ?? false
 
   let params: I

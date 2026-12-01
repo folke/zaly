@@ -11,6 +11,7 @@ import { JsonFile } from '@zaly/shared/json';
 import { KeyPatterns } from '@zaly/tui';
 import { Logger } from '@zaly/shared/logger';
 import { ModelsJson } from '@zaly/ai';
+import { PathRules } from '@zaly/agent';
 import { PermissionPresetName } from '@zaly/agent';
 import { ProjectPaths } from '@zaly/shared/paths';
 import { ReasoningEffort } from '@zaly/ai';
@@ -209,9 +210,8 @@ export type ResolvedConfig = {
     };
     permissions: {
         preset: PermissionPresetName;
-        allow?: string[];
-        deny?: string[];
-        ask?: string[];
+        read?: PathRules;
+        write?: PathRules;
     };
     plugins?: string[];
     keymap?: Record<string, KeyPatterns>;
