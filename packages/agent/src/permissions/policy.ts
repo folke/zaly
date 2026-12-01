@@ -1,6 +1,7 @@
 import { normPath } from "@zaly/shared"
 import { lstatSync, realpathSync } from "node:fs"
 import { basename, dirname, isAbsolute, join } from "pathe"
+import { validHostRule } from "./hosts.ts"
 
 export function containsPath(root: string, path: string): boolean {
   if (process.platform === "win32") {
@@ -35,9 +36,9 @@ export function validatePermissionPaths(input: unknown): void {
       }
       continue
     }
-    if (scope !== "read" && scope !== "write") {
+    if (scope !== "read" && scope !== "write" && scope !== "network") {
       throw new Error(
-        `Unknown permissions.${scope}; use permissions.read or permissions.write with allow/deny path lists`
+        `Unknown permissions.${scope}; use read, write, or network with allow/deny lists`
       )
     }
     if (!rules || typeof rules !== "object" || Array.isArray(rules)) {
@@ -48,6 +49,14 @@ export function validatePermissionPaths(input: unknown): void {
         throw new Error(`permissions.${scope}.${effect} must be an allow/deny path list`)
       }
       for (const path of paths) {
+        if (scope === "network") {
+          if (typeof path !== "string" || !validHostRule(path, effect === "deny")) {
+            throw new Error(
+              `permissions.${scope}.${effect}: invalid host pattern ${JSON.stringify(path)}`
+            )
+          }
+          continue
+        }
         if (scope === "read" && effect === "allow" && path === "*") continue
         if (
           typeof path !== "string" ||

@@ -23,6 +23,7 @@ import type { AgentOptions, ContextPressure, SendMode, StepResult, TurnResult } 
 
 import { AiError, isContextOverflow, runTool } from "@zaly/ai"
 import { Emitter, toValue, toError } from "@zaly/shared"
+import { fetchDestination } from "./permissions/hosts.ts"
 import { StopPolicy } from "./stop.ts"
 import { Tasks, taskCompletionMessage, taskInfoPart } from "./tasks.ts"
 import { TokenUsage } from "./utils/usage.ts"
@@ -891,6 +892,7 @@ export class Agent extends Emitter<AgentEvents> {
         msgId ? (masker?.isMasked(msgId, partIdx) ?? false) : false,
       messages: this.session.messages,
       permissions: {
+        fetch: (url) => this.#requireAccess({ kind: "network", path: fetchDestination(url) }),
         read: (path) => this.#requireAccess({ kind: "read", path }, grants()),
         request: async (access, desc) => {
           const manager = await this.ctx.permissions()
@@ -912,7 +914,9 @@ export class Agent extends Emitter<AgentEvents> {
         search: (path) => permissions.search(path),
         shell: async (cwd) => {
           const manager = await this.ctx.permissions()
-          return manager.shell(cwd, grants())
+          const policy = manager.shell(cwd, grants())
+          if (!policy || !this.#opts.allow) return policy
+          return { ...policy, askNetwork: this.#askNetwork }
         },
         write: (path) => this.#requireAccess({ kind: "write", path }, grants()),
       },
@@ -921,6 +925,16 @@ export class Agent extends Emitter<AgentEvents> {
       signal: this.#abortController?.signal,
       swarm: () => this.#ctx.swarm(),
       tasks: this.#tasks,
+    }
+  }
+
+  #askNetwork = async (path: string): Promise<boolean> => {
+    try {
+      await this.#requireAccess({ kind: "network", path })
+      return true
+    } catch (error) {
+      if (error instanceof AiError && error.code === "PERMISSION_DENIED") return false
+      throw error
     }
   }
 

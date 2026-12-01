@@ -21,6 +21,7 @@ import { join } from "pathe"
 import { Type } from "typebox"
 import { describe, expect, test, vi } from "vitest"
 import { bashTool } from "../src/tools/bash.ts"
+import { fetchTool } from "../src/tools/fetch.ts"
 import { findTool } from "../src/tools/find.ts"
 import { grepTool } from "../src/tools/grep.ts"
 import { loadAgent, mockModel } from "./helpers.ts"
@@ -414,6 +415,44 @@ describe("search permissions", () => {
     }
   )
 })
+
+test("fetch asks about the initial HTTPS destination under strict", async () => {
+  const allow = vi.fn(async () => false)
+  const agent = await loadAgent({
+    allow,
+    model: mockModel(callThenStop("fetch", { url: "https://example.invalid/path" })),
+    permissions: { preset: "strict" },
+    tools: [fetchTool],
+  })
+  await runWithTimeout(agent)
+  expect(allow).toHaveBeenCalledWith(
+    expect.objectContaining({
+      access: { kind: "network", path: "example.invalid:443" },
+    })
+  )
+  expect(lastToolPart(agent)?.error?.code).toBe("PERMISSION_DENIED")
+})
+
+test.skipIf(process.env.ZALY_TEST_SRT !== "1")(
+  "Bash asks through SRT for unmatched destinations",
+  async () => {
+    const allow = vi.fn(async () => false)
+    const agent = await loadAgent({
+      allow,
+      model: mockModel(
+        callThenStop("bash", { command: "curl -sS --max-time 2 http://example.invalid/" })
+      ),
+      permissions: { preset: "strict", read: { allow: ["*"] } },
+      tools: [bashTool],
+    })
+    await runWithTimeout(agent, 5000)
+    expect(allow).toHaveBeenCalledWith(
+      expect.objectContaining({
+        access: { kind: "network", path: "example.invalid:80" },
+      })
+    )
+  }
+)
 
 describe("missing file grant confirmation", () => {
   test.each([

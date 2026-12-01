@@ -106,6 +106,7 @@ export type ResolvedConfig = {
   permissions: {
     /** Permissions preset to use. Defaults to "permissive". */
     preset: PermissionPresetName
+    network?: PathRules
     read?: PathRules
     write?: PathRules
   }

@@ -325,6 +325,9 @@
     "permissions": {
       "additionalProperties": false,
       "properties": {
+        "network": {
+          "$ref": "#/definitions/PathRules"
+        },
         "preset": {
           "$ref": "#/definitions/PermissionPresetName",
           "description": "Permissions preset to use. Defaults to \"permissive\"."

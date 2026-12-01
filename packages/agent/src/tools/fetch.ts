@@ -102,6 +102,10 @@ export const fetchTool = defineTool({
       throw new Error("jsonpath cannot be combined with format: raw")
     const t0 = Date.now()
     const url = new URL(args.url)
+    if (!url.hostname || !["http:", "https:"].includes(url.protocol)) {
+      throw new Error("fetch requires an HTTP or HTTPS URL")
+    }
+    await ctx.permissions?.fetch(url)
     if (args.query) {
       for (const [k, v] of Object.entries(args.query)) url.searchParams.set(k, v)
     }

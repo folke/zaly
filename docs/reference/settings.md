@@ -179,6 +179,18 @@ Default model to use for the agent.
 
 **Type:** `object`
 
+## `permissions.network`
+
+**Type:** `object`
+
+## `permissions.network.allow`
+
+**Type:** `Array<string>`
+
+## `permissions.network.deny`
+
+**Type:** `Array<string>`
+
 ## `permissions.preset`
 
 **Type:** `"strict" | "readonly" | "permissive" | "yolo"`
@@ -454,6 +466,11 @@ Allow reads anywhere, including home directory files. Ask before writes.
 
 ```json
 {
+  "network": {
+    "allow": [
+      "*"
+    ]
+  },
   "read": {
     "allow": [
       "*"
@@ -469,6 +486,11 @@ Allow reads anywhere, including home directory files. Allow workspace writes and
 
 ```json
 {
+  "network": {
+    "allow": [
+      "*"
+    ]
+  },
   "read": {
     "allow": [
       "*"
@@ -489,6 +511,11 @@ Allow any file access unless overridden by an explicit rule.
 
 ```json
 {
+  "network": {
+    "allow": [
+      "*"
+    ]
+  },
   "read": {
     "allow": [
       "*"

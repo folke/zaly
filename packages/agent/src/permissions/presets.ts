@@ -1,4 +1,4 @@
-import type { FilePolicy } from "./types.ts"
+import type { PermissionOptions } from "./types.ts"
 
 import { lstatSync } from "node:fs"
 import { join } from "pathe"
@@ -25,7 +25,7 @@ export type PermissionPresetName = "strict" | "readonly" | "permissive" | "yolo"
 
 export interface PermissionPreset {
   description: string
-  rules: FilePolicy
+  rules: Pick<PermissionOptions, "network" | "read" | "write">
 }
 
 // oxlint-disable-next-line sort-keys -- ordered from most to least restrictive
@@ -36,16 +36,16 @@ export const permissionPresets = {
   },
   readonly: {
     description: "Allow reads anywhere, including home directory files. Ask before writes.",
-    rules: { read: { allow: ["*"] } },
+    rules: { network: { allow: ["*"] }, read: { allow: ["*"] } },
   },
   permissive: {
     description:
       "Allow reads anywhere, including home directory files. Allow workspace writes and ask before writes outside it.",
-    rules: { read: { allow: ["*"] }, write: { allow: ["."] } },
+    rules: { network: { allow: ["*"] }, read: { allow: ["*"] }, write: { allow: ["."] } },
   },
   yolo: {
     description: "Allow any file access unless overridden by an explicit rule.",
-    rules: { read: { allow: ["*"] }, write: { allow: ["*"] } },
+    rules: { network: { allow: ["*"] }, read: { allow: ["*"] }, write: { allow: ["*"] } },
   },
 } as const satisfies Record<PermissionPresetName, PermissionPreset>
 

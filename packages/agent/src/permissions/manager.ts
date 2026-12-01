@@ -3,6 +3,7 @@ import type {
   CheckResult,
   FileAccess,
   FilePolicy,
+  PathRules,
   PermissionOptions,
   ResourceAccess,
   SearchPolicy,
@@ -13,6 +14,7 @@ import { AiError } from "@zaly/ai"
 import { gitRoot, normPath } from "@zaly/shared"
 import { statSync } from "node:fs"
 import { dirname } from "pathe"
+import { matchesHost } from "./hosts.ts"
 import { canonicalPath, containsPath, validatePermissionPaths } from "./policy.ts"
 import { gitWritePaths, permissionPresets, protectedWritePaths } from "./presets.ts"
 
@@ -25,7 +27,7 @@ function allowedRoots({ allow, deny }: ResolvedPolicy[FileAccess]): string[] {
 export class PermissionManager {
   readonly cwd: string
   readonly #preset: PermissionPresetName
-  readonly #config: FilePolicy
+  readonly #config: PermissionOptions
   readonly root: string
   #paths: ResolvedPolicy
 
@@ -82,7 +84,8 @@ export class PermissionManager {
 
   shell(cwd: string, grants: readonly ResourceAccess[] = []): ShellPolicy | undefined {
     const { read, readAll, write } = this.#paths
-    if (this.#preset === "yolo" && !read.deny.length && !write.deny.length) return undefined
+    if (this.#preset === "yolo" && !read.deny.length && !write.deny.length && !this.#config.network)
+      return undefined
     if (this.check({ kind: "read", path: cwd }, grants).verdict !== "allow") {
       throw new AiError({
         code: "PERMISSION_DENIED",
@@ -116,6 +119,7 @@ export class PermissionManager {
       allowWrite,
       denyRead: read.deny,
       denyWrite: [...new Set(denyWrite)],
+      network: this.#network,
       readAll,
     }
   }
@@ -129,7 +133,33 @@ export class PermissionManager {
     return denyRead.length ? { denyRead, kind: "exclude" } : { kind: "native" }
   }
 
+  get #network(): PathRules {
+    const preset: PathRules | undefined = (
+      permissionPresets[this.#preset].rules as PermissionOptions
+    ).network
+    return {
+      allow: [...new Set([...(preset?.allow ?? []), ...(this.#config.network?.allow ?? [])])],
+      deny: this.#config.network?.deny,
+    }
+  }
+
   check({ kind, path }: ResourceAccess, grants: readonly ResourceAccess[] = []): CheckResult {
+    if (kind === "network") {
+      const rules = this.#network
+      if (rules.deny?.some((rule) => matchesHost(path, rule))) {
+        return { reason: `${path}: denied by ${kind} policy`, verdict: "deny" }
+      }
+      if (rules.allow?.some((rule) => matchesHost(path, rule))) {
+        return { verdict: "allow" }
+      }
+      return {
+        ask: `Allow connecting to ${path}?`,
+        reason: `${path}: no ${kind} grant`,
+        suggestions: [{ access: { kind, path } }],
+        target: path,
+        verdict: "ask",
+      }
+    }
     const name = normPath(this.cwd, path)
     const target = canonicalPath(name)
     const { allow, deny } = this.#paths[kind]

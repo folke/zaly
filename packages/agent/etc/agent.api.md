@@ -534,6 +534,7 @@ export class PermissionManager {
 
 // @public (undocumented)
 export type PermissionOptions = FilePolicy & {
+    network?: PathRules;
     cwd?: string;
     preset?: PermissionPresetName;
     root?: string;
@@ -544,7 +545,7 @@ export interface PermissionPreset {
     // (undocumented)
     description: string;
     // (undocumented)
-    rules: FilePolicy;
+    rules: Pick<PermissionOptions, "network" | "read" | "write">;
 }
 
 // @public (undocumented)
@@ -617,7 +618,7 @@ export type ReadToolMeta = FileMeta & {
 
 // @public (undocumented)
 export type ResourceAccess = {
-    kind: FileAccess;
+    kind: FileAccess | "network";
     path: string;
 };
 
@@ -713,6 +714,8 @@ export type ShellPolicy = {
     denyRead: readonly string[];
     denyWrite: readonly string[];
     readAll?: boolean;
+    network?: PathRules;
+    askNetwork?: (destination: string) => Promise<boolean>;
 };
 
 // @public
@@ -998,9 +1001,14 @@ export type ToolLoader = () => Promise<Tool>;
 // @public (undocumented)
 export interface ToolPermissions {
     // (undocumented)
+    fetch: (url: URL) => Promise<void>;
+    // (undocumented)
     read: (path: string) => Promise<void>;
     // (undocumented)
-    request: (access: ResourceAccess, desc: string) => Promise<void>;
+    request: (access: {
+        kind: FileAccess;
+        path: string;
+    }, desc: string) => Promise<void>;
     // (undocumented)
     search: (path: string) => SearchPolicy;
     // (undocumented)

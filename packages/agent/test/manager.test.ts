@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { fetchDestination } from "../src/permissions/hosts.ts"
 import { PermissionManager } from "../src/permissions/manager.ts"
 
 const cwd = "/home/folke/projects/zaly"
@@ -28,6 +29,41 @@ test("only read.allow accepts the read-all marker", () => {
   expect(() => new PermissionManager({ cwd, read: { allow: ["docs/*"] } })).toThrow(
     /permissions.read.allow/
   )
+})
+
+test.each([
+  ["https://example.com", "ask"],
+  ["https://api.example.com", "allow"],
+  ["https://api.example.com:443/path", "allow"],
+  ["http://api.example.com", "ask"],
+  ["https://blocked.example.com", "deny"],
+  ["http://example.org", "allow"],
+  ["https://example.org:8443", "allow"],
+  ["http://[0:0:0:0:0:0:0:1]:3000", "allow"],
+])("applies host and effective port rules to %s", (url, verdict) => {
+  const m = new PermissionManager({
+    cwd,
+    network: {
+      allow: ["*.example.com:443", "example.org", "[::1]:3000"],
+      deny: ["blocked.example.com"],
+    },
+    preset: "strict",
+  })
+  expect(m.check({ kind: "network", path: fetchDestination(new URL(url)) }).verdict).toBe(verdict)
+})
+
+test("network denies override preset allows and keep yolo sandboxed", () => {
+  const m = new PermissionManager({ cwd, network: { deny: ["*"] }, preset: "yolo" })
+  expect(m.check({ kind: "network", path: "example.com:443" }).verdict).toBe("deny")
+  expect(m.shell(cwd)?.network).toEqual({ allow: ["*"], deny: ["*"] })
+})
+
+test("network rules reject URLs and ask lists", () => {
+  expect(
+    () => new PermissionManager({ cwd, network: { allow: ["https://example.com/"] } })
+  ).toThrow(/permissions.network.allow/)
+  const invalid = { cwd, network: { allow: [], ask: ["*"] } }
+  expect(() => new PermissionManager(invalid)).toThrow(/permissions.network.ask/)
 })
 
 test("relative rules apply only to the project root", () => {

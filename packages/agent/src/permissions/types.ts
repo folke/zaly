@@ -10,6 +10,7 @@ export type PathRules = {
 export type FilePolicy = Partial<Record<FileAccess, PathRules>>
 
 export type PermissionOptions = FilePolicy & {
+  network?: PathRules
   cwd?: string
   preset?: PermissionPresetName
   root?: string
@@ -22,9 +23,11 @@ export type ShellPolicy = {
   denyWrite: readonly string[]
   /** Keep SRT's default reads, subject to explicit read denies. */
   readAll?: boolean
+  network?: PathRules
+  askNetwork?: (destination: string) => Promise<boolean>
 }
 
-export type ResourceAccess = { kind: FileAccess; path: string }
+export type ResourceAccess = { kind: FileAccess | "network"; path: string }
 
 export type Suggestion = { access: ResourceAccess }
 
@@ -36,9 +39,10 @@ export type CheckResult =
 export type SearchPolicy = { kind: "native" | "deny" } | { kind: "exclude"; denyRead: string[] }
 
 export interface ToolPermissions {
+  fetch: (url: URL) => Promise<void>
   search: (path: string) => SearchPolicy
   shell: (cwd: string) => Promise<ShellPolicy | undefined>
-  request: (access: ResourceAccess, desc: string) => Promise<void>
+  request: (access: { kind: FileAccess; path: string }, desc: string) => Promise<void>
   read: (path: string) => Promise<void>
   write: (path: string) => Promise<void>
 }

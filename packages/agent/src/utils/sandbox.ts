@@ -19,7 +19,7 @@ import { canonicalPath, containsPath } from "../permissions/policy.ts"
 
 const baseline: SandboxRuntimeConfig = {
   filesystem: { allowWrite: [], denyRead: [], denyWrite: [] },
-  network: { allowedDomains: [], deniedDomains: ["*"] },
+  network: { allowedDomains: [], deniedDomains: [] },
 }
 
 type Manager = typeof SandboxManager
@@ -27,13 +27,41 @@ let ready: Promise<Manager> | undefined
 let resetting: Promise<void> | undefined
 let active = 0
 
-async function acquire() {
+let networkKey: string | undefined
+let approval: ShellPolicy["askNetwork"]
+
+async function acquire(policy: ShellPolicy) {
+  const allow = policy.network?.allow ?? []
+  const network = {
+    allowedDomains: allow.filter((rule) => rule !== "*").toSorted(),
+    deniedDomains: (policy.network?.deny ?? []).toSorted(),
+  }
+  // SRT accepts `*` only as a deny. Its callback runs after both rule lists.
+  const allowAll = allow.includes("*")
+  const key = JSON.stringify([network, allowAll])
+  const ask = allowAll || network.deniedDomains.includes("*") ? undefined : policy.askNetwork
+  // SRT's proxy policy and approval callback are shared by all live wraps.
+  if (active && (networkKey !== key || approval !== ask)) {
+    throw new Error("A Bash sandbox with different network settings is still running")
+  }
+  networkKey = key
+  approval = ask
   active++
   try {
     ready ??= (async () => {
       await resetting
       const { SandboxManager } = await import("@anthropic-ai/sandbox-runtime")
-      await SandboxManager.initialize(baseline, undefined, true)
+      await SandboxManager.initialize(
+        { ...baseline, network },
+        allowAll || ask
+          ? async ({ host, port }) => {
+              if (allowAll) return true
+              const name = host.includes(":") && !host.startsWith("[") ? `[${host}]` : host
+              return (await ask?.(port === undefined ? name : `${name}:${port}`)) ?? false
+            }
+          : undefined,
+        true
+      )
       return SandboxManager
     })()
     return await ready
@@ -186,7 +214,7 @@ export class Sandbox {
         ...policy.allowWrite.map((root) => join(root, ".zaly")),
       ],
     }
-    this.#manager = await acquire()
+    this.#manager = await acquire(policy)
   }
 
   async #wrap({ bash, cwd, signal }: { bash?: string[]; cwd?: string; signal?: AbortSignal }) {

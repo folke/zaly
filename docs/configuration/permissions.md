@@ -26,7 +26,7 @@ sandbox, but plugins and other in-process tools do not run inside it.
 
 ::: danger Yolo
 `zaly --yolo` allows file access without prompting and disables Bash sandboxing
-when no explicit denies are configured. Explicit denies still apply. Stopping
+when no explicit file denies or network rules are configured. Explicit denies still apply. Stopping
 the agent does not undo side effects.
 :::
 
@@ -68,11 +68,25 @@ credentials, unless you explicitly deny them. Put paths such as `~/.ssh` or
 approval; a deny cannot. `edit` and overwriting a file with `write` require
 read access too, because those tools inspect the original contents.
 
+## Network rules
+
+`permissions.network` applies to both `fetch` and sandboxed Bash. Use a host,
+a subdomain pattern such as `*.example.com`, or `*`. Append `:port` to restrict
+a rule to that destination port; without a port, it matches all ports. For
+`fetch`, omitted URL ports mean 80 for HTTP and 443 for HTTPS. The check applies
+to the initial URL, not to redirects, URL paths, or HTTP methods.
+
+Denies win, then allows, and otherwise Zaly asks. Without an approval handler,
+unmatched destinations are blocked. `strict` has no default network grants;
+`readonly`, `permissive`, and `yolo` default to `allow: ["*"]`. Set
+`network.deny: ["*"]` to block all destinations without prompting. Bash uses
+SRT's proxy, which also applies its own restrictions on resolved addresses.
+
 ## Approvals
 
-**Allow once** approves the pending operation. **Always allow** saves a read
-or write rule in the project’s `.zaly/config.json`, typically for the containing
-directory. For an external Git worktree, the dialog can also suggest its root.
+**Allow once** approves the pending operation. **Always allow** saves a rule in
+the project’s `.zaly/config.json`, typically for the containing directory or
+network destination. For an external Git worktree, the dialog can also suggest its root.
 Zaly keeps a trusted project config trusted when it saves an update. If the
 file was edited externally, review and trust it again before saving a rule.
 
@@ -101,8 +115,8 @@ that invocation.
 
 Writes need a grant or must target the command's scratch space. `readonly`
 doesn't grant workspace writes; `permissive` does. `strict` needs an explicit
-read grant for the working directory to start Bash. Network access is blocked,
-and child processes receive only a small allowlist of environment variables.
+read grant for the working directory to start Bash. Child processes receive
+only a small allowlist of environment variables.
 When Bash can write to the project root, its `.git` directory is also an
 explicit write root so Git can update the index. Git hooks and config remain
 protected. This does not follow `.git` symlinks or worktree pointer files.

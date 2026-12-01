@@ -34,8 +34,6 @@ export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Co
     // (undocumented)
     get paths(): EnvPaths;
     // (undocumented)
-    protected read(): Promise<unknown>;
-    // (undocumented)
     refresh(): Promise<this>;
     // (undocumented)
     get revision(): string | undefined;
@@ -148,7 +146,7 @@ export const defaultSettings: {
     search: {
         provider: string;
     };
-    tools: ["bash", "edit", "read", "write", "fetch", "find", "grep", "request_permission", "session_search", "task_list", "task_poll", "task_stop", "search"];
+    tools: ["bash", "edit", "read", "write", "fetch", "find", "grep", "session_search", "task_list", "task_poll", "task_stop", "search"];
 };
 
 // @public (undocumented)
@@ -210,6 +208,7 @@ export type ResolvedConfig = {
     };
     permissions: {
         preset: PermissionPresetName;
+        network?: PathRules;
         read?: PathRules;
         write?: PathRules;
     };
