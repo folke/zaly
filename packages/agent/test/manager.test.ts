@@ -14,9 +14,20 @@ test("one project root anchors the preset and relative rules, not the current di
 test("rejects legacy options and non-literal paths at construction", () => {
   const legacy = { cwd, deny: ["read(/docs)"] }
   expect(() => new PermissionManager(legacy)).toThrow(/permissions.deny/)
-  for (const path of ["**/.env", "../outside", "//old/absolute", ""]) {
+  for (const path of ["**/.env", "//old/absolute", ""]) {
     expect(() => new PermissionManager({ read: { deny: [path] } })).toThrow(/permissions.read.deny/)
   }
+})
+
+test("relative rules can grant or deny access in a sibling project", () => {
+  const m = new PermissionManager({
+    cwd: `${cwd}/src`,
+    root: cwd,
+    write: { allow: ["../sibling"], deny: ["../sibling/private"] },
+  })
+  expect(m.check({ kind: "write", path: `${cwd}/../sibling/file` }).verdict).toBe("allow")
+  expect(m.check({ kind: "write", path: `${cwd}/../sibling/private/file` }).verdict).toBe("deny")
+  expect(m.check({ kind: "write", path: `${cwd}/sibling/file` }).verdict).toBe("ask")
 })
 
 test("only read.allow accepts the read-all marker", () => {

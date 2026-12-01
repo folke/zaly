@@ -13,6 +13,8 @@ export type PermissionOptions = FilePolicy & {
   network?: PathRules
   cwd?: string
   preset?: PermissionPresetName
+  /** Protect this config directory from writes under restricted presets. */
+  projectConfigDir?: string
   root?: string
 }
 

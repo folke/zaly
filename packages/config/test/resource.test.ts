@@ -1,12 +1,13 @@
 import type { Config, ConfigScope } from "../src/types.ts"
 
+import { normPath } from "@zaly/shared"
 import { Logger } from "@zaly/shared/logger"
 import { zalyPaths } from "@zaly/shared/paths"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterEach, describe, expect, test, vi } from "vitest"
-import { ConfigFile } from "../src/config.ts"
+import { ConfigFile, ConfigManager } from "../src/config.ts"
 import { ResourceManager } from "../src/resource/manager.ts"
 import { ResourceMatcher, ResourcePack } from "../src/resource/resource.ts"
 
@@ -166,6 +167,61 @@ test("config loading does not fall back to defaults for invalid permission rules
   await expect(
     ConfigFile.load({ ...zalyPaths.env, config: dir }, "user", new Logger())
   ).rejects.toThrow(/permissions\.deny/)
+})
+
+test("permissions keep their config anchors and combine lists across layers", async () => {
+  const dir = tmp()
+  const project = normPath(dir, "repo", "project")
+  const cwd = normPath(project, "src")
+  const user = normPath(dir, "user")
+  mkdirSync(join(dir, "repo", ".git"), { recursive: true })
+  mkdirSync(cwd, { recursive: true })
+  mkdirSync(join(project, ".zaly"))
+  const previous = { ZALY_CONFIG: process.env.ZALY_CONFIG, ZALY_STATE: process.env.ZALY_STATE }
+  process.env.ZALY_CONFIG = user
+  process.env.ZALY_STATE = join(dir, "state")
+  try {
+    const manager = await ConfigManager.load({ cwd, logger: new Logger() })
+    await manager.update({
+      permissions: {
+        network: { deny: ["blocked.example.com"] },
+        preset: "strict",
+        write: { allow: ["docs"], deny: ["private"] },
+      },
+    })
+    expect(manager.$.permissions.write?.allow).toEqual([normPath(user, "docs")])
+    await manager.update(
+      {
+        permissions: {
+          network: { allow: ["blocked.example.com"], deny: ["other.example.com"] },
+          preset: "readonly",
+          write: { allow: ["docs", "../shared", normPath(user, "docs")], deny: ["generated"] },
+        },
+      },
+      "project"
+    )
+    expect(manager.paths.root).toBe(normPath(dir, "repo"))
+    expect(manager.project.dir).toBe(normPath(project, ".zaly"))
+    expect(manager.paths.git).toBe(normPath(dir, "repo"))
+    expect(manager.$.permissions).toEqual({
+      network: {
+        allow: ["blocked.example.com"],
+        deny: ["other.example.com", "blocked.example.com"],
+      },
+      preset: "readonly",
+      write: {
+        allow: [normPath(project, "docs"), normPath(dir, "repo", "shared"), normPath(user, "docs")],
+        deny: [normPath(project, "generated"), normPath(user, "private")],
+      },
+    })
+    expect(manager.user.$.permissions?.write?.allow).toEqual(["docs"])
+    expect(manager.project.$.permissions?.write?.deny).toEqual(["generated"])
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  }
 })
 
 describe("Project config resource", () => {

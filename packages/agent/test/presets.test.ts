@@ -93,6 +93,18 @@ test("restricted file tools and Bash share project write protections", () => {
   expect(manager("yolo").shell(cwd)).toBeUndefined()
 })
 
+test("a nested config stays protected without narrowing repo-wide preset writes", () => {
+  const projectConfigDir = join(cwd, "app", ".zaly")
+  mkdirSync(projectConfigDir, { recursive: true })
+  const path = join(projectConfigDir, "config.json")
+  const m = manager("permissive", { projectConfigDir })
+  expect(m.check({ kind: "write", path }).verdict).toBe("deny")
+  expect(m.check({ kind: "write", path: join(cwd, "other", "file") }).verdict).toBe("allow")
+  expect(m.shell(cwd)?.denyWrite).toContain(projectConfigDir)
+  expect(m.shell(cwd)?.allowWrite).toContain(cwd)
+  expect(manager("yolo", { projectConfigDir }).shell(cwd)).toBeUndefined()
+})
+
 test("a temporary project write grant also makes Git an explicit write root", () => {
   const m = manager("readonly")
   const grants = [{ kind: "write", path: cwd }] as const

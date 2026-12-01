@@ -1,6 +1,6 @@
 import { normPath } from "@zaly/shared"
 import { lstatSync, realpathSync } from "node:fs"
-import { basename, dirname, isAbsolute, join } from "pathe"
+import { basename, dirname, join } from "pathe"
 import { validHostRule } from "./hosts.ts"
 
 export function containsPath(root: string, path: string): boolean {
@@ -68,15 +68,6 @@ export function validatePermissionPaths(input: unknown): void {
         ) {
           throw new Error(
             `permissions.${scope}.${effect}: expected a literal path, got ${JSON.stringify(path)}`
-          )
-        }
-        if (
-          !isAbsolute(path) &&
-          !path.startsWith("~") &&
-          !containsPath("/workspace", normPath("/workspace", path))
-        ) {
-          throw new Error(
-            `permissions.${scope}.${effect}: ${JSON.stringify(path)} escapes the workspace; use an absolute path`
           )
         }
       }

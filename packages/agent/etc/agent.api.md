@@ -523,7 +523,6 @@ export class PermissionManager {
     check(input: ResourceAccess, grants?: readonly ResourceAccess[]): CheckResult;
     // (undocumented)
     readonly cwd: string;
-    // (undocumented)
     readonly root: string;
     search(path: string): SearchPolicy;
     // (undocumented)
@@ -537,6 +536,7 @@ export type PermissionOptions = FilePolicy & {
     network?: PathRules;
     cwd?: string;
     preset?: PermissionPresetName;
+    projectConfigDir?: string;
     root?: string;
 };
 

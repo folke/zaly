@@ -4,11 +4,13 @@ import type { EnvPaths, ProjectPaths } from "@zaly/shared/paths"
 import type { ResourceType } from "./resource/resource.ts"
 import type { Config, ConfigScope, ResolvedConfig, State } from "./types.ts"
 
+import { validatePermissionPaths } from "@zaly/agent"
 import { homePath, normPath } from "@zaly/shared"
 import { JsonFile, loadJsonFile } from "@zaly/shared/json"
 import { zalyPaths } from "@zaly/shared/paths"
 import { createHash } from "node:crypto"
 import { readFile, realpath } from "node:fs/promises"
+import { dirname } from "pathe"
 import { defaultSettings } from "./defaults.ts"
 import { ResourceManager } from "./resource/manager.ts"
 import { ResourceMatcher } from "./resource/resource.ts"
@@ -170,13 +172,42 @@ export class ConfigManager {
   }
 
   get config(): ResolvedConfig {
-    return (this.#config ??= merge(
+    if (this.#config) return this.#config
+    const config: ResolvedConfig = merge(
       {},
       this.#opts.settings,
       this.#project.$,
       this.#user.$,
       defaultSettings
-    ))
+    )
+    const projectBase = dirname(this.#project.dir)
+    const layers = [
+      { base: projectBase, rules: this.#opts.settings?.permissions },
+      { base: projectBase, rules: this.#project.$.permissions },
+      { base: this.#user.dir, rules: this.#user.$.permissions },
+    ]
+    validatePermissionPaths(this.#opts.settings?.permissions)
+    const permissions: ResolvedConfig["permissions"] = { preset: config.permissions.preset }
+    for (const kind of ["read", "write", "network"] as const) {
+      const scoped = layers.flatMap(({ base, rules }) =>
+        rules?.[kind] ? [{ base, rules: rules[kind] }] : []
+      )
+      if (!scoped.length) continue
+      permissions[kind] = {}
+      for (const effect of ["allow", "deny"] as const) {
+        if (!scoped.some(({ rules }) => rules[effect] !== undefined)) continue
+        permissions[kind][effect] = [
+          ...new Set(
+            scoped.flatMap(({ base, rules }) =>
+              (rules[effect] ?? []).map((path) =>
+                kind === "network" || path === "*" ? path : normPath(base, path)
+              )
+            )
+          ),
+        ]
+      }
+    }
+    return (this.#config = { ...config, permissions })
   }
 
   get state(): JsonFile<State, State> {

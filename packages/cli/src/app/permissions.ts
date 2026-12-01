@@ -4,6 +4,7 @@ import type { App } from "./app.ts"
 
 import { cleanText } from "@zaly/shared/text"
 import { text } from "@zaly/tui/widgets/text"
+import { dirname, isAbsolute, relative } from "pathe"
 import { bubble } from "../widgets/bubble.ts"
 
 export async function allow(req: PermissionRequest, app: App): Promise<boolean> {
@@ -29,6 +30,13 @@ export async function allow(req: PermissionRequest, app: App): Promise<boolean> 
   if (ret === undefined || ret.value === false) return false
   if (ret.value !== true) {
     const { kind, path } = ret.value.access
+    let rule = path
+    if (kind !== "network") {
+      const rel = relative(dirname(app.ctx.config.project.dir), path)
+      if (!isAbsolute(rel)) {
+        rule = rel.startsWith("~") ? `./${rel}` : rel || "."
+      }
+    }
     await app.ctx.config.update((prev) => {
       const permissions = prev?.permissions
       const rules = permissions?.[kind]
@@ -36,7 +44,7 @@ export async function allow(req: PermissionRequest, app: App): Promise<boolean> 
         ...prev,
         permissions: {
           ...permissions,
-          [kind]: { ...rules, allow: [...new Set([...(rules?.allow ?? []), path])] },
+          [kind]: { ...rules, allow: [...new Set([...(rules?.allow ?? []), rule])] },
         },
       }
     }, "project")

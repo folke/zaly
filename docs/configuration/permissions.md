@@ -44,10 +44,12 @@ the agent does not undo side effects.
 
 Read and write rules are separate. A deny wins even if a more specific allow
 matches. Paths are literal and cover their descendants: `.` covers a whole
-workspace, `docs` and `./docs` are workspace-relative, `~/docs` is home-relative,
-and `/docs` is absolute. Relative rules are anchored to the project’s Git
-worktree root, or the startup directory outside a worktree. Add access to other
-directories through explicit read or write rules. In user rules,
+workspace when used in project settings, `~/docs` is home-relative, and `/docs`
+is absolute. Relative rules in user settings start at the user config directory.
+In project settings they start at the directory that owns `.zaly`: with
+`/repo/.zaly/config.json`, `docs` means `/repo/docs`, and `../shared` names a
+sibling directory. User and project allow and deny lists are combined, so a
+project grant cannot override a user deny. In user rules,
 `read.allow: ["*"]` is the exception to literal paths: it allows reads anywhere
 unless an explicit read deny applies. The built-in `yolo` preset uses `*` for
 both reads and writes.
@@ -96,8 +98,10 @@ turn, so the agent can choose whether to retry. It never reruns Bash automatical
 
 Restricted presets protect project settings, shell startup files, editor and
 agent configuration directories, and Git hooks and config from writes. These
-project-root protections apply to both file tools and sandboxed Bash, even if a
-write grant otherwise covers the path. Bash can have additional SRT protections.
+protections apply to both file tools and sandboxed Bash, even if a write grant
+otherwise covers the path. Preset writes use the Git worktree root (or the
+starting directory outside Git), but the selected `.zaly` stays protected even
+when it is nested inside that root. Bash can have additional SRT protections.
 
 ## Bash sandbox
 

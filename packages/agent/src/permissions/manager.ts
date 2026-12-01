@@ -28,24 +28,25 @@ export class PermissionManager {
   readonly cwd: string
   readonly #preset: PermissionPresetName
   readonly #config: PermissionOptions
+  /** Active project directory, used for preset grants and project protections. */
   readonly root: string
   #paths: ResolvedPolicy
 
   constructor(opts: PermissionOptions = {}) {
-    const { cwd, root, ...config } = opts
+    const { cwd, projectConfigDir, root, ...config } = opts
     validatePermissionPaths(config)
     this.cwd = canonicalPath(normPath(cwd))
     this.#preset = opts.preset ?? "readonly"
     this.#config = config
     this.root = root ? canonicalPath(normPath(this.cwd, root)) : (gitRoot(this.cwd) ?? this.cwd)
-    this.#paths = this.#resolve()
+    this.#paths = this.#resolve(projectConfigDir)
   }
 
   get unrestricted(): boolean {
     return this.#preset === "yolo"
   }
 
-  #resolve(): ResolvedPolicy {
+  #resolve(projectConfigDir?: string): ResolvedPolicy {
     const defaults: FilePolicy = permissionPresets[this.#preset].rules
     const resolve = (paths: readonly string[], deny: boolean) => [
       ...new Set(
@@ -71,7 +72,15 @@ export class PermissionManager {
       "write",
       grants("write").map((path) => (path === "*" ? "/" : path))
     )
-    if (!this.unrestricted) write.deny.push(...protectedWritePaths(this.root))
+    if (!this.unrestricted) {
+      write.deny = [
+        ...new Set([
+          ...write.deny,
+          ...protectedWritePaths(this.root),
+          ...(projectConfigDir ? resolve([projectConfigDir], true) : []),
+        ]),
+      ]
+    }
     return {
       read: scope(
         "read",
