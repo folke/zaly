@@ -340,11 +340,12 @@ export class Agent extends Emitter<AgentEvents> {
     if (this.#status === "idle" || this.#status === "paused") void this.run()
   }
 
+  /** Run a caller-initiated tool and package its result for the conversation. */
   async useTool<T extends Tool = Tool>(
     name: T["name"],
     params: ParamsOf<T>,
     msg: string,
-    opts: { hidden?: boolean } = {}
+    opts: { hidden?: boolean; sandbox?: false } = {}
   ): Promise<{
     call: ToolCallPart<T["name"], ParamsOf<T>>
     result: ToolResult<MetaOf<T>>
@@ -355,7 +356,11 @@ export class Agent extends Emitter<AgentEvents> {
 
     const id = uuidv7()
     const call: ToolCallPart = { id, name, params, type: "tool-call" }
-    const result = await runTool(tool, params, await this.#toolContext(), { preflight: false })
+    const ctx = await this.#toolContext()
+    if (name === "bash" && opts.sandbox === false && ctx.permissions) {
+      ctx.permissions.shell = async () => undefined
+    }
+    const result = await runTool(tool, params, ctx, { preflight: false })
     const messages: [Message<"system">, Message<"assistant">, Message<"tool">] = [
       {
         content: [

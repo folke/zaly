@@ -27,7 +27,8 @@ export class BashComposer implements ComposerPlugin {
     const toolUse = await ctx.agent.useTool<BashTool>(
       "bash",
       { command },
-      "Bash command from the previous user message was executed automatically"
+      "Bash command from the previous user message was executed automatically",
+      { sandbox: false }
     )
     ctx.agent.send(toolUse.messages, { run: false })
   }

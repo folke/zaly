@@ -198,6 +198,22 @@ describe("real tools do not leave the agent stuck in running-tools", () => {
     expect(part.isError).toBe(false)
   })
 
+  test("caller-initiated Bash can opt out without changing agent permissions", async () => {
+    const params = { command: "printf manual-shell-ok" }
+    const agent = await loadAgent({
+      model: mockModel(callThenStop("bash", params)),
+      permissions: { preset: "strict" },
+      tools: [bashTool],
+    })
+    const { result } = await agent.useTool<typeof bashTool>("bash", params, "User shell command", {
+      sandbox: false,
+    })
+    expect(result.isError).toBe(false)
+    expect(JSON.stringify(result.content)).toContain("manual-shell-ok")
+    await runWithTimeout(agent)
+    expect(lastToolPart(agent)?.error?.code).toBe("PERMISSION_DENIED")
+  })
+
   test("strict Bash does not fall back to an unrestricted shell", async () => {
     const agent = await loadAgent({
       model: mockModel(callThenStop("bash", { command: "echo must-not-run" })),

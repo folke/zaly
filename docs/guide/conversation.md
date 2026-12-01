@@ -48,8 +48,8 @@ exchange in the conversation:
 !git status --short
 ```
 
-This runs locally; it is not merely a request for the model to suggest a command.
-Only execute commands you trust. [Custom commands](../extend/commands.md) can also
+Commands you enter with `!` run outside the agent's sandbox, with your own
+permissions. Only execute commands you trust. [Custom commands](../extend/commands.md) can also
 execute shell snippets while their prompt is being prepared.
 
 ## Being explicit
