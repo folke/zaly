@@ -19,7 +19,7 @@ type Slots = {
   theme: Theme
   console: CliReporter
   session: Session
-  dotenv: Record<string, string[]>
+  dotenv: string[]
   tools: ToolCollection
   models: ModelCollection
   prompts: PromptCollection
@@ -35,6 +35,8 @@ export const REASONING_EFFORTS = [
   "max",
 ] as const
 
+const systemEnv = { ...process.env }
+
 export class Context extends BaseLogger {
   #flags?: Flags
   #logger: Logger
@@ -42,8 +44,8 @@ export class Context extends BaseLogger {
   #flush: (() => Promise<void>)[] = []
   #dispose: (() => Promise<void> | void)[] = []
   #config?: ConfigManager
-  #userEnv?: NodeJS.ProcessEnv
   #startupLogs: LogEntry[] = []
+  systemEnv = systemEnv
 
   constructor(public args: CliArgs) {
     super()
@@ -106,39 +108,21 @@ export class Context extends BaseLogger {
     this.#cache.forget(key)
   }
 
-  dotenv(): Promise<Record<string, string[]>> {
+  dotenv(): Promise<string[]> {
     return this.#cache.need("dotenv", async () => {
       const { parseEnv } = await import("node:util")
-      const paths = [".env", join(zalyPaths.config, ".env")].map((p) => normPath(p))
-      const ret: Record<string, string[]> = {}
-      const envs = await Promise.all(
-        paths.map(async (p) =>
-          safeReadFile(p)
-            .then((content) => (content ? { ...parseEnv(content) } : {}))
-            .catch(() => ({}))
-        )
-      )
-      this.#userEnv = { ...envs[1], ...process.env }
-      for (let i = 0; i < paths.length; i++) {
-        const env = envs[i]
-        const entries = Object.entries(env)
-        if (entries.length === 0) continue
-        const path = paths[i]
-        ret[path] = []
-        for (const [key, value] of entries) {
-          if (i === 0 && /^(EDITOR|VISUAL)$/i.test(key)) continue
-          if (value === undefined || process.env[key] !== undefined) continue
-          ret[path].push(key)
-          process.env[key] = value
-        }
+      const ret: string[] = []
+      const env = safeReadFile(normPath(zalyPaths.config, ".env"))
+        .then((content) => (content ? { ...parseEnv(content) } : {}))
+        .catch(() => ({}))
+      const entries = Object.entries(env)
+      for (const [key, value] of entries) {
+        if (value === undefined || process.env[key] !== undefined) continue
+        ret.push(key)
+        process.env[key] = value
       }
       return ret
     })
-  }
-
-  /** Inherited environment plus user dotenv, without project dotenv. */
-  get userEnv(): NodeJS.ProcessEnv {
-    return this.#userEnv ?? process.env
   }
 
   get config(): ConfigManager {

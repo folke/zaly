@@ -10,9 +10,8 @@ import { tmpdir } from "node:os"
 import { basename, join } from "pathe"
 
 export async function editDraft(app: App, draft: string): Promise<string | undefined> {
-  const env = app.ctx.userEnv
   const configured = app.config.user.$.editor?.trim()
-  const command = configured === "" ? defaultEditor(env) : (configured ?? defaultEditor(env))
+  const command = configured === "" ? defaultEditor() : (configured ?? defaultEditor())
   if (!command) {
     app.notify(
       "No editor configured. Set `editor` in your user config, or set `$EDITOR` or `$VISUAL`.",
@@ -39,7 +38,7 @@ export async function editDraft(app: App, draft: string): Promise<string | undef
     const includeReference = reference !== "" && !REFERENCE_MARKER.test(draft)
     const contents = includeReference ? `${draft.trimEnd()}\n\n${MARKER}\n\n${reference}\n` : draft
     await writeFile(path, contents, { mode: 0o600 })
-    await app.renderer.withTerminal(() => runEditor(exe, [...args, path], env))
+    await app.renderer.withTerminal(() => runEditor(exe, [...args, path]))
     const edited = await readFile(path, "utf8")
     return (includeReference ? readDraft(edited) : edited).trimEnd()
   } catch (error) {
@@ -94,12 +93,12 @@ function readDraft(edited: string): string {
 
 const ignoreInterrupt = () => {}
 
-async function runEditor(exe: string, args: string[], env: NodeJS.ProcessEnv): Promise<void> {
+async function runEditor(exe: string, args: string[]): Promise<void> {
   // The terminal sends Ctrl+C to both processes; the editor owns it during handoff.
   process.on("SIGINT", ignoreInterrupt)
   try {
     await new Promise<void>((resolve, reject) => {
-      const child = spawn(exe, args, { env, stdio: "inherit" })
+      const child = spawn(exe, args, { stdio: "inherit" })
       child.once("error", reject)
       child.once("exit", (code, signal) => {
         if (code === 0) resolve()
