@@ -31,11 +31,41 @@ test.each([
   expect(m.check({ kind: "write", path: `${cwd}/.env` }).verdict).toBe(write)
 })
 
+test.each(["readonly", "permissive"] as const)(
+  "%s allows reads but not writes outside the project by default",
+  (preset) => {
+    const outside = join(cwd, "..", "external.txt")
+    const m = manager(preset, { read: { deny: ["secret"] } })
+    expect(m.check({ kind: "read", path: outside }).verdict).toBe("allow")
+    expect(m.check({ kind: "write", path: outside }).verdict).toBe("ask")
+    expect(m.check({ kind: "read", path: join(cwd, "secret") }).verdict).toBe("deny")
+    expect(m.search(cwd)).toEqual({ denyRead: [join(cwd, "secret")], kind: "exclude" })
+    expect(m.shell(cwd)).toMatchObject({
+      allowRead: [],
+      denyRead: [join(cwd, "secret")],
+      readAll: true,
+    })
+  }
+)
+
+test("a strict policy can opt into read-all without granting writes", () => {
+  const path = join(cwd, "..", "external.txt")
+  const m = manager("strict", { read: { allow: ["*"] } })
+  expect(m.check({ kind: "read", path }).verdict).toBe("allow")
+  expect(m.check({ kind: "write", path }).verdict).toBe("ask")
+  expect(m.shell(cwd)).toMatchObject({ allowRead: [], allowWrite: [], readAll: true })
+})
+
 test("explicit denies win over presets and session grants", () => {
   const m = manager("yolo", { read: { deny: [".env"] } })
   const access = { kind: "read", path: `${cwd}/.env` } as const
   expect(m.check(access, [access]).verdict).toBe("deny")
-  expect(m.shell(cwd, [access])?.denyRead).toEqual([access.path])
+  expect(m.shell(cwd, [access])).toMatchObject({
+    allowRead: [],
+    allowWrite: expect.arrayContaining(["/"]),
+    denyRead: [access.path],
+    readAll: true,
+  })
 })
 
 test("restricted file tools and Bash share project write protections", () => {

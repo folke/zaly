@@ -421,46 +421,51 @@ describe("missing file grant confirmation", () => {
     { preset: "permissive", approve: false, runs: false },
     { preset: "permissive", approve: true, runs: true },
     { preset: "yolo", approve: undefined, runs: true },
-  ] as const)("$preset with approval=$approve runs=$runs", async ({ preset, approve, runs }) => {
-    for (const scope of ["read", "write"] as const) {
-      let toolRan = false
-      const seen: { scope: string; input: string; reason: string }[] = []
-      const tool = defineTool({
-        name: "sensitive",
-        parallel: true,
-        params: Type.Object({}),
-        async preflight(_args, ctx) {
-          await ctx.permissions?.[scope]("/workspace/.env")
-        },
-        call() {
-          toolRan = true
-          return "ok"
-        },
-      })
-      const agent = await loadAgent({
-        model: mockModel(callThenStop("sensitive")),
-        permissions: { preset },
-        tools: [tool],
-        allow:
-          approve === undefined
-            ? undefined
-            : async (req) => {
-                if (req.access.kind !== scope) throw new Error("Wrong access kind")
-                seen.push({ scope: req.access.kind, input: req.access.path, reason: req.reason })
-                return approve
-              },
-      })
-      await agent.run()
-      expect(toolRan).toBe(runs)
-      if (!runs) expect(lastToolPart(agent)?.error?.code).toBe("PERMISSION_DENIED")
-      if (approve !== undefined)
-        expect(seen).toEqual([
-          {
-            scope,
-            input: "/workspace/.env",
-            reason: `/workspace/.env: no ${scope} grant`,
+  ] as const)(
+    "$preset with approval=$approve allows outside writes=$runs",
+    async ({ preset, approve, runs }) => {
+      for (const scope of ["read", "write"] as const) {
+        let toolRan = false
+        const seen: { scope: string; input: string; reason: string }[] = []
+        const tool = defineTool({
+          name: "sensitive",
+          parallel: true,
+          params: Type.Object({}),
+          async preflight(_args, ctx) {
+            await ctx.permissions?.[scope]("/workspace/.env")
           },
-        ])
+          call() {
+            toolRan = true
+            return "ok"
+          },
+        })
+        const agent = await loadAgent({
+          model: mockModel(callThenStop("sensitive")),
+          permissions: { preset },
+          tools: [tool],
+          allow:
+            approve === undefined
+              ? undefined
+              : async (req) => {
+                  if (req.access.kind !== scope) throw new Error("Wrong access kind")
+                  seen.push({ scope: req.access.kind, input: req.access.path, reason: req.reason })
+                  return approve
+                },
+        })
+        await agent.run()
+        const allowed = scope === "read" || runs
+        expect(toolRan).toBe(allowed)
+        if (!allowed) expect(lastToolPart(agent)?.error?.code).toBe("PERMISSION_DENIED")
+        if (scope === "read") expect(seen).toEqual([])
+        else if (approve !== undefined)
+          expect(seen).toEqual([
+            {
+              scope,
+              input: "/workspace/.env",
+              reason: `/workspace/.env: no ${scope} grant`,
+            },
+          ])
+      }
     }
-  })
+  )
 })

@@ -171,13 +171,15 @@ export class Sandbox {
       ]),
     ].filter((p) => !policy.denyRead.some((d) => containsPath(d, p)))
     this.#paths = {
-      allowRead,
+      allowRead: policy.readAll ? [] : allowRead,
       allowWrite: [...policy.allowWrite, scratch],
-      denyRead: [
-        process.platform === "darwin" ? "/Users" : "/home",
-        canonicalPath(homedir()),
-        ...policy.denyRead,
-      ],
+      denyRead: policy.readAll
+        ? policy.denyRead
+        : [
+            process.platform === "darwin" ? "/Users" : "/home",
+            canonicalPath(homedir()),
+            ...policy.denyRead,
+          ],
       denyWrite: [
         ...policy.denyWrite,
         packageModules,

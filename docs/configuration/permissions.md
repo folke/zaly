@@ -16,8 +16,8 @@ zaly --permission readonly
 | Preset       | File policy                                             |
 | ------------ | ------------------------------------------------------- |
 | `strict`     | Ask before file access.                                 |
-| `readonly`   | Allow all workspace reads; ask before writes.           |
-| `permissive` | Default: allow all workspace reads and writes.          |
+| `readonly`   | Read anywhere; ask before writes.                       |
+| `permissive` | Default: read anywhere; allow workspace writes.         |
 | `yolo`       | Allow file access unless an explicit rule overrides it. |
 
 `find` and `grep` check requested starting paths and resolved symlink targets.
@@ -47,7 +47,10 @@ matches. Paths are literal and cover their descendants: `.` covers a whole
 workspace, `docs` and `./docs` are workspace-relative, `~/docs` is home-relative,
 and `/docs` is absolute. Relative rules are anchored to the project’s Git
 worktree root, or the startup directory outside a worktree. Add access to other
-directories through explicit read or write rules.
+directories through explicit read or write rules. In user rules,
+`read.allow: ["*"]` is the exception to literal paths: it allows reads anywhere
+unless an explicit read deny applies. The built-in `yolo` preset uses `*` for
+both reads and writes.
 
 Legacy `permissions.allow`, `permissions.deny`, and `permissions.ask` lists,
 including rules like `write(/docs/**)`, are rejected. For example, migrate that
@@ -59,8 +62,9 @@ than copying a large allow list that will become stale.
 
 ## Sensitive files
 
-Workspace grants include dotfiles. Put `.env` in `permissions.read.deny` to
-block reads of that file in the project. A missing grant can prompt for
+The `readonly` and `permissive` presets can read home directory files, including
+credentials, unless you explicitly deny them. Put paths such as `~/.ssh` or
+`.env` in `permissions.read.deny` to block reads of those paths. A missing grant can prompt for
 approval; a deny cannot. `edit` and overwriting a file with `write` require
 read access too, because those tools inspect the original contents.
 
@@ -88,10 +92,10 @@ Linux requires `bubblewrap`, `socat`, and `rg`; the kernel must also permit the
 namespaces the sandbox uses. macOS uses the system sandbox. There is no
 unrestricted fallback if sandbox setup fails or the platform is unsupported.
 
-Bash hides `/home` on Linux or `/Users` on macOS, and the actual home directory
-if different. It reopens granted read paths and selected runtime files. This is
-not a workspace-only read sandbox: paths outside those home directories remain
-readable unless explicitly denied. On Linux, SRT applies read masks to paths
+With `read.allow: ["*"]`, Bash can read anywhere except explicitly denied
+paths. Without that rule, Bash masks `/home` on Linux or `/Users` on macOS and
+the actual home directory, then reopens granted paths and selected runtime
+files. System paths outside those masks remain readable unless explicitly denied. On Linux, SRT applies read masks to paths
 that exist at launch; a denied path created afterward may not be masked in
 that invocation.
 

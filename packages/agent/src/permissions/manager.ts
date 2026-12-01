@@ -16,7 +16,7 @@ import { dirname } from "pathe"
 import { canonicalPath, containsPath, validatePermissionPaths } from "./policy.ts"
 import { gitWritePaths, permissionPresets, protectedWritePaths } from "./presets.ts"
 
-type ResolvedPolicy = Record<FileAccess, { allow: string[]; deny: string[] }>
+type ResolvedPolicy = Record<FileAccess, { allow: string[]; deny: string[] }> & { readAll: boolean }
 
 function allowedRoots({ allow, deny }: ResolvedPolicy[FileAccess]): string[] {
   return allow.filter((path) => !deny.some((root) => containsPath(root, path)))
@@ -55,20 +55,33 @@ export class PermissionManager {
         })
       ),
     ]
-    const scope = (kind: FileAccess) => ({
-      allow: resolve(
-        [...(defaults[kind]?.allow ?? []), ...(this.#config[kind]?.allow ?? [])],
-        false
-      ),
+    const grants = (kind: FileAccess) => [
+      ...(defaults[kind]?.allow ?? []),
+      ...(this.#config[kind]?.allow ?? []),
+    ]
+    const readAllow = grants("read")
+    const scope = (kind: FileAccess, allow: readonly string[]) => ({
+      allow: resolve(allow, false),
       deny: resolve(this.#config[kind]?.deny ?? [], true),
     })
-    const write = scope("write")
+    // Yolo still uses a sandbox when explicit denies need enforcement.
+    const write = scope(
+      "write",
+      grants("write").map((path) => (path === "*" ? "/" : path))
+    )
     if (!this.unrestricted) write.deny.push(...protectedWritePaths(this.root))
-    return { read: scope("read"), write }
+    return {
+      read: scope(
+        "read",
+        readAllow.filter((path) => path !== "*")
+      ),
+      readAll: readAllow.includes("*"),
+      write,
+    }
   }
 
   shell(cwd: string, grants: readonly ResourceAccess[] = []): ShellPolicy | undefined {
-    const { read, write } = this.#paths
+    const { read, readAll, write } = this.#paths
     if (this.#preset === "yolo" && !read.deny.length && !write.deny.length) return undefined
     if (this.check({ kind: "read", path: cwd }, grants).verdict !== "allow") {
       throw new AiError({
@@ -99,10 +112,11 @@ export class PermissionManager {
       denyWrite.push(...gitDenies)
     }
     return {
-      allowRead: allow("read"),
+      allowRead: readAll ? [] : allow("read"),
       allowWrite,
       denyRead: read.deny,
       denyWrite: [...new Set(denyWrite)],
+      readAll,
     }
   }
 
@@ -124,6 +138,7 @@ export class PermissionManager {
     }
     if (
       this.unrestricted ||
+      (kind === "read" && this.#paths.readAll) ||
       allow.some((root) => containsPath(root, target)) ||
       grants.some((g) => g.kind === kind && containsPath(g.path, target))
     ) {

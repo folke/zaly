@@ -449,14 +449,14 @@ Ask before reading or writing files.
 
 ### readonly
 
-Read the whole workspace, including dotfiles. Ask before writes and access outside the workspace.
+Allow reads anywhere, including home directory files. Ask before writes.
 
 
 ```json
 {
   "read": {
     "allow": [
-      "."
+      "*"
     ]
   }
 }
@@ -464,14 +464,14 @@ Read the whole workspace, including dotfiles. Ask before writes and access outsi
 
 ### permissive
 
-Read and write the whole workspace, including dotfiles. Ask before accessing paths outside it.
+Allow reads anywhere, including home directory files. Allow workspace writes and ask before writes outside it.
 
 
 ```json
 {
   "read": {
     "allow": [
-      "."
+      "*"
     ]
   },
   "write": {
@@ -491,12 +491,12 @@ Allow any file access unless overridden by an explicit rule.
 {
   "read": {
     "allow": [
-      "."
+      "*"
     ]
   },
   "write": {
     "allow": [
-      "."
+      "*"
     ]
   }
 }

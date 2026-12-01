@@ -20,6 +20,8 @@ export type ShellPolicy = {
   allowWrite: readonly string[]
   denyRead: readonly string[]
   denyWrite: readonly string[]
+  /** Keep SRT's default reads, subject to explicit read denies. */
+  readAll?: boolean
 }
 
 export type ResourceAccess = { kind: FileAccess; path: string }

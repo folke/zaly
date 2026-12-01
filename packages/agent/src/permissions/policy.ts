@@ -48,6 +48,7 @@ export function validatePermissionPaths(input: unknown): void {
         throw new Error(`permissions.${scope}.${effect} must be an allow/deny path list`)
       }
       for (const path of paths) {
+        if (scope === "read" && effect === "allow" && path === "*") continue
         if (
           typeof path !== "string" ||
           !path.trim() ||

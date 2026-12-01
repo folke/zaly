@@ -35,18 +35,17 @@ export const permissionPresets = {
     rules: {},
   },
   readonly: {
-    description:
-      "Read the whole workspace, including dotfiles. Ask before writes and access outside the workspace.",
-    rules: { read: { allow: ["."] } },
+    description: "Allow reads anywhere, including home directory files. Ask before writes.",
+    rules: { read: { allow: ["*"] } },
   },
   permissive: {
     description:
-      "Read and write the whole workspace, including dotfiles. Ask before accessing paths outside it.",
-    rules: { read: { allow: ["."] }, write: { allow: ["."] } },
+      "Allow reads anywhere, including home directory files. Allow workspace writes and ask before writes outside it.",
+    rules: { read: { allow: ["*"] }, write: { allow: ["."] } },
   },
   yolo: {
     description: "Allow any file access unless overridden by an explicit rule.",
-    rules: { read: { allow: ["."] }, write: { allow: ["."] } },
+    rules: { read: { allow: ["*"] }, write: { allow: ["*"] } },
   },
 } as const satisfies Record<PermissionPresetName, PermissionPreset>
 
