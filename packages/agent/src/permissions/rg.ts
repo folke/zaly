@@ -37,6 +37,8 @@ export async function searchPaths(ctx: ToolContext, paths?: string[]) {
       return root
     })
     const path = normPath(resolved)
+    // A symlink target can contain a literal backslash on POSIX. Normalizing
+    // it to a slash would point ripgrep at a different path.
     if (path !== resolved && process.platform !== "win32") throw denied(root)
     const stat = await lstat(path).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "ENOENT") throw error

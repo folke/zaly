@@ -19,7 +19,6 @@ export async function loadAgent(app: App): Promise<Agent> {
   const session = await ctx.session()
   const settings = ctx.config.$
   const ss = session.settings
-  const perm = settings.permissions
 
   const cwd = ctx.flags.cwd ?? ss.cwd ?? ctx.config.paths.cwd
 
@@ -40,10 +39,10 @@ export async function loadAgent(app: App): Promise<Agent> {
     },
     logger: ctx.logger.child("agent"),
     mask: () => app.$.masking,
-    permissions: {
-      ...perm,
-      preset: ctx.flags.permission ?? (ctx.flags.yolo ? "yolo" : perm.preset),
-    },
+    permissions: () => ({
+      ...app.$.permissions,
+      preset: ctx.flags.permission ?? (ctx.flags.yolo ? "yolo" : app.$.permissions.preset),
+    }),
     search: () => app.$.search,
     session,
   })

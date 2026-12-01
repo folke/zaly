@@ -11,7 +11,7 @@ import type { Swarm } from "./swarm.ts"
 import type { AgentOptions } from "./types.ts"
 
 import { resolveReasoning } from "@zaly/ai"
-import { Emitter, isInstance, normPath } from "@zaly/shared"
+import { Emitter, isInstance, normPath, toValue } from "@zaly/shared"
 import { LazyCache } from "@zaly/shared/cache"
 
 type AgentContextOptions = Omit<AgentOptions, "session"> & { session: Session }
@@ -93,6 +93,10 @@ export class AgentContext extends Emitter<AgentContextEvents> {
     if (agent.started) throw new Error("cannot attach agent that has already started")
     this.#agent = agent
     agent.once("start", () => this.start())
+  }
+
+  invalidate(key: keyof Slots): void {
+    this.#cache.forget(key)
   }
 
   get messages() {
@@ -249,7 +253,7 @@ export class AgentContext extends Emitter<AgentContextEvents> {
         const { PermissionManager } = await import("./permissions/manager.ts")
         return new PermissionManager({ ...opts, cwd: this.cwd })
       },
-      this.#opts.permissions
+      toValue(this.#opts.permissions)
     )
   }
 }

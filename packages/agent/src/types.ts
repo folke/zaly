@@ -159,7 +159,7 @@ export interface AgentOptions extends CollectOptions {
   /** Either `PermissionOptions` (construct a fresh manager) or an
    *  existing `PermissionManager` instance to reuse — used by subagents
    *  to share the parent's workspaces + rules without copying. */
-  permissions?: Omit<PermissionOptions, "cwd"> | PermissionManager
+  permissions?: MaybeGetter<Omit<PermissionOptions, "cwd"> | PermissionManager>
   /** Per-call passthrough knobs (`temperature`, `toolChoice`,
    *  `reasoning`, `responseFormat`, …). The agent owns `model`,
    *  `messages`, `prompt`, and `tools` — those have dedicated

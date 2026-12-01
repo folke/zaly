@@ -339,6 +339,7 @@ export class App {
     await this.#ctx.loadConfig(true)
     this.#renderer.transparent = this.$.ui.transparent
     this.#ctx.config.resources.refresh()
+    this.#agent?.ctx.invalidate("permissions")
     await this.loadResources()
     this.#notifier.notify("Plugins & resources **reloaded**.")
   }
