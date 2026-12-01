@@ -153,22 +153,28 @@ test.each([
 })
 
 test("explicit requests cannot prompt past a hard deny", async () => {
+  const cwd = realpathSync(mkdtempSync(join(tmpdir(), "zaly-permission-deny-")))
   const allow = vi.fn(async () => true)
-  const agent = await loadAgent({
-    allow,
-    model: mockModel(
-      callThenStop("request_permission", {
-        desc: "Needed for build",
-        kind: "write",
-        path: "blocked",
-      })
-    ),
-    permissions: { write: { deny: ["blocked"] } },
-    tools: [],
-  })
-  await runWithTimeout(agent)
-  expect(lastToolPart(agent)?.error?.code).toBe("PERMISSION_DENIED")
-  expect(allow).not.toHaveBeenCalled()
+  try {
+    const agent = await loadAgent({
+      allow,
+      cwd,
+      model: mockModel(
+        callThenStop("request_permission", {
+          desc: "Needed for build",
+          kind: "write",
+          path: "blocked",
+        })
+      ),
+      permissions: { root: cwd, write: { deny: ["blocked"] } },
+      tools: [],
+    })
+    await runWithTimeout(agent)
+    expect(lastToolPart(agent)?.error?.code).toBe("PERMISSION_DENIED")
+    expect(allow).not.toHaveBeenCalled()
+  } finally {
+    rmSync(cwd, { force: true, recursive: true })
+  }
 })
 
 describe("real tools do not leave the agent stuck in running-tools", () => {
