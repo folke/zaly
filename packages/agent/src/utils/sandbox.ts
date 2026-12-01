@@ -85,22 +85,8 @@ async function release(manager: Manager) {
 }
 
 const literal = (path: string) => ({ literal: true as const, path })
-const envKeys = [
-  "AGENT",
-  "CI",
-  "COLORTERM",
-  "HOME",
-  "LANG",
-  "LC_ALL",
-  "LC_CTYPE",
-  "LOGNAME",
-  "PATH",
-  "TERM",
-  "TZ",
-  "USER",
-]
 
-type SandboxSpawnOpts<O, E> = Omit<SpawnOpts<O, E>, "bash" | "env" | "shell"> & {
+type SandboxSpawnOpts<O, E> = Omit<SpawnOpts<O, E>, "bash" | "shell"> & {
   bash?: string[]
 }
 
@@ -155,10 +141,12 @@ export class Sandbox {
       await this.#prepare()
       opts.signal?.throwIfAborted()
       const { argv } = await this.#wrap(opts)
-      const env = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]))
-      // Status can read a readonly checkout without refreshing its index on disk.
-      env.GIT_OPTIONAL_LOCKS = "0"
-      env.TMPDIR = this.#scratch
+      const env = {
+        ...(opts.env ?? process.env),
+        // Status can read a readonly checkout without refreshing its index on disk.
+        GIT_OPTIONAL_LOCKS: "0",
+        TMPDIR: this.#scratch,
+      }
       const proc = new Spawn(argv[0]!, argv.slice(1), { ...opts, bash: undefined, env })
       const finish = () => this.#finish()
       this.#done = proc.result.then(finish, finish)

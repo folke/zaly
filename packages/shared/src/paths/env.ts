@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises"
 import { homedir, tmpdir } from "node:os"
 import { basename, join } from "pathe"
 import { normPath } from "../path.ts"
@@ -102,4 +103,22 @@ function _envPaths(app: string): EnvPaths {
     state: join(env.XDG_STATE_HOME ?? join(home, ".local", "state"), app),
     tmp: join(tmp, basename(home), app),
   }
+}
+
+export async function dotenv(
+  cwd?: string,
+  opts: { apply?: boolean } = {}
+): Promise<Record<string, string>> {
+  cwd ??= process.cwd()
+  const { parseEnv } = await import("node:util")
+  const ret: Record<string, string> = {}
+  const env = await readFile(normPath(cwd, ".env"), "utf8")
+    .then((content) => (content ? { ...parseEnv(content) } : {}))
+    .catch(() => ({}))
+  for (const [key, value] of Object.entries(env)) {
+    if (value === undefined) continue
+    ret[key] = value
+    if (opts.apply) process.env[key] ??= value
+  }
+  return ret
 }

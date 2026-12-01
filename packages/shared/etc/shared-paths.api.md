@@ -5,6 +5,11 @@
 ```ts
 
 // @public (undocumented)
+export function dotenv(cwd?: string, opts?: {
+    apply?: boolean;
+}): Promise<Record<string, string>>;
+
+// @public (undocumented)
 export type EnvPathKey = Exclude<keyof EnvPaths, "app">;
 
 // @public (undocumented)

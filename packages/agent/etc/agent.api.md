@@ -263,6 +263,8 @@ export interface AgentOptions extends CollectOptions {
     contextLimit?: number;
     cwd?: string;
     depth?: number;
+    // (undocumented)
+    env?: MaybeGetter<MaybePromise<NodeJS.ProcessEnv>>;
     heartbeatMs?: number;
     // (undocumented)
     loadModel?: (id: string) => Promise<Model>;

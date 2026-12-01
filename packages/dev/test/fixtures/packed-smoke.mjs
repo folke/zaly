@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { createServer } from "node:http"
 import { join } from "node:path"
 
 const packages = ["shared", "ai", "tui", "config", "plugin", "agent"]
@@ -35,29 +36,47 @@ for (const key of ["CONFIG", "STATE", "CACHE", "DATA", "LOG", "TMP"]) {
 mkdirSync(join(process.cwd(), ".zaly"), { recursive: true })
 writeFileSync(
   join(profile, "config/config.json"),
-  JSON.stringify({ keymap: { test: "A" }, ui: { shiki: "auto" } })
+  JSON.stringify({
+    bash: { env: { ZALY_TEST_KEY: "$ZALY_TEST_KEY" } },
+    keymap: { test: "A" },
+    ui: { shiki: "auto" },
+  })
 )
 writeFileSync(
   join(profile, "config/models.json"),
   JSON.stringify({ local: { models: [{ id: "test", input: ["text"] }] } })
 )
 writeFileSync(join(profile, "state/state.json"), JSON.stringify({ lastModel: "local/test" }))
+const { dotenv } = await import("@zaly/shared/paths")
+writeFileSync(join(profile, "config/.env"), "ZALY_TEST_KEY=packed-env\n")
+const loadedEnv = await dotenv(join(profile, "config"), { apply: true })
+assert.equal(loadedEnv.ZALY_TEST_KEY, "packed-env")
 const { loadConfig } = await import("@zaly/config")
 const { Logger } = await import("@zaly/shared/logger")
 const config = await loadConfig({ cwd: process.cwd(), logger: new Logger() })
 assert.equal(config.$.keymap.test, "shift-a", "Packed config did not normalize keymaps")
 assert.equal(config.$.ui.shiki, "auto")
+assert.equal(config.$.bash.env.ZALY_TEST_KEY, "packed-env")
 assert.equal(config.models.$.local.models[0].id, "test", "Packed model validation failed")
 assert.equal(config.state.$.lastModel, "local/test", "Packed state validation failed")
 
 const { toolRegistry } = await import("@zaly/agent")
 const fetchTool = await toolRegistry.load("fetch")
 const webpage = `<html><head><title>Packed fetch</title></head><body><main><h1>Documentation</h1><a href="https://example.com/guide">Guide</a><table><tr><th>A</th></tr><tr><td>B</td></tr></table></main></body></html>`
-const fetchArgs = await fetchTool.validator.validateParams({
-  url: `data:text/html,${encodeURIComponent(webpage)}`,
+const server = createServer((_req, res) => {
+  res.writeHead(200, { "Content-Type": "text/html" })
+  res.end(webpage)
 })
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve))
 const { runTool } = await import("@zaly/ai")
-const fetched = await runTool(fetchTool, fetchArgs, {})
+let fetched
+try {
+  fetched = await runTool(fetchTool, { url: `http://127.0.0.1:${server.address().port}/` }, {})
+} finally {
+  server.closeAllConnections()
+  await new Promise((resolve) => server.close(resolve))
+}
+assert.equal(fetched.isError, false, JSON.stringify(fetched.error))
 assert.equal(fetched.meta.kind, "fetch", "Packed fetch lost sidecar metadata")
 assert.equal(fetched.meta.format, "markdown")
 const markdown = fetched.content.find((part) => part.type === "text")

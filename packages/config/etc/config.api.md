@@ -133,6 +133,9 @@ export const defaultSettings: {
         actions: true;
         enabled: true;
     };
+    bash: {
+        env: {};
+    };
     commands: {
         actionPrefix: string;
         bash: true;
@@ -215,6 +218,9 @@ export type ResolvedConfig = {
     plugins?: string[];
     keymap?: Record<string, KeyPatterns>;
     resources?: Record<string, ResourceFilter>;
+    bash: {
+        env?: Record<string, string>;
+    };
     system: {
         bash: string[];
         git: string[];

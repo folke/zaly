@@ -114,6 +114,10 @@ export type ResolvedConfig = {
   keymap?: Record<string, KeyPatterns>
   /** Resource configuration for zaly. */
   resources?: Record<string, ResourceFilter>
+  bash: {
+    /** Additional environment variables to set when running bash commands. */
+    env?: Record<string, string>
+  }
   /** System integrations and external commands used by zaly. */
   system: {
     /** Command used by the bash tool. */

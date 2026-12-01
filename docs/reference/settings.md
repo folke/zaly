@@ -9,6 +9,26 @@ Defaults for `system.npm` depend on the runtime: Bun under Bun, npm under Node. 
 
 **Type:** `string`
 
+## `bash`
+
+**Type:** `object`
+
+## `bash.env`
+
+**Type:** `object`
+
+Additional environment variables to set when running bash commands.
+
+**Default:** `{}`
+
+Values:
+
+```json
+{
+  "type": "string"
+}
+```
+
 ## `commands`
 
 **Type:** `object`

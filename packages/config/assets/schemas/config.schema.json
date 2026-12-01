@@ -220,6 +220,19 @@
     "$schema": {
       "type": "string"
     },
+    "bash": {
+      "additionalProperties": false,
+      "properties": {
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Additional environment variables to set when running bash commands.",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
     "commands": {
       "additionalProperties": false,
       "properties": {

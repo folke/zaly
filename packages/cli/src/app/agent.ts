@@ -31,6 +31,7 @@ export async function loadAgent(app: App): Promise<Agent> {
     bash: settings.system.bash,
     compaction: () => app.$.compaction,
     cwd,
+    env: () => ({ ...ctx.systemEnv, ...app.$.bash.env }),
     heartbeatMs: 30_000,
     loadModel: async (id) => {
       // Load the model using the proper model registry and auth manager

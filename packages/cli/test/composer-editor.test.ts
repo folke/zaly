@@ -14,7 +14,7 @@ function setup(editor: string | undefined, env: NodeJS.ProcessEnv = {}, messages
   const app = {
     agent: { messages },
     config: { $: { editor: "project-editor" }, user: { $: { editor } } },
-    ctx: { userEnv: env },
+    ctx: { systemEnv: env },
     notify,
     renderer: { withTerminal },
   } as unknown as App

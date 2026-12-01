@@ -51,8 +51,7 @@ enable its resources. Toggling the whole group does not approve `config.json`.
 Approval applies to that version of the file. If `config.json` changes, zaly
 stops using it the next time settings load. Review it and re-enable it in
 `/resources --project`. Your other resource selections are unchanged. This
-approval does not track changes to resource files or remote packs. zaly still
-loads `.env` from the working directory even if `config.json` is unchecked.
+approval does not track changes to resource files or remote packs.
 
 For diagnostics, `zaly --print-config` includes resolved resource locations. To
 start without a category, use `--no-skills`, `--no-commands`, `--no-themes`,

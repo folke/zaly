@@ -188,6 +188,7 @@ export class Agent extends Emitter<AgentEvents> {
       auth: this.#opts.auth,
       cwd: this.cwd,
       depth: childDepth,
+      env: this.#opts.env,
       mask: this.#opts.mask,
       maxDepth: this.maxDepth,
       model: this.model,
@@ -893,6 +894,7 @@ export class Agent extends Emitter<AgentEvents> {
       auth: await toValue(this.#opts.auth),
       bash: this.#opts.bash,
       cwd: this.cwd,
+      env: await toValue(this.#opts.env),
       isMasked: (msgId?: string, partIdx?: number) =>
         msgId ? (masker?.isMasked(msgId, partIdx) ?? false) : false,
       messages: this.session.messages,

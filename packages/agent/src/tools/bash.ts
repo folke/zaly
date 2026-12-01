@@ -125,6 +125,7 @@ export const bashTool = defineTool({
     const proc = await sandbox.spawn({
       bash: shell,
       cwd,
+      env: ctx.env,
       maxBuffer: DEFAULT_MAX_BUFFER,
       signal: ctx.signal,
       stderr: stream,

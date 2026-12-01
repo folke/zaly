@@ -9,10 +9,10 @@ import type { CliArgs } from "./cli.ts"
 import type { CliReporter } from "./reporter.ts"
 import type { Flags } from "./types.ts"
 
-import { normPath, safeReadFile } from "@zaly/shared"
+import { normPath } from "@zaly/shared"
 import { LazyCache } from "@zaly/shared/cache"
 import { BaseLogger, installLogger, Logger } from "@zaly/shared/logger"
-import { zalyPaths } from "@zaly/shared/paths"
+import { dotenv, zalyPaths } from "@zaly/shared/paths"
 import { join } from "pathe"
 
 type Slots = {
@@ -35,7 +35,7 @@ export const REASONING_EFFORTS = [
   "max",
 ] as const
 
-const systemEnv = { ...process.env }
+const systemEnv: NodeJS.ProcessEnv = { ...process.env }
 
 export class Context extends BaseLogger {
   #flags?: Flags
@@ -109,20 +109,9 @@ export class Context extends BaseLogger {
   }
 
   dotenv(): Promise<string[]> {
-    return this.#cache.need("dotenv", async () => {
-      const { parseEnv } = await import("node:util")
-      const ret: string[] = []
-      const env = safeReadFile(normPath(zalyPaths.config, ".env"))
-        .then((content) => (content ? { ...parseEnv(content) } : {}))
-        .catch(() => ({}))
-      const entries = Object.entries(env)
-      for (const [key, value] of entries) {
-        if (value === undefined || process.env[key] !== undefined) continue
-        ret.push(key)
-        process.env[key] = value
-      }
-      return ret
-    })
+    return this.#cache.need("dotenv", async () =>
+      dotenv(zalyPaths.config, { apply: true }).then((env) => Object.keys(env).toSorted())
+    )
   }
 
   get config(): ConfigManager {

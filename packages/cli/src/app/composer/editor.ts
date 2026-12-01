@@ -11,7 +11,7 @@ import { basename, join } from "pathe"
 
 export async function editDraft(app: App, draft: string): Promise<string | undefined> {
   const configured = app.config.user.$.editor?.trim()
-  const command = configured === "" ? defaultEditor() : (configured ?? defaultEditor())
+  const command = configured?.length ? configured : defaultEditor(app.ctx.systemEnv)
   if (!command) {
     app.notify(
       "No editor configured. Set `editor` in your user config, or set `$EDITOR` or `$VISUAL`.",

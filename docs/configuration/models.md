@@ -14,8 +14,18 @@ zaly
 ```
 
 Common providers also recognize their configured variables, such as
-`ANTHROPIC_API_KEY`. zaly loads `.env` in the working directory and in the user
-configuration directory; keep those files out of version control.
+`ANTHROPIC_API_KEY`. Zaly loads `.env` in its user configuration directory
+(usually `~/.config/zaly/.env`), not in the working directory. To pass a variable
+from that file to Bash and `!` commands, reference it explicitly in `bash.env`:
+
+```json
+{
+  "bash": { "env": { "SEARCH_API_KEY": "$SEARCH_API_KEY" } }
+}
+```
+
+Bash starts with the environment inherited when Zaly launched, then applies
+user and approved project `bash.env` settings. Keep secrets out of version control.
 
 `--api-key` overrides credentials for the selected model, but command-line
 arguments may be visible in shell history/process listings. Prefer interactive

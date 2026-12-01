@@ -45,6 +45,7 @@ export const defaultSettings = {
     actions: true,
     enabled: true,
   },
+  bash: { env: {} },
   commands: {
     actionPrefix: "",
     bash: true,

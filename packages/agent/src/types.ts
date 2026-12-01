@@ -47,6 +47,8 @@ declare module "@zaly/ai" {
     agent?: Agent
     /** Override the default `bash` command used by the `bash` tool. */
     bash?: string[]
+    /** Env for bash child processes. */
+    env?: NodeJS.ProcessEnv
     /** Data directory for tools to read/write durable files. */
     sessionDir?: string
     /** ID of the task executing this tool call. */
@@ -146,6 +148,7 @@ export interface AgentOptions extends CollectOptions {
    * Defaults to the process's current directory at load time.
    */
   cwd?: string
+  env?: MaybeGetter<MaybePromise<NodeJS.ProcessEnv>>
   /** Tools the model may call. Kernel-owned: the agent both passes
    *  these to the provider on every step and dispatches calls against
    *  them. Mutable post-construction via `agent.tools = …`. */

@@ -205,8 +205,9 @@ describe("real tools do not leave the agent stuck in running-tools", () => {
   })
 
   test("caller-initiated Bash can opt out without changing agent permissions", async () => {
-    const params = { command: "printf manual-shell-ok" }
+    const params = { command: 'printf "%s" "$ZALY_TEST_SHELL_ENV"' }
     const agent = await loadAgent({
+      env: { ...process.env, ZALY_TEST_SHELL_ENV: "manual-shell-ok" },
       model: mockModel(callThenStop("bash", params)),
       permissions: { preset: "strict" },
       tools: [bashTool],
@@ -248,7 +249,7 @@ describe("real tools do not leave the agent stuck in running-tools", () => {
           blockedPaths.map(async (path) => `: > ${await shellQuote([path])}`)
         )
         const command = [
-          "printf workspace-ok > local.txt && cat local.txt",
+          'printf "%s" "$ZALY_TEST_SHELL_ENV" > local.txt && cat local.txt',
           "cat private.txt",
           `cat ${await shellQuote([outside])}`,
           `: > ${await shellQuote([protectedFile])}`,
@@ -256,6 +257,7 @@ describe("real tools do not leave the agent stuck in running-tools", () => {
         ].join("; ")
         const agent = await loadAgent({
           cwd,
+          env: { ...process.env, ZALY_TEST_SHELL_ENV: "workspace-ok\n$literal" },
           model: mockModel(callThenStop("bash", { command })),
           permissions: {
             preset: "permissive",
@@ -287,7 +289,7 @@ describe("real tools do not leave the agent stuck in running-tools", () => {
           expect(lines[3]).toMatch(/^\+\d+ more$/)
         }
         const text = stripAnsi(justText(part?.content ?? ""))
-        expect(text).toContain("workspace-ok")
+        expect(text).toContain("workspace-ok\n$literal")
         expect(text).not.toContain("outside-marker")
         expect(text).not.toContain("private-marker")
         expect(existsSync(blocked)).toBe(false)
