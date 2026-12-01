@@ -1,22 +1,20 @@
-# @zaly/shared/json (12)
+# @zaly/shared/json (10)
 
 ## Classes (1)
 
 - JsonFile
 
-## Functions (5)
+## Functions (2)
 
 - loadJsonFile
 - readJson
-- safeReadJson
-- safeWriteJson
-- writeJson
 
-## Types (6)
+## Types (7)
 
 - JsonArray
 - JsonFileOpts
 - JsonObject
 - JsonPrimitive
+- JsonReader
 - JsonReviver
 - JsonValue

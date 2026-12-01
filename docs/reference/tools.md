@@ -420,6 +420,48 @@ Read a file. Text files return plain text with line-range metadata. Image & PDF 
 }
 ```
 
+## request_permission
+
+Ask the user for read or write access to one path, for example after a Bash sandbox denial. This does not retry the command. Request only the access you need.
+
+### Parameters
+
+```json
+{
+  "type": "object",
+  "required": [
+    "desc",
+    "kind",
+    "path"
+  ],
+  "properties": {
+    "desc": {
+      "type": "string",
+      "description": "Why the access is needed.",
+      "maxLength": 500,
+      "minLength": 1
+    },
+    "kind": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "read"
+        },
+        {
+          "type": "string",
+          "const": "write"
+        }
+      ]
+    },
+    "path": {
+      "type": "string",
+      "description": "Literal path, absolute or relative to cwd.",
+      "minLength": 1
+    }
+  }
+}
+```
+
 ## search
 
 Web search optimised for agents. Returns extracted snippets from each source page (not just titles + URLs), so you get grounding content in one call. Use for fact-finding, current events, documentation lookups, and anything beyond your knowledge cutoff.

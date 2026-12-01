@@ -24,7 +24,7 @@ import { uuidv7 } from "../utils/uuid.ts"
  * than the surface answer.
  *
  * Auth: the spawned `Agent` shares the parent's `PermissionManager`
- * instance — same workspaces, same rules. (We don't deep-copy yet; if a
+ * instance — same project root, same rules. (We don't deep-copy yet; if a
  * subagent legitimately needs a tighter scope, that's a future option.)
  */
 

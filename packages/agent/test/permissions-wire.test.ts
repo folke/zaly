@@ -4,13 +4,16 @@ import type { Agent } from "../src/agent.ts"
 import { defineTool, justText } from "@zaly/ai"
 import { stripAnsi } from "@zaly/shared/ansi"
 import { shellQuote } from "@zaly/shared/shell"
+import { execFileSync } from "node:child_process"
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
   realpathSync,
+  readFileSync,
   rmSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
@@ -23,9 +26,9 @@ import { grepTool } from "../src/tools/grep.ts"
 import { loadAgent, mockModel } from "./helpers.ts"
 
 /** Two-script model: turn 1 calls the named tool, turn 2 stops naturally. */
-const callThenStop = (toolName: string, params = {}): StreamEvent[][] => [
+const callThenStop = (toolName: string, params = {}, id = "c1"): StreamEvent[][] => [
   [
-    { id: "c1", name: toolName, params, type: "tool-call" },
+    { id, name: toolName, params, type: "tool-call" },
     { finishReason: "tool-calls", type: "finish", usage: { input: 1, output: 1 } },
   ],
   [
@@ -48,6 +51,64 @@ const runWithTimeout = async (agent: Agent, ms = 2000) => {
   )
   return await Promise.race([agent.run(), timeout])
 }
+
+test("explicit approvals reach the Bash policy for the requesting turn only", async () => {
+  const cwd = realpathSync(mkdtempSync(join(tmpdir(), "zaly-permission-turn-")))
+  const target = join(cwd, "build")
+  const allow = vi.fn(async () => true)
+  const policies = vi.fn()
+  const inspect = defineTool({
+    name: "inspect",
+    params: Type.Object({}),
+    async call(_, ctx) {
+      policies(await ctx.permissions?.shell(cwd))
+      return "checked"
+    },
+  })
+  try {
+    const [request] = callThenStop("request_permission", {
+      desc: "Build artifacts",
+      kind: "write",
+      path: target,
+    })
+    const [first, stop] = callThenStop("inspect", {}, "c2")
+    const [second] = callThenStop("inspect", {}, "c3")
+    const agent = await loadAgent({
+      allow,
+      cwd,
+      model: mockModel([request!, first!, stop!, second!, stop!]),
+      permissions: { preset: "readonly" },
+      tools: [inspect],
+    })
+    await runWithTimeout(agent)
+    expect(allow).toHaveBeenCalledTimes(1)
+    expect(allow).toHaveBeenCalledWith(expect.objectContaining({ desc: "Build artifacts" }))
+    expect(policies).toHaveBeenNthCalledWith(1, expect.objectContaining({ allowWrite: [target] }))
+    await runWithTimeout(agent)
+    expect(policies).toHaveBeenNthCalledWith(2, expect.objectContaining({ allowWrite: [] }))
+  } finally {
+    rmSync(cwd, { force: true, recursive: true })
+  }
+})
+
+test("explicit requests cannot prompt past a hard deny", async () => {
+  const allow = vi.fn(async () => true)
+  const agent = await loadAgent({
+    allow,
+    model: mockModel(
+      callThenStop("request_permission", {
+        desc: "Needed for build",
+        kind: "write",
+        path: "blocked",
+      })
+    ),
+    permissions: { write: { deny: ["blocked"] } },
+    tools: [],
+  })
+  await runWithTimeout(agent)
+  expect(lastToolPart(agent)?.error?.code).toBe("PERMISSION_DENIED")
+  expect(allow).not.toHaveBeenCalled()
+})
 
 describe("real tools do not leave the agent stuck in running-tools", () => {
   test("yolo Bash runs without a command approval gate", async () => {
@@ -97,26 +158,50 @@ describe("real tools do not leave the agent stuck in running-tools", () => {
         mkdirSync(cwd)
         writeFileSync(outside, "outside-marker")
         writeFileSync(join(cwd, "private.txt"), "private-marker")
+        const protectedFile = join(cwd, "protected file.txt")
+        writeFileSync(protectedFile, "protected")
+        const blockedPaths = [blocked, blocked, ...[1, 2, 3].map((i) => `${blocked}.${i}`)]
+        const writes = await Promise.all(
+          blockedPaths.map(async (path) => `: > ${await shellQuote([path])}`)
+        )
         const command = [
           "printf workspace-ok > local.txt && cat local.txt",
           "cat private.txt",
           `cat ${await shellQuote([outside])}`,
-          `touch ${await shellQuote([blocked])}`,
+          `: > ${await shellQuote([protectedFile])}`,
+          ...writes,
         ].join("; ")
         const agent = await loadAgent({
           cwd,
           model: mockModel(callThenStop("bash", { command })),
-          permissions: { preset: "permissive", read: { deny: ["private.txt", outside] } },
+          permissions: {
+            preset: "permissive",
+            read: { deny: ["private.txt", outside] },
+            write: { deny: [protectedFile] },
+          },
           tools: [bashTool],
         })
         await runWithTimeout(agent, 5000)
         const part = lastToolPart(agent)
         if (process.platform === "linux") {
           expect(part?.meta).toMatchObject({
+            possibleViolations: true,
             violations: expect.arrayContaining([
-              expect.objectContaining({ line: expect.stringContaining(blocked) }),
+              expect.objectContaining({ line: `deny openat ${blocked}` }),
+              expect.objectContaining({ line: `deny openat ${protectedFile}` }),
             ]),
           })
+          expect(JSON.stringify(part?.meta)).not.toContain(`deny openat ${join(cwd, "local.txt")}`)
+          const report = Array.isArray(part?.content)
+            ? part.content.find((p) => p.type === "meta" && p.tag === "possible-sandbox-violations")
+            : undefined
+          if (report?.type !== "meta" || typeof report.data !== "string") {
+            throw new Error("Expected a sandbox violation summary")
+          }
+          const lines = report.data.split("\n")
+          expect(lines).toHaveLength(4)
+          expect(new Set(lines.slice(0, 3)).size).toBe(3)
+          expect(lines[3]).toMatch(/^\+\d+ more$/)
         }
         const text = stripAnsi(justText(part?.content ?? ""))
         expect(text).toContain("workspace-ok")
@@ -125,6 +210,74 @@ describe("real tools do not leave the agent stuck in running-tools", () => {
         expect(existsSync(blocked)).toBe(false)
       } finally {
         rmSync(root, { force: true, recursive: true })
+      }
+    }
+  )
+
+  test.skipIf(process.env.ZALY_TEST_SRT !== "1")(
+    "git status works in a readonly sandbox without an index lock",
+    async () => {
+      const cwd = realpathSync(mkdtempSync(join(tmpdir(), "zaly-git-status-")))
+      try {
+        execFileSync("git", ["init", "-q"], { cwd })
+        const file = join(cwd, "tracked.txt")
+        writeFileSync(file, "tracked")
+        execFileSync("git", ["add", "--", "tracked.txt"], { cwd })
+        utimesSync(file, 100, 100)
+        const agent = await loadAgent({
+          cwd,
+          model: mockModel(
+            callThenStop("bash", {
+              command: String.raw`git status --porcelain && printf 'status-ok\n'`,
+            })
+          ),
+          permissions: { preset: "readonly" },
+          tools: [bashTool],
+        })
+        await runWithTimeout(agent, 5000)
+        const part = lastToolPart(agent)
+        expect(justText(part?.content ?? "")).toContain("A  tracked.txt")
+        expect(justText(part?.content ?? "")).toContain("status-ok")
+        expect(JSON.stringify(part?.meta)).not.toContain("index.lock")
+        expect(existsSync(join(cwd, ".git/index.lock"))).toBe(false)
+      } finally {
+        rmSync(cwd, { force: true, recursive: true })
+      }
+    }
+  )
+
+  test.skipIf(process.env.ZALY_TEST_SRT !== "1")(
+    "a writable project can stage files without granting writes to Git hooks or config",
+    async () => {
+      const cwd = realpathSync(mkdtempSync(join(tmpdir(), "zaly-git-write-")))
+      try {
+        execFileSync("git", ["init", "-q"], { cwd })
+        mkdirSync(join(cwd, ".git/hooks"), { recursive: true })
+        const config = join(cwd, ".git/config")
+        const original = readFileSync(config, "utf8")
+        writeFileSync(join(cwd, "tracked.txt"), "tracked")
+        const command = [
+          "git add -- tracked.txt && echo staged-ok",
+          ": >> .git/hooks/probe",
+          "echo probe >> .git/config",
+        ].join("; ")
+        const agent = await loadAgent({
+          cwd,
+          model: mockModel(callThenStop("bash", { command })),
+          permissions: { preset: "readonly", write: { allow: ["."] } },
+          tools: [bashTool],
+        })
+        await runWithTimeout(agent, 5000)
+        const part = lastToolPart(agent)
+        expect(justText(part?.content ?? "")).toContain("staged-ok")
+        expect(
+          execFileSync("git", ["diff", "--cached", "--name-only"], { cwd, encoding: "utf8" }).trim()
+        ).toBe("tracked.txt")
+        expect(JSON.stringify(part?.meta)).not.toContain("index.lock")
+        expect(existsSync(join(cwd, ".git/hooks/probe"))).toBe(false)
+        expect(readFileSync(config, "utf8")).toBe(original)
+      } finally {
+        rmSync(cwd, { force: true, recursive: true })
       }
     }
   )

@@ -42,7 +42,7 @@ export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Co
     // (undocumented)
     get scope(): T;
     // (undocumented)
-    update(patch: Config | ((prev?: Config) => Config)): Promise<this>;
+    update(patch: ConfigPatch): Promise<this>;
 }
 
 // @public (undocumented)
@@ -72,7 +72,7 @@ export class ConfigManager {
     // (undocumented)
     get state(): JsonFile<State, State>;
     // (undocumented)
-    update(patch: Config, scope?: "user" | "project"): Promise<void>;
+    update(patch: ConfigPatch, scope?: "user" | "project"): Promise<void>;
     // (undocumented)
     get user(): ConfigFile<"user">;
     // (undocumented)
@@ -148,7 +148,7 @@ export const defaultSettings: {
     search: {
         provider: string;
     };
-    tools: ["bash", "edit", "read", "write", "fetch", "find", "grep", "session_search", "task_list", "task_poll", "task_stop", "search"];
+    tools: ["bash", "edit", "read", "write", "fetch", "find", "grep", "request_permission", "session_search", "task_list", "task_poll", "task_stop", "search"];
 };
 
 // @public (undocumented)

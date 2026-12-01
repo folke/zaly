@@ -330,6 +330,7 @@ export type CheckResult = {
     verdict: "ask";
     reason: string;
     ask: string;
+    target: string;
     suggestions?: Suggestion[];
 };
 
@@ -519,27 +520,23 @@ export type PathRules = {
 export class PermissionManager {
     constructor(opts?: PermissionOptions);
     // (undocumented)
-    addWorkspace(path: string): void;
-    // (undocumented)
-    check(input: ResourceAccess): CheckResult;
+    check(input: ResourceAccess, grants?: readonly ResourceAccess[]): CheckResult;
     // (undocumented)
     readonly cwd: string;
     // (undocumented)
-    grant(access: ResourceAccess): void;
-    // (undocumented)
-    removeWorkspace(path: string): void;
+    readonly root: string;
     search(path: string): SearchPolicy;
     // (undocumented)
-    shell(cwd: string): ShellPolicy | undefined;
+    shell(cwd: string, grants?: readonly ResourceAccess[]): ShellPolicy | undefined;
     // (undocumented)
-    get workspaces(): readonly string[];
+    get unrestricted(): boolean;
 }
 
 // @public (undocumented)
 export type PermissionOptions = FilePolicy & {
     cwd?: string;
     preset?: PermissionPresetName;
-    workspaces?: readonly string[];
+    root?: string;
 };
 
 // @public (undocumented)
@@ -559,6 +556,8 @@ export interface PermissionRequest {
     access: ResourceAccess;
     // (undocumented)
     ask: string;
+    // (undocumented)
+    desc?: string;
     // (undocumented)
     reason: string;
     // (undocumented)
@@ -713,6 +712,7 @@ export type ShellPolicy = {
     allowWrite: readonly string[];
     denyRead: readonly string[];
     denyWrite: readonly string[];
+    projectRoot?: string;
 };
 
 // @public
@@ -1000,7 +1000,11 @@ export interface ToolPermissions {
     // (undocumented)
     read: (path: string) => Promise<void>;
     // (undocumented)
+    request: (access: ResourceAccess, desc: string) => Promise<void>;
+    // (undocumented)
     search: (path: string) => SearchPolicy;
+    // (undocumented)
+    shell: (cwd: string) => Promise<ShellPolicy | undefined>;
     // (undocumented)
     write: (path: string) => Promise<void>;
 }
@@ -1015,6 +1019,7 @@ readonly fetch: () => Promise<Tool<unknown, unknown, object>>;
 readonly find: () => Promise<Tool<unknown, unknown, object>>;
 readonly grep: () => Promise<Tool<unknown, unknown, object>>;
 readonly read: () => Promise<Tool<unknown, unknown, object>>;
+readonly request_permission: () => Promise<Tool<unknown, unknown, object>>;
 readonly search: () => Promise<Tool<unknown, unknown, object>>;
 readonly session_search: () => Promise<Tool<unknown, unknown, object>>;
 readonly subagent: () => Promise<Tool<unknown, unknown, object>>;

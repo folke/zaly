@@ -11,6 +11,8 @@ import type {
 
 import { AiError } from "@zaly/ai"
 import { gitRoot, normPath } from "@zaly/shared"
+import { statSync } from "node:fs"
+import { dirname } from "pathe"
 import { canonicalPath, containsPath, validatePermissionPaths } from "./policy.ts"
 import { permissionPresets } from "./presets.ts"
 
@@ -24,44 +26,21 @@ export class PermissionManager {
   readonly cwd: string
   readonly #preset: PermissionPresetName
   readonly #config: FilePolicy
-  #workspaces: string[]
-  #grants: Record<FileAccess, string[]> = { read: [], write: [] }
+  readonly root: string
   #paths: ResolvedPolicy
 
   constructor(opts: PermissionOptions = {}) {
-    const { cwd, workspaces, ...config } = opts
+    const { cwd, root, ...config } = opts
     validatePermissionPaths(config)
     this.cwd = canonicalPath(normPath(cwd))
     this.#preset = opts.preset ?? "readonly"
     this.#config = config
-    this.#workspaces = [
-      ...new Set([
-        gitRoot(this.cwd) ?? this.cwd,
-        ...(workspaces ?? []).map((p) => canonicalPath(normPath(this.cwd, p))),
-      ]),
-    ]
+    this.root = root ? canonicalPath(normPath(this.cwd, root)) : (gitRoot(this.cwd) ?? this.cwd)
     this.#paths = this.#resolve()
   }
 
-  get workspaces(): readonly string[] {
-    return this.#workspaces
-  }
-
-  addWorkspace(path: string): void {
-    const abs = canonicalPath(normPath(this.cwd, path))
-    if (!this.#workspaces.includes(abs)) this.#workspaces.push(abs)
-    this.#paths = this.#resolve()
-  }
-
-  removeWorkspace(path: string): void {
-    const abs = canonicalPath(normPath(this.cwd, path))
-    this.#workspaces = this.#workspaces.filter((p) => p !== abs)
-    this.#paths = this.#resolve()
-  }
-
-  grant(access: ResourceAccess): void {
-    this.#grants[access.kind].push(canonicalPath(normPath(this.cwd, access.path)))
-    this.#paths = this.#resolve()
+  get unrestricted(): boolean {
+    return this.#preset === "yolo"
   }
 
   #resolve(): ResolvedPolicy {
@@ -70,38 +49,46 @@ export class PermissionManager {
       ...new Set(
         paths.flatMap((p) => {
           const absolute = p.startsWith("/") || p.startsWith("~") || /^[A-Za-z]:[\\/]/.test(p)
-          const names = absolute ? [normPath(p)] : this.#workspaces.map((root) => normPath(root, p))
-          return names.flatMap((name) =>
-            deny ? [name, canonicalPath(name)] : [canonicalPath(name)]
-          )
+          const name = absolute ? normPath(p) : normPath(this.root, p)
+          const target = canonicalPath(name)
+          return deny ? [name, target] : [target]
         })
       ),
     ]
     const scope = (kind: FileAccess) => ({
-      allow: [
-        ...resolve([...(defaults[kind]?.allow ?? []), ...(this.#config[kind]?.allow ?? [])], false),
-        ...this.#grants[kind],
-      ],
+      allow: resolve(
+        [...(defaults[kind]?.allow ?? []), ...(this.#config[kind]?.allow ?? [])],
+        false
+      ),
       deny: resolve(this.#config[kind]?.deny ?? [], true),
     })
     return { read: scope("read"), write: scope("write") }
   }
 
-  shell(cwd: string): ShellPolicy | undefined {
+  shell(cwd: string, grants: readonly ResourceAccess[] = []): ShellPolicy | undefined {
     const { read, write } = this.#paths
     if (this.#preset === "yolo" && !read.deny.length && !write.deny.length) return undefined
-    if (this.check({ kind: "read", path: cwd }).verdict !== "allow") {
+    if (this.check({ kind: "read", path: cwd }, grants).verdict !== "allow") {
       throw new AiError({
         code: "PERMISSION_DENIED",
         message: "Sandboxed Bash requires read access to its working directory.",
       })
     }
     // SRT's read carve-outs must never reopen a user-denied subtree.
+    const allow = (kind: FileAccess) =>
+      allowedRoots({
+        allow: [
+          ...this.#paths[kind].allow,
+          ...grants.filter((g) => g.kind === kind).map((g) => g.path),
+        ],
+        deny: this.#paths[kind].deny,
+      })
     return {
-      allowRead: allowedRoots(read),
-      allowWrite: allowedRoots(write),
+      allowRead: allow("read"),
+      allowWrite: allow("write"),
       denyRead: read.deny,
       denyWrite: write.deny,
+      projectRoot: this.root,
     }
   }
 
@@ -114,20 +101,32 @@ export class PermissionManager {
     return denyRead.length ? { denyRead, kind: "exclude" } : { kind: "native" }
   }
 
-  check({ kind, path }: ResourceAccess): CheckResult {
+  check({ kind, path }: ResourceAccess, grants: readonly ResourceAccess[] = []): CheckResult {
     const name = normPath(this.cwd, path)
     const target = canonicalPath(name)
     const { allow, deny } = this.#paths[kind]
     if (deny.some((root) => containsPath(root, name) || containsPath(root, target))) {
       return { reason: `${name}: denied by ${kind} policy`, verdict: "deny" }
     }
-    if (this.#preset === "yolo" || allow.some((root) => containsPath(root, target))) {
+    if (
+      this.unrestricted ||
+      allow.some((root) => containsPath(root, target)) ||
+      grants.some((g) => g.kind === kind && containsPath(g.path, target))
+    ) {
       return { verdict: "allow" }
     }
+    const directory = statSync(target, { throwIfNoEntry: false })?.isDirectory()
+      ? target
+      : dirname(target)
+    const git = containsPath(this.root, target) ? undefined : gitRoot(directory)
+    const suggestions = [...new Set(git ? [directory, git] : [directory])]
+      .filter((root) => dirname(root) !== root)
+      .map((root) => ({ access: { kind, path: root } }))
     return {
       ask: `Allow ${kind} access to ${target}?`,
       reason: `${target}: no ${kind} grant`,
-      suggestions: [{ access: { kind, path: target } }],
+      suggestions,
+      target,
       verdict: "ask",
     }
   }

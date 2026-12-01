@@ -77,6 +77,7 @@ declare module "@zaly/ai" {
 export interface PermissionRequest {
   ask: string
   access: ResourceAccess
+  desc?: string
   reason: string
   suggestions?: Suggestion[]
 }
@@ -158,7 +159,7 @@ export interface AgentOptions extends CollectOptions {
   stop?: StopOptions
   /** Either `PermissionOptions` (construct a fresh manager) or an
    *  existing `PermissionManager` instance to reuse — used by subagents
-   *  to share the parent's workspaces + rules without copying. */
+   *  to share the parent's project root and rules without copying. */
   permissions?: MaybeGetter<Omit<PermissionOptions, "cwd"> | PermissionManager>
   /** Per-call passthrough knobs (`temperature`, `toolChoice`,
    *  `reasoning`, `responseFormat`, …). The agent owns `model`,

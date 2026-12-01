@@ -200,8 +200,18 @@ class Resources {
 export async function notifyProjectResources(app: App) {
   const config = app.ctx.config
   const saved = config.user.$.resources ?? {}
-  if (config.resources.list({ scope: "project" }).some((pack) => Object.hasOwn(saved, pack.id)))
+  const packs = config.resources.list({ scope: "project" })
+  const project = config.project
+  const pack = packs.find((p) => !p.isPlugin() && p.dir === project.dir)
+  const approvedHash = pack && saved[pack.id]?.configHash
+  if (project.revision && approvedHash && project.revision !== approvedHash) {
+    app.notify(
+      "Project settings changed and were not loaded. Run `/resources -p` to review and approve `config.json` again.",
+      { level: "warn" }
+    )
     return
+  }
+  if (packs.some((p) => Object.hasOwn(saved, p.id))) return
 
   const root = await new Resources(app).tree({ scope: "project" })
   if (root.children?.length) {

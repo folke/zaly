@@ -13,6 +13,7 @@ import { truncate } from "../utils/truncate.ts"
 
 export type BashTool = typeof bashTool
 export type BashToolMeta = {
+  possibleViolations?: boolean
   violations?: SandboxViolationEvent[]
 }
 
@@ -113,8 +114,8 @@ export const bashTool = defineTool({
     }
 
     const shell = ctx.bash ?? bash()
-    const permissions = await ctx.agent?.ctx.permissions()
-    const policy = permissions?.shell(cwd)
+    const manager = ctx.permissions ? undefined : await ctx.agent?.ctx.permissions()
+    const policy = ctx.permissions ? await ctx.permissions.shell(cwd) : manager?.shell(cwd)
     const sandbox = policy
       ? await sandboxShell(args.command, { cwd, policy, shell, signal: ctx.signal })
       : undefined
@@ -134,7 +135,10 @@ export const bashTool = defineTool({
       await sandbox?.close()
       throw error
     }
-    const violations: SandboxViolationEvent[] = []
+    const violations = new Map<string, SandboxViolationEvent>()
+    const record = (event: SandboxViolationEvent) => {
+      if (!violations.has(event.line)) violations.set(event.line, event)
+    }
     let reported = false
     const done = proc.result
       .then(
@@ -144,13 +148,13 @@ export const bashTool = defineTool({
       .then(async () => {
         if (!sandbox) return
         try {
-          violations.push(...sandbox.violations())
+          for (const event of sandbox.violations()) record(event)
         } finally {
           await sandbox.close()
         }
       })
       .catch((error: unknown) => {
-        violations.push({ line: `Sandbox cleanup failed: ${String(error)}`, timestamp: new Date() })
+        record({ line: `Sandbox cleanup failed: ${String(error)}`, timestamp: new Date() })
       })
 
     const cursor = { combined: 0 }
@@ -167,11 +171,25 @@ export const bashTool = defineTool({
       hasNew: () => proc.stdout.length > cursor.combined,
       poll: () => {
         const result = snapshot({ cursor, logPath, maxLines: args.limit ?? 200, proc, startedAt })
-        if (violations.length && !reported && Array.isArray(result.content)) {
+        if (!violations.size) return result
+        if (!reported && Array.isArray(result.content)) {
           reported = true
-          result.content.push({ data: violations, tag: "sandbox-violations", type: "meta" })
+          const lines = [...violations.keys()].slice(0, 3).map((line) => cleanTextTui(line))
+          if (violations.size > 3) lines.push(`+${violations.size - 3} more`)
+          result.content.push({
+            data: lines.join("\n"),
+            tag:
+              process.platform === "linux" ? "possible-sandbox-violations" : "sandbox-violations",
+            type: "meta",
+          })
         }
-        return violations.length ? { ...result, meta: { violations } } : result
+        return {
+          ...result,
+          meta: {
+            possibleViolations: process.platform === "linux",
+            violations: [...violations.values()],
+          },
+        }
       },
     }
   },

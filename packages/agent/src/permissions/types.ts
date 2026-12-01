@@ -12,7 +12,7 @@ export type FilePolicy = Partial<Record<FileAccess, PathRules>>
 export type PermissionOptions = FilePolicy & {
   cwd?: string
   preset?: PermissionPresetName
-  workspaces?: readonly string[]
+  root?: string
 }
 
 export type ShellPolicy = {
@@ -20,6 +20,7 @@ export type ShellPolicy = {
   allowWrite: readonly string[]
   denyRead: readonly string[]
   denyWrite: readonly string[]
+  projectRoot?: string
 }
 
 export type ResourceAccess = { kind: FileAccess; path: string }
@@ -29,12 +30,14 @@ export type Suggestion = { access: ResourceAccess }
 export type CheckResult =
   | { verdict: "allow" }
   | { verdict: "deny"; reason: string }
-  | { verdict: "ask"; reason: string; ask: string; suggestions?: Suggestion[] }
+  | { verdict: "ask"; reason: string; ask: string; target: string; suggestions?: Suggestion[] }
 
 export type SearchPolicy = { kind: "native" | "deny" } | { kind: "exclude"; denyRead: string[] }
 
 export interface ToolPermissions {
   search: (path: string) => SearchPolicy
+  shell: (cwd: string) => Promise<ShellPolicy | undefined>
+  request: (access: ResourceAccess, desc: string) => Promise<void>
   read: (path: string) => Promise<void>
   write: (path: string) => Promise<void>
 }

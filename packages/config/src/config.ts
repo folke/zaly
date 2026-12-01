@@ -5,7 +5,7 @@ import type { ResourceType } from "./resource/resource.ts"
 import type { Config, ConfigScope, ResolvedConfig, State } from "./types.ts"
 
 import { homePath, normPath } from "@zaly/shared"
-import { JsonFile, loadJsonFile, writeJson } from "@zaly/shared/json"
+import { JsonFile, loadJsonFile } from "@zaly/shared/json"
 import { zalyPaths } from "@zaly/shared/paths"
 import { createHash } from "node:crypto"
 import { readFile, realpath } from "node:fs/promises"
@@ -14,6 +14,12 @@ import { ResourceManager } from "./resource/manager.ts"
 import { ResourceMatcher } from "./resource/resource.ts"
 import { settingsReviver } from "./reviver.ts"
 import { merge } from "./utils.ts"
+
+type ConfigPatch = Config | ((prev?: Config) => Config)
+
+function configRevision(path: string, bytes: Buffer | string) {
+  return createHash("sha256").update(path).update("\0").update(bytes).digest("hex")
+}
 
 export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Config, Config> {
   #scope: T
@@ -27,6 +33,8 @@ export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Co
     super(normPath(paths.config, "config.json"), {
       default: {},
       logger: logger.child(`config:${scope}`),
+      onWrite: scope === "user" ? undefined : (data) => this.#onWrite(data),
+      reader: scope === "user" ? undefined : (op) => this.#reader(op),
       reviver: settingsReviver,
       validate: async (data) => {
         const { validateConfig } = await import("./schemas/config.ts")
@@ -45,6 +53,19 @@ export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Co
     this.#paths = paths
     this.#scope = scope
     this.#user = user
+  }
+
+  async #reader(op: "read" | "update"): Promise<string | undefined> {
+    const path = await realpath(this.path)
+    const data = await readFile(path, "utf8")
+    this.#revision = configRevision(path, data)
+    const filter = this.#user?.$.resources?.[homePath(this.dir)]
+    this.#approved =
+      filter?.configHash === this.#revision &&
+      new ResourceMatcher(this.dir, { ...filter, default: false }).match(this.path)
+    if (op === "update" && !this.#approved)
+      throw new Error(`Review and trust the current project config before updating ${this.path}`)
+    return this.#approved ? data : undefined
   }
 
   static async load<T extends ConfigScope>(
@@ -88,25 +109,31 @@ export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Co
     if (this.#permissionError) throw this.#permissionError
   }
 
-  protected override async read(): Promise<unknown> {
-    if (this.scope === "user") return super.read()
+  async #onWrite(data: string) {
     const path = await realpath(this.path)
-    const bytes = await readFile(path)
-    // Bind approval to both the file location and the bytes passed to the parser.
-    this.#revision = createHash("sha256").update(path).update("\0").update(bytes).digest("hex")
-    const filter = this.#user?.$.resources?.[homePath(this.dir)]
-    if (filter?.configHash !== this.#revision) return
-    if (!new ResourceMatcher(this.dir, { ...filter, default: false }).match(this.path)) return
-    const data: unknown = JSON.parse(bytes.toString("utf8"), settingsReviver)
-    this.#approved = true
-    return data
+    const configHash = configRevision(path, data)
+    const user = this.#user
+    if (!user) throw new Error("Project configuration updates require user settings")
+    const key = homePath(this.dir)
+    await user.update((raw) => {
+      const filter = raw?.resources?.[key]
+      const trust = {
+        ...filter,
+        configHash,
+        include: [...new Set([...(filter?.include ?? []), "config.json"])],
+      }
+      return { ...raw, resources: { ...raw?.resources, [key]: trust } }
+    })
   }
 
-  override async update(patch: Config | ((prev?: Config) => Config)): Promise<this> {
+  override async update(patch: ConfigPatch): Promise<this> {
     const update = typeof patch === "function" ? patch : (prev?: Config) => merge({}, patch, prev)
     if (this.scope === "user") return super.update(update)
-    await writeJson(this.path, update)
-    return this.refresh()
+    const user = this.#user
+    if (!user) throw new Error("Project configuration updates require user settings")
+    await super.update(update)
+    if (!this.approved) throw new Error(`Updated project config is not trusted: ${this.path}`)
+    return this
   }
 }
 
@@ -184,7 +211,7 @@ export class ConfigManager {
     return this.#models
   }
 
-  async update(patch: Config, scope: "user" | "project" = "user"): Promise<void> {
+  async update(patch: ConfigPatch, scope: "user" | "project" = "user"): Promise<void> {
     const file = scope === "user" ? this.#user : this.#project
     await file.update(patch)
     this.#config = undefined

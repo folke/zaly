@@ -163,12 +163,26 @@ test("config loading does not fall back to defaults for invalid permission rules
     join(dir, "config.json"),
     JSON.stringify({ permissions: { deny: ["read(/private)"] } })
   )
-  await expect(ConfigFile.load({ ...zalyPaths.env, config: dir }, "user", new Logger())).rejects.toThrow(
-    /permissions\.deny/
-  )
+  await expect(
+    ConfigFile.load({ ...zalyPaths.env, config: dir }, "user", new Logger())
+  ).rejects.toThrow(/permissions\.deny/)
 })
 
 describe("Project config resource", () => {
+  test("trusts a newly created project config without approving other resources", async () => {
+    const logger = new Logger()
+    const user = await ConfigFile.load({ ...zalyPaths.env, config: tmp() }, "user", logger)
+    const paths = { ...zalyPaths.env, config: tmp() }
+    const project = await ConfigFile.load(paths, "project", logger, user)
+    const permissions = { read: { allow: ["/extra/docs"] } }
+    await project.update({ permissions })
+    expect(project.approved).toBe(true)
+    expect(project.$.permissions).toEqual(permissions)
+    expect(Object.values(user.$.resources ?? {})).toEqual([
+      { configHash: project.revision, include: ["config.json"] },
+    ])
+  })
+
   test("loads only approved bytes and discovers packs only while the config is approved", async () => {
     const logger = new Logger()
     const user = await ConfigFile.load({ ...zalyPaths.env, config: tmp() }, "user", logger)
@@ -210,8 +224,17 @@ describe("Project config resource", () => {
     await pack.updateFilter({ configHash: project.revision, include: ["config.json"] })
     await project.refresh()
     await project.set(["reasoning"], "low")
+    expect(project.approved).toBe(true)
+    expect(project.$).toMatchObject({ plugins: ["npm:example"], reasoning: "low" })
+    const reopened = await ConfigFile.load(paths, "project", logger, user)
+    expect(reopened.approved).toBe(true)
+    expect(reopened.$.reasoning).toBe("low")
+
+    writeFileSync(path, raw)
+    await expect(project.set(["reasoning"], "medium")).rejects.toThrow(/Review and trust/)
+    await project.refresh()
     expect(project.approved).toBe(false)
-    expect(project.$).toEqual({})
+    await expect(project.set(["reasoning"], "medium")).rejects.toThrow(/Review and trust/)
   })
 })
 

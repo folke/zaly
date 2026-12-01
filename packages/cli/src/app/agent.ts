@@ -42,6 +42,7 @@ export async function loadAgent(app: App): Promise<Agent> {
     permissions: () => ({
       ...app.$.permissions,
       preset: ctx.flags.permission ?? (ctx.flags.yolo ? "yolo" : app.$.permissions.preset),
+      root: ctx.config.paths.root,
     }),
     search: () => app.$.search,
     session,

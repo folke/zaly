@@ -25,6 +25,7 @@
         "find",
         "grep",
         "read",
+        "request_permission",
         "search",
         "session_search",
         "subagent",

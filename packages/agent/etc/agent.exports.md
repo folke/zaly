@@ -1,11 +1,11 @@
-# @zaly/agent (119)
+# @zaly/agent (118)
 
 ## Classes (2)
 
 - Commands
 - Skills
 
-## Functions (17)
+## Functions (18)
 
 - createAgent
 - estimatePart
@@ -24,11 +24,11 @@
 - toolCollection
 - truncateText
 - uuidv7
+- validatePermissionPaths
 
-## Constants (5)
+## Constants (4)
 
 - CHARS_PER_TOKEN
-- handlerRegistry
 - promptRegistry
 - searchRegistry
 - toolRegistry
@@ -55,7 +55,7 @@
 
 - SEARCH_FRESHNESS
 
-## Types (82)
+## Types (81)
 
 - AgentContextEvents
 - AgentEvents
@@ -65,12 +65,10 @@
 - AgentStop
 - AgentStopKind
 - AnyPrompt
-- AnyScope
 - AnyTool
 - BashTool
 - BashUsage
 - BuiltinPrompt
-- BuiltinScope
 - BuiltinTool
 - CheckResult
 - Command
@@ -81,7 +79,9 @@
 - EditToolMeta
 - FetchTool
 - FetchToolMeta
+- FileAccess
 - FileMeta
+- FilePolicy
 - FileTool
 - FileUsage
 - FindTool
@@ -89,22 +89,20 @@
 - GrepTool
 - GrepToolMeta
 - MessageTokenContext
-- PermissionContext
-- PermissionHandler
+- PathRules
 - PermissionOptions
 - PermissionPreset
 - PermissionPresetName
 - PermissionRequest
-- PermissionScope
-- PermissionScopes
 - Prompt
 - PromptCtx
 - PromptLoader
 - ReadTool
 - ReadToolMeta
-- Rule
+- ResourceAccess
 - Search
 - SearchOptions
+- SearchPolicy
 - SearchProvider
 - SearchRequest
 - SearchSource
@@ -112,6 +110,7 @@
 - SearchToolMeta
 - SendMode
 - SessionSearchTool
+- ShellPolicy
 - SkillEntry
 - SkillMeta
 - SkillTool
@@ -133,9 +132,9 @@
 - TokenStats
 - ToolInit
 - ToolLoader
+- ToolPermissions
 - ToolStat
 - ToolStatOptions
 - TurnResult
-- Verdict
 - WriteTool
 - WriteToolMeta

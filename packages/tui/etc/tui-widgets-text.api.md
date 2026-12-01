@@ -16,9 +16,9 @@ import { TryResult } from '@zaly/shared/logger';
 // @public (undocumented)
 export class Text extends Node<TextStyle> {
     // (undocumented)
-    layout(ctx: RenderCtx): Promise<Layout>;
+    layout(ctx: RenderCtx): Layout;
     // (undocumented)
-    protected _render(ctx: RenderCtx): Promise<string[]>;
+    protected _render(ctx: RenderCtx): string[];
 }
 
 // @public
@@ -28,13 +28,13 @@ export function text(content: TextContent, style?: Omit<State<TextStyle>, "conte
 export function text(style: State<TextStyle>): Text;
 
 // @public
-export type TextContent = Reactive<string> | ((ctx: RenderCtx) => MaybePromise<Reactive<string>>);
+export type TextContent = Reactive<string> | ((ctx: RenderCtx) => Reactive<string>);
 
 // @public (undocumented)
-export function textContent(content: TextContent, ctx: RenderCtx): Promise<string>;
+export function textContent(content: TextContent, ctx: RenderCtx): string;
 
 // @public (undocumented)
-export function textContent(content: TextContent | undefined, ctx: RenderCtx): Promise<undefined>;
+export function textContent(content: TextContent | undefined, ctx: RenderCtx): undefined;
 
 // @public (undocumented)
 export interface TextStyle extends Style<false> {

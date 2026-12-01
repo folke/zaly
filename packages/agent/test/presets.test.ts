@@ -26,9 +26,8 @@ test.each([
 test("explicit denies win over presets and session grants", () => {
   const m = manager("yolo", { read: { deny: [".env"] } })
   const access = { kind: "read", path: `${cwd}/.env` } as const
-  m.grant(access)
-  expect(m.check(access).verdict).toBe("deny")
-  expect(m.shell(cwd)?.denyRead).toEqual([access.path])
+  expect(m.check(access, [access]).verdict).toBe("deny")
+  expect(m.shell(cwd, [access])?.denyRead).toEqual([access.path])
 })
 
 test("specific write grants and deny carve-outs reach Bash", () => {

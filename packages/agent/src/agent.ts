@@ -71,6 +71,7 @@ export class Agent extends Emitter<AgentEvents> {
   #abortController?: AbortController
   #pauseRequested?: string
   #running?: Promise<AgentStopKind>
+  #turnGrants?: ResourceAccess[]
   #usage: TokenUsage
   #contextEpoch = 0
   #requestEpoch = 0
@@ -839,7 +840,10 @@ export class Agent extends Emitter<AgentEvents> {
         for (const m of this.#appendQueue.shift() ?? []) await this.session.add(m)
 
       void this.emit("turn-start", { turn })
-      const result = await this.#turn()
+      this.#turnGrants = []
+      const result = await this.#turn().finally(() => {
+        this.#turnGrants = undefined
+      })
       const reason = result.reason ? toError(result.reason).message : undefined
       void this.emit("turn-end", { outcome: result.kind, reason, turn })
 
@@ -876,6 +880,8 @@ export class Agent extends Emitter<AgentEvents> {
   async #toolContext(): Promise<ToolContext> {
     const masker = await this.#ctx.masker()
     const permissions = await this.ctx.permissions()
+    const turn = this.#turnGrants
+    const grants = () => (turn === this.#turnGrants ? turn : undefined)
     return {
       agent: this,
       auth: await toValue(this.#opts.auth),
@@ -885,9 +891,30 @@ export class Agent extends Emitter<AgentEvents> {
         msgId ? (masker?.isMasked(msgId, partIdx) ?? false) : false,
       messages: this.session.messages,
       permissions: {
-        read: (path) => this.#requireAccess({ kind: "read", path }),
+        read: (path) => this.#requireAccess({ kind: "read", path }, grants()),
+        request: async (access, desc) => {
+          const manager = await this.ctx.permissions()
+          if (!turn || !grants() || manager.unrestricted) {
+            throw new AiError({
+              code: "PERMISSION_DENIED",
+              message: "Permission requests require an active restricted agent turn.",
+            })
+          }
+          const result = manager.check(access, turn)
+          await this.#authorize(access, result, desc)
+          if (!grants())
+            throw new AiError({
+              code: "PERMISSION_DENIED",
+              message: "The requesting turn has ended.",
+            })
+          if (result.verdict === "ask") turn.push({ kind: access.kind, path: result.target })
+        },
         search: (path) => permissions.search(path),
-        write: (path) => this.#requireAccess({ kind: "write", path }),
+        shell: async (cwd) => {
+          const manager = await this.ctx.permissions()
+          return manager.shell(cwd, grants())
+        },
+        write: (path) => this.#requireAccess({ kind: "write", path }, grants()),
       },
       search: toValue(this.#opts.search),
       sessionDir: this.session.dir,
@@ -897,17 +924,18 @@ export class Agent extends Emitter<AgentEvents> {
     }
   }
 
-  async #requireAccess(access: ResourceAccess): Promise<void> {
+  async #requireAccess(access: ResourceAccess, grants?: readonly ResourceAccess[]): Promise<void> {
     const perms = await this.ctx.permissions()
-    await this.#authorize(access, perms.check(access))
+    await this.#authorize(access, perms.check(access, grants))
   }
 
-  async #authorize(access: ResourceAccess, r: CheckResult): Promise<void> {
+  async #authorize(access: ResourceAccess, r: CheckResult, desc?: string): Promise<void> {
     if (r.verdict === "allow") return
     if (r.verdict === "ask" && this.#opts.allow) {
       const ok = await this.#opts.allow({
         access,
         ask: r.ask,
+        desc,
         reason: r.reason,
         suggestions: r.suggestions,
       })

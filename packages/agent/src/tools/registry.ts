@@ -29,6 +29,8 @@ const builtin = {
   find: () => import("./find.ts" as string).then((m) => m.findTool as Tool),
   grep: () => import("./grep.ts" as string).then((m) => m.grepTool as Tool),
   read: () => import("./read.ts" as string).then((m) => m.readTool as Tool),
+  request_permission: () =>
+    import("./request-permission.ts" as string).then((m) => m.requestPermissionTool as Tool),
   search: () => import("./search.ts" as string).then((m) => m.searchTool as Tool),
   session_search: () =>
     import("./session-search.ts" as string).then((m) => m.sessionSearchTool as Tool),

@@ -1,45 +1,13 @@
-import { describe, expect, test } from "vitest"
+import { expect, test } from "vitest"
 import { PermissionManager } from "../src/permissions/manager.ts"
 
 const cwd = "/home/folke/projects/zaly"
 
-describe("PermissionManager — workspaces", () => {
-  test("auto-includes cwd as the first workspace", () => {
-    const m = new PermissionManager({ cwd })
-    expect(m.workspaces[0]).toBe(cwd)
-  })
-
-  test("does not duplicate cwd when passed explicitly", () => {
-    const m = new PermissionManager({ cwd, workspaces: [cwd] })
-    expect(m.workspaces.filter((w) => w === cwd)).toHaveLength(1)
-  })
-
-  test("addWorkspace resolves relative paths against cwd", () => {
-    const m = new PermissionManager({ cwd })
-    m.addWorkspace("docs")
-    expect(m.workspaces).toContain(`${cwd}/docs`)
-  })
-
-  test("addWorkspace is idempotent", () => {
-    const m = new PermissionManager({ cwd })
-    m.addWorkspace("docs")
-    m.addWorkspace("docs")
-    expect(m.workspaces.filter((w) => w === `${cwd}/docs`)).toHaveLength(1)
-  })
-
-  test("removeWorkspace drops a previously added entry", () => {
-    const m = new PermissionManager({ cwd })
-    m.addWorkspace("docs")
-    m.removeWorkspace("docs")
-    expect(m.workspaces).not.toContain(`${cwd}/docs`)
-  })
-
-  test("removeWorkspace on a non-member is a no-op", () => {
-    const m = new PermissionManager({ cwd })
-    const before = [...m.workspaces]
-    m.removeWorkspace("never-added")
-    expect([...m.workspaces]).toEqual(before)
-  })
+test("one project root anchors the preset and relative rules, not the current directory", () => {
+  const m = new PermissionManager({ cwd: `${cwd}/src`, root: cwd, read: { deny: ["docs"] } })
+  expect(m.root).toBe(cwd)
+  expect(m.check({ kind: "read", path: `${cwd}/docs/file` }).verdict).toBe("deny")
+  expect(m.check({ kind: "read", path: `${cwd}/src/docs/file` }).verdict).toBe("allow")
 })
 
 test("rejects legacy options and non-literal paths at construction", () => {
@@ -50,14 +18,13 @@ test("rejects legacy options and non-literal paths at construction", () => {
   }
 })
 
-test("relative rules expand for each workspace; absolute rules do not", () => {
+test("relative rules apply only to the project root", () => {
   const m = new PermissionManager({
     cwd,
     read: { deny: ["docs", "/etc/passwd"] },
-    workspaces: ["/other"],
   })
   expect(m.check({ kind: "read", path: `${cwd}/docs/file` }).verdict).toBe("deny")
-  expect(m.check({ kind: "read", path: "/other/docs/file" }).verdict).toBe("deny")
+  expect(m.check({ kind: "read", path: "/other/docs/file" }).verdict).toBe("ask")
   expect(m.check({ kind: "read", path: "/etc/passwd" }).verdict).toBe("deny")
   expect(m.check({ kind: "read", path: `${cwd}/etc/passwd` }).verdict).toBe("allow")
   expect(m.check({ kind: "read", path: "/docs/file" }).verdict).toBe("ask")

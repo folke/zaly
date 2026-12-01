@@ -45,8 +45,9 @@ the agent does not undo side effects.
 Read and write rules are separate. A deny wins even if a more specific allow
 matches. Paths are literal and cover their descendants: `.` covers a whole
 workspace, `docs` and `./docs` are workspace-relative, `~/docs` is home-relative,
-and `/docs` is absolute. Relative rules apply to each workspace root. The
-primary root is the Git worktree root, or the starting directory outside a worktree.
+and `/docs` is absolute. Relative rules are anchored to the project’s Git
+worktree root, or the startup directory outside a worktree. Add access to other
+directories through explicit read or write rules.
 
 Legacy `permissions.allow`, `permissions.deny`, and `permissions.ask` lists,
 including rules like `write(/docs/**)`, are rejected. For example, migrate that
@@ -59,9 +60,21 @@ than copying a large allow list that will become stale.
 ## Sensitive files
 
 Workspace grants include dotfiles. Put `.env` in `permissions.read.deny` to
-block reads of that file in each workspace. A missing grant can prompt for
+block reads of that file in the project. A missing grant can prompt for
 approval; a deny cannot. `edit` and overwriting a file with `write` require
 read access too, because those tools inspect the original contents.
+
+## Approvals
+
+**Allow once** approves the pending operation. **Always allow** saves a read
+or write rule in the project’s `.zaly/config.json`, typically for the containing
+directory. For an external Git worktree, the dialog can also suggest its root.
+Zaly keeps a trusted project config trusted when it saves an update. If the
+file was edited externally, review and trust it again before saving a rule.
+
+After a sandbox denial, the agent can use `request_permission` to ask for a
+specific path. A temporary approval for that tool lasts through the current
+turn, so the agent can choose whether to retry. It never reruns Bash automatically.
 
 ## Bash sandbox
 
@@ -81,6 +94,9 @@ Writes need a grant or must target the command's scratch space. `readonly`
 doesn't grant workspace writes; `permissive` does. `strict` needs an explicit
 read grant for the working directory to start Bash. Network access is blocked,
 and child processes receive only a small allowlist of environment variables.
+When Bash can write to the project root, its `.git` directory is also an
+explicit write root so Git can update the index. Git hooks and config remain
+protected. This does not follow `.git` symlinks or worktree pointer files.
 
 ## Recursive search
 

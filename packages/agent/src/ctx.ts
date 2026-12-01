@@ -13,6 +13,7 @@ import type { AgentOptions } from "./types.ts"
 import { resolveReasoning } from "@zaly/ai"
 import { Emitter, isInstance, normPath, toValue } from "@zaly/shared"
 import { LazyCache } from "@zaly/shared/cache"
+import { requestPermissionTool } from "./tools/request-permission.ts"
 
 type AgentContextOptions = Omit<AgentOptions, "session"> & { session: Session }
 
@@ -191,7 +192,16 @@ export class AgentContext extends Emitter<AgentContextEvents> {
   }
 
   get tools(): Tool[] {
-    return [...this.#tools, ...(this.skills?.tool ? [this.skills.tool] : [])]
+    const tools = this.#tools.filter((tool) => tool.name !== requestPermissionTool.name)
+    if (this.skills?.tool) tools.push(this.skills.tool)
+    if (this.#opts.allow) {
+      const opts = toValue(this.#opts.permissions)
+      const unrestricted = isInstance<PermissionManager>(opts)
+        ? opts.unrestricted
+        : opts?.preset === "yolo"
+      if (!unrestricted) tools.push(requestPermissionTool)
+    }
+    return tools
   }
 
   get prompt(): string[] {

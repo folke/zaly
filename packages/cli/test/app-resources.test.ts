@@ -55,6 +55,28 @@ test("does not remind for an empty project or after saving an empty selection", 
   }
 })
 
+test("warns when previously approved project settings change", async () => {
+  const { app, notify } = setup({
+    revision: "new-hash",
+    saved: { "/repo/.zaly": { configHash: "old-hash", include: ["config.json"] } },
+  })
+  await notifyProjectResources(app)
+  expect(notify).toHaveBeenCalledTimes(1)
+  expect(notify).toHaveBeenCalledWith(
+    expect.stringMatching(/changed and were not loaded.*`\/resources -p`/),
+    { level: "warn" }
+  )
+})
+
+test.each([{ configHash: "hash", include: ["config.json"] }, { include: [] }])(
+  "does not warn when the config revision is unchanged or was never approved (%j)",
+  async (filter) => {
+    const { app, notify } = setup({ revision: "hash", saved: { "/repo/.zaly": filter } })
+    await notifyProjectResources(app)
+    expect(notify).not.toHaveBeenCalled()
+  }
+)
+
 test("opening and closing the project picker without changes saves nothing", async () => {
   const { app, notify, pick, reload, updateFilter } = setup({ command: true })
   await pickResources(app, { scope: "project" })

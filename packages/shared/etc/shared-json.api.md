@@ -19,8 +19,6 @@ export class JsonFile<T extends JsonObject = JsonObject, D extends T | undefined
     // (undocumented)
     get path(): string;
     // (undocumented)
-    protected read(): Promise<unknown>;
-    // (undocumented)
     refresh(): Promise<this>;
     // (undocumented)
     set<K extends PropPath<T>>(path: K, value: PropValue<T, K>): Promise<this>;
@@ -34,6 +32,8 @@ export type JsonFileOpts<T extends JsonObject = JsonObject, D extends T | undefi
     validate?: (data: unknown) => MaybePromise<T>;
     mode?: number;
     logger?: Logger;
+    reader?: (op: "read" | "update") => MaybePromise<string | undefined>;
+    onWrite?: (data: string) => MaybePromise;
 };
 
 // @public (undocumented)
@@ -41,6 +41,9 @@ export type JsonObject = { [Key in string]: JsonValue; };
 
 // @public (undocumented)
 export type JsonPrimitive = string | number | boolean | null | undefined;
+
+// @public (undocumented)
+export type JsonReader = (path: string) => MaybePromise<string | undefined>;
 
 // @public
 export type JsonReviver = (this: unknown, key: string, value: unknown) => unknown;
@@ -52,18 +55,10 @@ export type JsonValue = JsonPrimitive | JsonObject | JsonArray;
 export function loadJsonFile<T extends JsonObject = JsonObject, D extends T | undefined = undefined>(path: string, opts?: JsonFileOpts<T, D>): Promise<JsonFile<T, D>>;
 
 // @public (undocumented)
-export function readJson<T extends JsonObject = JsonObject>(path: string, reviver?: JsonReviver): Promise<T>;
-
-// @public (undocumented)
-export function safeReadJson<T extends JsonObject = JsonObject>(path: string, reviver?: JsonReviver): Promise<T | undefined>;
-
-// @public (undocumented)
-export function safeWriteJson<T extends JsonObject = JsonObject>(path: string, data: T | ((prev?: T) => T)): Promise<T | undefined>;
-
-// @public
-export function writeJson<T extends JsonObject = JsonObject>(path: string, data: T | ((prev?: T) => T), opts?: {
-    mode?: number;
-}): Promise<T>;
+export function readJson<T extends JsonObject = JsonObject>(path: string, opts?: {
+    reviver?: JsonReviver;
+    reader?: JsonReader;
+}): Promise<T | undefined>;
 
 // (No @packageDocumentation comment for this package)
 
