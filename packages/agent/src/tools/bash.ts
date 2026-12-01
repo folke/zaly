@@ -1,14 +1,15 @@
 import type { SandboxViolationEvent } from "@anthropic-ai/sandbox-runtime"
 import type { MetaPart, Streamable, TextPart, ToolContext, ToolResult } from "@zaly/ai"
+import type { Spawn } from "@zaly/shared/process"
 
 import { defineTool } from "@zaly/ai"
 import { normPath, randomHash } from "@zaly/shared"
-import { bash, bufferedTailStream, Spawn, TextStream } from "@zaly/shared/process"
+import { bash, bufferedTailStream, TextStream } from "@zaly/shared/process"
 import { cleanTextTui } from "@zaly/shared/text"
 import { tmpdir } from "node:os"
 import { join } from "pathe"
 import { Type } from "typebox"
-import { sandboxShell } from "../utils/sandbox.ts"
+import { Sandbox } from "../utils/sandbox.ts"
 import { truncate } from "../utils/truncate.ts"
 
 export type BashTool = typeof bashTool
@@ -116,46 +117,21 @@ export const bashTool = defineTool({
     const shell = ctx.bash ?? bash()
     const manager = ctx.permissions ? undefined : await ctx.agent?.ctx.permissions()
     const policy = ctx.permissions ? await ctx.permissions.shell(cwd) : manager?.shell(cwd)
-    const sandbox = policy
-      ? await sandboxShell(args.command, { cwd, policy, shell, signal: ctx.signal })
-      : undefined
-    let proc: Spawn<string, string>
-    try {
-      proc = new Spawn(sandbox?.argv[0] ?? args.command, sandbox?.argv.slice(1) ?? [], {
-        bash: sandbox ? undefined : shell,
-        cwd,
-        env: sandbox?.env,
-        maxBuffer: DEFAULT_MAX_BUFFER,
-        signal: ctx.signal,
-        stderr: stream,
-        stdout: stream,
-        timeout,
-      })
-    } catch (error) {
-      await sandbox?.close()
-      throw error
-    }
-    const violations = new Map<string, SandboxViolationEvent>()
-    const record = (event: SandboxViolationEvent) => {
-      if (!violations.has(event.line)) violations.set(event.line, event)
-    }
+    const sandbox = new Sandbox({
+      cmd: args.command,
+      logger: ctx.agent?.ctx.opts.logger?.child("sandbox"),
+      policy,
+    })
+    const proc = await sandbox.spawn({
+      bash: shell,
+      cwd,
+      maxBuffer: DEFAULT_MAX_BUFFER,
+      signal: ctx.signal,
+      stderr: stream,
+      stdout: stream,
+      timeout,
+    })
     let reported = false
-    const done = proc.result
-      .then(
-        () => undefined,
-        () => undefined
-      )
-      .then(async () => {
-        if (!sandbox) return
-        try {
-          for (const event of sandbox.violations()) record(event)
-        } finally {
-          await sandbox.close()
-        }
-      })
-      .catch((error: unknown) => {
-        record({ line: `Sandbox cleanup failed: ${String(error)}`, timestamp: new Date() })
-      })
 
     const cursor = { combined: 0 }
 
@@ -163,7 +139,7 @@ export const bashTool = defineTool({
       abort: () => {
         if (!proc.done) proc.abort({ delay: 5000 })
       },
-      done,
+      done: sandbox.done,
       // Non-consuming check used by heartbeats: is there incremental
       // output the model hasn't seen since the last `poll()`? Lets the
       // heartbeat flag this task with `*new*` without advancing the
@@ -171,11 +147,12 @@ export const bashTool = defineTool({
       hasNew: () => proc.stdout.length > cursor.combined,
       poll: () => {
         const result = snapshot({ cursor, logPath, maxLines: args.limit ?? 200, proc, startedAt })
-        if (!violations.size) return result
+        const violations = sandbox.violations
+        if (!violations.length) return result
         if (!reported && Array.isArray(result.content)) {
           reported = true
-          const lines = [...violations.keys()].slice(0, 3).map((line) => cleanTextTui(line))
-          if (violations.size > 3) lines.push(`+${violations.size - 3} more`)
+          const lines = violations.slice(0, 3).map(({ line }) => cleanTextTui(line))
+          if (violations.length > 3) lines.push(`+${violations.length - 3} more`)
           result.content.push({
             data: lines.join("\n"),
             tag:
@@ -187,7 +164,7 @@ export const bashTool = defineTool({
           ...result,
           meta: {
             possibleViolations: process.platform === "linux",
-            violations: [...violations.values()],
+            violations: [...violations],
           },
         }
       },

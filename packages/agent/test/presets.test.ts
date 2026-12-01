@@ -1,13 +1,21 @@
 import type { PermissionOptions } from "../src/permissions/index.ts"
 import type { permissionPresets } from "../src/permissions/presets.ts"
 
-import { expect, test } from "vitest"
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "pathe"
+import { afterEach, beforeEach, expect, test } from "vitest"
 import { PermissionManager } from "../src/permissions/manager.ts"
 
-const cwd = "/home/folke/projects/zaly"
+let cwd: string
+beforeEach(() => {
+  cwd = realpathSync(mkdtempSync(join(tmpdir(), "zaly-presets-")))
+  mkdirSync(join(cwd, ".git"))
+})
+afterEach(() => rmSync(cwd, { force: true, recursive: true }))
 
 function manager(preset: keyof typeof permissionPresets, overrides?: Partial<PermissionOptions>) {
-  return new PermissionManager({ cwd, preset, ...overrides })
+  return new PermissionManager({ cwd, preset, root: cwd, ...overrides })
 }
 
 test.each([
@@ -30,12 +38,57 @@ test("explicit denies win over presets and session grants", () => {
   expect(m.shell(cwd, [access])?.denyRead).toEqual([access.path])
 })
 
+test("restricted file tools and Bash share project write protections", () => {
+  const m = manager("permissive")
+  const shell = m.shell(cwd)
+  for (const relative of [
+    ".bashrc",
+    ".mcp.json",
+    ".vscode/tasks.json",
+    ".claude/agents/demo.md",
+    ".git/hooks/probe",
+    ".git/config",
+    ".zaly/config.json",
+  ]) {
+    const path = `${cwd}/${relative}`
+    expect(m.check({ kind: "read", path }).verdict).toBe("allow")
+    expect(m.check({ kind: "write", path }, [{ kind: "write", path }]).verdict).toBe("deny")
+  }
+  expect(shell?.allowWrite).toContain(`${cwd}/.git`)
+  expect(shell?.denyWrite).toEqual(
+    expect.arrayContaining([`${cwd}/.git/hooks`, `${cwd}/.git/config`, `${cwd}/.zaly`])
+  )
+  expect(m.check({ kind: "write", path: `${cwd}/.git/index` }).verdict).toBe("allow")
+  expect(manager("yolo").check({ kind: "write", path: `${cwd}/.bashrc` }).verdict).toBe("allow")
+  expect(manager("yolo").shell(cwd)).toBeUndefined()
+})
+
+test("a temporary project write grant also makes Git an explicit write root", () => {
+  const m = manager("readonly")
+  const grants = [{ kind: "write", path: cwd }] as const
+  expect(m.shell(cwd)?.allowWrite).toEqual([])
+  expect(m.shell(cwd, grants)?.allowWrite).toEqual([cwd, `${cwd}/.git`])
+  expect(manager("readonly", { write: { deny: [".git"] } }).shell(cwd, grants)?.allowWrite).toEqual(
+    [cwd]
+  )
+})
+
+test("a linked worktree's Git pointer is protected but not a write root", () => {
+  const path = join(cwd, ".git")
+  rmSync(path, { recursive: true })
+  writeFileSync(path, "gitdir: ../other/.git/worktrees/test\n")
+  const m = manager("permissive")
+  expect(m.check({ kind: "write", path }).verdict).toBe("deny")
+  expect(m.shell(cwd)?.allowWrite).toEqual([cwd])
+  expect(m.shell(cwd)?.denyWrite).toContain(path)
+})
+
 test("specific write grants and deny carve-outs reach Bash", () => {
   const m = manager("readonly", { write: { allow: ["docs", "docs/out/skip"], deny: ["docs/out"] } })
   expect(m.check({ kind: "write", path: `${cwd}/docs/a` }).verdict).toBe("allow")
   expect(m.check({ kind: "write", path: `${cwd}/docs/out/skip` }).verdict).toBe("deny")
   expect(m.shell(cwd)).toMatchObject({
     allowWrite: [`${cwd}/docs`],
-    denyWrite: [`${cwd}/docs/out`],
+    denyWrite: expect.arrayContaining([`${cwd}/docs/out`]),
   })
 })

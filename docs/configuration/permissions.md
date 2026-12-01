@@ -76,6 +76,11 @@ After a sandbox denial, the agent can use `request_permission` to ask for a
 specific path. A temporary approval for that tool lasts through the current
 turn, so the agent can choose whether to retry. It never reruns Bash automatically.
 
+Restricted presets protect project settings, shell startup files, editor and
+agent configuration directories, and Git hooks and config from writes. These
+project-root protections apply to both file tools and sandboxed Bash, even if a
+write grant otherwise covers the path. Bash can have additional SRT protections.
+
 ## Bash sandbox
 
 On Linux and macOS, the Bash tool uses the bundled Sandbox Runtime library.

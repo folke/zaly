@@ -1,11 +1,17 @@
-import type { SandboxManager, SandboxRuntimeConfig } from "@anthropic-ai/sandbox-runtime"
+import type {
+  SandboxManager,
+  SandboxRuntimeConfig,
+  SandboxViolationEvent,
+} from "@anthropic-ai/sandbox-runtime"
+import type { Logger } from "@zaly/shared/logger"
+import type { SpawnOpts } from "@zaly/shared/process"
 import type { ShellPolicy } from "../permissions/types.ts"
 
 import { AiError } from "@zaly/ai"
-import { which } from "@zaly/shared/process"
+import { Spawn, which } from "@zaly/shared/process"
 import { shellQuote } from "@zaly/shared/shell"
 import { randomBytes } from "node:crypto"
-import { lstat, mkdtemp, realpath, rm } from "node:fs/promises"
+import { mkdtemp, realpath, rm } from "node:fs/promises"
 import { homedir, tmpdir } from "node:os"
 import { fileURLToPath } from "node:url"
 import { dirname, join, normalize } from "pathe"
@@ -66,29 +72,84 @@ const envKeys = [
   "USER",
 ]
 
-export async function sandboxShell(
-  command: string,
-  opts: {
-    shell: string[]
-    cwd: string
-    policy: ShellPolicy
-    signal?: AbortSignal
+type SandboxSpawnOpts<O, E> = Omit<SpawnOpts<O, E>, "bash" | "env" | "shell"> & {
+  bash?: string[]
+}
+
+const settled = () => undefined
+
+/** One invocation, including its runtime lease and scratch directory. */
+export class Sandbox {
+  readonly #id = randomBytes(16).toString("base64url")
+  #started = false
+  #manager?: Manager
+  #scratch?: string
+  #paths?: ShellPolicy
+  #done?: Promise<void>
+  #violations: SandboxViolationEvent[] = []
+
+  constructor(
+    private readonly opts: {
+      cmd: string
+      args?: readonly string[]
+      policy?: ShellPolicy
+      logger?: Logger
+    }
+  ) {}
+
+  get done(): Promise<void> {
+    if (!this.#done) throw new Error("Sandbox process has not been started")
+    return this.#done
   }
-) {
-  const { cwd, policy, shell, signal } = opts
-  if (process.platform !== "linux" && process.platform !== "darwin") {
-    throw new AiError({
-      code: "PERMISSION_DENIED",
-      message: "Sandboxed Bash is available only on Linux and macOS.",
-    })
+
+  get violations(): readonly SandboxViolationEvent[] {
+    return this.#violations
   }
-  const id = randomBytes(16).toString("base64url")
-  let manager: Manager | undefined
-  let scratch: string | undefined
-  try {
-    const env = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]))
-    // Status can read a readonly checkout without refreshing its index on disk.
-    env.GIT_OPTIONAL_LOCKS = "0"
+
+  async spawn<O = Buffer, E = Buffer>(opts: SandboxSpawnOpts<O, E> = {}): Promise<Spawn<O, E>> {
+    if (this.#started) throw new Error("A Sandbox instance can only spawn one process")
+    this.#started = true
+    const { cmd, args, policy } = this.opts
+    if (!policy) {
+      const proc = new Spawn(cmd, args, opts)
+      this.#done = proc.result.then(settled, settled)
+      return proc
+    }
+    if (process.platform !== "linux" && process.platform !== "darwin") {
+      throw new AiError({
+        code: "PERMISSION_DENIED",
+        message: "Sandboxed Bash is available only on Linux and macOS.",
+      })
+    }
+
+    try {
+      opts.signal?.throwIfAborted()
+      await this.#prepare()
+      opts.signal?.throwIfAborted()
+      const { argv } = await this.#wrap(opts)
+      const env = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]))
+      // Status can read a readonly checkout without refreshing its index on disk.
+      env.GIT_OPTIONAL_LOCKS = "0"
+      env.TMPDIR = this.#scratch
+      const proc = new Spawn(argv[0]!, argv.slice(1), { ...opts, bash: undefined, env })
+      const finish = () => this.#finish()
+      this.#done = proc.result.then(finish, finish)
+      return proc
+    } catch (error) {
+      await this.#close()
+      throw new AiError({
+        cause: error,
+        code: "PERMISSION_DENIED",
+        message: `Could not start Bash sandbox: ${String(error)}`,
+      })
+    }
+  }
+
+  async #prepare() {
+    const policy = this.opts.policy!
+    this.#scratch = await mkdtemp(join(tmpdir(), "zaly-shell-"))
+    this.#scratch = await realpath(this.#scratch)
+    const scratch = this.#scratch
     const runtime = fileURLToPath(import.meta.resolve("@anthropic-ai/sandbox-runtime"))
     const packageRoot = normalize(dirname(dirname(await realpath(runtime))))
     const modulesIndex = packageRoot.indexOf("/node_modules/")
@@ -96,14 +157,11 @@ export async function sandboxShell(
       modulesIndex === -1
         ? packageRoot
         : packageRoot.slice(0, modulesIndex + "/node_modules".length)
-    scratch = await realpath(await mkdtemp(join(tmpdir(), "zaly-shell-")))
-    env.TMPDIR = scratch
     const executables = await Promise.all(
       [process.execPath, which("bun"), which("node")].map(async (path) =>
         path ? await realpath(path).catch(() => undefined) : undefined
       )
     )
-    const home = canonicalPath(homedir())
     const allowRead = [
       ...new Set([
         packageRoot,
@@ -112,91 +170,90 @@ export async function sandboxShell(
         ...policy.allowRead,
       ]),
     ].filter((p) => !policy.denyRead.some((d) => containsPath(d, p)))
-    const allowWrite = [...policy.allowWrite, scratch]
-    const denyWrite = [
-      ...policy.denyWrite,
-      packageModules,
-      ...policy.allowWrite.map((root) => join(root, ".zaly")),
-    ]
-    if (policy.projectRoot) {
-      const root = policy.projectRoot
-      const git = join(root, ".git")
-      if (
-        policy.allowWrite.some((path) => containsPath(path, root)) &&
-        !denyWrite.some((path) => containsPath(path, git)) &&
-        !policy.denyRead.some((path) => containsPath(path, git))
-      ) {
-        const stat = await lstat(git).catch((error: NodeJS.ErrnoException) => {
-          if (error.code !== "ENOENT") throw error
-        })
-        if (stat?.isDirectory()) {
-          // SRT pins ancestors of protected paths read-only unless they are
-          // explicit write roots. Keep hooks and config protected even when
-          // the project differs from SRT's host working directory.
-          if (!allowWrite.includes(git)) allowWrite.push(git)
-          denyWrite.push(join(git, "hooks"), join(git, "config"))
-        }
-      }
+    this.#paths = {
+      allowRead,
+      allowWrite: [...policy.allowWrite, scratch],
+      denyRead: [
+        process.platform === "darwin" ? "/Users" : "/home",
+        canonicalPath(homedir()),
+        ...policy.denyRead,
+      ],
+      denyWrite: [
+        ...policy.denyWrite,
+        packageModules,
+        ...policy.allowWrite.map((root) => join(root, ".zaly")),
+      ],
     }
-    manager = await acquire()
-    signal?.throwIfAborted()
-    const wrapped = await manager.wrapWithSandboxArgv(
-      `export TMPDIR=${await shellQuote([scratch])}; exec ${await shellQuote([...shell, "-c", command])}`,
+    this.#manager = await acquire()
+  }
+
+  async #wrap({ bash, cwd, signal }: { bash?: string[]; cwd?: string; signal?: AbortSignal }) {
+    const { args = [], cmd } = this.opts
+    const argv = bash ? [...bash, "-c", cmd, ...args] : [cmd, ...args]
+    const paths = this.#paths!
+    return this.#manager!.wrapWithSandboxArgv(
+      `export TMPDIR=${await shellQuote([this.#scratch!])}; exec -- ${await shellQuote(argv)}`,
       "/bin/bash",
       {
         filesystem: {
-          allowRead: allowRead.map(literal),
-          allowWrite: allowWrite.map(literal),
-          denyRead: [
-            process.platform === "darwin" ? "/Users" : "/home",
-            home,
-            ...policy.denyRead,
-          ].map(literal),
-          denyWrite: denyWrite.map(literal),
+          allowRead: paths.allowRead.map(literal),
+          allowWrite: paths.allowWrite.map(literal),
+          denyRead: paths.denyRead.map(literal),
+          denyWrite: paths.denyWrite.map(literal),
         },
       },
       signal,
       cwd,
-      { commandId: id, commandText: command }
+      { commandId: this.#id, commandText: cmd }
     )
-    const runtimeManager = manager
-    const tempDir = scratch
-    return {
-      argv: wrapped.argv,
-      async close() {
-        try {
-          runtimeManager.cleanupAfterCommand()
-        } finally {
-          try {
-            await release(runtimeManager)
-          } finally {
-            await rm(tempDir, { force: true, recursive: true })
-          }
-        }
-      },
-      env,
-      violations: () => {
-        const events = runtimeManager.getSandboxViolationStore().getViolationsForCommand(id)
-        if (process.platform !== "linux") return events
+  }
+
+  async #finish(): Promise<void> {
+    try {
+      const { allowWrite, denyWrite } = this.#paths!
+      const events = this.#manager!.getSandboxViolationStore().getViolationsForCommand(this.#id)
+      const seen = new Set<string>()
+      this.#violations = events.filter(({ line }) => {
+        if (seen.has(line)) return false
+        seen.add(line)
+        if (process.platform !== "linux") return true
         // Linux reports attempts against the startup policy, not the result
         // of the syscall under this command's mounts.
-        return events.filter(({ line }) => {
-          const path = /^deny [a-z0-9_]+ (\/[^\r\n]*)$/.exec(line)?.[1]
-          return (
-            !path ||
-            denyWrite.some((root) => containsPath(root, path)) ||
-            !allowWrite.some((root) => containsPath(root, path))
-          )
-        })
-      },
+        const path = /^deny [a-z0-9_]+ (\/[^\r\n]*)$/.exec(line)?.[1]
+        return (
+          !path ||
+          denyWrite.some((root) => containsPath(root, path)) ||
+          !allowWrite.some((root) => containsPath(root, path))
+        )
+      })
+    } catch (error) {
+      this.opts.logger?.error("Could not collect sandbox violations", error)
+    } finally {
+      await this.#close()
     }
-  } catch (error) {
-    if (manager) await release(manager)
-    if (scratch) await rm(scratch, { force: true, recursive: true })
-    throw new AiError({
-      cause: error,
-      code: "PERMISSION_DENIED",
-      message: `Could not start Bash sandbox: ${String(error)}`,
-    })
+  }
+
+  async #close() {
+    const manager = this.#manager
+    const scratch = this.#scratch
+    this.#manager = undefined
+    this.#scratch = undefined
+    try {
+      if (manager) {
+        try {
+          manager.cleanupAfterCommand()
+        } finally {
+          await release(manager)
+        }
+      }
+    } catch (error) {
+      this.opts.logger?.error("Sandbox cleanup failed", error)
+    } finally {
+      if (scratch) {
+        await rm(scratch, { force: true, recursive: true }).catch((error: unknown) => {
+          this.opts.logger?.error("Could not remove sandbox scratch directory", error)
+        })
+      }
+    }
   }
 }

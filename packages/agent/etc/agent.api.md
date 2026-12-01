@@ -712,7 +712,6 @@ export type ShellPolicy = {
     allowWrite: readonly string[];
     denyRead: readonly string[];
     denyWrite: readonly string[];
-    projectRoot?: string;
 };
 
 // @public

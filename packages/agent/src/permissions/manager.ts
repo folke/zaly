@@ -14,7 +14,7 @@ import { gitRoot, normPath } from "@zaly/shared"
 import { statSync } from "node:fs"
 import { dirname } from "pathe"
 import { canonicalPath, containsPath, validatePermissionPaths } from "./policy.ts"
-import { permissionPresets } from "./presets.ts"
+import { gitWritePaths, permissionPresets, protectedWritePaths } from "./presets.ts"
 
 type ResolvedPolicy = Record<FileAccess, { allow: string[]; deny: string[] }>
 
@@ -62,7 +62,9 @@ export class PermissionManager {
       ),
       deny: resolve(this.#config[kind]?.deny ?? [], true),
     })
-    return { read: scope("read"), write: scope("write") }
+    const write = scope("write")
+    if (!this.unrestricted) write.deny.push(...protectedWritePaths(this.root))
+    return { read: scope("read"), write }
   }
 
   shell(cwd: string, grants: readonly ResourceAccess[] = []): ShellPolicy | undefined {
@@ -83,12 +85,24 @@ export class PermissionManager {
         ],
         deny: this.#paths[kind].deny,
       })
+    const allowWrite = allow("write")
+    const denyWrite = [...write.deny]
+    const { allow: git, deny: gitDenies } = gitWritePaths(this.root)
+    if (
+      git &&
+      allowWrite.some((root) => containsPath(root, this.root)) &&
+      !denyWrite.some((root) => containsPath(root, git)) &&
+      !read.deny.some((root) => containsPath(root, git))
+    ) {
+      // Make .git an explicit write root so SRT doesn't pin it read-only.
+      if (!allowWrite.includes(git)) allowWrite.push(git)
+      denyWrite.push(...gitDenies)
+    }
     return {
       allowRead: allow("read"),
-      allowWrite: allow("write"),
+      allowWrite,
       denyRead: read.deny,
-      denyWrite: write.deny,
-      projectRoot: this.root,
+      denyWrite: [...new Set(denyWrite)],
     }
   }
 
