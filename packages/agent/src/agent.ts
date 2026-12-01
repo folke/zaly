@@ -23,7 +23,7 @@ import type { AgentOptions, ContextPressure, SendMode, StepResult, TurnResult } 
 
 import { AiError, isContextOverflow, runTool } from "@zaly/ai"
 import { Emitter, toValue, toError } from "@zaly/shared"
-import { fetchDestination } from "./permissions/hosts.ts"
+import { fetchDestination, validNetworkDestination } from "./permissions/hosts.ts"
 import { StopPolicy } from "./stop.ts"
 import { Tasks, taskCompletionMessage, taskInfoPart } from "./tasks.ts"
 import { TokenUsage } from "./utils/usage.ts"
@@ -892,7 +892,8 @@ export class Agent extends Emitter<AgentEvents> {
         msgId ? (masker?.isMasked(msgId, partIdx) ?? false) : false,
       messages: this.session.messages,
       permissions: {
-        fetch: (url) => this.#requireAccess({ kind: "network", path: fetchDestination(url) }),
+        fetch: (url) =>
+          this.#requireAccess({ kind: "network", path: fetchDestination(url) }, grants()),
         read: (path) => this.#requireAccess({ kind: "read", path }, grants()),
         request: async (access, desc) => {
           const manager = await this.ctx.permissions()
@@ -900,6 +901,13 @@ export class Agent extends Emitter<AgentEvents> {
             throw new AiError({
               code: "PERMISSION_DENIED",
               message: "Permission requests require an active restricted agent turn.",
+            })
+          }
+          if (access.kind === "network" && !validNetworkDestination(access.path)) {
+            throw new AiError({
+              code: "INVALID_INPUT",
+              message:
+                "Network permission requests require a concrete host:port, without a URL or wildcard.",
             })
           }
           const result = manager.check(access, turn)

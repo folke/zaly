@@ -129,6 +129,7 @@ export class PermissionManager {
       denyRead: read.deny,
       denyWrite: [...new Set(denyWrite)],
       network: this.#network,
+      networkGrants: grants.filter((grant) => grant.kind === "network").map((grant) => grant.path),
       readAll,
     }
   }
@@ -158,7 +159,10 @@ export class PermissionManager {
       if (rules.deny?.some((rule) => matchesHost(path, rule))) {
         return { reason: `${path}: denied by ${kind} policy`, verdict: "deny" }
       }
-      if (rules.allow?.some((rule) => matchesHost(path, rule))) {
+      if (
+        rules.allow?.some((rule) => matchesHost(path, rule)) ||
+        grants.some((grant) => grant.kind === "network" && matchesHost(path, grant.path))
+      ) {
         return { verdict: "allow" }
       }
       return {

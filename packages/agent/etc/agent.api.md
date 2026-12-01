@@ -715,6 +715,7 @@ export type ShellPolicy = {
     denyWrite: readonly string[];
     readAll?: boolean;
     network?: PathRules;
+    networkGrants?: readonly string[];
     askNetwork?: (destination: string) => Promise<boolean>;
 };
 
@@ -1005,10 +1006,7 @@ export interface ToolPermissions {
     // (undocumented)
     read: (path: string) => Promise<void>;
     // (undocumented)
-    request: (access: {
-        kind: FileAccess;
-        path: string;
-    }, desc: string) => Promise<void>;
+    request: (access: ResourceAccess, desc: string) => Promise<void>;
     // (undocumented)
     search: (path: string) => SearchPolicy;
     // (undocumented)

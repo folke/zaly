@@ -26,6 +26,8 @@ export type ShellPolicy = {
   /** Keep SRT's default reads, subject to explicit read denies. */
   readAll?: boolean
   network?: PathRules
+  /** Temporary destinations registered for this command only. */
+  networkGrants?: readonly string[]
   askNetwork?: (destination: string) => Promise<boolean>
 }
 
@@ -44,7 +46,7 @@ export interface ToolPermissions {
   fetch: (url: URL) => Promise<void>
   search: (path: string) => SearchPolicy
   shell: (cwd: string) => Promise<ShellPolicy | undefined>
-  request: (access: { kind: FileAccess; path: string }, desc: string) => Promise<void>
+  request: (access: ResourceAccess, desc: string) => Promise<void>
   read: (path: string) => Promise<void>
   write: (path: string) => Promise<void>
 }

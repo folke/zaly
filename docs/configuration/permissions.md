@@ -92,9 +92,11 @@ network destination. For an external Git worktree, the dialog can also suggest i
 Zaly keeps a trusted project config trusted when it saves an update. If the
 file was edited externally, review and trust it again before saving a rule.
 
-After a sandbox denial, the agent can use `request_permission` to ask for a
-specific path. A temporary approval for that tool lasts through the current
-turn, so the agent can choose whether to retry. It never reruns Bash automatically.
+The agent can use `request_permission` to ask for a file path or a concrete
+network destination such as `registry.npmjs.org:443`. A temporary approval
+lasts through the current turn. A network grant applies to matching `fetch`
+calls and Bash commands launched during that turn, not to already-running
+commands. Explicit denies still win. Approval never retries a command automatically.
 
 Restricted presets protect project settings, shell startup files, editor and
 agent configuration directories, and Git hooks and config from writes. These

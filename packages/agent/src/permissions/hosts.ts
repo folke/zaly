@@ -20,6 +20,14 @@ export function validHostRule(pattern: string, deny: boolean): boolean {
   )
 }
 
+export function validNetworkDestination(destination: string): boolean {
+  return (
+    !destination.includes("*") &&
+    !!hostPort.exec(destination)?.[2] &&
+    validHostRule(destination, false)
+  )
+}
+
 export function matchesHost(destination: string, rule: string): boolean {
   const target = hostPort.exec(destination)
   const entry = hostPort.exec(rule.toLowerCase())

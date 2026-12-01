@@ -92,6 +92,66 @@ test("explicit approvals reach the Bash policy for the requesting turn only", as
   }
 })
 
+test("network approvals reach fetch and new Bash policies for one turn", async () => {
+  const path = "example.invalid:443"
+  const allow = vi.fn(async () => false).mockResolvedValueOnce(true)
+  const policies = vi.fn()
+  const inspect = defineTool({
+    name: "inspect_network",
+    params: Type.Object({}),
+    async call(_, ctx) {
+      const policy = await ctx.permissions?.shell(ctx.cwd!)
+      policies(policy?.networkGrants)
+      await ctx.permissions?.fetch(new URL("https://example.invalid/path"))
+      return "checked"
+    },
+  })
+  const [request] = callThenStop("request_permission", {
+    desc: "Download docs",
+    kind: "network",
+    path,
+  })
+  const [first, stop] = callThenStop("inspect_network", {}, "c2")
+  const [second] = callThenStop("inspect_network", {}, "c3")
+  const agent = await loadAgent({
+    allow,
+    model: mockModel([request!, first!, stop!, second!, stop!]),
+    permissions: { preset: "strict", read: { allow: ["*"] } },
+    tools: [inspect],
+  })
+  await runWithTimeout(agent)
+  expect(allow).toHaveBeenCalledTimes(1)
+  expect(allow).toHaveBeenCalledWith(
+    expect.objectContaining({ access: { kind: "network", path }, desc: "Download docs" })
+  )
+  expect(policies).toHaveBeenNthCalledWith(1, [path])
+  expect(lastToolPart(agent)?.isError).toBe(false)
+  await runWithTimeout(agent)
+  expect(policies).toHaveBeenNthCalledWith(2, [])
+  expect(allow).toHaveBeenCalledTimes(2)
+  expect(lastToolPart(agent)?.error?.code).toBe("PERMISSION_DENIED")
+})
+
+test.each([
+  ["example.invalid:443", "PERMISSION_DENIED"],
+  ["example.invalid", "INVALID_INPUT"],
+  ["*.example.invalid:443", "INVALID_INPUT"],
+  ["https://example.invalid:443", "INVALID_INPUT"],
+])("explicit network request %s fails without prompting", async (path, code) => {
+  const allow = vi.fn(async () => true)
+  const agent = await loadAgent({
+    allow,
+    model: mockModel(
+      callThenStop("request_permission", { desc: "Download docs", kind: "network", path })
+    ),
+    permissions: { network: { deny: ["example.invalid"] }, preset: "strict" },
+    tools: [],
+  })
+  await runWithTimeout(agent)
+  expect(lastToolPart(agent)?.error?.code).toBe(code)
+  expect(allow).not.toHaveBeenCalled()
+})
+
 test("explicit requests cannot prompt past a hard deny", async () => {
   const allow = vi.fn(async () => true)
   const agent = await loadAgent({
@@ -450,6 +510,35 @@ test.skipIf(process.env.ZALY_TEST_SRT !== "1")(
       expect.objectContaining({
         access: { kind: "network", path: "example.invalid:80" },
       })
+    )
+  }
+)
+
+test.skipIf(process.env.ZALY_TEST_SRT !== "1")(
+  "SRT uses a turn grant without prompting again, and the next turn asks",
+  async () => {
+    const path = "127.0.0.1:9"
+    const allow = vi.fn(async () => false).mockResolvedValueOnce(true)
+    const [request] = callThenStop("request_permission", {
+      desc: "Check the local endpoint",
+      kind: "network",
+      path,
+    })
+    const command = 'curl -sS --noproxy "" --max-time 2 http://127.0.0.1:9/'
+    const [first, stop] = callThenStop("bash", { command }, "c2")
+    const [second] = callThenStop("bash", { command }, "c3")
+    const agent = await loadAgent({
+      allow,
+      model: mockModel([request!, first!, stop!, second!, stop!]),
+      permissions: { preset: "strict", read: { allow: ["*"] } },
+      tools: [bashTool],
+    })
+    await runWithTimeout(agent, 5000)
+    expect(allow).toHaveBeenCalledTimes(1)
+    await runWithTimeout(agent, 5000)
+    expect(allow).toHaveBeenCalledTimes(2)
+    expect(allow).toHaveBeenLastCalledWith(
+      expect.objectContaining({ access: { kind: "network", path } })
     )
   }
 )

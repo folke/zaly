@@ -215,6 +215,11 @@ export class Sandbox {
       ],
     }
     this.#manager = await acquire(policy)
+    if (policy.networkGrants?.length) {
+      this.#manager.registerCommandNetworkLists(this.#id, {
+        allowedDomains: [...policy.networkGrants],
+      })
+    }
   }
 
   async #wrap({ bash, cwd, signal }: { bash?: string[]; cwd?: string; signal?: AbortSignal }) {
@@ -271,6 +276,7 @@ export class Sandbox {
     try {
       if (manager) {
         try {
+          manager.unregisterCommandNetworkLists(this.#id)
           manager.cleanupAfterCommand()
         } finally {
           await release(manager)
