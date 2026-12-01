@@ -60,8 +60,7 @@ export const readRenderer: ToolRenderer<ReadTool> = {
     const content = memo(() => justText(props.result?.content ?? ""))
     const numberOffset = memo(() => props.result?.meta?.offset ?? props.params.offset)
 
-    return box(
-      {},
+    return [
       show(
         {
           use: () =>
@@ -86,7 +85,7 @@ export const readRenderer: ToolRenderer<ReadTool> = {
           when: content,
         }
       ),
-      toolImages(() => props.result?.content)
-    )
+      toolImages(() => props.result?.content),
+    ]
   },
 }

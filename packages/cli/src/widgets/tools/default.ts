@@ -58,27 +58,29 @@ export function genericRenderer<T extends Tool = Tool>(
         )
       })
 
-      return box(
-        { flexDirection: "column", padding: [0, 1], style, width: "fit" },
+      return [
         show({ when: header }, () => log(header()!)),
-        show(
-          { when: content },
-          {
-            use: () => markdown(content, { cwd: ctx.cwd, limit, wrap }),
-            when: opts.lang === "markdown",
-          },
-          () =>
-            code({
-              code: content,
-              lang: opts.lang,
-              limit,
-              more: (_more, msg) => `${msg} lines`,
-              numbered: false,
-              style: false,
-              wrap,
-            })
-        )
-      )
+        box(
+          { flexDirection: "column", padding: [0, 1], style, width: "fit" },
+          show(
+            { when: content },
+            {
+              use: () => markdown(content, { cwd: ctx.cwd, limit, wrap }),
+              when: opts.lang === "markdown",
+            },
+            () =>
+              code({
+                code: content,
+                lang: opts.lang,
+                limit,
+                more: (_more, msg) => `${msg} lines`,
+                numbered: false,
+                style: false,
+                wrap,
+              })
+          )
+        ),
+      ]
     },
   }
 }

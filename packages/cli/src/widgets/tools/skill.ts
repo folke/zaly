@@ -2,7 +2,6 @@ import type { SkillTool } from "@zaly/agent"
 import type { ToolRenderer } from "./registry.ts"
 
 import { memo } from "@zaly/tui"
-import { box } from "@zaly/tui/widgets/box"
 import { log } from "@zaly/tui/widgets/log"
 import { markdown } from "@zaly/tui/widgets/markdown"
 import { show } from "@zaly/tui/widgets/show"
@@ -24,21 +23,18 @@ export const skillRenderer: ToolRenderer<SkillTool> = {
       const path = props.result?.meta?.path
       return path ? dirname(resolve(props.cwd, path)) : props.cwd
     })
-    return box(
-      {},
-      show(
-        { when: memo(() => props.result) },
-        {
-          use: () =>
-            log({
-              content: "file unchanged since last read",
-              level: "warn",
-              visible: unchanged,
-            }),
-          when: unchanged,
-        },
-        () => markdown(desc, { cwd, style: "muted" })
-      )
+    return show(
+      { when: memo(() => props.result) },
+      {
+        use: () =>
+          log({
+            content: "file unchanged since last read",
+            level: "warn",
+            visible: unchanged,
+          }),
+        when: unchanged,
+      },
+      () => markdown(desc, { cwd, style: "muted" })
     )
   },
 }

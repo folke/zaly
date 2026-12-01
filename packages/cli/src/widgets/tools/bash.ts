@@ -73,8 +73,7 @@ export const bashRenderer: ToolRenderer<BashTool> = {
       return ["Sandbox violations:", ...[...vv].map((v) => `- ${v}`)].join("\n")
     })
 
-    return box(
-      { flexDirection: "column" },
+    return [
       box(
         { flexDirection: "column", padding: [0, 1], style: "code", width: "fit" },
         box(
@@ -96,7 +95,7 @@ export const bashRenderer: ToolRenderer<BashTool> = {
           style: "muted",
         })
       ),
-      show({ when: violations }, () => log({ content: violations, level: "error" }))
-    )
+      show({ when: violations }, () => log({ content: violations, level: "error" })),
+    ]
   },
 }

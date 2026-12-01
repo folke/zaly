@@ -2,6 +2,7 @@ import type { ToolCallPart } from "@zaly/ai"
 
 import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx, createRoot, memo, signal } from "@zaly/tui"
+import { show } from "@zaly/tui/widgets/show"
 import { afterEach, expect, test, vi } from "vitest"
 import { ToolView } from "../src/widgets/tool.ts"
 import { genericRenderer } from "../src/widgets/tools/default.ts"
@@ -117,8 +118,8 @@ test("generic results render metadata without exposing Markdown fences", async (
     ],
   }
   const ctx = await createCtx({ width: 80 })
-  const plainRows = await genericRenderer().result(tool).render(ctx)
-  const mdRows = await genericRenderer({ lang: "markdown" }).result(tool).render(ctx)
+  const plainRows = await show(() => genericRenderer().result(tool)).render(ctx)
+  const mdRows = await show(() => genericRenderer({ lang: "markdown" }).result(tool)).render(ctx)
   const plain = stripAnsi(plainRows.join("\n"))
   const md = stripAnsi(mdRows.join("\n"))
   expect(plain).toContain("<example>ready</example>")

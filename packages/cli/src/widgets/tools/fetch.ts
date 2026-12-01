@@ -5,7 +5,6 @@ import { justText } from "@zaly/ai"
 import { prettyPath } from "@zaly/shared"
 import { cleanText } from "@zaly/shared/text"
 import { memo } from "@zaly/tui"
-import { box } from "@zaly/tui/widgets/box"
 import { code } from "@zaly/tui/widgets/code"
 import { log } from "@zaly/tui/widgets/log"
 import { markdown } from "@zaly/tui/widgets/markdown"
@@ -49,8 +48,7 @@ export const fetchRenderer: ToolRenderer<FetchTool> = {
     return show({ when: result }, () => {
       const format = meta()?.format
       const lang = format === "plain" ? undefined : format
-      return box(
-        {},
+      return [
         show({ when: link }, () => markdown(link, { cwd: props.cwd })),
         show({ when: error }, () =>
           log({ content: () => error() ?? "", cwd: props.cwd, level: "error" })
@@ -68,8 +66,8 @@ export const fetchRenderer: ToolRenderer<FetchTool> = {
           })
         ),
         toolImages(() => result()?.content),
-        show({ when: saved }, () => text(saved, { style: "quiet", wrap: "char" }))
-      )
+        show({ when: saved }, () => text(saved, { style: "quiet", wrap: "char" })),
+      ]
     })
   },
 }

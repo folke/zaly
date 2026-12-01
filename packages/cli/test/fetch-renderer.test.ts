@@ -3,6 +3,7 @@ import type { ToolResult } from "@zaly/ai"
 
 import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx } from "@zaly/tui"
+import { show } from "@zaly/tui/widgets/show"
 import { expect, test } from "vitest"
 import { ToolView } from "../src/widgets/tool.ts"
 import { defaultRenderer } from "../src/widgets/tools/default.ts"
@@ -38,7 +39,8 @@ function view(result?: ToolResult<FetchToolMeta>) {
   })
 }
 function node(result?: ToolResult<FetchToolMeta>) {
-  return toolRenderer<FetchTool>("fetch").result(view(result))
+  const state = view(result)
+  return show(() => toolRenderer<FetchTool>("fetch").result(state))
 }
 async function renderRaw(result: ToolResult<FetchToolMeta>) {
   const ctx = await createCtx({ width: 100 })
@@ -117,7 +119,7 @@ test.each([
 
 test("a pending fetch reacts to its result and legacy text still renders without sidecar metadata", async () => {
   const state = view()
-  const rendered = toolRenderer<FetchTool>("fetch").result(state)
+  const rendered = show(() => toolRenderer<FetchTool>("fetch").result(state))
   const ctx = await createCtx({ width: 100 })
   let rows = await rendered.render(ctx)
   expect(stripAnsi(rows.join("\n")).trim()).toBe("")

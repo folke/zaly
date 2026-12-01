@@ -28,7 +28,7 @@ import { writeRenderer } from "./write.ts"
  */
 export type ToolRenderer<T extends Tool = Tool> = {
   call?: (view: Readonly<ToolView<T>>) => Node
-  result?: (view: Readonly<ToolView<T>>) => Node
+  result?: (view: Readonly<ToolView<T>>) => Node | Node[]
 }
 
 export type ToolResultLoader = () => ToolRenderer
