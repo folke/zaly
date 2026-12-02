@@ -3,6 +3,7 @@ import type { Agent } from "../src/agent.ts"
 
 import { defineTool, justText } from "@zaly/ai"
 import { stripAnsi } from "@zaly/shared/ansi"
+import { which } from "@zaly/shared/process"
 import { shellQuote } from "@zaly/shared/shell"
 import { execFileSync } from "node:child_process"
 import {
@@ -25,6 +26,8 @@ import { fetchTool } from "../src/tools/fetch.ts"
 import { findTool } from "../src/tools/find.ts"
 import { grepTool } from "../src/tools/grep.ts"
 import { loadAgent, mockModel } from "./helpers.ts"
+
+const testWithRg = test.skipIf(!which("rg"))
 
 /** Two-script model: turn 1 calls the named tool, turn 2 stops naturally. */
 const callThenStop = (toolName: string, params = {}, id = "c1"): StreamEvent[][] => [
@@ -367,7 +370,7 @@ describe("real tools do not leave the agent stuck in running-tools", () => {
     }
   )
 
-  test("find with default permissions commits a tool result and stops", async () => {
+  testWithRg("find with default permissions commits a tool result and stops", async () => {
     const agent = await loadAgent({
       model: mockModel(callThenStop("find")),
       permissions: {},
@@ -384,7 +387,7 @@ describe("real tools do not leave the agent stuck in running-tools", () => {
 })
 
 describe("search permissions", () => {
-  test.each([findTool, grepTool])(
+  testWithRg.each([findTool, grepTool])(
     "$name searches a whole workspace without asking",
     async (tool) => {
       const cwd = realpathSync(mkdtempSync(join(tmpdir(), "zaly-search-policy-")))
@@ -415,7 +418,7 @@ describe("search permissions", () => {
     )
   })
 
-  test.each([findTool, grepTool])(
+  testWithRg.each([findTool, grepTool])(
     "$name excludes denied subtrees outside the command cwd",
     async (tool) => {
       const cwd = realpathSync(mkdtempSync(join(tmpdir(), "zaly-search-policy-")))
@@ -449,7 +452,7 @@ describe("search permissions", () => {
     }
   )
 
-  test.each([findTool, grepTool])("$name rejects an explicitly denied file", async (tool) => {
+  testWithRg.each([findTool, grepTool])("$name rejects an explicitly denied file", async (tool) => {
     const cwd = realpathSync(mkdtempSync(join(tmpdir(), "zaly-search-policy-")))
     try {
       writeFileSync(join(cwd, "blocked.txt"), "needle blocked")
@@ -473,7 +476,7 @@ describe("search permissions", () => {
     }
   })
 
-  test.each([findTool, grepTool])(
+  testWithRg.each([findTool, grepTool])(
     "$name refuses an explicit symlink to a denied directory",
     async (tool) => {
       const cwd = realpathSync(mkdtempSync(join(tmpdir(), "zaly-search-policy-")))

@@ -3,12 +3,15 @@ import type { FindToolMeta } from "../src/tools/find.ts"
 
 import { justText } from "@zaly/ai"
 import { find as findFiles } from "@zaly/shared/find"
+import { which } from "@zaly/shared/process"
 import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "pathe"
 import { afterEach, beforeEach, expect, test } from "vitest"
 import { findTool } from "../src/tools/find.ts"
+
+const testWithRg = test.skipIf(!which("rg"))
 
 let dir: string
 beforeEach(() => {
@@ -51,15 +54,18 @@ test("exposes only the five file-discovery parameters", () => {
   expect(Object.keys(schema.properties)).toEqual(["glob", "paths", "hidden", "ignore", "limit"])
 })
 
-test("includes hidden files while respecting ignore files and default exclusions", async () => {
-  const files = await find()
-  expect(files).toContain(".github/config.yml")
-  expect(files).toContain(".gitignore")
-  expect(files).toContain("src/main.ts")
-  expect(files).not.toContain("ignored.txt")
-  expect(files.some((file) => file.startsWith(".git/"))).toBe(false)
-  expect(files.some((file) => file.startsWith("node_modules/"))).toBe(false)
-})
+testWithRg(
+  "includes hidden files while respecting ignore files and default exclusions",
+  async () => {
+    const files = await find()
+    expect(files).toContain(".github/config.yml")
+    expect(files).toContain(".gitignore")
+    expect(files).toContain("src/main.ts")
+    expect(files).not.toContain("ignored.txt")
+    expect(files.some((file) => file.startsWith(".git/"))).toBe(false)
+    expect(files.some((file) => file.startsWith("node_modules/"))).toBe(false)
+  }
+)
 
 test("glob fallback returns ignore files while respecting their rules", async () => {
   const batches = await Array.fromAsync(findFiles({ backend: "glob", cwd: dir, hidden: true }))
@@ -70,20 +76,20 @@ test("glob fallback returns ignore files while respecting their rules", async ()
   expect(files.some((file) => file.startsWith(".git/"))).toBe(false)
 })
 
-test("can hide dotfiles explicitly", async () => {
+testWithRg("can hide dotfiles explicitly", async () => {
   const files = await find({ hidden: false })
   expect(files).toContain("src/main.ts")
   expect(files.some((file) => file.startsWith("."))).toBe(false)
 })
 
-test("can include ignored files without dropping default exclusions", async () => {
+testWithRg("can include ignored files without dropping default exclusions", async () => {
   const files = await find({ ignore: false })
   expect(files).toContain("ignored.txt")
   expect(files.some((file) => file.startsWith(".git/"))).toBe(false)
   expect(files.some((file) => file.startsWith("node_modules/"))).toBe(false)
 })
 
-test("ripgrep exclusions override matching search globs", async () => {
+testWithRg("ripgrep exclusions override matching search globs", async () => {
   const batches = await Array.fromAsync(
     findFiles({
       backend: "rg",
@@ -96,13 +102,13 @@ test("ripgrep exclusions override matching search globs", async () => {
   expect(batches.flat()).not.toContain("src/main.ts")
 })
 
-test("supports absolute search paths and filename globs", async () => {
+testWithRg("supports absolute search paths and filename globs", async () => {
   const files = await find({ glob: "*.ts", paths: [join(dir, "src")] })
   expect(files).toHaveLength(1)
   expect(files[0]).toMatch(/(?:^|\/)main\.ts$/)
 })
 
-test("supports arrays mixing recursive path and filename globs", async () => {
+testWithRg("supports arrays mixing recursive path and filename globs", async () => {
   const files = await find({
     glob: ["**/schemas/tpl/**", "*catalog*.test.ts", "**/*smoke*.test.ts", "**/*pack*.test.ts"],
   })
@@ -114,7 +120,7 @@ test("supports arrays mixing recursive path and filename globs", async () => {
   ])
 })
 
-test.each([false, true])(
+testWithRg.each([false, true])(
   "preserves matches and warns about missing roots (missing first: %s)",
   async (missingFirst) => {
     const { parts } = await search({
@@ -131,7 +137,7 @@ test.each([false, true])(
   }
 )
 
-test("limits displayed paths and marks additional results as truncated", async () => {
+testWithRg("limits displayed paths and marks additional results as truncated", async () => {
   const { meta, parts } = await search({ limit: 1 })
   expect(meta?.truncated).toBe(true)
   const text = justText(parts)
@@ -142,26 +148,26 @@ test("limits displayed paths and marks additional results as truncated", async (
   expect(paths).toHaveLength(1)
 })
 
-test("keeps warnings visible when paths are truncated", async () => {
+testWithRg("keeps warnings visible when paths are truncated", async () => {
   const { meta, parts } = await search({ limit: 1, paths: ["missing", "src", "packages"] })
   expect(meta?.truncated).toBe(true)
   expect(justText(parts)).toContain("Warning: Search incomplete")
   expect(justText(parts)).toContain("missing")
 })
 
-test("does not mark a complete result at the limit as truncated", async () => {
+testWithRg("does not mark a complete result at the limit as truncated", async () => {
   const { meta } = await search({ limit: 1, paths: ["src"] })
   expect(meta?.truncated).toBe(false)
 })
 
-test("fails rather than claiming no matches when a search root is missing", async () => {
+testWithRg("fails rather than claiming no matches when a search root is missing", async () => {
   await expect(find({ glob: "*.missing", paths: ["src", "missing"] })).rejects.toMatchObject({
     code: "FIND_FAILED",
   })
   await expect(find({ paths: ["missing"] })).rejects.toMatchObject({ code: "FIND_FAILED" })
 })
 
-test("allows explicitly targeting an otherwise excluded directory", async () => {
+testWithRg("allows explicitly targeting an otherwise excluded directory", async () => {
   const files = await find({ paths: ["node_modules"] })
   expect(files).toContain("node_modules/dependency.js")
 })

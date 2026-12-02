@@ -1,11 +1,14 @@
 import type { Content, MetaPart, TextPart } from "@zaly/ai"
 
 import { justText } from "@zaly/ai"
+import { which } from "@zaly/shared/process"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "pathe"
 import { afterEach, beforeEach, expect, test } from "vitest"
 import { grepTool } from "../src/tools/grep.ts"
+
+const testWithRg = test.skipIf(!which("rg"))
 
 let dir: string
 beforeEach(() => {
@@ -34,7 +37,7 @@ test("exposes only the six basic search parameters", () => {
   ])
 })
 
-test("uses smart case", async () => {
+testWithRg("uses smart case", async () => {
   writeFileSync(join(dir, "source.txt"), "KeepMe\nkeepme\n")
   const insensitive = await grep({ pattern: "keepme" })
   expect(insensitive).toContain("KeepMe")
@@ -44,14 +47,14 @@ test("uses smart case", async () => {
   expect(sensitive).not.toContain("keepme")
 })
 
-test("supports literal patterns", async () => {
+testWithRg("supports literal patterns", async () => {
   writeFileSync(join(dir, "source.txt"), "a.b\naXb\n")
   const text = await grep({ fixed_strings: true, pattern: "a.b" })
   expect(text).toContain("a.b")
   expect(text).not.toContain("aXb")
 })
 
-test("narrows searches with positive and negative globs", async () => {
+testWithRg("narrows searches with positive and negative globs", async () => {
   writeFileSync(join(dir, "keep.rs"), "needle\n")
   writeFileSync(join(dir, "skip.rs"), "needle\n")
   writeFileSync(join(dir, "other.txt"), "needle\n")
@@ -61,14 +64,14 @@ test("narrows searches with positive and negative globs", async () => {
   expect(text).not.toContain("other.txt")
 })
 
-test("returns surrounding context", async () => {
+testWithRg("returns surrounding context", async () => {
   writeFileSync(join(dir, "source.txt"), "before\nneedle\nafter\n")
   const text = await grep({ context: 1, pattern: "needle" })
   expect(text).toContain("before")
   expect(text).toContain("after")
 })
 
-test.each([false, true])(
+testWithRg.each([false, true])(
   "preserves partial matches when a path is missing (missing first: %s)",
   async (missingFirst) => {
     const source = join(dir, "source.txt")
@@ -90,7 +93,7 @@ test.each([false, true])(
   }
 )
 
-test("keeps partial-search warnings visible when matches are truncated", async () => {
+testWithRg("keeps partial-search warnings visible when matches are truncated", async () => {
   const source = join(dir, "source.txt")
   const missing = join(dir, "missing")
   writeFileSync(source, "needle\n".repeat(10))
@@ -104,14 +107,14 @@ test("keeps partial-search warnings visible when matches are truncated", async (
   })
 })
 
-test("fails when every search path is missing", async () => {
+testWithRg("fails when every search path is missing", async () => {
   await expect(grep({ paths: [join(dir, "missing")], pattern: "needle" })).rejects.toMatchObject({
     code: "GREP_FAILED",
     data: { code: 2 },
   })
 })
 
-test("does not report no matches when a search path failed", async () => {
+testWithRg("does not report no matches when a search path failed", async () => {
   const source = join(dir, "source.txt")
   writeFileSync(source, "unrelated\n")
   await expect(
@@ -122,7 +125,7 @@ test("does not report no matches when a search path failed", async () => {
   })
 })
 
-test("rejects invalid regular expressions", async () => {
+testWithRg("rejects invalid regular expressions", async () => {
   writeFileSync(join(dir, "source.txt"), "needle\n")
   await expect(grep({ pattern: "[" })).rejects.toMatchObject({
     code: "GREP_FAILED",
@@ -130,7 +133,7 @@ test("rejects invalid regular expressions", async () => {
   })
 })
 
-test("reports an empty search without failing", async () => {
+testWithRg("reports an empty search without failing", async () => {
   writeFileSync(join(dir, "source.txt"), "unrelated\n")
   expect(await grep({ pattern: "needle" })).toBe("No matches found.")
 })
