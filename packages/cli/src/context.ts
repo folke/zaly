@@ -5,6 +5,7 @@ import type { ConfigManager } from "@zaly/config"
 import type { PluginManager } from "@zaly/config/plugin"
 import type { LogEntry, LogLevel } from "@zaly/shared/logger"
 import type { Theme } from "@zaly/tui"
+import type { Readable } from "node:stream"
 import type { CliArgs } from "./cli.ts"
 import type { CliReporter } from "./reporter.ts"
 import type { Flags } from "./types.ts"
@@ -14,7 +15,6 @@ import { LazyCache } from "@zaly/shared/cache"
 import { isHeadless } from "@zaly/shared/env"
 import { BaseLogger, installLogger, Logger } from "@zaly/shared/logger"
 import { dotenv, zalyPaths } from "@zaly/shared/paths"
-import { addAbortSignal } from "node:stream"
 import { join } from "pathe"
 
 type Slots = {
@@ -217,23 +217,28 @@ export class Context extends BaseLogger {
     })
   }
 
-  async prompt(): Promise<string> {
+  async prompt(
+    stdin: Readable & { isTTY?: boolean } = process.stdin,
+    warningMs = 3000
+  ): Promise<string> {
     const ret: string[] = []
 
     if (this.flags.prompt) ret.push(this.flags.prompt)
 
-    // if stdin is not a TTY, read from stdin and return the input as a string
-    // timeout after 3 seconds if no input is received
-    if (!process.stdin.isTTY) {
+    if (!stdin.isTTY) {
       const { text } = await import("node:stream/consumers")
-      const controller = new AbortController()
-      const timer = setTimeout(() => controller.abort(), 3000)
+      const timer = setTimeout(
+        () => this.warn("No input from stdin yet; still waiting."),
+        warningMs
+      )
+      async function* chunks() {
+        for await (const chunk of stdin) {
+          clearTimeout(timer)
+          yield chunk
+        }
+      }
       try {
-        ret.push(await text(addAbortSignal(controller.signal, process.stdin)))
-      } catch (error) {
-        if (controller.signal.aborted)
-          this.warn("stdin did not finish after 3 seconds, proceeding with empty input.")
-        else throw error
+        ret.push(await text(chunks()))
       } finally {
         clearTimeout(timer)
       }

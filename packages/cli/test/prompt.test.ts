@@ -9,10 +9,47 @@ import { parseArgs, runCommand } from "citty"
 import { existsSync } from "node:fs"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
+import { PassThrough } from "node:stream"
+import { setTimeout as delay } from "node:timers/promises"
 import { join } from "pathe"
 import { expect, test, vi } from "vitest"
 import { mockModel } from "../../agent/test/helpers.ts"
 import { Cli, mainCommand } from "../src/cli.ts"
+import { Context } from "../src/context.ts"
+
+test("slow stdin warns once without dropping input that arrives afterward", async () => {
+  const ctx = new Context({ _: [], prompt: "Summarize" } as unknown as CliArgs)
+  const stdin = new PassThrough()
+  const warned = Promise.withResolvers<void>()
+  const warn = vi.spyOn(ctx, "warn").mockImplementation(() => warned.resolve())
+  try {
+    const prompt = ctx.prompt(stdin, 10)
+    await warned.promise
+    stdin.end("important context\n")
+    expect(await prompt).toBe("Summarize\n\nimportant context")
+    expect(warn).toHaveBeenCalledTimes(1)
+  } finally {
+    stdin.destroy()
+    await ctx.stop()
+  }
+})
+
+test("stdin that starts promptly is read to EOF without a warning", async () => {
+  const ctx = new Context({ _: [], prompt: "Summarize" } as unknown as CliArgs)
+  const stdin = new PassThrough()
+  const warn = vi.spyOn(ctx, "warn").mockImplementation(() => {})
+  try {
+    stdin.write("first\n")
+    const prompt = ctx.prompt(stdin, 30)
+    await delay(60)
+    stdin.end("last\n")
+    expect(await prompt).toBe("Summarize\n\nfirst\nlast")
+    expect(warn).not.toHaveBeenCalled()
+  } finally {
+    stdin.destroy()
+    await ctx.stop()
+  }
+})
 
 async function runPrompt(cwd: string, model: Model, flags: string[] = []) {
   const cli = new Cli()
