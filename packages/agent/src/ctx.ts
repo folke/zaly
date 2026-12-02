@@ -268,7 +268,7 @@ export class AgentContext extends Emitter<AgentContextEvents> {
   }
 }
 
-async function loadSession(spec?: AgentOptions["session"]): Promise<Session> {
+export async function createAgentSession(spec?: AgentOptions["session"]): Promise<Session> {
   if (isInstance<Session>(spec)) return spec
   else {
     const { Session } = await import("./session/session.ts")
@@ -277,7 +277,7 @@ async function loadSession(spec?: AgentOptions["session"]): Promise<Session> {
 }
 
 export async function createAgentContext(opts: AgentOptions): Promise<AgentContext> {
-  const session = await loadSession(opts.session)
+  const session = await createAgentSession(opts.session)
   const ctx = new AgentContext({ ...opts, session })
   await ctx.permissions()
   return ctx

@@ -215,6 +215,7 @@ export class App {
     this.#notifier = new Notifier(this.#renderer.overlay)
 
     await this.#ctx.flush()
+    this.#ctx.notify = this.notify
     this.#ctx.logger.detach("cli")
 
     this.#composer = createComposer(this)
@@ -319,7 +320,12 @@ export class App {
   }
 
   async initAgent(): Promise<void> {
-    const agent = await loadAgent(this)
+    const { agent } = await loadAgent(this.ctx, {
+      allow: async (req) => {
+        const { allow } = await import("./permissions.ts")
+        return await allow(req, this)
+      },
+    })
     if (this.isExiting()) {
       await agent.dispose()
       return
@@ -329,8 +335,7 @@ export class App {
 
     await this.loadResources()
     if (this.isExiting()) return
-    const { bootstrapModel } = await import("./model.ts")
-    await bootstrapModel(this.#agent, this, { notify: true })
+    await this.#ctx.loadModel(undefined, { notify: true })
 
     void import("./stream.ts").then(({ attachStream }) => attachStream(this))
   }

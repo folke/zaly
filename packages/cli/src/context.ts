@@ -1,6 +1,6 @@
-import type { PromptCollection, ToolCollection } from "@zaly/agent"
+import type { Agent, PromptCollection, ToolCollection } from "@zaly/agent"
 import type { Session } from "@zaly/agent/session"
-import type { AuthManager, ModelCollection } from "@zaly/ai"
+import type { AuthManager, ModelCollection, ModelOpts } from "@zaly/ai"
 import type { ConfigManager } from "@zaly/config"
 import type { PluginManager } from "@zaly/config/plugin"
 import type { LogEntry, LogLevel } from "@zaly/shared/logger"
@@ -10,7 +10,7 @@ import type { CliArgs } from "./cli.ts"
 import type { CliReporter } from "./reporter.ts"
 import type { Flags } from "./types.ts"
 
-import { normPath } from "@zaly/shared"
+import { normPath, toError } from "@zaly/shared"
 import { LazyCache } from "@zaly/shared/cache"
 import { isHeadless } from "@zaly/shared/env"
 import { BaseLogger, installLogger, Logger } from "@zaly/shared/logger"
@@ -47,6 +47,7 @@ export class Context extends BaseLogger {
   #dispose: (() => Promise<void> | void)[] = []
   #config?: ConfigManager
   #startupLogs: LogEntry[] = []
+  #agent?: Agent
   systemEnv = systemEnv
 
   constructor(public args: CliArgs) {
@@ -57,6 +58,14 @@ export class Context extends BaseLogger {
       this.#startupLogs.push(entry)
       void this.#reporter().then((c) => c.$log(entry))
     })
+  }
+
+  notify = (msg: string, opts: { level?: LogLevel; title?: string } = {}) => {
+    const level: LogLevel = opts.level ?? "info"
+    const ret: string[] = []
+    if (opts.title) ret.push(`# ${opts.title}`)
+    ret.push(msg)
+    this.#logger[level](ret.join("\n"))
   }
 
   get headless(): boolean {
@@ -80,7 +89,17 @@ export class Context extends BaseLogger {
     this.#logger[level](...msg)
   }
 
+  get agent(): Agent {
+    if (this.#agent) return this.#agent
+    throw new Error("agent not loaded yet")
+  }
+
+  set agent(agent: Agent) {
+    this.#agent = agent
+  }
+
   async session() {
+    if (this.#agent) return this.#agent.session
     return this.#cache.need("session", async () => {
       const { bootstrapSession } = await import("./app/session.ts")
       return await bootstrapSession(this.flags)
@@ -172,6 +191,35 @@ export class Context extends BaseLogger {
       const { modelCollection } = await import("@zaly/ai")
       return modelCollection({ auth, json: this.config.models, logger: this.logger.child("model") })
     })
+  }
+
+  async loadModel(m?: ModelOpts, opts: { notify?: boolean; reload?: boolean } = {}) {
+    if (!m && this.agent.model && !opts.reload) return this.agent.model
+
+    m ??=
+      this.agent.model?.id ??
+      this.flags.model ??
+      this.agent.session.settings.modelId ??
+      this.$.model ??
+      this.config.state.$.lastModel
+
+    if (!m) return
+
+    const models = await this.models()
+    try {
+      const ret = await models.load(m)
+      if (!this.headless) void this.config.state.update({ lastModel: ret.id })
+      models.active = ret
+      return ret
+    } catch (error) {
+      if (opts.notify) {
+        const modelId = typeof m === "string" ? m : m.id
+        this.notify(`Failed to load model **${modelId}**:\n${toError(error).message}`, {
+          level: "error",
+          title: "Model Load Error",
+        })
+      }
+    }
   }
 
   prompts() {

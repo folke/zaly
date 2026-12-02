@@ -172,7 +172,7 @@ export async function login(app: App, provider?: ModelProvider): Promise<void> {
   const ac = new AbortController()
   let submit: PromiseWithResolvers<string | undefined> | undefined
 
-  const session = await app.ctx.session()
+  const session = app.agent.session
   const cwd = session.settings.cwd ?? app.ctx.flags.cwd
   const node = app.renderer.overlay.add(() =>
     authOverlay({

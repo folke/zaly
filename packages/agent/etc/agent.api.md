@@ -383,6 +383,9 @@ export function createAgent(opts: AgentOptions): Promise<Agent>;
 // @public (undocumented)
 export function createAgentContext(opts: AgentOptions): Promise<AgentContext>;
 
+// @public (undocumented)
+export function createAgentSession(spec?: AgentOptions["session"]): Promise<Session>;
+
 // @public
 export type DoneTaskInfo = Extract<TaskInfo, {
     status: "done";

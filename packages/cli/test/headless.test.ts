@@ -77,6 +77,7 @@ async function runPrompt(cwd: string, model: Model, flags: string[] = []) {
     Object.defineProperty(config, "$", {
       value: { ...config.$, permissions: { preset: "strict" } },
     })
+    const updateState = vi.spyOn(config.state, "update")
     const models = await ctx.models()
     vi.spyOn(models, "load").mockImplementation(async () => {
       ctx.logger.info("Loading test model")
@@ -89,6 +90,8 @@ async function runPrompt(cwd: string, model: Model, flags: string[] = []) {
     )
     await ctx.flush()
     expect(session).not.toHaveBeenCalled()
+    expect(ctx.agent.session.path).toBeUndefined()
+    expect(updateState).not.toHaveBeenCalled()
     return {
       error,
       stderr: stripAnsi(stderr.mock.calls.map(([chunk]) => String(chunk)).join("")),

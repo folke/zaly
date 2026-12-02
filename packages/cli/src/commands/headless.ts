@@ -1,8 +1,9 @@
 import type { Context } from "../context.ts"
 
-import { createAgent, Skills } from "@zaly/agent"
+import { Skills } from "@zaly/agent"
 import { justText } from "@zaly/ai"
 import { hasColors } from "@zaly/shared/env"
+import { loadAgent } from "../app/agent.ts"
 
 export async function run(ctx: Context): Promise<void> {
   const prompt = await ctx.prompt()
@@ -16,44 +17,12 @@ export async function run(ctx: Context): Promise<void> {
       "Non-interactive mode starts a fresh session and cannot be used with --session."
     )
 
-  const config = ctx.config
-  const settings = config.$
-  const id = ctx.flags.model ?? settings.model ?? config.state.$.lastModel
-  if (!id) throw new Error("No model selected. Pass --model <provider/model>.")
-
-  const models = await ctx.models()
-  const model = await models.load({ id })
-  const cwd = ctx.flags.cwd ?? config.paths.cwd
-  const [tools, prompts, skills] = await Promise.all([
-    ctx.tools().then((collection) => collection.load(settings.tools)),
-    ctx.prompts(),
-    Skills.load({ paths: settings.skills.enabled ? await config.resources.skills() : [] }),
-  ])
-  const agent = await createAgent({
-    auth: () => ctx.auth(),
-    bash: settings.system.bash,
-    compaction: settings.compaction,
-    cwd,
-    env: { ...ctx.systemEnv, ...settings.bash.env },
-    loadModel: (modelId) => models.load(modelId),
-    logger: ctx.logger.child("agent"),
-    mask: settings.masking,
-    model,
-    permissions: {
-      ...settings.permissions,
-      preset: ctx.flags.permission ?? (ctx.flags.yolo ? "yolo" : settings.permissions.preset),
-      projectConfigDir: config.project.dir,
-      root: config.paths.root,
-    },
-    request: { reasoning: ctx.flags.reasoning ?? settings.reasoning },
-    search: settings.search,
-    skills,
-    tools,
-  })
+  const paths = ctx.$.skills.enabled ? await ctx.config.resources.skills() : []
+  const skills = await Skills.load({ paths })
+  const { agent } = await loadAgent(ctx, { heartbeatMs: undefined, session: {}, skills })
 
   try {
-    const rendered = await prompts.render({ cwd, model, session: agent.session })
-    agent.ctx.prompt = rendered.map((p) => p.text)
+    if (!agent.model) throw new Error("No model loaded. Pass --model <provider/model>.")
 
     const plain = new Set(["text", "txt", "plain", "plaintext"])
 

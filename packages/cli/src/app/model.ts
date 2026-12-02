@@ -1,9 +1,8 @@
-import type { Agent } from "@zaly/agent"
 import type { Model, ModelSpec } from "@zaly/ai"
 import type { PickerItem } from "@zaly/tui/widgets/picker"
 import type { App } from "./app.ts"
 
-import { formatNumber, toError } from "@zaly/shared"
+import { formatNumber } from "@zaly/shared"
 import { memo, signal } from "@zaly/tui"
 
 type ModelItem = PickerItem & {
@@ -74,38 +73,5 @@ export async function pickModel(
   })
 
   if (!ret) return
-  void app.config.state.update({ lastModel: ret.model.id })
-  model.active = await model.load(ret.model.id)
-  return model.active
-}
-
-export async function bootstrapModel(
-  agent: Agent,
-  app: App,
-  opts: { notify?: boolean; force?: boolean } = {}
-): Promise<void> {
-  const ctx = app.ctx
-  const settings = ctx.config.$
-
-  // Resolve model ID from flags, session, config, or last used model
-  const modelId =
-    ctx.flags.model ??
-    agent.session.settings.modelId ??
-    settings.model ??
-    app.config.state.$.lastModel
-  if (!modelId) return
-
-  const model = await ctx.models()
-  if (model.active && !opts.force) return
-  try {
-    model.active = await model.load({ apiKey: ctx.flags.apiKey, id: modelId })
-    // Only update lastModel from flags if it could actually be loaded
-    if (ctx.flags.model) void app.config.state.update({ lastModel: ctx.flags.model })
-  } catch (error) {
-    if (opts.notify)
-      app.notify(`Failed to load model **${modelId}**:\n${toError(error).message}`, {
-        level: "error",
-        title: "Model Load Error",
-      })
-  }
+  return await app.ctx.loadModel(ret.model.id, { notify: true })
 }
