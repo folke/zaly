@@ -1,4 +1,5 @@
 import type {
+  AnyContent,
   Attachment,
   Content,
   ContentPart,
@@ -217,7 +218,7 @@ export function transformMeta<T extends Content>(content: T): WithoutPart<MetaPa
   ) as WithoutPart<MetaPart, T>
 }
 
-export function justText(content: Content): string {
+export function justText(content: AnyContent): string {
   if (typeof content === "string") return content
   return content
     .filter((p): p is TextPart => p.type === "text")
