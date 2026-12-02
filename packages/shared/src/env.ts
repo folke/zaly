@@ -13,6 +13,7 @@ export const hasTTY = process.stdout.isTTY && env.TERM !== "dumb"
 export const isWin = process.platform === "win32"
 export const isCI = !!env.CI
 export const isBun = !!process.versions.bun
+export const isHeadless = !hasTTY || !process.stdin.isTTY
 
 export const nodeENV: string | undefined = process.env.NODE_ENV
 
