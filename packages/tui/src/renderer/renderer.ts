@@ -218,8 +218,8 @@ export class Renderer extends Emitter<RenderEvents> {
       provideContext(RenderContext, {
         images: memo(() => unwrap(opts.images) ?? true),
         queries: this.queries,
-        style: memo(() => buildStyle(this.#theme.get())),
-        theme: this.#theme.get,
+        style: memo(() => buildStyle(this.theme)),
+        theme: memo(() => this.theme),
       })
       effect(() => {
         const theme = this.theme

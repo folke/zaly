@@ -31,11 +31,11 @@ export class CliReporter extends TuiReporter {
     })
   }
 
-  async #append(node: () => Node, _log: LogEntry): Promise<void> {
+  async #append(node: () => Node, log: LogEntry): Promise<void> {
     const { createCtx, createRender } = await import("@zaly/tui")
     this.#renderCtx ??= await createCtx({ theme: await this.#ctx.theme().catch(() => undefined) })
     const rows = await createRender(node, this.#renderCtx)
-    const stream = isHeadless ? process.stderr : process.stdout
+    const stream = isHeadless && log.level !== "log" ? process.stderr : process.stdout
     stream.write(`${rows.join("\n")}\n`)
   }
 

@@ -1,13 +1,14 @@
 import type { LogLevel } from "@zaly/shared/logger"
-import type { RenderCtx } from "../core/ctx.ts"
 import type { Node } from "../core/node.ts"
 import type { State } from "../core/state.ts"
+import type { StyleBuilder } from "../style/builder.ts"
 import type { Color } from "../style/types.ts"
 import type { TextContent } from "./text.ts"
 
 import { stringWidth } from "@zaly/shared/ansi"
 import { hasColors } from "@zaly/shared/env"
-import { memo, unwrap } from "../core/reactive.ts"
+import { memo, unwrap, useContext } from "../core/reactive.ts"
+import { RenderContext } from "../core/render.ts"
 import { isMarkdown } from "../style/inspect.ts"
 import { box } from "./box.ts"
 import { markdown } from "./markdown.ts"
@@ -66,9 +67,7 @@ const noColorStyles: Record<LogStyle, LogStyle> = {
   title: "text",
 }
 
-function renderPrefix(s: LogState, ctx: RenderCtx): string {
-  const style = ctx.style
-
+function renderPrefix(s: LogState, style: StyleBuilder): string {
   const base = defaultLogStyles[s.level]
   let ls: LogStyle = s.style ?? base.style
   if (!hasColors) ls = noColorStyles[ls]
@@ -125,13 +124,20 @@ export const log = widget((state: State<LogState>, ...children: Node[]) => {
     return (state.markdown ?? true) && (typeof content !== "string" || isMarkdown(content))
   })
 
+  const context = useContext(RenderContext)
+
+  const prefix = memo(() => {
+    const cs = context?.style()
+    return cs ? renderPrefix(state, cs) : ""
+  })
+
   return box(
     {
       ...(s.style === "notif"
         ? {
             border: "single",
             borderStyle: { fg: color },
-            borderTitle: (ctx) => renderPrefix(state, ctx),
+            borderTitle: prefix,
             borderTitleAlign: "center",
             padding: [0, 1],
             width: "fill",
@@ -141,9 +147,11 @@ export const log = widget((state: State<LogState>, ...children: Node[]) => {
       gap: 1,
       visible: state.visible,
     },
-    s.style === "notif"
-      ? undefined
-      : text((ctx) => renderPrefix(state, ctx), { flexShrink: 0, wrap: "none" }),
+    text(prefix, {
+      flexShrink: 0,
+      visible: memo(() => s.style !== "notif" && !!prefix()),
+      wrap: "none",
+    }),
     box(
       { flexDirection: "column", flexGrow: 1, gap: 1 },
       show(

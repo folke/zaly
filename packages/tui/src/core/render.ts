@@ -13,6 +13,7 @@ import {
   createSuspenseBoundary,
   provideContext,
   SuspenseContext,
+  toAccessor,
 } from "./reactive.ts"
 
 /** Components-facing slice of the render environment — reactive
@@ -28,7 +29,7 @@ export type RenderContextValue = {
   style: Accessor<StyleBuilder>
   /** Whether to render images (when supported) */
   images: Accessor<boolean>
-  queries: TerminalQueries
+  queries?: TerminalQueries
 }
 export const RenderContext = createContext<RenderContextValue>()
 
@@ -65,6 +66,11 @@ export async function createRender(
   const boundary = createSuspenseBoundary()
   const nodeFn = node as () => Node
   return createRoot(async () => {
+    provideContext(RenderContext, {
+      images: toAccessor(() => false),
+      style: toAccessor(() => ctx.style),
+      theme: toAccessor(() => ctx.style.theme),
+    })
     provideContext(SuspenseContext, boundary)
     return renderWithDrain(nodeFn(), boundary, ctx)
   })
