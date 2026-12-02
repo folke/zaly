@@ -125,6 +125,17 @@ describe("terminal color queries", () => {
 })
 
 describe("TerminalQueries", () => {
+  test("queries Kitty keyboard flags without consuming a DA reply", async () => {
+    const router = new InputRouter()
+    const terminal = writer()
+    const queries = new TerminalQueries(router, terminal)
+    const promise = queries.keyboardFlags()
+    const decoder = new Decoder()
+    for (const event of decoder.feed("\x1b[?1;2c\x1b[?0u")) router.dispatch(event)
+    expect(await promise).toBe(0)
+    expect(terminal.writes).toEqual(["\x1b[?u"])
+  })
+
   test("registers the waiter before writing the request", async () => {
     const router = new InputRouter()
     const terminal = writer()

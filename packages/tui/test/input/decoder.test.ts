@@ -49,6 +49,53 @@ describe("Decoder — plain characters", () => {
   })
 })
 
+describe("Decoder — Kitty keyboard protocol", () => {
+  test("distinguishes split Shift+Enter from plain Enter and legacy Alt+Enter", () => {
+    const decoder = new Decoder()
+    expect(decoder.feed("\x1b[13;")).toEqual([])
+    expect(keys(decoder, "2u\r\x1b\r")).toEqual([
+      { mods: "s", name: "enter" },
+      { mods: "", name: "enter" },
+      { mods: "a", name: "enter" },
+    ])
+  })
+
+  test("distinguishes Ctrl+H from Backspace", () => {
+    expect(keys(new Decoder(), "\x1b[104;5u\x7f")).toEqual([
+      { mods: "c", name: "h" },
+      { mods: "", name: "backspace" },
+    ])
+  })
+
+  test("maps keypad Enter and navigation to existing key names", () => {
+    expect(
+      keys(new Decoder(), "\x1b[57414;2u\x1b[57419u\x1b[57423u\x1b[57422u\x1b[57426u")
+    ).toEqual([
+      { mods: "s", name: "enter" },
+      { mods: "", name: "up" },
+      { mods: "", name: "home" },
+      { mods: "", name: "pagedown" },
+      { mods: "", name: "delete" },
+    ])
+  })
+
+  test("decodes CSI function keys without treating cursor reports as F3", () => {
+    expect(keys(new Decoder(), "\x1b[1;2P\x1b[1Q\x1b[13~\x1b[1;5S\x1b[1;5R")).toEqual([
+      { mods: "s", name: "f1" },
+      { mods: "", name: "f2" },
+      { mods: "", name: "f3" },
+      { mods: "c", name: "f4" },
+    ])
+  })
+
+  test("decodes Escape and modified keys, but ignores release reports", () => {
+    expect(keys(new Decoder(), "\x1b[27u\x1b[99;5u\x1b[13;2:3u")).toEqual([
+      { mods: "", name: "esc" },
+      { mods: "c", name: "c" },
+    ])
+  })
+})
+
 describe("Decoder — control characters", () => {
   test("ctrl+c via 0x03", () => {
     expect(keys(new Decoder(), "\x03")).toEqual([{ mods: "c", name: "c" }])

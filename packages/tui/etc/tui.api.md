@@ -953,6 +953,8 @@ export class Terminal {
         data?: boolean;
     }): void;
     deleteLines(n: number): string;
+    // (undocumented)
+    enableKittyKeyboard(): void;
     enqueueTransmit(seq: string): void;
     flushTransmits(): void;
     get footerTop(): number;
@@ -1003,6 +1005,8 @@ export class TerminalQueries {
     color(index: number | "fg" | "bg" | "selectionBg" | "selectionFg", opts?: TerminalQueryOpts): Promise<`#${string}` | undefined>;
     // (undocumented)
     colorScheme(opts?: TerminalQueryOpts): Promise<"dark" | "light" | undefined>;
+    // (undocumented)
+    keyboardFlags(opts?: TerminalQueryOpts): Promise<number | undefined>;
     // (undocumented)
     palette(opts?: TerminalQueryOpts): Promise<TerminalPaletteSnapshot>;
     // (undocumented)

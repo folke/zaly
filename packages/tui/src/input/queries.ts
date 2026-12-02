@@ -78,6 +78,17 @@ export class TerminalQueries {
     })
   }
 
+  keyboardFlags(opts: TerminalQueryOpts = {}) {
+    return this.query<number>({
+      ...opts,
+      match: (event) => {
+        if (event.kind !== "csi" || event.final !== "u" || !/^\?\d+$/.test(event.params)) return
+        return Number(event.params.slice(1))
+      },
+      request: "\x1b[?u",
+    })
+  }
+
   colorScheme(opts: TerminalQueryOpts = {}) {
     return this.query<"dark" | "light">({
       ...opts,

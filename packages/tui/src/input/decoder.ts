@@ -239,12 +239,14 @@ const TILDE_NAMES: Partial<Record<string, string>> = {
   "8": "end",
 }
 
+const CSI_FUNCTION_NAMES: Partial<Record<string, string>> = { P: "f1", Q: "f2", S: "f4" }
 const SS3_NAMES: Partial<Record<string, string>> = { P: "f1", Q: "f2", R: "f3", S: "f4" }
 
 function isTerminalCsiResponse(params: string, final: string): boolean {
   return (
     (final === "c" && (params.startsWith("?") || params.startsWith(">"))) ||
-    (final === "n" && /^\?997(?:;[012])?$/.test(params))
+    (final === "n" && /^\?997(?:;[012])?$/.test(params)) ||
+    (final === "u" && /^\?\d+$/.test(params))
   )
 }
 
@@ -254,13 +256,18 @@ function handleCsi(params: string, final: string, out: InputEvent[]): void {
     return
   }
 
+  if (final === "u") {
+    handleKittyKey(params, out)
+    return
+  }
+
   const parts = params.length === 0 ? [] : params.split(";")
 
-  const arrow = ARROW_NAMES[final]
-  if (arrow !== undefined) {
+  const named = ARROW_NAMES[final] ?? (parts[0] === "1" ? CSI_FUNCTION_NAMES[final] : undefined)
+  if (named !== undefined) {
     // Form is either `A` (no params) or `1;<mod>A` (modified).
     const mod = parts.length === 2 ? Number.parseInt(parts[1], 10) : 1
-    out.push(key({ name: arrow, ...modBits(mod) }))
+    out.push(key({ name: named, ...modBits(mod) }))
     return
   }
 
@@ -274,6 +281,54 @@ function handleCsi(params: string, final: string, out: InputEvent[]): void {
   }
 
   // Unrecognized CSI — drop. (Cursor-position responses, etc.)
+}
+
+function handleKittyKey(params: string, out: InputEvent[]): void {
+  const match = /^(\d+)(?::\d*(?::\d+)?)?(?:;(\d+)(?::([123]))?)?$/.exec(params)
+  if (!match) return
+  const [, keyCode, modifier = "1", event] = match
+  if (event === "3") return // Release reports aren't keystrokes.
+  const code = Number(keyCode)
+  const modifiers = Number(modifier)
+  if (!Number.isSafeInteger(modifiers) || modifiers < 1) return
+  const mods = modBits(modifiers)
+  mods.meta ||= ((modifiers - 1) & 32) !== 0 // Kitty Meta, in addition to Super.
+  const name = KITTY_NAMED_KEYS[code]
+  if (name) {
+    out.push(key({ ...mods, name }))
+    return
+  }
+  // Disambiguation leaves most functional keys in their legacy CSI forms.
+  // Don't insert unsupported private-use key codes as text.
+  if (
+    code < 32 ||
+    (code >= 127 && code < 160) ||
+    (code >= 57_344 && code <= 63_743) ||
+    (code >= 55_296 && code <= 57_343) ||
+    code > 1_114_111
+  )
+    return
+  const ch = String.fromCodePoint(code)
+  const text = mods.ctrl || mods.alt || mods.meta ? undefined : ch
+  out.push(key({ ...mods, name: ch === " " ? "space" : ch, text }))
+}
+
+const KITTY_NAMED_KEYS: Partial<Record<number, string>> = {
+  127: "backspace",
+  13: "enter",
+  27: "esc",
+  57_414: "enter",
+  57_417: "left",
+  57_418: "right",
+  57_419: "up",
+  57_420: "down",
+  57_421: "pageup",
+  57_422: "pagedown",
+  57_423: "home",
+  57_424: "end",
+  57_425: "insert",
+  57_426: "delete",
+  9: "tab",
 }
 
 function handleMouse(params: string, final: string, out: InputEvent[]): void {

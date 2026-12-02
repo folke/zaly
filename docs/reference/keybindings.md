@@ -2,6 +2,8 @@
 
 Default bindings, grouped by action context. A key can mean different things in the composer, a picker, or message history. Terminal support for modified keys varies. `/help` shows the active bindings, including customizations and plugins.
 
+Zaly enables Kitty keyboard disambiguation on terminals that support it, so **Shift+Enter** inserts a newline without a terminal-specific remap. On terminals without support, use **Alt+Enter**.
+
 Override bindings with the `keymap` setting using these action IDs.
 
 <!-- keys:start -->

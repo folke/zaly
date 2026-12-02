@@ -16,6 +16,54 @@ async function renderer() {
   })
 }
 
+test("negotiates Kitty Shift+Enter and restores keyboard mode during terminal handoff", async () => {
+  const stdin = Object.assign(new EventEmitter(), { isTTY: true })
+  const stdout = new MockWriter()
+  const r = await createRenderer({ altScreen: true, hookSignals: false, stdin, stdout })
+  const composer = input({ cursor: 2, value: "hi" })
+  const submitted: string[] = []
+  composer.on("submit", ({ value }) => submitted.push(value))
+  r.ui.root.add(composer)
+  r.start()
+  try {
+    expect(stdout.all).toContain("\x1b[?u")
+    expect(stdout.all).not.toContain("\x1b[>1u")
+    stdin.emit("data", "\x1b[?0u")
+    await r.render()
+    expect(stdout.all).toContain("\x1b[>1u")
+    r.input.focus(composer)
+    stdin.emit("data", "\x1b[13;2u")
+    expect(composer.state.value).toBe("hi\n")
+    stdin.emit("data", "\r")
+    expect(submitted).toEqual(["hi\n"])
+
+    stdout.clear()
+    await r.withTerminal(async () => {
+      expect(stdout.all).toMatch(/\x1b\[<1u[\s\S]*\x1b\[\?1049l/)
+      stdout.clear()
+    })
+    expect(stdout.all).toMatch(/\x1b\[\?1049h[\s\S]*\x1b\[\?u/)
+    stdin.emit("data", "\x1b[?0u")
+    await r.render()
+    expect(stdout.all).toContain("\x1b[>1u")
+  } finally {
+    r.stop()
+  }
+  expect(stdout.all).toMatch(/\x1b\[<1u[\s\S]*\x1b\[\?1049l/)
+})
+
+test("does not enable Kitty keyboard mode after the renderer stops", async () => {
+  const stdin = Object.assign(new EventEmitter(), { isTTY: true })
+  const stdout = new MockWriter()
+  const r = await createRenderer({ hookSignals: false, stdin, stdout })
+  r.start()
+  stdin.emit("data", "\x1b[?0u")
+  r.stop()
+  await Promise.resolve()
+  expect(stdout.all).not.toContain("\x1b[>1u")
+  expect(stdout.all).not.toContain("\x1b[<1u")
+})
+
 test("withTerminal pauses painting and restores the mounted UI after failure", async () => {
   const stdout = new MockWriter(40, 20)
   const r = await createRenderer({ hookSignals: false, stdin: new MockReader(), stdout })

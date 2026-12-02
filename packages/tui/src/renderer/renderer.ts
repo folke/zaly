@@ -146,7 +146,8 @@ export class Renderer extends Emitter<RenderEvents> {
   #running = false
   #terminalReleased = false
   #colorsWatcher: ColorsWatcher | undefined
-  readonly #canQueryColors: boolean
+  readonly #canQueryTerminal: boolean
+  #keyboardProbe?: AbortController
   #inputTimer: ReturnType<typeof setTimeout> | undefined
   #rendering?: Promise<void>
   #dirty = false
@@ -179,7 +180,7 @@ export class Renderer extends Emitter<RenderEvents> {
 
   constructor(opts: RendererOptions = {}) {
     super()
-    this.#canQueryColors = !!(
+    this.#canQueryTerminal = !!(
       (opts.stdout ?? process.stdout).isTTY && (opts.stdin ?? process.stdin).isTTY
     )
     this.terminal = new Terminal({
@@ -366,7 +367,7 @@ export class Renderer extends Emitter<RenderEvents> {
   }
 
   #syncSystemTheme() {
-    if (!this.#running || this.#terminalReleased || !this.#canQueryColors) {
+    if (!this.#running || this.#terminalReleased || !this.#canQueryTerminal) {
       this.#colorsWatcher?.stop()
       this.#colorsWatcher = undefined
       return
@@ -399,8 +400,7 @@ export class Renderer extends Emitter<RenderEvents> {
     this.#running = true
     this.terminal.start()
     this.#stdin.setEncoding?.("utf8")
-    this.#stdin.on("data", this.#onData)
-    this.#stdin.resume?.()
+    this.#attachInput()
     this.#syncSystemTheme()
     // Mount every surface's tracked tree. Build one MountCtx per
     // surface; each shares the same underlying services (router,
@@ -430,7 +430,23 @@ export class Renderer extends Emitter<RenderEvents> {
     this.terminal.stop()
   }
 
+  #attachInput(): void {
+    this.#stdin.on("data", this.#onData)
+    this.#stdin.resume?.()
+    if (!this.#canQueryTerminal) return
+    const probe = new AbortController()
+    this.#keyboardProbe = probe
+    void this.queries
+      .keyboardFlags({ signal: probe.signal })
+      .then((flags) => {
+        if (flags !== undefined && !probe.signal.aborted) this.terminal.enableKittyKeyboard()
+      })
+      .catch((error) => this.logger.child("input").debug("Kitty keyboard probe failed:", error))
+  }
+
   #detachInput(): void {
+    this.#keyboardProbe?.abort()
+    this.#keyboardProbe = undefined
     this.#stdin.off("data", this.#onData)
     this.#stdin.pause?.()
     this.#decoder.reset()
@@ -454,8 +470,7 @@ export class Renderer extends Emitter<RenderEvents> {
       this.#terminalReleased = false
       if (this.running) {
         this.terminal.start()
-        this.#stdin.on("data", this.#onData)
-        this.#stdin.resume?.()
+        this.#attachInput()
         this.#syncSystemTheme()
         this.#resetPaint()
         this.overlay.invalidate()
