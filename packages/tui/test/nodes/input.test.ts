@@ -47,6 +47,7 @@ function cursorCtx(width = 40) {
 }
 
 const clusters = [
+  { name: "surrogate pair", text: "😀", width: 2 },
   { name: "ZWJ emoji", text: "👩‍💻", width: 2 },
   { name: "variation-selector emoji", text: "❤️", width: 2 },
   { name: "skin-tone emoji", text: "👍🏽", width: 2 },
@@ -59,6 +60,50 @@ function markedCursorCtx(width = 40) {
   ;(ret.style as { inverse: (s: string) => string }).inverse = (s: string) => `<${s}>`
   return ret
 }
+
+describe("Input — grapheme editing", () => {
+  test.each(clusters)("moves over a complete $name", ({ text }) => {
+    const n = input({ value: `a${text}b`, cursor: 1 })
+    n.actions["input.cursorRight"]()
+    expect(n.state.cursor).toBe(1 + text.length)
+    n.actions["input.cursorLeft"]()
+    expect(n.state.cursor).toBe(1)
+  })
+
+  test.each(clusters)("deletes a complete $name in either direction", ({ text }) => {
+    const back = input({ value: `a${text}b`, cursor: 1 + text.length })
+    back.actions["input.deleteCharBack"]()
+    expect(back.state.value).toBe("ab")
+    expect(back.state.cursor).toBe(1)
+    const forward = input({ value: `a${text}b`, cursor: 1 })
+    forward.actions["input.deleteCharForward"]()
+    expect(forward.state.value).toBe("ab")
+    expect(forward.state.cursor).toBe(1)
+  })
+
+  test.each(clusters)("snaps an interior $name cursor before inserting", ({ text }) => {
+    const n = input({ value: `a${text}b`, cursor: 2 })
+    n.insert("x")
+    expect(n.state.value).toBe(`ax${text}b`)
+    expect(n.state.cursor).toBe(2)
+  })
+
+  test.each(clusters)("word deletion keeps $name intact at its boundary", ({ text }) => {
+    const n = input({ value: `${text} word`, cursor: text.length + 5 })
+    n.actions["input.deleteWordBack"]()
+    expect(n.state.value).toBe(`${text} `)
+    expect(n.state.cursor).toBe(text.length + 1)
+    n.actions["input.deleteWordBack"]()
+    expect(n.state.value).toBe("")
+  })
+
+  test("insertion that joins the next combining mark leaves the cursor at a boundary", () => {
+    const n = input({ value: "\u0301x", cursor: 0 })
+    n.insert("e")
+    expect(n.state.value).toBe("e\u0301x")
+    expect(n.state.cursor).toBe(2)
+  })
+})
 
 describe("Input — initial state", () => {
   test("defaults to empty value and cursor=0", () => {

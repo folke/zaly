@@ -23,7 +23,7 @@ export interface InputState extends StyleState {
   value?: string
   /** Shown dim when `value` is empty. */
   placeholder?: Reactive<string | undefined>
-  /** Cursor position as a char index in `value`. Clamped to `[0, value.length]`. */
+  /** UTF-16 offset in `value`. Editing snaps to a grapheme boundary within `[0, value.length]`. */
   cursor?: number
   /** Render width. Defaults to `fill`. */
   width?: Size
@@ -120,7 +120,7 @@ export class Input extends Node<InputState, InputEvents> {
     "input.cursorLeft": (): void => {
       const c = this.#cursor()
       this.#preferredCol = undefined
-      this.state.cursor = c > 0 ? c - 1 : c
+      this.state.cursor = previousGrapheme(this.state.value ?? "", c)
     },
     "input.cursorLineEnd": (): void => {
       const v = this.state.value ?? ""
@@ -136,7 +136,7 @@ export class Input extends Node<InputState, InputEvents> {
       const v = this.state.value ?? ""
       const c = this.#cursor()
       this.#preferredCol = undefined
-      this.state.cursor = c < v.length ? c + 1 : c
+      this.state.cursor = nextGrapheme(v, c)
     },
     "input.cursorUp": (): void => this.#moveVertical(-1),
     "input.deleteCharBack": (): void => {
@@ -147,7 +147,7 @@ export class Input extends Node<InputState, InputEvents> {
       this.#historyEdit()
       const marker = this.#markerRange(c, "back")
       if (marker) return this.#deleteRange(marker.start, marker.end)
-      this.state.set({ cursor: c - 1, value: v.slice(0, c - 1) + v.slice(c) })
+      this.#deleteRange(previousGrapheme(v, c), c)
     },
     "input.deleteCharForward": (): void => {
       const v = this.state.value ?? ""
@@ -157,18 +157,27 @@ export class Input extends Node<InputState, InputEvents> {
       this.#historyEdit()
       const marker = this.#markerRange(c, "forward")
       if (marker) return this.#deleteRange(marker.start, marker.end)
-      this.state.value = v.slice(0, c) + v.slice(c + 1)
+      this.#deleteRange(c, nextGrapheme(v, c))
     },
     "input.deleteWordBack": (): void => {
       const v = this.state.value ?? ""
       const c = this.#cursor()
       this.#preferredCol = undefined
+      const segments = graphemes.segment(v)
       let i = c
-      while (i > 0 && isWhitespace(v[i - 1])) i--
-      while (i > 0 && !isWhitespace(v[i - 1])) i--
+      while (i > 0) {
+        const part = segments.containing(i - 1)!
+        if (!isWhitespace(part.segment)) break
+        i = part.index
+      }
+      while (i > 0) {
+        const part = segments.containing(i - 1)!
+        if (isWhitespace(part.segment)) break
+        i = part.index
+      }
       if (i === c) return
       this.#historyEdit()
-      this.state.set({ cursor: i, value: v.slice(0, i) + v.slice(c) })
+      this.#deleteRange(i, c)
     },
     "input.insertNewline": (): void => {
       // Smart indent: copy the leading whitespace of the current
@@ -335,9 +344,12 @@ export class Input extends Node<InputState, InputEvents> {
     const value = this.state.value ?? ""
     this.#historyEdit()
     this.#preferredCol = undefined
+    const next = value.slice(0, start) + text + value.slice(end)
+    const offset = start + text.length
+    const cluster = graphemes.segment(next).containing(offset)
     this.state.set({
-      cursor: start + text.length,
-      value: value.slice(0, start) + text + value.slice(end),
+      cursor: cluster && cluster.index < offset ? cluster.index + cluster.segment.length : offset,
+      value: next,
     })
   }
 
@@ -412,7 +424,8 @@ export class Input extends Node<InputState, InputEvents> {
 
   #cursor(): number {
     const v = this.state.value ?? ""
-    return Math.max(0, Math.min(v.length, this.state.cursor ?? 0))
+    const offset = Math.max(0, Math.min(v.length, this.state.cursor ?? 0))
+    return graphemes.segment(v).containing(offset)?.index ?? offset
   }
 
   #deleteRange(start: number, end: number): void {
@@ -612,8 +625,17 @@ export function input(state: InputState = {}): Input {
 
 // ---------- helpers ----------
 
+function previousGrapheme(value: string, offset: number): number {
+  return graphemes.segment(value).containing(offset - 1)?.index ?? 0
+}
+
+function nextGrapheme(value: string, offset: number): number {
+  const cluster = graphemes.segment(value).containing(offset)
+  return cluster ? cluster.index + cluster.segment.length : value.length
+}
+
 function isWhitespace(ch: string | undefined): boolean {
-  return ch !== undefined && (ch === " " || ch === "\t" || ch === "\n")
+  return ch !== undefined && /^[ \t\r\n]+$/.test(ch)
 }
 
 type VisualRow = { line: string; lineStart: number; start: number; text: string }
