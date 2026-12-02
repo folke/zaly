@@ -55,15 +55,17 @@ export async function run(ctx: Context): Promise<void> {
     const rendered = await prompts.render({ cwd, model, session: agent.session })
     agent.ctx.prompt = rendered.map((p) => p.text)
 
-    const format = ["md", "markdown"].includes(ctx.flags.format?.trim().toLowerCase() ?? "")
-      ? undefined
-      : ctx.flags.format?.trim().toLowerCase()
+    const plain = new Set(["text", "txt", "plain", "plaintext"])
+
+    let format = ctx.flags.format?.trim().toLowerCase()
+    if (["md", "markdown"].includes(format ?? "")) format = undefined
+    else if (format && plain.has(format)) format = "text"
 
     const notif: string[] = [
       "Running prompt in non-interactive mode, so the agent will not ask for clarifications.",
     ]
     if (format === "json") notif.push("Expecting a JSON object or list as the response.")
-    else if (format) notif.push(`Expecting a ${format} response.`)
+    else if (format) notif.push(`Expecting a \`${format}\` formatted response.`)
     agent.notify("headless", notif.join("\n"))
 
     agent.send({ content: prompt, role: "user" }, { run: false })
@@ -77,7 +79,7 @@ export async function run(ctx: Context): Promise<void> {
 
     const render = async (str: string, lang?: string) => {
       if (!str.trim()) return
-      if (hasColors) {
+      if (hasColors && lang !== "text") {
         // render as markdown
         if (!lang) return ctx.log(str)
 
@@ -90,29 +92,58 @@ export async function run(ctx: Context): Promise<void> {
       process.stdout.write(str.endsWith("\n") ? str : `${str}\n`)
     }
 
-    if (format === "json") {
-      const { parseJson } = await import("@zaly/ai")
-      const parsed = await parseJson(text)
-      if (parsed.success && parsed.data !== null && typeof parsed.data === "object") {
-        const json = JSON.stringify(parsed.data, undefined, 2)
-        await render(json, "json")
-      } else {
-        process.stderr.write(`${text.trimEnd()}\n`)
-        throw new Error(`Agent did not return a valid JSON object or list`)
-      }
-      return
-    } else if (format) {
+    if (format && format !== "text") {
       const { shikiLangs } = await import("@zaly/tui")
       const langs = await shikiLangs()
-      const lang = (l?: string) => (l ? (langs.get(l.toLowerCase()) ?? l.toLowerCase()) : undefined)
+
+      const lang = (l?: string) => {
+        if (!l) return undefined
+        l = langs.get(l) ?? l
+        return plain.has(l) ? undefined : l
+      }
+
+      // Normalize the requested format to a known language identifier, if possible
+      format = lang(format)
+
       const blocks = parseCodeBlocks(text)
-      const block = blocks.find((b) => lang(b.lang) === lang(format)) ?? blocks.find((b) => !b.lang)
-      if (block || !blocks.length) {
-        await render(block?.code ?? text, lang(format) ?? format)
+      const block =
+        blocks.find((b) => lang(b.lang) === format) ??
+        blocks.find((b) => format?.startsWith("json") && lang(b.lang) === "json") ??
+        blocks.find((b) => lang(b.lang) === undefined)
+      let code = block?.code ?? text
+
+      // code is "valid" if:
+      // - we found a code block that matches the requested format, or
+      // - there was a block with no language specified, or
+      // - there was a plain-text block, or
+      // - there were no code blocks at all (in which case we just use the whole text), or
+      // - the format was validated (only for json)
+      let valid = !!block || !blocks.length
+
+      // validate and repair JSON
+      if (format === "json") {
+        const { parseJson } = await import("@zaly/ai")
+        const parsed = /[[{]/.test(code) ? await parseJson(code) : undefined
+        if (parsed?.success && parsed.data !== null && typeof parsed.data === "object") {
+          code = JSON.stringify(parsed.data, undefined, 2)
+          valid = true
+        } else {
+          process.stderr.write(`${text.trimEnd()}\n`)
+          throw new Error(`Agent did not return a valid JSON object or list`)
+        }
+      }
+
+      // Only render if:
+      // - we found a code block that matches the requested format, or
+      // - there was a block with no language specified, or
+      // - there were no code blocks at all (in which case we just render the whole text)
+      if (valid) {
+        await render(code, lang(format) ?? format)
         return
       }
     }
-    await render(text)
+
+    await render(text, format === "text" ? "text" : undefined)
   } finally {
     await agent.dispose()
     await agent.session.close()

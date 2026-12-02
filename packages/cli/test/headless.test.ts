@@ -103,6 +103,69 @@ async function runPrompt(cwd: string, model: Model, flags: string[] = []) {
 
 const finish: StreamEvent = { finishReason: "stop", type: "finish", usage: { input: 1, output: 1 } }
 
+const jsonWithComment = '{\n  // keep this comment\n  "ok": true,\n}'
+const fence = (lang: string, code: string) => `\`\`\`${lang}\n${code}\n\`\`\``
+
+test.each([
+  { format: "jsonc", reply: fence("json", '{"ok":true}'), expected: '{"ok":true}', lang: "jsonc" },
+  { format: "json5", reply: fence("json", '{"ok":true}'), expected: '{"ok":true}', lang: "json5" },
+  {
+    format: "jsonc",
+    reply: [fence("json", "{}"), fence("jsonc", jsonWithComment)].join("\n\n"),
+    expected: jsonWithComment,
+    lang: "jsonc",
+  },
+  {
+    format: "json5",
+    reply: fence("json5", jsonWithComment),
+    expected: jsonWithComment,
+    lang: "json5",
+  },
+  {
+    format: "csv",
+    reply: fence("plaintext", "name,count\nfoo,1"),
+    expected: "name,count\nfoo,1",
+    lang: "csv",
+  },
+  {
+    format: "ts",
+    reply: fence("typescript", "const n = 1"),
+    expected: "const n = 1",
+    lang: "typescript",
+  },
+  {
+    format: "text",
+    reply: "**literal asterisks**",
+    expected: "**literal asterisks**",
+    lang: undefined,
+  },
+  {
+    format: "txt",
+    reply: "**literal asterisks**",
+    expected: "**literal asterisks**",
+    lang: undefined,
+  },
+])(
+  "--format $format writes the expected artifact ($lang)",
+  async ({ format, reply, expected, lang }) => {
+    const cwd = await mkdtemp(join(tmpdir(), "zaly-prompt-"))
+    const tui = await import("@zaly/tui")
+    const highlight = vi.spyOn(tui, "codeToAnsi").mockImplementation(async (code) => code)
+    try {
+      const model = mockModel([[{ delta: reply, type: "text-delta" }, finish]])
+      const output = await runPrompt(cwd, model, ["--format", format])
+      if (output.error) throw output.error
+      expect(output.stdout).toBe(`${expected}\n`)
+      if (hasColors && lang)
+        expect(highlight).toHaveBeenCalledWith(expected, lang, expect.anything())
+      else expect(highlight).not.toHaveBeenCalled()
+    } finally {
+      highlight.mockRestore()
+      await rm(cwd, { force: true, recursive: true })
+    }
+  }
+)
+
 test("-p runs a fresh non-interactive turn and prints only the final reply", async () => {
   const cwd = await mkdtemp(join(tmpdir(), "zaly-prompt-"))
   const path = join(cwd, "no-approval.txt")
@@ -129,36 +192,43 @@ test("-p runs a fresh non-interactive turn and prints only the final reply", asy
   }
 })
 
-test("--json repairs a fenced reply and prints only the JSON value", async () => {
-  const cwd = await mkdtemp(join(tmpdir(), "zaly-prompt-"))
-  // The Shiki worker has its own integration test outside Vitest's Bun resolution conditions.
-  const tui = await import("@zaly/tui")
-  const highlight = vi
-    .spyOn(tui, "codeToAnsi")
-    .mockImplementation(async (code) => `\x1b[32m${code}\x1b[0m`)
-  try {
-    const model = mockModel([[{ delta: '```json\n{"ok":true,}\n```', type: "text-delta" }, finish]])
-    const output = await runPrompt(cwd, model, ["--json"])
-    if (output.error) throw output.error
-    expect(JSON.parse(hasColors ? stripAnsi(output.stdout) : output.stdout)).toEqual({ ok: true })
-    expect(highlight).toHaveBeenCalledTimes(hasColors ? 1 : 0)
-    expect(output.stderr).toContain("Loading test model")
-  } finally {
-    highlight.mockRestore()
-    await rm(cwd, { force: true, recursive: true })
+test.each(["json", "text", "jsonc"])(
+  "--json repairs a %s fence and prints only the JSON value",
+  async (label) => {
+    const cwd = await mkdtemp(join(tmpdir(), "zaly-prompt-"))
+    // The Shiki worker has its own integration test outside Vitest's Bun resolution conditions.
+    const tui = await import("@zaly/tui")
+    const highlight = vi
+      .spyOn(tui, "codeToAnsi")
+      .mockImplementation(async (code) => `\x1b[32m${code}\x1b[0m`)
+    try {
+      const reply = `\`\`\`${label}\n{"ok":true,}\n\`\`\``
+      const model = mockModel([[{ delta: reply, type: "text-delta" }, finish]])
+      const output = await runPrompt(cwd, model, ["--json"])
+      if (output.error) throw output.error
+      expect(JSON.parse(hasColors ? stripAnsi(output.stdout) : output.stdout)).toEqual({ ok: true })
+      expect(highlight).toHaveBeenCalledTimes(hasColors ? 1 : 0)
+      expect(output.stderr).toContain("Loading test model")
+    } finally {
+      highlight.mockRestore()
+      await rm(cwd, { force: true, recursive: true })
+    }
   }
-})
+)
 
-test.each(['"not an object"', ""])("--json rejects %j without writing to stdout", async (reply) => {
-  const cwd = await mkdtemp(join(tmpdir(), "zaly-prompt-"))
-  try {
-    const model = mockModel([[{ delta: reply, type: "text-delta" }, finish]])
-    const output = await runPrompt(cwd, model, ["--json"])
-    expect(output.error?.message).toBe("Agent did not return a valid JSON object or list")
-    expect(output.stdout).toBe("")
-    expect(output.stderr).toContain(output.error?.message)
-    if (reply) expect(output.stderr).toContain(reply)
-  } finally {
-    await rm(cwd, { force: true, recursive: true })
+test.each(['"not an object"', "this, is a, test", ""])(
+  "--json rejects %j without writing to stdout",
+  async (reply) => {
+    const cwd = await mkdtemp(join(tmpdir(), "zaly-prompt-"))
+    try {
+      const model = mockModel([[{ delta: reply, type: "text-delta" }, finish]])
+      const output = await runPrompt(cwd, model, ["--json"])
+      expect(output.error?.message).toBe("Agent did not return a valid JSON object or list")
+      expect(output.stdout).toBe("")
+      expect(output.stderr).toContain(output.error?.message)
+      if (reply) expect(output.stderr).toContain(reply)
+    } finally {
+      await rm(cwd, { force: true, recursive: true })
+    }
   }
-})
+)
