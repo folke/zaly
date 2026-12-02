@@ -37,6 +37,23 @@ export default function plugin(zaly: PluginApi) {
 
 Exact plugin capabilities may change during alpha.
 
+## Shared host modules
+
+Plugins receive the host's instances of `@zaly/plugin`, `@zaly/agent`, `@zaly/ai`,
+`@zaly/shared`, `@zaly/tui`, and `typebox`, including their public subpaths. These
+modules load lazily and retain their identity across plugin reloads; plugin-local
+copies do not override them. Other `@zaly/*` packages, including `@zaly/config`
+and `@zaly/cli`, are not exposed. Use `PluginApi` for host interactions.
+
+TypeBox is supplied by the host through the package's peer dependency. Plugins
+must target that supported range: importing a different plugin-local major version
+still returns the host's version. Other third-party dependencies resolve normally
+from the plugin.
+
+Host modules must support synchronous native loading (no top-level await in their
+dependency graphs). Packed-install tests check every public runtime entry point
+under Node and Bun, including an isolated installation.
+
 ## License
 
 MIT © Folke Lemaitre

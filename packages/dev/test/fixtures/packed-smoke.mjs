@@ -1,8 +1,10 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http"
-import { join } from "node:path"
+import { createRequire } from "node:module"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
 
 const packages = ["shared", "ai", "tui", "config", "plugin", "agent"]
 for (const pkg of packages) await import(`@zaly/${pkg}`)
@@ -85,7 +87,181 @@ assert(markdown.text.includes("# Documentation"), "Packed fetch lost Markdown he
 assert(markdown.text.includes("[Guide](https://example.com/guide)"), "Packed fetch lost hyperlinks")
 assert(/\| A\s*\|/.test(markdown.text), "Packed fetch lost table conversion")
 
-const { createCtx } = await import("@zaly/tui")
+const { createCtx, effect, signal } = await import("@zaly/tui")
+const { input } = await import("@zaly/tui/widgets/input")
+const { Emitter } = await import("@zaly/shared")
+const { loadPlugin } = await import("@zaly/plugin")
+const pluginRequire = createRequire(import.meta.resolve("@zaly/plugin"))
+const { Type } = pluginRequire("typebox")
+const { Check } = pluginRequire("typebox/value")
+const pluginDir = mkdtempSync(join(tmpdir(), "zaly-packed-plugin-"))
+try {
+  // Deliberately shadow the host with an incompatible plugin-local installation.
+  const local = join(pluginDir, "node_modules/@zaly/tui")
+  mkdirSync(local, { recursive: true })
+  writeFileSync(
+    join(local, "package.json"),
+    JSON.stringify({
+      name: "@zaly/tui",
+      type: "module",
+      exports: { ".": "./index.mjs" },
+    })
+  )
+  writeFileSync(join(local, "index.mjs"), "throw new Error('plugin-local runtime must not load')")
+  const localTypeBox = join(pluginDir, "node_modules/typebox")
+  mkdirSync(localTypeBox, { recursive: true })
+  writeFileSync(
+    join(localTypeBox, "package.json"),
+    JSON.stringify({
+      name: "typebox",
+      type: "module",
+      exports: { ".": "./index.mjs" },
+    })
+  )
+  writeFileSync(
+    join(localTypeBox, "index.mjs"),
+    "throw new Error('plugin-local TypeBox must not load')"
+  )
+  const path = join(pluginDir, "plugin.ts")
+  for (const type of ["commonjs", "module"]) {
+    writeFileSync(join(pluginDir, "package.json"), JSON.stringify({ type }))
+    for (const version of [1, 2]) {
+      writeFileSync(join(pluginDir, "helper.ts"), `export const value: number = ${version}`)
+      writeFileSync(
+        path,
+        `
+      import { signal, effect } from '@zaly/tui'
+      import { themeRegistry } from '@zaly/tui/themes'
+      import { input } from '@zaly/tui/widgets/input'
+      import { toolRegistry } from '@zaly/agent'
+      import { runTool } from '@zaly/ai'
+      import { Emitter } from '@zaly/shared'
+      import { loadPlugin } from '@zaly/plugin'
+      import { Type } from 'typebox'
+      import { Check } from 'typebox/value'
+      import { value } from './helper.ts'
+      export default async (api: any) => {
+        await api.ui.registerTheme('packed-plugin-probe', {})
+        api.agent.notify('probe', {
+          version: ${version}, value, signal, effect, themeRegistry, input,
+          toolRegistry, runTool, Emitter, loadPlugin, Type, Check,
+          registered: themeRegistry.has('packed-plugin-probe'),
+        })
+      }
+    `
+      )
+      let captured
+      const result = await loadPlugin(path, {
+        logger: new Logger(),
+        ctx: {
+          agent: {
+            notify: (_name, data) => {
+              captured = data
+            },
+          },
+        },
+      })
+      if (!result.ok) throw result.error
+      try {
+        assert.equal(captured.version, version, "Plugin entry did not reload")
+        assert.equal(captured.value, version, "Plugin helper did not reload")
+        for (const [name, expected] of Object.entries({
+          signal,
+          effect,
+          themeRegistry,
+          input,
+          toolRegistry,
+          runTool,
+          Emitter,
+          loadPlugin,
+          Type,
+          Check,
+        })) {
+          assert.equal(captured[name], expected, `Plugin has a separate instance of ${name}`)
+        }
+        assert(captured.registered, "Plugin cannot see the host's theme registration")
+        assert(themeRegistry.has("packed-plugin-probe"))
+        const hostSignal = signal(0)
+        const pluginSignal = captured.signal(0)
+        const hostValues = []
+        const pluginValues = []
+        const stopHost = effect(() => {
+          hostValues.push(pluginSignal.get())
+        })
+        const stopPlugin = captured.effect(() => {
+          pluginValues.push(hostSignal.get())
+        })
+        try {
+          pluginSignal.set(1)
+          hostSignal.set(2)
+          assert.deepEqual(hostValues, [0, 1], "Host effect did not track plugin signal")
+          assert.deepEqual(pluginValues, [0, 2], "Plugin effect did not track host signal")
+        } finally {
+          stopHost()
+          stopPlugin()
+        }
+      } finally {
+        await result.plugin.dispose()
+      }
+      assert(!themeRegistry.has("packed-plugin-probe"), "Plugin theme cleanup did not reach host")
+    }
+  }
+
+  const pluginManifest = pluginRequire("@zaly/plugin/package.json")
+  const hostPackages = [
+    "@zaly/plugin",
+    ...Object.keys(pluginManifest.dependencies).filter((id) => id.startsWith("@zaly/")),
+    "typebox",
+  ]
+  const ids = hostPackages.flatMap((name) => {
+    const manifest =
+      name === "typebox"
+        ? JSON.parse(
+            readFileSync(join(dirname(pluginRequire.resolve(name)), "../package.json"), "utf8")
+          )
+        : pluginRequire(`${name}/package.json`)
+    return Object.keys(manifest.exports)
+      .filter((key) => key !== "./package.json")
+      .map((key) => (key === "." ? name : name + key.slice(1)))
+  })
+  writeFileSync(
+    path,
+    `
+    ${ids.map((id, i) => `import * as m${i} from ${JSON.stringify(id)}`).join("\n")}
+    export default (api: any) => api.agent.notify('exports', [${ids.map((_, i) => `m${i}`).join(",")}])
+  `
+  )
+  let publicModules
+  const allExports = await loadPlugin(path, {
+    logger: new Logger(),
+    ctx: {
+      agent: {
+        notify: (_name, modules) => {
+          publicModules = modules
+        },
+      },
+    },
+  })
+  if (!allExports.ok) throw allExports.error
+  try {
+    assert.equal(publicModules.length, ids.length)
+    for (const [i, id] of ids.entries()) {
+      const expected = pluginRequire(id)
+      for (const key of Object.keys(expected)) {
+        assert.equal(
+          publicModules[i][key],
+          expected[key],
+          `Host export identity differs: ${id}.${key}`
+        )
+      }
+    }
+  } finally {
+    await allExports.plugin.dispose()
+  }
+} finally {
+  rmSync(pluginDir, { recursive: true, force: true })
+}
+
 const { markdown: mathMarkdown } = await import("@zaly/tui/widgets/markdown")
 let mathBytes = ""
 const mathNode = mathMarkdown(

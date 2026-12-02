@@ -2,10 +2,14 @@ import type { PluginHost } from "../src/types.ts"
 
 import { searchRegistry } from "@zaly/agent"
 import { Emitter } from "@zaly/shared"
+import { effect, signal } from "@zaly/tui"
+import { defaultTheme, themeRegistry } from "@zaly/tui/themes"
+import { input } from "@zaly/tui/widgets/input"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Type } from "typebox"
+import { Check } from "typebox/value"
 import { afterEach, describe, expect, test, vi } from "vitest"
 import { getPluginLoader } from "../src/loader.ts"
 import { loadPlugin, toLoader } from "../src/plugin.ts"
@@ -131,10 +135,160 @@ describe("toLoader", () => {
 })
 
 describe("getPluginLoader", () => {
+  // Native require bypasses Vitest's Node shims for Bun source exports.
+  // Node identity and reload behavior are tested in the packed-install smoke test.
+  const testNative = test.skipIf(!process.versions.bun)
+
   test("loads default function exports", async () => {
     const path = moduleFile("export default function plugin() {}")
     const loader = await getPluginLoader(path)
     expect(loader).toBeTypeOf("function")
+  })
+
+  testNative(
+    "shares host roots, subpaths, registries, and reactive tracking despite plugin-local packages",
+    async () => {
+      const path = moduleFile(
+        `
+      import { signal, effect } from '@zaly/tui'
+      import { themeRegistry } from '@zaly/tui/themes'
+      import { input } from '@zaly/tui/widgets/input'
+      import { searchRegistry } from '@zaly/agent'
+      export default (capture) => capture({ signal, effect, themeRegistry, input, searchRegistry })
+    `,
+        "plugin.ts"
+      )
+      const local = join(path, "..", "node_modules/@zaly/tui")
+      mkdirSync(local, { recursive: true })
+      writeFileSync(
+        join(local, "package.json"),
+        JSON.stringify({
+          name: "@zaly/tui",
+          type: "module",
+          exports: { ".": "./index.mjs" },
+        })
+      )
+      writeFileSync(
+        join(local, "index.mjs"),
+        "throw new Error('plugin-local runtime must not load')"
+      )
+      const capture = vi.fn(
+        (modules: {
+          signal: typeof signal
+          effect: typeof effect
+          themeRegistry: typeof themeRegistry
+          input: typeof input
+          searchRegistry: typeof searchRegistry
+        }) => modules
+      )
+      const loader = await getPluginLoader(path)
+      await loader(capture as never)
+      const modules = capture.mock.calls[0]![0]
+      expect(modules.signal).toBe(signal)
+      expect(modules.effect).toBe(effect)
+      expect(modules.themeRegistry).toBe(themeRegistry)
+      expect(modules.input).toBe(input)
+      expect(modules.searchRegistry).toBe(searchRegistry)
+
+      const hostSignal = signal(0)
+      const pluginSignal = modules.signal(0)
+      const hostValues: number[] = []
+      const pluginValues: number[] = []
+      const stopHost = effect(() => {
+        hostValues.push(pluginSignal.get())
+      })
+      const stopPlugin = modules.effect(() => {
+        pluginValues.push(hostSignal.get())
+      })
+      try {
+        pluginSignal.set(1)
+        hostSignal.set(2)
+        expect(hostValues).toEqual([0, 1])
+        expect(pluginValues).toEqual([0, 2])
+        const off = modules.themeRegistry.register("plugin-shared-probe", async () => defaultTheme)
+        try {
+          expect(themeRegistry.has("plugin-shared-probe")).toBe(true)
+        } finally {
+          off()
+        }
+      } finally {
+        stopHost()
+        stopPlugin()
+      }
+    }
+  )
+
+  testNative.each(["commonjs", "module"])(
+    "reloads the TypeScript entry and local helpers in a %s package",
+    async (type) => {
+      const path = moduleFile("", "plugin.ts")
+      writeFileSync(join(path, "..", "package.json"), JSON.stringify({ type }))
+      const capture = vi.fn()
+      for (const version of [1, 2]) {
+        writeFileSync(join(path, "..", "helper.ts"), `export const value: number = ${version}`)
+        writeFileSync(
+          path,
+          `
+        import { signal } from '@zaly/tui'
+        import { themeRegistry } from '@zaly/tui/themes'
+        import { value } from './helper.ts'
+        export default (capture) => capture(${version}, value, signal, themeRegistry)
+      `
+        )
+        const loader = await getPluginLoader(path)
+        await loader(capture as never)
+        expect(capture).toHaveBeenLastCalledWith(version, version, signal, themeRegistry)
+      }
+    }
+  )
+
+  test("shares host TypeBox roots and subpaths instead of plugin-local copies", async () => {
+    const path = moduleFile(
+      `
+      import { Type } from 'typebox'
+      import { Check } from 'typebox/value'
+      export default (capture) => capture(Type, Check)
+    `,
+      "plugin.ts"
+    )
+    const local = join(path, "..", "node_modules/typebox")
+    mkdirSync(local, { recursive: true })
+    writeFileSync(
+      join(local, "package.json"),
+      JSON.stringify({
+        name: "typebox",
+        type: "module",
+        exports: { ".": "./index.mjs" },
+      })
+    )
+    writeFileSync(join(local, "index.mjs"), "throw new Error('plugin-local TypeBox must not load')")
+    const capture = vi.fn()
+    const loader = await getPluginLoader(path)
+    await loader(capture as never)
+    expect(capture).toHaveBeenCalledWith(Type, Check)
+  })
+
+  test.each(["@zaly/config", "@zaly/cli", "@zaly/tuii"])(
+    "rejects unsupported host package %s even when available locally",
+    async (id) => {
+      const path = moduleFile(`import '${id}'; export default () => {}`, "plugin.ts")
+      const local = join(path, "..", "node_modules", id)
+      mkdirSync(local, { recursive: true })
+      writeFileSync(join(local, "package.json"), JSON.stringify({ name: id, main: "index.cjs" }))
+      writeFileSync(join(local, "index.cjs"), "module.exports = {}")
+      await expect(getPluginLoader(path)).rejects.toThrow(
+        `${JSON.stringify(id)} is not available as a host module to plugins`
+      )
+    }
+  )
+
+  test("adds context and preserves the cause for invalid host subpaths", async () => {
+    const id = "@zaly/shared/missing-plugin-export"
+    const path = moduleFile(`import '${id}'; export default () => {}`, "plugin.ts")
+    const failure = await getPluginLoader(path).catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(Error)
+    expect((failure as Error).message).toContain(`Could not load host module ${JSON.stringify(id)}`)
+    expect((failure as Error).cause).toBeInstanceOf(Error)
   })
 
   test("rejects modules without a default function", async () => {
