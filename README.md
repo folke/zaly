@@ -109,7 +109,7 @@ complete list together with active keybindings.
 
 | Action or key        | What it does                                             |
 | -------------------- | -------------------------------------------------------- |
-| `/help`, `Ctrl-H`    | Show actions and keyboard shortcuts                      |
+| `/help`              | Show actions and keyboard shortcuts                      |
 | `/login`             | Authenticate with a model provider                       |
 | `/model`             | Browse or switch the model used for future turns         |
 | `/effort`            | Change the model's reasoning effort                      |

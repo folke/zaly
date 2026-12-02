@@ -11,7 +11,6 @@ Override bindings with the `keymap` setting using these action IDs.
 | --- | --- | --- |
 | `app.cancel` | `ctrl-c` | Clear the composer, close the picker, or press twice to exit zaly. |
 | `app.copy` | `ctrl-y` | Copy (yank) the current selection or composer input to the clipboard. |
-| `app.help` | `ctrl-h` | Show or hide the keyboard shortcut help overlay. |
 | `app.scroll-bottom` | `end`, `ctrl-down` | Scroll to the bottom of the message history. |
 | `app.scroll-down` | `pagedown`, `ctrl-d` | Scroll down in the message history. |
 | `app.scroll-top` | `home`, `ctrl-up` | Scroll to the top of the message history. |

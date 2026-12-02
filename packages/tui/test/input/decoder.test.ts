@@ -63,6 +63,10 @@ describe("Decoder — legacy modified keys", () => {
 })
 
 describe("Decoder — Kitty keyboard protocol", () => {
+  test("drops Hyper chords without inserting text or dispatching a different key", () => {
+    expect(new Decoder().feed("\x1b[97;17u\x1b[13;21u\x1b[1;17A\x1b[3;17~")).toEqual([])
+  })
+
   test("uses the shifted codepoint for text without changing the binding key", () => {
     const decoder = new Decoder()
     expect(decoder.feed("\x1b[97:65;2u")).toEqual([

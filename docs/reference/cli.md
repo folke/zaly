@@ -7,9 +7,11 @@ Run `zaly --help` or `zaly models --help` for installed-version help. See [insta
 
 | Argument | Type | Description |
 | --- | --- | --- |
+| `--prompt`, `-p` | `string` | Prompt to send to the agent in non-interactive mode |
+| `--format` | `string` | Ask the agent to reply in the given format (json, yaml, html, etc.) |
+| `--json` | `boolean` | Ask the agent to reply in JSON format (shorthand for `--format json`) |
 | `--debug`, `-d` | `boolean` | Enable debug logging |
 | `--model`, `-m` | `string` | Model id (provider/model). When omitted: uses the resumed session's model, else the last model saved in the user state directory, else a built-in fallback. |
-| `--api-key` | `string` | Override API key for the selected provider |
 | `--new`, `-n` | `boolean` | Start a new session instead of resuming the most recent one |
 | `--session` | `string` | Session id, file path, cwd or glob pattern to resume |
 | `--no-skills` | `boolean` | Don't load any skills |

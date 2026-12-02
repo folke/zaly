@@ -150,7 +150,6 @@ export function appActions({ app }: { app: App }) {
         const { help } = await import("../widgets/help.ts")
         app.ctx.info(help(app.actions))
       },
-      keys: ["ctrl-h"],
     },
     "app.login": defineAction({
       args: {

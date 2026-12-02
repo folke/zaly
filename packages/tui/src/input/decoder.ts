@@ -267,11 +267,12 @@ function handleCsi(params: string, final: string, out: InputEvent[]): void {
   }
 
   const parts = params.length === 0 ? [] : params.split(";")
+  const mod = parts.length === 2 ? Number.parseInt(parts[1], 10) : 1
+  if (hasHyper(mod)) return
 
   const named = ARROW_NAMES[final] ?? (parts[0] === "1" ? CSI_FUNCTION_NAMES[final] : undefined)
   if (named !== undefined) {
     // Form is either `A` (no params) or `1;<mod>A` (modified).
-    const mod = parts.length === 2 ? Number.parseInt(parts[1], 10) : 1
     out.push(key({ name: named, ...modBits(mod) }))
     return
   }
@@ -286,7 +287,6 @@ function handleCsi(params: string, final: string, out: InputEvent[]): void {
     const code = parts[0] ?? ""
     const name = TILDE_NAMES[code]
     if (name === undefined) return
-    const mod = parts.length === 2 ? Number.parseInt(parts[1], 10) : 1
     out.push(key({ name, ...modBits(mod) }))
     return
   }
@@ -308,7 +308,7 @@ function pushModifiedKey(
   modifiers: number,
   shifted?: number
 ): void {
-  if (!Number.isSafeInteger(modifiers) || modifiers < 1) return
+  if (!Number.isSafeInteger(modifiers) || modifiers < 1 || hasHyper(modifiers)) return
   const mods = modBits(modifiers)
   mods.meta ||= ((modifiers - 1) & 32) !== 0 // Kitty Meta, in addition to Super.
   const name = KITTY_NAMED_KEYS[code]
@@ -325,6 +325,11 @@ function pushModifiedKey(
       ? undefined
       : ((mods.shift && shifted !== undefined ? printableCodePoint(shifted) : undefined) ?? ch)
   out.push(key({ ...mods, name: ch === " " ? "space" : ch, text }))
+}
+
+// There is no Hyper binding. Don't turn its chords into text or other actions.
+function hasHyper(modifiers: number): boolean {
+  return ((modifiers - 1) & 16) !== 0
 }
 
 function printableCodePoint(code: number): string | undefined {
