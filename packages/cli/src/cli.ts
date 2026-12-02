@@ -128,10 +128,6 @@ export function mainCommand(cli: Cli) {
         description:
           "Model id (provider/model). When omitted: uses the resumed session's model, else the last model saved in the user state directory, else a built-in fallback.",
       },
-      "api-key": {
-        type: "string",
-        description: "Override API key for the selected provider",
-      },
       new: {
         alias: ["n"],
         type: "boolean",

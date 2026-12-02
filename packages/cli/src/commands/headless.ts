@@ -22,7 +22,7 @@ export async function run(ctx: Context): Promise<void> {
   if (!id) throw new Error("No model selected. Pass --model <provider/model>.")
 
   const models = await ctx.models()
-  const model = await models.load({ apiKey: ctx.flags.apiKey, id })
+  const model = await models.load({ id })
   const cwd = ctx.flags.cwd ?? config.paths.cwd
   const [tools, prompts, skills] = await Promise.all([
     ctx.tools().then((collection) => collection.load(settings.tools)),

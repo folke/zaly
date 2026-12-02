@@ -59,19 +59,4 @@ describe("resolveConfig", () => {
     const cfg = await resolveConfig([...base, flag, "Test prompt"])
     expect(cfg.prompt).toBe("Test prompt")
   })
-
-  test("api-key + model + theme pass through verbatim", async () => {
-    const cfg = await resolveConfig([
-      ...base,
-      "--api-key",
-      "sk-...",
-      "--model",
-      "claude-opus-4-7",
-      "--theme",
-      "tokyonight",
-    ])
-    expect(cfg.apiKey).toBe("sk-...")
-    expect(cfg.model).toBe("claude-opus-4-7")
-    expect(cfg.theme).toBe("tokyonight")
-  })
 })

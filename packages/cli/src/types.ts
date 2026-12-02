@@ -32,7 +32,6 @@ export interface Flags {
   prompt?: string
   json?: boolean
   format?: string
-  apiKey?: string
   tools?: string[]
   reasoning?: ReasoningEffort
   permission?: PermissionPresetName
