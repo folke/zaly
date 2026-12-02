@@ -16,6 +16,9 @@ export const isBun: boolean;
 // @public (undocumented)
 export const isCI: boolean;
 
+// @public (undocumented)
+export const isHeadless: boolean;
+
 // @public
 export const isSSH: boolean;
 

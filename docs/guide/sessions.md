@@ -12,7 +12,17 @@ Use `/resume` to choose a session, or select one explicitly at startup:
 zaly --session SESSION_ID
 ```
 
-The CLI also accepts session paths and other selection forms; see
+Pass a directory to resume its latest session, for example
+`zaly --session ~/projects/lab`. This selects the conversation only: tools still
+run in the directory where you launched Zaly, and configuration, resources, and
+permissions come from that directory's project. To work in Lab instead, run
+`cd ~/projects/lab && zaly`.
+
+Resuming a session or navigating with `/tree` does not restore its recorded working
+directory. Historical relative links still use the directory recorded with their
+messages.
+
+The CLI also accepts session file paths and selection patterns; see
 [CLI options](../reference/cli.md). `/session` shows the active session's details,
 and `/tree` displays its message history. Press **Enter** to resume from the
 highlighted message or **Esc** to close without changing branches. The picker

@@ -268,11 +268,11 @@ Values:
   "additionalProperties": false,
   "properties": {
     "configHash": {
-      "description": "Approved revision of a project or workspace config. Managed by the resource picker.",
+      "description": "Approved revision of a project config. Managed by the resource picker.",
       "type": "string"
     },
     "default": {
-      "description": "When no include list is set, whether to load resources that are not excluded. Defaults to true for user resources. Project and workspace resources require an include list.",
+      "description": "When no include list is set, whether to load resources that are not excluded. Defaults to true for user resources. Project resources require an include list.",
       "type": "boolean"
     },
     "enabled": {

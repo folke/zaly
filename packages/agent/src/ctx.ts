@@ -162,7 +162,6 @@ export class AgentContext extends Emitter<AgentContextEvents> {
         this.model = await loadModel(modelId)
       }
     }
-    this.cwd = s.settings.cwd ?? this.cwd
     this.reasoning = s.settings.reasoning ?? this.reasoning
     await this.emit("session", { prev, session: s })
     if (this.#agent?.started)

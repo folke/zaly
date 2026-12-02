@@ -26,7 +26,6 @@ export type CmdArgs<C> = {
 
 export interface Flags {
   debug?: boolean
-  cwd?: string
   model?: string
   mode?: "fullscreen" | "scrollback"
   prompt?: string

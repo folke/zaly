@@ -24,14 +24,13 @@ The same layout works under the user config directory, normally `~/.config/zaly/
 Commands use top-level `*.md` files; skills are discovered recursively as `SKILL.md`;
 local plugins use `*.ts`, `*.js`, or directory `index.ts`/`index.js`; themes use JSON.
 
-Project resources have higher precedence than user resources. Configured workspace
-resources, when supplied, sit between them. Skills are also discovered from project
+Project resources have higher precedence than user resources. Skills are also discovered from project
 `.agents/` directories and `~/.agents/`. Use `skills/SKILL.md` layouts within those
 roots; this compatibility discovery is for skills, not every zaly resource type.
 
 ## Inspect and enable resources
 
-Project and workspace resources start disabled. Run `/resources --project` to
+Project resources start disabled. Run `/resources --project` to
 choose which project resources to use, or `/resources` to see all scopes. Your
 choices are saved in your user configuration, not in the project. If someone
 adds a new project resource later, it stays unchecked until you enable it—even

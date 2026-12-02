@@ -117,12 +117,11 @@ export async function installPlugins(
   return app.withLoading(async () => {
     const scope = opts.scope ?? "user"
 
-    const ret = await app.ctx.config[scope]?.update((config) => {
+    await app.ctx.config[scope]?.update((config) => {
       const plugins = new Set(config?.plugins)
       for (const uri of uris) plugins.add(uri)
       return { ...config, plugins: [...plugins] }
     })
-    if (!ret) return false
 
     // Reload will install missing plugins and load them
     await app.reload()
@@ -134,12 +133,10 @@ export async function removePlugin(app: App, plugin: Plugin): Promise<boolean> {
   const scope = plugin.source.scope
   const uri = plugin.source.uri
 
-  const ret = await app.ctx.config[scope]?.update((config) => ({
+  await app.ctx.config[scope]?.update((config) => ({
     ...config,
     plugins: (config?.plugins ?? []).filter((p) => p !== uri),
   }))
-
-  if (!ret) return false
 
   await app.reload()
   return true

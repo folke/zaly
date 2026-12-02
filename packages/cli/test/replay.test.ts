@@ -42,7 +42,7 @@ test.each([18, 19, 20])("replay preserves edit results with %i later messages", 
   const nodes: Node[] = []
   const app = {
     $: { ui: { reasoning: false, collapsedTools: [] } },
-    ctx: { flags: {} },
+    config: { paths: { cwd: process.cwd() } },
     renderer: {
       render: async () => {},
       stream: {
@@ -103,7 +103,7 @@ test("completed tail tools stay sticky and expanded until replay releases them",
   const ctx = await createCtx({ width: 100 })
   const app = {
     $: { ui: { reasoning: false, collapsedTools: [] } },
-    ctx: { flags: {} },
+    config: { paths: { cwd: process.cwd() } },
     renderer: {
       render: async () => {
         for (const node of nodes) {
@@ -142,7 +142,7 @@ test("replay uses each message's historical cwd before an agent is initialized",
   const nodes: Node[] = []
   const app = {
     $: { ui: { reasoning: false, collapsedTools: [] } },
-    ctx: { flags: { cwd: resolve("unrelated-project") } },
+    config: { paths: { cwd: resolve("unrelated-project") } },
     renderer: {
       render: async () => {},
       stream: {

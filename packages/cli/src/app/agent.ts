@@ -58,13 +58,11 @@ export async function loadAgent(
   const settings = ctx.config.$
   const ss = session.settings
 
-  const cwd = ctx.flags.cwd ?? ss.cwd ?? ctx.config.paths.cwd
-
   const agent = await createAgent({
     auth: async () => ctx.auth(),
     bash: settings.system.bash,
     compaction: () => ctx.$.compaction,
-    cwd,
+    cwd: ctx.config.paths.cwd,
     env: () => ({ ...ctx.systemEnv, ...ctx.$.bash.env }),
     heartbeatMs: 30_000,
     loadModel: async (id) => {

@@ -176,11 +176,6 @@ export function mainCommand(cli: Cli) {
         type: "boolean",
         description: "List bundled themes and exit",
       },
-      cwd: {
-        type: "string",
-        alias: ["C"],
-        description: "Working directory",
-      },
       yolo: {
         type: "boolean",
         alias: ["y"],

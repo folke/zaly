@@ -141,7 +141,6 @@ export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Co
 
 export type ConfigManagerOpts = {
   cwd?: string
-  workspace?: string
   disabled?: ResourceType[]
   /** Settings to override coming from CLI flags. */
   settings?: Config
@@ -154,7 +153,6 @@ export class ConfigManager {
   #config?: ResolvedConfig
   #user!: ConfigFile<"user">
   #project!: ConfigFile<"project">
-  #workspace?: ConfigFile<"workspace">
   #paths: ProjectPaths
   #resources?: ResourceManager
   #state!: JsonFile<State, State>
@@ -232,10 +230,6 @@ export class ConfigManager {
     return this.#project
   }
 
-  get workspace(): ConfigFile<"workspace"> | undefined {
-    return this.#workspace
-  }
-
   get models(): JsonFile<ModelsJson, ModelsJson> {
     return this.#models
   }
@@ -256,18 +250,6 @@ export class ConfigManager {
       validate: (data) =>
         import("./schemas/models.ts").then(({ validateModels }) => validateModels(data)),
     })
-    this.#workspace = undefined
-    if (this.#opts.workspace) {
-      const wsPaths = zalyPaths.project(this.#opts.workspace)
-      if (wsPaths.dotZaly !== this.#paths.dotZaly) {
-        this.#workspace = await ConfigFile.load(
-          wsPaths.env,
-          "workspace",
-          this.#opts.logger,
-          this.#user
-        )
-      }
-    }
     this.#state = new JsonFile(zalyPaths.state, {
       default: {},
       logger: this.#opts.logger.child("state"),

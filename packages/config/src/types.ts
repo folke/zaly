@@ -14,9 +14,9 @@ export type ResourceFilter = {
    * Exclude is applied after include. */
   exclude?: string[]
   /** When no include list is set, whether to load resources that are not excluded.
-   * Defaults to true for user resources. Project and workspace resources require an include list. */
+   * Defaults to true for user resources. Project resources require an include list. */
   default?: boolean
-  /** Approved revision of a project or workspace config. Managed by the resource picker. */
+  /** Approved revision of a project config. Managed by the resource picker. */
   configHash?: string
 }
 
@@ -139,7 +139,7 @@ export type ConfigInput = Omit<Config, "keymap"> & {
   keymap?: Record<string, string | string[]>
 }
 
-export type ConfigScope = "user" | "workspace" | "project"
+export type ConfigScope = "user" | "project"
 
 export type State = {
   lastModel?: string

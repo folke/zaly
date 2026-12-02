@@ -10,7 +10,7 @@ import type { CliArgs } from "./cli.ts"
 import type { CliReporter } from "./reporter.ts"
 import type { Flags } from "./types.ts"
 
-import { normPath, toError } from "@zaly/shared"
+import { toError } from "@zaly/shared"
 import { LazyCache } from "@zaly/shared/cache"
 import { isHeadless } from "@zaly/shared/env"
 import { BaseLogger, installLogger, Logger } from "@zaly/shared/logger"
@@ -128,7 +128,6 @@ export class Context extends BaseLogger {
       .filter(Boolean)
     this.#flags = {
       ...this.args,
-      cwd: this.args.cwd ? normPath(this.args.cwd) : undefined,
       format: this.args.json ? "json" : this.args.format,
       tools: tools?.length ? tools : undefined,
     }

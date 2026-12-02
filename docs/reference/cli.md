@@ -23,7 +23,6 @@ Run `zaly --help` or `zaly models --help` for installed-version help. See [insta
 | `--reasoning`, `--thinking` | `off, minimal, low, medium, high, xhigh, max` | Reasoning / thinking effort level |
 | `--theme` | `string` | Theme name (bundled) or path to a theme file |
 | `--list-themes` | `boolean` | List bundled themes and exit |
-| `--cwd`, `-C` | `string` | Working directory |
 | `--yolo`, `-y` | `boolean` | Use the yolo permissions preset (allow everything) |
 | `--permission` | `strict, readonly, permissive, yolo` | Permission preset (strict=ask for file access, readonly=allow reads anywhere, permissive=allow reads anywhere and workspace writes, yolo=allow all file access). Overrides `yolo` if both are present. |
 | `--print-config` | `boolean` | Print the resolved config and exit |

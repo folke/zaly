@@ -193,15 +193,11 @@ export class ContentTransform<T extends AnyPart = ContentPart> {
   }
 
   /** Transform the content and retain the rest of the message envelope. */
-  async runMessage<M extends Message = Message>(
-    message: M
-  ): Promise<{ [K in keyof M]: K extends "content" ? T[] : M[K] } | undefined> {
+  async runMessage<M extends Message = Message>(message: M): Promise<WithParts<M, T> | undefined> {
     return withParts(message, await this.run(message.content))
   }
 
-  runMessageSync<M extends Message = Message>(
-    message: M
-  ): { [K in keyof M]: K extends "content" ? T[] : M[K] } | undefined {
+  runMessageSync<M extends Message = Message>(message: M): WithParts<M, T> | undefined {
     return withParts(message, this.runSync(message.content))
   }
 
@@ -218,9 +214,15 @@ export function createTransform<T extends AnyPart = ContentPart>(): ContentTrans
   return ContentTransform.create() as unknown as ContentTransform<T>
 }
 
-function withParts<M extends Message, T extends AnyPart>(message: M, parts: T[]) {
-  if (parts.length > 0)
-    return { ...message, content: parts } as { [K in keyof M]: K extends "content" ? T[] : M[K] }
+type WithParts<M extends Message, T extends AnyPart> = {
+  [K in keyof M]: K extends "content" ? T[] : M[K]
+}
+
+function withParts<M extends Message, T extends AnyPart>(
+  message: M,
+  parts: T[]
+): WithParts<M, T> | undefined {
+  if (parts.length > 0) return { ...message, content: parts } as WithParts<M, T>
 }
 
 function normalize(content: AnyContent): AnyPart[] {

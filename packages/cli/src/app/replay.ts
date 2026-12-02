@@ -23,7 +23,7 @@ export async function replay(session: Session, app: App) {
 
   // Match tool calls to results before splitting; the boundary can fall between them.
   const entries = messageWidgets(messages, app, {
-    cwd: (message) => directories.get(message.id) ?? session.settings.cwd ?? app.ctx.flags.cwd,
+    cwd: (message) => directories.get(message.id) ?? session.settings.cwd ?? app.config.paths.cwd,
     pending: true,
   })
   const tailIds = new Set(messages.slice(-STICKY_TAIL).map((m) => m.id))

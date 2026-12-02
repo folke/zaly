@@ -19,9 +19,6 @@ export class ResourceManager extends ResourceProvider {
     // Project resources have the highest precedence
     this.#add(config.user, config.project, config.paths.dotAgents)
 
-    // Workspace resources have the next highest precedence
-    if (config.workspace) this.#add(config.user, config.workspace)
-
     // User resources have the lowest precedence
     this.#add(config.user, config.user, ["~/.agents"])
   }

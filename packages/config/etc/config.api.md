@@ -73,21 +73,18 @@ export class ConfigManager {
     update(patch: ConfigPatch, scope?: "user" | "project"): Promise<void>;
     // (undocumented)
     get user(): ConfigFile<"user">;
-    // (undocumented)
-    get workspace(): ConfigFile<"workspace"> | undefined;
 }
 
 // @public (undocumented)
 export type ConfigManagerOpts = {
     cwd?: string;
-    workspace?: string;
     disabled?: ResourceType[];
     settings?: Config;
     logger: Logger;
 };
 
 // @public (undocumented)
-export type ConfigScope = "user" | "workspace" | "project";
+export type ConfigScope = "user" | "project";
 
 // @public (undocumented)
 export function defaultEditor(env?: NodeJS.ProcessEnv): string | undefined;

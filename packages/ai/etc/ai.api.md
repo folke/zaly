@@ -194,9 +194,9 @@ export class ContentTransform<T extends AnyPart = ContentPart> {
     pipe<U extends AnyPart>(step: (ct: ContentTransform<T>) => ContentTransform<U>): ContentTransform<U>;
     rewrite(fn: (parts: T[]) => T[] | Promise<T[]>): ContentTransform<T>;
     run(content: AnyContent): Promise<T[]>;
-    runMessage<M extends Message = Message>(message: M): Promise<{ [K in keyof M]: K extends "content" ? T[] : M[K]; } | undefined>;
+    runMessage<M extends Message = Message>(message: M): Promise<WithParts<M, T> | undefined>;
     // (undocumented)
-    runMessageSync<M extends Message = Message>(message: M): { [K in keyof M]: K extends "content" ? T[] : M[K]; } | undefined;
+    runMessageSync<M extends Message = Message>(message: M): WithParts<M, T> | undefined;
     runSync(content: AnyContent): T[];
 }
 
@@ -381,7 +381,7 @@ export type JsonValue = string | number | boolean | null | JsonValue[] | {
 };
 
 // @public (undocumented)
-export function justText(content: Content): string;
+export function justText(content: AnyContent): string;
 
 // @public (undocumented)
 export function loadCatalog(path?: string): Promise<ModelCatalog>;

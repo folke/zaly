@@ -51,20 +51,10 @@ test("stdin that starts promptly is read to EOF without a warning", async () => 
   }
 })
 
-async function runPrompt(cwd: string, model: Model, flags: string[] = []) {
+async function runPrompt(model: Model, flags: string[] = []) {
   const cli = new Cli()
   const cmd = mainCommand(cli)
-  const rawArgs = [
-    "-C",
-    cwd,
-    "-p",
-    "Test prompt",
-    "--model",
-    "mock/x",
-    "--tools",
-    "write",
-    ...flags,
-  ]
+  const rawArgs = ["-p", "Test prompt", "--model", "mock/x", "--tools", "write", ...flags]
   cli.args = parseArgs(rawArgs, cmd.args as ArgsDef) as unknown as CliArgs
   const ctx = cli.ctx
   // Don't consume the test runner's stdin.
@@ -91,6 +81,8 @@ async function runPrompt(cwd: string, model: Model, flags: string[] = []) {
     await ctx.flush()
     expect(session).not.toHaveBeenCalled()
     expect(ctx.agent.session.path).toBeUndefined()
+    expect(ctx.agent.cwd).toBe(config.paths.cwd)
+    expect(ctx.agent.cwd).toBe(process.cwd())
     expect(updateState).not.toHaveBeenCalled()
     return {
       error,
@@ -156,7 +148,7 @@ test.each([
     const highlight = vi.spyOn(tui, "codeToAnsi").mockImplementation(async (code) => code)
     try {
       const model = mockModel([[{ delta: reply, type: "text-delta" }, finish]])
-      const output = await runPrompt(cwd, model, ["--format", format])
+      const output = await runPrompt(model, ["--format", format])
       if (output.error) throw output.error
       expect(output.stdout).toBe(`${expected}\n`)
       if (hasColors && lang)
@@ -182,7 +174,7 @@ test("-p runs a fresh non-interactive turn and prints only the final reply", asy
   ])
   const stream = vi.spyOn(model.provider, "stream")
   try {
-    const output = await runPrompt(cwd, model)
+    const output = await runPrompt(model)
     expect(output.error).toBeUndefined()
     expect(stream).toHaveBeenCalledTimes(2)
     expect(JSON.stringify(stream.mock.calls[0])).toContain("Test prompt")
@@ -207,7 +199,7 @@ test.each(["json", "text", "jsonc"])(
     try {
       const reply = `\`\`\`${label}\n{"ok":true,}\n\`\`\``
       const model = mockModel([[{ delta: reply, type: "text-delta" }, finish]])
-      const output = await runPrompt(cwd, model, ["--json"])
+      const output = await runPrompt(model, ["--json"])
       if (output.error) throw output.error
       expect(JSON.parse(hasColors ? stripAnsi(output.stdout) : output.stdout)).toEqual({ ok: true })
       expect(highlight).toHaveBeenCalledTimes(hasColors ? 1 : 0)
@@ -225,7 +217,7 @@ test.each(['"not an object"', "this, is a, test", ""])(
     const cwd = await mkdtemp(join(tmpdir(), "zaly-prompt-"))
     try {
       const model = mockModel([[{ delta: reply, type: "text-delta" }, finish]])
-      const output = await runPrompt(cwd, model, ["--json"])
+      const output = await runPrompt(model, ["--json"])
       expect(output.error?.message).toBe("Agent did not return a valid JSON object or list")
       expect(output.stdout).toBe("")
       expect(output.stderr).toContain(output.error?.message)
