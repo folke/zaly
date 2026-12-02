@@ -624,7 +624,7 @@ export type RenderContextValue = {
     theme: Accessor<Theme>;
     style: Accessor<StyleBuilder>;
     images: Accessor<boolean>;
-    queries: TerminalQueries;
+    queries?: TerminalQueries;
 };
 
 // @public
@@ -776,6 +776,9 @@ export type Setter<T> = ((next: T | ((prev: T) => T)) => void) & {
 export type ShikiJob = ShikiWorkerRequest & ReturnType<typeof Promise.withResolvers<ShikiResult>> & {
     scheduled?: boolean;
 };
+
+// @public (undocumented)
+export function shikiLangs(): Promise<Map<string, ShikiLanguage>>;
 
 // @public (undocumented)
 export type ShikiLanguage = BundledLanguage;

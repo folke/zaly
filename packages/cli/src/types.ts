@@ -29,6 +29,9 @@ export interface Flags {
   cwd?: string
   model?: string
   mode?: "fullscreen" | "scrollback"
+  prompt?: string
+  json?: boolean
+  format?: string
   apiKey?: string
   tools?: string[]
   reasoning?: ReasoningEffort

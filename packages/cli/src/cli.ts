@@ -104,6 +104,19 @@ export function mainCommand(cli: Cli) {
       description: "Conversational coding agent",
     },
     args: {
+      prompt: {
+        type: "string",
+        description: "Prompt to send to the agent in non-interactive mode",
+        alias: ["p"],
+      },
+      format: {
+        type: "string",
+        description: "Ask the agent to reply in the given format (json, yaml, html, etc.)",
+      },
+      json: {
+        type: "boolean",
+        description: "Ask the agent to reply in JSON format (shorthand for `--format json`)",
+      },
       debug: {
         type: "boolean",
         alias: ["d"],
@@ -211,6 +224,10 @@ export function mainCommand(cli: Cli) {
       if (args._.length > 0) return
       if (cli.args.printConfig) return await cli.printConfig()
       if (cli.args.listThemes) return await cli.listThemes()
+      if (cli.ctx.headless) {
+        const { run } = await import("./commands/headless.ts")
+        return await cli.run(() => run(cli.ctx))
+      }
       const { run } = await import("./commands/tui.ts")
       await cli.run(() => run(cli))
     },

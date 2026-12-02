@@ -55,6 +55,11 @@ describe("resolveConfig", () => {
     })
   })
 
+  test.each(["-p", "--prompt"])("%s sets the non-interactive prompt", async (flag) => {
+    const cfg = await resolveConfig([...base, flag, "Test prompt"])
+    expect(cfg.prompt).toBe("Test prompt")
+  })
+
   test("api-key + model + theme pass through verbatim", async () => {
     const cfg = await resolveConfig([
       ...base,

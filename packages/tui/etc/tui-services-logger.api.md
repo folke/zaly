@@ -22,7 +22,7 @@ export type LogEntryFactory = (level: LogLevel, msg: unknown[]) => Node;
 // @public
 export interface LoggerStream {
     // (undocumented)
-    append: (node: () => Node) => unknown;
+    append: (node: () => Node, log: LogEntry) => unknown;
 }
 
 // @public (undocumented)
@@ -31,7 +31,7 @@ export type LogStyleOverride = Omit<LogState, "level" | "content">;
 // @public (undocumented)
 export class TuiReporter implements LogReporter {
     // (undocumented)
-    $log(input: LogEntry): void;
+    $log(entry: LogEntry): void;
     constructor(opts?: TuiReporterOpts);
     // (undocumented)
     attach(stream: LoggerStream): this;

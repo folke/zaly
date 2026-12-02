@@ -1,5 +1,18 @@
 # Conversation and tasks
 
+## Running without the TUI
+
+Pass `-p` or `--prompt` to run a single turn in a fresh, unsaved session:
+
+```sh
+zaly -p 'Explain the failing tests' > answer.md
+```
+
+The final reply goes to stdout; diagnostics go to stderr. Zaly uses your configured
+or last-used model unless you pass `--model`. Tool actions that require approval
+are denied rather than prompting. The run doesn't resume your interactive session
+or start TUI plugins.
+
 ## Steering ongoing work
 
 Normal submission is steering: while the agent is working, another message is

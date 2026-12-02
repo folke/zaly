@@ -1,0 +1,127 @@
+import type { Model, StreamEvent } from "@zaly/ai"
+import type { ArgsDef } from "citty"
+import type { CliArgs } from "../src/cli.ts"
+
+import { toError } from "@zaly/shared"
+import { stripAnsi } from "@zaly/shared/ansi"
+import { hasColors } from "@zaly/shared/env"
+import { parseArgs, runCommand } from "citty"
+import { existsSync } from "node:fs"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "pathe"
+import { expect, test, vi } from "vitest"
+import { mockModel } from "../../agent/test/helpers.ts"
+import { Cli, mainCommand } from "../src/cli.ts"
+
+async function runPrompt(cwd: string, model: Model, flags: string[] = []) {
+  const cli = new Cli()
+  const cmd = mainCommand(cli)
+  const rawArgs = [
+    "-C",
+    cwd,
+    "-p",
+    "Test prompt",
+    "--model",
+    "mock/x",
+    "--tools",
+    "write",
+    ...flags,
+  ]
+  cli.args = parseArgs(rawArgs, cmd.args as ArgsDef) as unknown as CliArgs
+  const ctx = cli.ctx
+  // Don't consume the test runner's stdin.
+  vi.spyOn(ctx, "prompt").mockImplementation(async () => ctx.flags.prompt ?? "")
+  const session = vi.spyOn(ctx, "session")
+  const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true)
+  const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true)
+  try {
+    const config = await ctx.loadConfig()
+    Object.defineProperty(config, "$", {
+      value: { ...config.$, permissions: { preset: "strict" } },
+    })
+    const models = await ctx.models()
+    vi.spyOn(models, "load").mockImplementation(async () => {
+      ctx.logger.info("Loading test model")
+      return model
+    })
+    // Flush explicitly rather than installing Cli.stop's global console wrapper.
+    const error = await runCommand({ ...cmd, cleanup: undefined }, { rawArgs }).then(
+      () => undefined,
+      toError
+    )
+    await ctx.flush()
+    expect(session).not.toHaveBeenCalled()
+    return {
+      error,
+      stderr: stripAnsi(stderr.mock.calls.map(([chunk]) => String(chunk)).join("")),
+      stdout: stdout.mock.calls.map(([chunk]) => String(chunk)).join(""),
+    }
+  } finally {
+    stderr.mockRestore()
+    stdout.mockRestore()
+    await ctx.stop()
+  }
+}
+
+const finish: StreamEvent = { finishReason: "stop", type: "finish", usage: { input: 1, output: 1 } }
+
+test("-p runs a fresh non-interactive turn and prints only the final reply", async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "zaly-prompt-"))
+  const path = join(cwd, "no-approval.txt")
+  const model = mockModel([
+    [
+      { delta: "Not the final reply", type: "text-delta" },
+      { id: "write-1", name: "write", params: { content: "no", path }, type: "tool-call" },
+      { finishReason: "tool-calls", type: "finish", usage: { input: 1, output: 1 } },
+    ],
+    [{ delta: "Final reply", type: "text-delta" }, finish],
+  ])
+  const stream = vi.spyOn(model.provider, "stream")
+  try {
+    const output = await runPrompt(cwd, model)
+    expect(output.error).toBeUndefined()
+    expect(stream).toHaveBeenCalledTimes(2)
+    expect(JSON.stringify(stream.mock.calls[0])).toContain("Test prompt")
+    expect(JSON.stringify(stream.mock.calls[1])).toContain("PERMISSION_DENIED")
+    expect(existsSync(path)).toBe(false)
+    expect(stripAnsi(output.stdout).trim()).toBe("Final reply")
+    expect(output.stderr).toContain("Loading test model")
+  } finally {
+    await rm(cwd, { force: true, recursive: true })
+  }
+})
+
+test("--json repairs a fenced reply and prints only the JSON value", async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "zaly-prompt-"))
+  // The Shiki worker has its own integration test outside Vitest's Bun resolution conditions.
+  const tui = await import("@zaly/tui")
+  const highlight = vi
+    .spyOn(tui, "codeToAnsi")
+    .mockImplementation(async (code) => `\x1b[32m${code}\x1b[0m`)
+  try {
+    const model = mockModel([[{ delta: '```json\n{"ok":true,}\n```', type: "text-delta" }, finish]])
+    const output = await runPrompt(cwd, model, ["--json"])
+    if (output.error) throw output.error
+    expect(JSON.parse(hasColors ? stripAnsi(output.stdout) : output.stdout)).toEqual({ ok: true })
+    expect(highlight).toHaveBeenCalledTimes(hasColors ? 1 : 0)
+    expect(output.stderr).toContain("Loading test model")
+  } finally {
+    highlight.mockRestore()
+    await rm(cwd, { force: true, recursive: true })
+  }
+})
+
+test.each(['"not an object"', ""])("--json rejects %j without writing to stdout", async (reply) => {
+  const cwd = await mkdtemp(join(tmpdir(), "zaly-prompt-"))
+  try {
+    const model = mockModel([[{ delta: reply, type: "text-delta" }, finish]])
+    const output = await runPrompt(cwd, model, ["--json"])
+    expect(output.error?.message).toBe("Agent did not return a valid JSON object or list")
+    expect(output.stdout).toBe("")
+    expect(output.stderr).toContain(output.error?.message)
+    if (reply) expect(output.stderr).toContain(reply)
+  } finally {
+    await rm(cwd, { force: true, recursive: true })
+  }
+})

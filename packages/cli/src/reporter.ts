@@ -2,7 +2,6 @@ import type { LogEntry } from "@zaly/shared/logger"
 import type { Node, RenderCtx } from "@zaly/tui"
 import type { Context } from "./context.ts"
 
-import { isHeadless } from "@zaly/shared/env"
 import { TuiReporter } from "@zaly/tui/services/logger"
 
 /**
@@ -35,7 +34,7 @@ export class CliReporter extends TuiReporter {
     const { createCtx, createRender } = await import("@zaly/tui")
     this.#renderCtx ??= await createCtx({ theme: await this.#ctx.theme().catch(() => undefined) })
     const rows = await createRender(node, this.#renderCtx)
-    const stream = isHeadless && log.level !== "log" ? process.stderr : process.stdout
+    const stream = this.#ctx.headless && log.level !== "log" ? process.stderr : process.stdout
     stream.write(`${rows.join("\n")}\n`)
   }
 

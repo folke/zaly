@@ -7,8 +7,7 @@ import type { TextContent } from "./text.ts"
 
 import { stringWidth } from "@zaly/shared/ansi"
 import { hasColors } from "@zaly/shared/env"
-import { memo, unwrap, useContext } from "../core/reactive.ts"
-import { RenderContext } from "../core/render.ts"
+import { memo, unwrap } from "../core/reactive.ts"
 import { isMarkdown } from "../style/inspect.ts"
 import { box } from "./box.ts"
 import { markdown } from "./markdown.ts"
@@ -58,7 +57,7 @@ const defaultLogStyles: Record<LogLevel, LevelDefaults> = {
   warn: { color: "warn", icon: "⚠", style: "badge", textColor: "warn" },
 }
 
-const noColorStyles: Record<LogStyle, LogStyle> = {
+const noColorStyles: Record<LogStyle, LogStyle | undefined> = {
   badge: "title",
   icon: "text",
   notif: "text",
@@ -67,11 +66,15 @@ const noColorStyles: Record<LogStyle, LogStyle> = {
   title: "text",
 }
 
+function getLogStyle(s: LogState): LogStyle {
+  const base = defaultLogStyles[s.level]
+  const ls: LogStyle = s.style ?? base.style
+  return hasColors ? ls : (noColorStyles[ls] ?? ls)
+}
+
 function renderPrefix(s: LogState, style: StyleBuilder): string {
   const base = defaultLogStyles[s.level]
-  let ls: LogStyle = s.style ?? base.style
-  if (!hasColors) ls = noColorStyles[ls]
-
+  const ls = getLogStyle(s)
   let icon = s.icon ?? base.icon ?? ""
   icon = icon === "" ? "" : `${icon}${" ".repeat(2 - stringWidth(icon))}`
   const color: Color<false> = s.color ?? base.color ?? "inherit"
@@ -124,12 +127,7 @@ export const log = widget((state: State<LogState>, ...children: Node[]) => {
     return (state.markdown ?? true) && (typeof content !== "string" || isMarkdown(content))
   })
 
-  const context = useContext(RenderContext)
-
-  const prefix = memo(() => {
-    const cs = context?.style()
-    return cs ? renderPrefix(state, cs) : ""
-  })
+  const hasPrefix = !(getLogStyle(s) === "text" && !state.prefix && !state.title)
 
   return box(
     {
@@ -137,7 +135,7 @@ export const log = widget((state: State<LogState>, ...children: Node[]) => {
         ? {
             border: "single",
             borderStyle: { fg: color },
-            borderTitle: prefix,
+            borderTitle: (ctx) => renderPrefix(state, ctx.style),
             borderTitleAlign: "center",
             padding: [0, 1],
             width: "fill",
@@ -147,9 +145,9 @@ export const log = widget((state: State<LogState>, ...children: Node[]) => {
       gap: 1,
       visible: state.visible,
     },
-    text(prefix, {
+    text((ctx) => renderPrefix(state, ctx.style), {
       flexShrink: 0,
-      visible: memo(() => s.style !== "notif" && !!prefix()),
+      visible: s.style !== "notif" && hasPrefix,
       wrap: "none",
     }),
     box(

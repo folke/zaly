@@ -11,8 +11,10 @@ import type { Flags } from "./types.ts"
 
 import { normPath } from "@zaly/shared"
 import { LazyCache } from "@zaly/shared/cache"
+import { isHeadless } from "@zaly/shared/env"
 import { BaseLogger, installLogger, Logger } from "@zaly/shared/logger"
 import { dotenv, zalyPaths } from "@zaly/shared/paths"
+import { addAbortSignal } from "node:stream"
 import { join } from "pathe"
 
 type Slots = {
@@ -57,6 +59,15 @@ export class Context extends BaseLogger {
     })
   }
 
+  get headless(): boolean {
+    return (
+      isHeadless ||
+      this.args.prompt !== undefined ||
+      this.args.format !== undefined ||
+      !!this.args.json
+    )
+  }
+
   get startupLogs(): LogEntry[] {
     return this.#startupLogs
   }
@@ -99,6 +110,7 @@ export class Context extends BaseLogger {
     this.#flags = {
       ...this.args,
       cwd: this.args.cwd ? normPath(this.args.cwd) : undefined,
+      format: this.args.json ? "json" : this.args.format,
       tools: tools?.length ? tools : undefined,
     }
     return this.#flags
@@ -117,6 +129,10 @@ export class Context extends BaseLogger {
   get config(): ConfigManager {
     if (this.#config) return this.#config
     throw new Error("config not loaded yet")
+  }
+
+  get $() {
+    return this.config.$
   }
 
   async loadConfig(reload = false): Promise<ConfigManager> {
@@ -199,5 +215,32 @@ export class Context extends BaseLogger {
       git: system?.git ?? defaultSettings.system.git,
       npm: system?.npm ?? defaultSettings.system.npm,
     })
+  }
+
+  async prompt(): Promise<string> {
+    const ret: string[] = []
+
+    if (this.flags.prompt) ret.push(this.flags.prompt)
+
+    // if stdin is not a TTY, read from stdin and return the input as a string
+    // timeout after 3 seconds if no input is received
+    if (!process.stdin.isTTY) {
+      const { text } = await import("node:stream/consumers")
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), 3000)
+      try {
+        ret.push(await text(addAbortSignal(controller.signal, process.stdin)))
+      } catch (error) {
+        if (controller.signal.aborted)
+          this.warn("stdin did not finish after 3 seconds, proceeding with empty input.")
+        else throw error
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+    return ret
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join("\n\n")
   }
 }
