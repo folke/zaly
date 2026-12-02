@@ -78,8 +78,9 @@ export class Compaction {
       { maxToolResultLen: this.#opts.maxToolResultLen }
     )
 
-    const bashUsage = formatBashUsage(extractBashUsage(older, this.#opts.bash))
-    const fileUsage = formatFileUsage(extractFileUsage(older, this.#opts.files))
+    const olderSnapshot = snapshot.slice(0, older.length)
+    const bashUsage = formatBashUsage(extractBashUsage(olderSnapshot, this.#opts.bash))
+    const fileUsage = formatFileUsage(extractFileUsage(olderSnapshot, this.#opts.files))
 
     const request: Message<"user"> = {
       content: [

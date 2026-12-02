@@ -2,7 +2,7 @@ import type { Message, ProviderRequest, Usage } from "@zaly/ai"
 import type { SessionNode } from "../src/session/types.ts"
 
 import { stringifyContent } from "@zaly/ai"
-import { describe, expect, test } from "vitest"
+import { describe, expect, test, vi } from "vitest"
 import { Compaction } from "../src/compaction/compactions.ts"
 import {
   extractBashUsage,
@@ -298,7 +298,7 @@ describe("messageTail", () => {
   })
 })
 
-async function pendingCompaction(messages: Message[], keepTokens = 0) {
+async function pendingCompaction(messages: Message[], keepTokens = 0, masked = false) {
   const model = mockModel([
     [
       { type: "text-delta", delta: "Checkpoint" },
@@ -316,6 +316,25 @@ async function pendingCompaction(messages: Message[], keepTokens = 0) {
     yield* providerStream(request)
   }
   const agent = await loadAgent({ messages, model, mask: { enabled: false } })
+  if (masked) {
+    const masker = await agent.ctx.masker()
+    vi.spyOn(masker!, "mask").mockImplementation(async (snapshot) =>
+      snapshot.map(
+        (message) =>
+          ({
+            ...message,
+            content:
+              typeof message.content === "string"
+                ? message.content
+                : message.content.map((part) =>
+                    part.type === "tool-call" || part.type === "tool-result"
+                      ? { type: "meta" as const, tag: "masked", content: "masked" }
+                      : part
+                  ),
+          }) as Message
+      )
+    )
+  }
   const compactor = new Compaction(agent, {
     keepTokens,
     bash: { limit: 50, minCount: 1, minScore: 0, sort: "score" },
@@ -326,59 +345,69 @@ async function pendingCompaction(messages: Message[], keepTokens = 0) {
 }
 
 describe("Compaction — snapshots", () => {
-  test("usage tables exclude the retained tail, just like the summarized transcript", async () => {
-    const call = (
-      id: string,
-      path: string,
-      command: string,
-      input: number
-    ): Message<"assistant"> => ({
-      role: "assistant",
-      meta: { usage: usage(input) },
-      content: [
-        { type: "tool-call", id: `${id}-bash`, name: "bash", params: { command } },
-        { type: "tool-call", id, name: "read", params: { path } },
-      ],
-    })
-    const result = (id: string, path: string): Message<"tool"> => ({
-      role: "tool",
-      content: [
-        {
-          type: "tool-result",
-          id,
-          name: "read",
-          content: "contents",
-          meta: { path, full: true, kind: "read" },
-        },
-      ],
-    })
-    const task = await pendingCompaction(
-      [
-        u("begin"),
-        call("older", "/older.ts", "OLD_COMMAND", 100),
-        result("older", "/older.ts"),
-        call("tail", "/tail-only.ts", "TAIL_COMMAND", 900),
-        result("tail", "/tail-only.ts"),
-        { ...a("recent answer"), meta: { usage: usage(1000) } },
-      ],
-      150
-    )
-    task.release()
-    await task.done
-    const message = task.requests[0].ctx.messages[0]
-    if (message.role !== "user") throw new Error("Expected a user request")
-    const content = message.content
-    if (typeof content === "string") throw new Error("Expected separate transcript and usage parts")
-    const files = stringifyContent([content[1]])
-    const commands = stringifyContent([content[2]])
-    expect(files).toContain("/older.ts")
-    expect(files).not.toContain("/tail-only.ts")
-    expect(commands).toContain("OLD_COMMAND")
-    expect(commands).not.toContain("TAIL_COMMAND")
-    const summary = messageText(task.agent.session.messages[0])
-    expect(summary).toContain("/older.ts")
-    expect(summary).not.toContain("/tail-only.ts")
-  })
+  test.each([false, true])(
+    "usage tables use original summarized messages and exclude the tail (masked: %s)",
+    async (masked) => {
+      const call = (
+        id: string,
+        path: string,
+        command: string,
+        input: number
+      ): Message<"assistant"> => ({
+        role: "assistant",
+        meta: { usage: usage(input) },
+        content: [
+          { type: "tool-call", id: `${id}-bash`, name: "bash", params: { command } },
+          { type: "tool-call", id, name: "read", params: { path } },
+        ],
+      })
+      const result = (id: string, path: string): Message<"tool"> => ({
+        role: "tool",
+        content: [
+          {
+            type: "tool-result",
+            id,
+            name: "read",
+            content: "contents",
+            meta: { path, full: true, kind: "read" },
+          },
+        ],
+      })
+      const task = await pendingCompaction(
+        [
+          u("begin"),
+          call("older", "/older.ts", "OLD_COMMAND", 100),
+          result("older", "/older.ts"),
+          call("tail", "/tail-only.ts", "TAIL_COMMAND", 900),
+          result("tail", "/tail-only.ts"),
+          { ...a("recent answer"), meta: { usage: usage(1000) } },
+        ],
+        150,
+        masked
+      )
+      task.release()
+      await task.done
+      const message = task.requests[0].ctx.messages[0]
+      if (message.role !== "user") throw new Error("Expected a user request")
+      const content = message.content
+      if (typeof content === "string")
+        throw new Error("Expected separate transcript and usage parts")
+      if (masked) {
+        const transcript = stringifyContent([content[0]])
+        expect(transcript).not.toContain("OLD_COMMAND")
+        expect(transcript).not.toContain("/older.ts")
+      }
+      const files = stringifyContent([content[1]])
+      const commands = stringifyContent([content[2]])
+      expect(files).toContain("/older.ts")
+      expect(files).not.toContain("/tail-only.ts")
+      expect(commands).toContain("OLD_COMMAND")
+      expect(commands).not.toContain("TAIL_COMMAND")
+      const summary = messageText(task.agent.session.messages[0])
+      expect(summary).toContain("/older.ts")
+      expect(summary).not.toContain("/tail-only.ts")
+    }
+  )
 
   test("messages arriving during summarization are retained after the explicit boundary", async () => {
     const task = await pendingCompaction([
