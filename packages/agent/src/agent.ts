@@ -146,7 +146,7 @@ export class Agent extends Emitter<AgentEvents> {
     this.#contextEpoch++
     this.stop({ abort: true, reason: "reset" })
     await this.waitIdle()
-    await this.#tasks.killAll()
+    await this.#tasks.reset()
     this.#cancelAllWakeups()
     this.#usage = new TokenUsage(this.messages)
     this.#stopPolicy.reset({ keepUsage: false })

@@ -70,10 +70,8 @@ export class JsonlStore implements SessionStore {
         if (size > 0) {
           const last = Buffer.alloc(1)
           const { bytesRead } = await fd.read(last, 0, 1, size - 1)
-          if (bytesRead !== 1 || last[0] !== NEWLINE)
-            throw new Error(
-              `Cannot append to session file ${this.path}: missing final newline. File left unchanged.`
-            )
+          if (bytesRead !== 1) throw new Error(`Cannot read session file ${this.path}`)
+          if (last[0] !== NEWLINE) await recoverTail(fd, size)
         }
         await fd.appendFile(line, "utf8")
       } finally {
@@ -94,6 +92,31 @@ export class JsonlStore implements SessionStore {
   }
 }
 
+async function recoverTail(fd: FileHandle, size: number): Promise<void> {
+  let position = size
+  let tail: Buffer = Buffer.alloc(0)
+  while (position > 0) {
+    const length = Math.min(position, CHUNK_SIZE)
+    position -= length
+    // oxlint-disable-next-line no-await-in-loop
+    const { buffer, bytesRead } = await fd.read(Buffer.alloc(length), 0, length, position)
+    const bytes = buffer.subarray(0, bytesRead)
+    const newline = bytes.lastIndexOf(NEWLINE)
+    tail = Buffer.concat([bytes.subarray(newline + 1), tail])
+    if (newline !== -1) {
+      position += newline + 1
+      break
+    }
+  }
+  try {
+    JSON.parse(tail.toString("utf8"))
+  } catch {
+    await fd.truncate(position)
+    return
+  }
+  await fd.appendFile("\n", "utf8")
+}
+
 export class JsonlReader<T> {
   #fd?: FileHandle
   #path: string
@@ -105,7 +128,7 @@ export class JsonlReader<T> {
     this.#it = this.generator()
   }
 
-  #toJson(line: string): T | undefined {
+  #toJson(line: string, truncatedTail = false): T | undefined {
     if (line.trim() === "") return
     try {
       const ret = JSON.parse(line) as T
@@ -114,7 +137,7 @@ export class JsonlReader<T> {
     } catch (error) {
       // Tolerate a truncated last line (crash mid-write); anything
       // else is real corruption.
-      if (this.#count === 0) return
+      if (truncatedTail) return
       throw new Error(
         `JsonlStore.load: malformed JSON at line ${this.#count + 1} of "${this.#path}": ${(error as Error).message}`,
         { cause: error }
@@ -130,22 +153,27 @@ export class JsonlReader<T> {
       throw error
     }
     let { size: position } = await this.#fd.stat()
-    let leftover = ""
+    let leftover: Buffer = Buffer.alloc(0)
+    let trailing = true
     try {
       while (position > 0) {
         const length = Math.min(position, CHUNK_SIZE)
         position -= length
         // oxlint-disable-next-line no-await-in-loop
-        const { buffer } = await this.#fd.read(Buffer.alloc(length), 0, length, position)
-        const lines = (buffer.toString("utf8") + leftover).split(/\r?\n/)
-        leftover = lines.shift() ?? ""
-        for (let i = lines.length - 1; i >= 0; i--) {
-          const v = this.#toJson(lines[i])
+        const { buffer, bytesRead } = await this.#fd.read(Buffer.alloc(length), 0, length, position)
+        const bytes = Buffer.concat([buffer.subarray(0, bytesRead), leftover])
+        let end = bytes.length
+        for (let i = bytes.length - 1; i >= 0; i--) {
+          if (bytes[i] !== NEWLINE) continue
+          const v = this.#toJson(bytes.subarray(i + 1, end).toString("utf8"), trailing)
+          trailing = false
           if (v) yield v
+          end = i
         }
+        leftover = bytes.subarray(0, end)
       }
       if (leftover.length) {
-        const v = this.#toJson(leftover)
+        const v = this.#toJson(leftover.toString("utf8"), trailing)
         if (v) yield v
       }
     } finally {

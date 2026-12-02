@@ -262,19 +262,20 @@ export class Tasks extends Emitter<TasksEvents> {
     this.#syncHeartbeat()
   }
 
-  /** Abort a running task. Calls the streamable's `abort()` if present;
+  /** Abort a running task's signal and its streamable, if present;
    *  pending tasks transition straight to `done` with a cancelled
    *  result. Idempotent. */
   abort(id: string, reason = "aborted by request"): void {
     const task = this.#map.get(id)
     if (!task || task.status === "done") return
+    task.controller?.abort(new DOMException(reason, "AbortError"))
     if (task.streamable) task.streamable.abort()
     if (task.status === "pending") {
       this.done(id, toErrorResult(new AiError({ code: "TASK_ABORTED", message: reason })))
     }
-    // Running tasks: the streamable will eventually settle and call done()
-    // via its watcher. We could force a synchronous "done" here, but
-    // letting the streamable's natural completion path run keeps the
+    // Running tasks settle through their existing completion handlers.
+    // We could force a synchronous "done" here, but
+    // letting the tool's natural completion path run keeps the
     // final snapshot accurate (output that arrived before abort lands).
   }
 
@@ -295,6 +296,12 @@ export class Tasks extends Emitter<TasksEvents> {
     }
     await Promise.all(active.map((t) => t.donePromise.catch(() => undefined)))
     this.#syncHeartbeat()
+  }
+
+  /** Drain active work and discard task history when switching sessions. */
+  async reset(): Promise<void> {
+    await this.killAll()
+    for (const id of this.#map.keys()) this.remove(id)
   }
 
   /** Start or stop the heartbeat timer based on whether any task is

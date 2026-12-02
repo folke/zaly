@@ -161,6 +161,19 @@ describe("Masker", () => {
     expect(masker.stats.size).toBe(0)
   })
 
+  test("checkpoint reconstruction resets an elevated threshold and masks toward the configured target", async () => {
+    const agent = fakeAgent()
+    agent.session.maskCheckpoint = { messageId: "a1", threshold: 10 }
+    const masker = new Masker(agent, { keepTurns: 0, minTokens: 1, target: 0.1 })
+    const messages = [
+      user("u1", [{ mime: "image/png", source: { data: "abc", type: "base64" }, type: "image" }]),
+      assistant("a1"),
+    ]
+    await masker.mask(messages, { limit: 1000, ratio: 0.01 })
+    expect(masker.isMasked("u1", 0)).toBe(true)
+    expect(agent.session.addMaskCheckpoint).not.toHaveBeenCalled()
+  })
+
   test("restores masking decisions from a previous checkpoint", async () => {
     const agent = fakeAgent()
     agent.session.maskCheckpoint = { messageId: "a1", threshold: 0.4 }

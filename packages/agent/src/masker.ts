@@ -178,8 +178,7 @@ export class Masker {
     // `pressure.ratio` is based on the current projected/masked request,
     // not the raw session. Raw history may exceed model context; masking
     // only needs to keep the projected request in a safe band.
-    const targetRatio = Math.max(this.#opts.target, this.#threshold - this.#opts.delta)
-    const target = opts.limit * targetRatio
+    const target = opts.limit * this.#opts.target
 
     // Return when already under target.
     if (usage.tokens <= target) return

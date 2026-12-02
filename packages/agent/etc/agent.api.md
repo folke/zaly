@@ -894,6 +894,8 @@ export class Tasks extends Emitter<TasksEvents> {
         running: boolean;
     };
     remove(id: string): boolean;
+    // (undocumented)
+    reset(): Promise<void>;
     run(calls: readonly ToolCallPart[], ctx: ToolContext, opts?: {
         onResult?: (call: ToolCallPart, result: ToolResultPart, idx: number) => void;
     }): Promise<ToolResultPart[]>;

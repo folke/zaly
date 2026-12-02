@@ -60,5 +60,5 @@ class PromptCollection extends BaseCollection<AnyPrompt[], Prompt[], Prompt> {
 }
 
 export async function promptCollection(): Promise<PromptCollection> {
-  return new PromptCollection(["agent", "env", "model", "session", "AGENTS.md", "MEMORY.md"])
+  return new PromptCollection(["agent", "env", "model", "AGENTS.md", "MEMORY.md", "session"])
 }

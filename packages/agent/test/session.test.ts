@@ -592,13 +592,14 @@ describe("Session — JSONL persistence", () => {
 
     const loaded = await Session.load({ path: file })
     expect(bare([...loaded.messages])).toEqual([u("ok")])
-    const original = await fs.readFile(file, "utf8")
-    await expect(loaded.add(u("next"))).rejects.toThrow(/missing final newline/)
-    expect(await fs.readFile(file, "utf8")).toBe(original)
+    await loaded.add(u("next"))
     await loaded.close()
+    const resumed = await Session.load({ path: file })
+    expect(bare(resumed.messages)).toEqual([u("ok"), u("next")])
+    await resumed.close()
   })
 
-  test("refuses to append even if only the final newline is missing", async () => {
+  test("preserves a complete final record when only its newline is missing", async () => {
     const file = tmpPath("missing-newline")
     const s = await Session.load({ path: file })
     await s.add(u("original"))
@@ -609,9 +610,12 @@ describe("Session — JSONL persistence", () => {
     await fs.writeFile(file, original)
     const loaded = await Session.load({ path: file })
     expect(bare(loaded.messages)).toEqual([u("original")])
-    await expect(loaded.add(u("next"))).rejects.toThrow(/missing final newline/)
-    expect(await fs.readFile(file, "utf8")).toBe(original)
+    await loaded.add(u("next"))
+    expect((await fs.readFile(file, "utf8")).startsWith(`${original}\n`)).toBe(true)
     await loaded.close()
+    const resumed = await Session.load({ path: file })
+    expect(bare(resumed.messages)).toEqual([u("original"), u("next")])
+    await resumed.close()
   })
 
   test("concurrent appends from two loaded sessions preserve both branches", async () => {

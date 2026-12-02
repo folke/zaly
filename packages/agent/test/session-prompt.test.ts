@@ -12,6 +12,7 @@ test("the default prompts include the current session log path when available", 
   const session = await Session.load({ path })
   try {
     const prompts = await promptCollection()
+    expect(prompts.active).toEqual(["agent", "env", "model", "AGENTS.md", "MEMORY.md", "session"])
     const model = mockModel([])
     const rendered = await prompts.render({ cwd, model, session })
     expect(rendered.find((p) => p.name === "session")).toEqual({

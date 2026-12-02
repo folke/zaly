@@ -251,7 +251,10 @@ describe("Tasks.run — chain", () => {
       ]
       const done = vi.fn()
       tasks.on("task-done", done)
-      const parts = await tasks.run([callOf("first"), callOf("sync", { value: "second result" })], {})
+      const parts = await tasks.run(
+        [callOf("first"), callOf("sync", { value: "second result" })],
+        {}
+      )
       expect(parts.map((part) => part.content)).toEqual(["first result", "second result"])
       expect(done).not.toHaveBeenCalled()
     }
@@ -533,6 +536,44 @@ describe("Tasks.pollOutput / hasNewOutput", () => {
 // ── Abort / killAll ─────────────────────────────────────────────────────
 
 describe("Tasks.abort / killAll", () => {
+  test("abort signals an async tool before it returns a streamable", async () => {
+    const tasks = new Tasks()
+    const started = Promise.withResolvers<AbortSignal>()
+    const tool = defineTool({
+      name: "wait",
+      params: Type.Object({}),
+      call: async (_params, ctx) => {
+        const signal = ctx.signal!
+        started.resolve(signal)
+        await new Promise<void>((resolve) =>
+          signal.addEventListener("abort", () => resolve(), { once: true })
+        )
+        signal.throwIfAborted()
+        return "unexpected"
+      },
+    })
+    tasks.$tools = [tool]
+    const running = tasks.run([callOf("wait")], {})
+    const signal = await started.promise
+    tasks.abort(tasks.running()[0].id)
+    expect(signal.aborted).toBe(true)
+    const results = await running
+    expect(results[0].isError).toBe(true)
+    await tasks.reset()
+    expect(tasks.info()).toEqual([])
+  })
+
+  test("reset removes completed task results and emits removals", async () => {
+    const tasks = new Tasks()
+    tasks.$tools = [syncTool]
+    await tasks.run([callOf("sync", { value: "old session" })], {})
+    const removed = vi.fn()
+    tasks.on("task-removed", removed)
+    await tasks.reset()
+    expect(removed).toHaveBeenCalledOnce()
+    expect(tasks.finished()).toEqual([])
+  })
+
   test("abort() on a running task forwards to streamable.abort()", async () => {
     const tasks = new Tasks()
     tasks.graceMs = GRACE
