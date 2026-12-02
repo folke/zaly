@@ -47,6 +47,17 @@ async function setup() {
   }
 }
 
+test("branch updates are reactive and disappear when unavailable", async () => {
+  const { output, state } = await setup()
+  state.gitBranch = "feature/one"
+  expect(await output()).toContain("feature/one")
+  state.gitBranch = "feature/two"
+  expect(await output()).toContain("feature/two")
+  expect(await output()).not.toContain("feature/one")
+  state.gitBranch = undefined
+  expect(await output()).not.toContain("feature/two")
+})
+
 test("ready shows the task count alone; paused keeps its label without becoming busy", async () => {
   const { agent, output, setRunning, state, tasks } = await setup()
   expect(await output()).toContain("zaly · 1 task ·")

@@ -14,6 +14,7 @@ import { Picker } from "@zaly/tui/services/picker"
 import { Prompt } from "@zaly/tui/services/prompt"
 import { appUi, autocompleteOverlay } from "../widgets/ui.ts"
 import { attachState, loadAgent } from "./agent.ts"
+import { watchGitBranch } from "./git.ts"
 
 /**
  * App = the long-lived glue between Agent and Renderer. Startup is
@@ -35,6 +36,7 @@ export class App {
   #agent?: Agent
   readonly #exitPromise = Promise.withResolvers<void>()
   #exiting = false
+  readonly #gitController = new AbortController()
   #pluginLoad?: Promise<void>
   #notifier!: Notifier
   #picker!: Picker
@@ -133,6 +135,7 @@ export class App {
   exit(code = 0): void {
     if (this.#exiting) return
     this.#exiting = true
+    this.#gitController.abort()
     this.#renderer.stop()
     void this.#shutdown(code)
   }
@@ -248,6 +251,13 @@ export class App {
     })
 
     this.#renderer.start()
+    void watchGitBranch(
+      this.config.paths.cwd,
+      (branch) => {
+        this.#state.gitBranch = branch
+      },
+      this.#gitController.signal
+    )
 
     // Replay logs that were captured during startup, before the renderer was ready.
     try {

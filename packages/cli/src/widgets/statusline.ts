@@ -1,4 +1,5 @@
 import type { ThemeKey } from "@zaly/tui"
+import type { StyleBuilder } from "@zaly/tui/style"
 import type { AppState } from "../types.ts"
 
 import { formatNumber as fmt, prettyPath } from "@zaly/shared"
@@ -7,6 +8,20 @@ import { box } from "@zaly/tui/widgets/box"
 import { spinner } from "@zaly/tui/widgets/spinner"
 import { text } from "@zaly/tui/widgets/text"
 import { widget } from "@zaly/tui/widgets/widget"
+
+type Component = string | undefined | (() => string | undefined)
+function createComponents(s: StyleBuilder) {
+  const dot = s.dim("·")
+  const components: Component[] = []
+  return {
+    push: (c: Component) => components.push(c),
+    render: () =>
+      components
+        .map((c) => (typeof c === "function" ? c() : c))
+        .filter((c): c is string => !!c)
+        .join(` ${dot} `),
+  }
+}
 
 /**
  * Single-line status: spinner · zaly · model · status · ctx · usage.
@@ -22,9 +37,7 @@ export const statusline = widget((props: AppState) =>
       ({ style: s }) => {
         if (props.step < 0) return "" // subscribe to step for usage refresh
 
-        const components: (string | undefined | (() => string | undefined))[] = []
-
-        const dot = s.dim("·")
+        const components = createComponents(s)
 
         components.push(s.primary.bold("zaly"))
 
@@ -42,13 +55,9 @@ export const statusline = widget((props: AppState) =>
           components.push(s.warn.bold(`↓ ${below} lines${pcts}`))
         }
 
-        components.push(() => {
-          const m = props.model
-          const reasoning =
-            props.reasoning && m?.spec.reasoning ? s.primary(` ∴ ${props.reasoning}`) : ""
-          if (!m) return props.status === "loading" ? undefined : s.error("no model")
-          return `${s.success(m.id)}${reasoning}`
-        })
+        const cwd = [s.success(prettyPath(props.cwd, "~"))]
+        if (props.gitBranch) cwd.push(s.muted(`(${props.gitBranch})`))
+        components.push(cwd.join(" "))
 
         const u = props.usage
 
@@ -70,14 +79,27 @@ export const statusline = widget((props: AppState) =>
           })
         }
 
-        components.push(s.muted(prettyPath(props.cwd, "~")))
-
-        return components
-          .map((c) => (typeof c === "function" ? c() : c))
-          .filter((c): c is string => !!c)
-          .join(` ${dot} `)
+        return components.render()
       },
       { flexGrow: 1, wrap: "none" }
+    ),
+    text(
+      ({ style: s }) => {
+        if (props.step < 0) return "" // subscribe to step for usage refresh
+
+        const components = createComponents(s)
+
+        components.push(() => {
+          const m = props.model
+          const reasoning =
+            props.reasoning && m?.spec.reasoning ? s.primary(` ∴ ${props.reasoning}`) : ""
+          if (!m) return props.status === "loading" ? undefined : s.error("no model")
+          return `${s.success(m.id)}${reasoning}`
+        })
+
+        return components.render()
+      },
+      { wrap: "none" }
     )
   )
 )
