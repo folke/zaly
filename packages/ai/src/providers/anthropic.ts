@@ -191,6 +191,7 @@ type AnthropicContentBlock =
   | AnthropicImageBlock
   | AnthropicTextBlock
   | AnthropicThinkingBlock
+  | { type: "redacted_thinking"; data: string }
   | AnthropicToolUseBlock
   | AnthropicToolResultBlock
 
@@ -260,6 +261,7 @@ async function buildRequest(req: ProviderRequest): Promise<AnthropicRequest> {
   }
 
   applyThinking(out, model, opts.reasoning, maxTokens)
+  if (out.thinking?.type === "enabled" || out.thinking?.type === "adaptive") delete out.temperature
 
   return out
 }
@@ -493,7 +495,9 @@ async function toAnthropicMessage(
             // verbatim. Drop signature-less reasoning — Anthropic 400s
             // on it, and the Model layer's transform has already
             // ensured anything reaching here came from the same model.
-            if (part.signature !== undefined) {
+            if (part.redacted !== undefined) {
+              content.push({ data: part.redacted, type: "redacted_thinking" })
+            } else if (part.signature !== undefined) {
               content.push({
                 signature: part.signature,
                 thinking: part.text,
@@ -560,6 +564,7 @@ interface AnthropicContentBlockStart {
   content_block:
     | { type: "text"; text: string }
     | { type: "thinking"; thinking: string }
+    | { type: "redacted_thinking"; data: string }
     | { type: "tool_use"; id: string; name: string; input: unknown }
 }
 
@@ -703,8 +708,10 @@ function* handleEvent(
         }
       } else if (cb.type === "text" && cb.text !== "") {
         yield { delta: cb.text, type: "text-delta" }
-      } else if (cb.type === "thinking" && cb.thinking !== "") {
-        yield { delta: cb.thinking, type: "reasoning-delta" }
+      } else if (cb.type === "thinking") {
+        yield { delta: cb.thinking, newPart: true, type: "reasoning-delta" }
+      } else if (cb.type === "redacted_thinking") {
+        yield { delta: "", newPart: true, redacted: cb.data, type: "reasoning-delta" }
       }
       return
     }

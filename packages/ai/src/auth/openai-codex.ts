@@ -109,7 +109,7 @@ function decodeJwt(token: string): JwtPayload | undefined {
   const parts = token.split(".")
   if (parts.length !== 3) return undefined
   try {
-    return JSON.parse(atob(parts[1])) as JwtPayload
+    return JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8")) as JwtPayload
   } catch {
     return undefined
   }

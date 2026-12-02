@@ -112,7 +112,7 @@ interface ResponsesRequest {
   tool_choice?: "auto" | "required" | "none" | { type: "function"; name: string }
   temperature?: number
   max_output_tokens?: number
-  reasoning?: { effort?: "minimal" | "low" | "medium" | "high"; summary?: string }
+  reasoning?: { effort?: Exclude<ReasoningEffort, "off">; summary?: string }
   text?: {
     format?: ResponsesTextFormat
     verbosity?: "low" | "medium" | "high"
@@ -224,9 +224,8 @@ async function buildRequest(req: ProviderRequest): Promise<ResponsesRequest> {
     const field = quirks.maxTokensField ?? "max_output_tokens"
     // Responses uses `max_output_tokens`; codex backend rejects any
     // max-tokens field, so the override sets `"none"` to suppress.
-    // The other chat-completions values (`max_tokens` /
-    // `max_completion_tokens`) belong to the openai adapter.
-    if (field === "max_output_tokens") out.max_output_tokens = opts.maxTokens
+    // Translate shared Chat Completions quirks to the Responses field name.
+    if (field !== "none") out.max_output_tokens = opts.maxTokens
   }
 
   if (ctx.tools !== undefined && ctx.tools.length > 0) {
@@ -261,11 +260,7 @@ function buildReasoning(
     // the model default.
     return undefined
   }
-  // `xhigh` / `max` collapse to `"high"` — the public Responses API tops
-  // out there. Codex backend supports `xhigh` via per-model clamping
-  // applied through `reasoningLevels`, which is handled above.
-  const native = clamped === "xhigh" || clamped === "max" ? "high" : clamped
-  const out: NonNullable<ResponsesRequest["reasoning"]> = { effort: native }
+  const out: NonNullable<ResponsesRequest["reasoning"]> = { effort: clamped }
   if (summary !== "off") out.summary = summary
   return out
 }
@@ -496,6 +491,7 @@ async function* parseStream(
   let usage: TokenCount = { input: 0, output: 0 }
   let finishReason: FinishReason = "other"
   let finished = false
+  let calledTools = false
   const reasoning: ReasoningState = { hasText: false, newPart: false }
 
   const reader = body.getReader()
@@ -514,6 +510,7 @@ async function* parseStream(
         const evt = parseSseEvent(raw)
         if (evt !== undefined) {
           for (const out of handleEvent(evt, pendingCalls, reasoning)) {
+            if (out.type === "tool-call") calledTools = true
             if (out.type === "text-delta" || out.type === "tool-call") {
               reasoning.hasText = false
               reasoning.newPart = false
@@ -545,6 +542,7 @@ async function* parseStream(
     }
   }
   if (!finished) finishReason = "other"
+  if (finishReason === "stop" && calledTools) finishReason = "tool-calls"
   yield { finishReason, type: "finish", usage }
 }
 

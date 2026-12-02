@@ -21,6 +21,61 @@ async function reasoningStream(events: Record<string, unknown>[]) {
   return { deltas, content: message.content }
 }
 
+test.each(["xhigh", "max"] as const)(
+  "Responses preserves %s and translates the token limit",
+  async (reasoning) => {
+    const { fetch, recorded } = recordFetch(sseResponse([]))
+    const provider = createOpenAIResponses({ apiKey: "test", fetch })
+    await collect(
+      provider.stream(
+        streamReq({
+          model: "test",
+          quirks: builtinOverrides.openai?.quirks,
+          reasoning,
+          maxTokens: 123,
+          messages: [],
+        })
+      )
+    )
+    expect(recorded[0].body).toMatchObject({
+      max_output_tokens: 123,
+      reasoning: { effort: reasoning },
+    })
+  }
+)
+
+test("Codex continues to omit unsupported token limits", async () => {
+  const { fetch, recorded } = recordFetch(sseResponse([]))
+  const provider = createOpenAIResponses({ apiKey: "test", fetch })
+  await collect(
+    provider.stream(
+      streamReq({
+        model: "test",
+        quirks: builtinOverrides["openai-codex"]?.quirks,
+        maxTokens: 123,
+        messages: [],
+      })
+    )
+  )
+  expect(recorded[0].body).not.toHaveProperty("max_output_tokens")
+})
+
+test("Responses reports tool-calls after completed arguments leave the pending map", async () => {
+  const { fetch } = recordFetch(
+    sseResponse([
+      {
+        type: "response.output_item.added",
+        item: { type: "function_call", id: "item", call_id: "call", name: "read" },
+      },
+      { type: "response.function_call_arguments.done", item_id: "item", arguments: "{}" },
+      { type: "response.completed", response: { status: "completed" } },
+    ])
+  )
+  const provider = createOpenAIResponses({ apiKey: "test", fetch })
+  const result = await collect(provider.stream(streamReq({ model: "test", messages: [] })))
+  expect(result.finishReason).toBe("tool-calls")
+})
+
 const summaryDelta = (delta: string, fields: Record<string, unknown> = {}) => ({
   type: "response.reasoning_summary_text.delta",
   delta,

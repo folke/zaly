@@ -7,6 +7,80 @@ import { createAnthropic } from "../../src/providers/anthropic.ts"
 import { defineTool, runTool } from "../../src/tools.ts"
 import { recordFetch, sseResponse, streamReq } from "../helpers/sse.ts"
 
+test("Anthropic omits temperature when thinking is enabled", async () => {
+  const { fetch, recorded } = recordFetch(sseResponse(basicStream()))
+  const provider = createAnthropic({ apiKey: "test", fetch })
+  await drain(
+    provider.stream(
+      streamReq({ model: "claude-sonnet-4-5", reasoning: "medium", temperature: 0.3, messages: [] })
+    )
+  )
+  expect(recorded[0].body).toHaveProperty("thinking")
+  expect(recorded[0].body).not.toHaveProperty("temperature")
+})
+
+test("Anthropic preserves redacted and separate signed thinking blocks across a tool round", async () => {
+  const blocks = [
+    { type: "thinking", thinking: "first", signature: "sig-1" },
+    { type: "redacted_thinking", data: "opaque-secret" },
+    { type: "thinking", thinking: "second", signature: "sig-2" },
+  ]
+  const events = blocks.flatMap((block, index) => [
+    contentBlockStart(index, block),
+    ...(block.type === "thinking"
+      ? [
+          {
+            type: "content_block_delta",
+            index,
+            delta: { type: "signature_delta", signature: block.signature },
+          },
+        ]
+      : []),
+    { type: "content_block_stop", index },
+  ])
+  const toolUse = { type: "tool_use", id: "call-1", name: "read", input: {} }
+  const { fetch, recorded } = recordFetch(
+    sseResponse([
+      ...events,
+      contentBlockStart(3, toolUse),
+      { type: "content_block_stop", index: 3 },
+      { type: "message_stop" },
+    ])
+  )
+  const provider = createAnthropic({ apiKey: "test", fetch })
+  const result = await collect(
+    provider.stream(streamReq({ model: "claude-sonnet-4-5", messages: [] }))
+  )
+  expect(JSON.stringify(result.message.content)).toContain('"redacted":"opaque-secret"')
+  expect(JSON.stringify(result.message.content)).not.toContain('"text":"opaque-secret"')
+  await drain(
+    provider.stream(
+      streamReq({
+        model: "claude-sonnet-4-5",
+        messages: [
+          result.message,
+          {
+            role: "tool",
+            content: [{ type: "tool-result", id: "call-1", name: "read", content: "done" }],
+          },
+        ],
+      })
+    )
+  )
+  const body = recorded[1].body as { messages: { role: string; content: unknown[] }[] }
+  expect(body.messages[0].role).toBe("assistant")
+  expect(body.messages[0].content.slice(0, 3)).toEqual(blocks)
+  expect(body.messages[0].content[3]).toMatchObject({
+    type: "tool_use",
+    id: "call-1",
+    name: "read",
+  })
+  expect(body.messages[1]).toMatchObject({
+    role: "user",
+    content: [{ type: "tool_result", tool_use_id: "call-1" }],
+  })
+})
+
 // ── Request translation ──────────────────────────────────────────────────
 
 describe("anthropic: request translation", () => {

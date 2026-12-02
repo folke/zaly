@@ -176,6 +176,8 @@ export interface ReasoningPart {
    *  — Model.stream's transform drops reasoning whose owning model id
    *  doesn't match before forwarding to the provider. */
   signature?: string
+  /** Opaque Anthropic redacted thinking data. Never display or modify it. */
+  redacted?: string
 }
 
 type MessageBase = {

@@ -44,14 +44,17 @@ export async function captureCode(opts: OAuthCapture): Promise<string | undefine
 function parseManualInput(input: string, expectedState: string): string {
   const value = input.trim()
   if (value === "") throw new Error("Empty code")
+  let url: URL | undefined
   try {
-    const url = new URL(value)
+    url = new URL(value)
+  } catch {
+    // Not a URL.
+  }
+  if (url) {
     const code = url.searchParams.get("code")
     const state = url.searchParams.get("state")
     if (state !== null && state !== expectedState) throw new Error("State mismatch")
     if (code !== null && code !== "") return code
-  } catch {
-    // Not a URL.
   }
   if (value.includes("#")) {
     const [code, state] = value.split("#", 2) as [string, string]

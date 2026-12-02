@@ -114,7 +114,13 @@ export type ResponseFormat =
  */
 export type StreamEvent =
   | { type: "text-delta"; delta: string }
-  | { type: "reasoning-delta"; delta: string; signature?: string }
+  | {
+      type: "reasoning-delta"
+      delta: string
+      signature?: string
+      redacted?: string
+      newPart?: boolean
+    }
   | {
       type: "tool-call-delta"
       /** Stable within one assistant stream; use this to merge partials. */
@@ -257,11 +263,16 @@ export async function collect(
           break
         }
         case "reasoning-delta": {
-          if (openText?.type === "reasoning") {
+          if (openText?.type === "reasoning" && !ev.newPart) {
             openText.text += ev.delta
             if (ev.signature !== undefined) openText.signature = ev.signature
           } else {
-            openText = { signature: ev.signature, text: ev.delta, type: "reasoning" }
+            openText = {
+              signature: ev.signature,
+              text: ev.delta,
+              type: "reasoning",
+              ...(ev.redacted !== undefined ? { redacted: ev.redacted } : {}),
+            }
             parts.push(openText)
           }
           break
