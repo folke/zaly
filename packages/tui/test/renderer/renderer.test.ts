@@ -16,6 +16,20 @@ async function renderer() {
   })
 }
 
+test("start and stop do not leak unhandled rejection listeners", async () => {
+  const r = await renderer()
+  const before = process.listenerCount("unhandledRejection")
+  for (let i = 0; i < 2; i++) {
+    r.start()
+    try {
+      expect(process.listenerCount("unhandledRejection")).toBe(before + 1)
+    } finally {
+      r.stop()
+    }
+    expect(process.listenerCount("unhandledRejection")).toBe(before)
+  }
+})
+
 test("negotiates Kitty Shift+Enter and restores keyboard mode during terminal handoff", async () => {
   const stdin = Object.assign(new EventEmitter(), { isTTY: true })
   const stdout = new MockWriter()

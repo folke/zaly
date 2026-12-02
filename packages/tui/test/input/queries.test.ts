@@ -125,13 +125,15 @@ describe("terminal color queries", () => {
 })
 
 describe("TerminalQueries", () => {
-  test("queries Kitty keyboard flags without consuming a DA reply", async () => {
+  test("queries Kitty keyboard flags split across chunks without relying on a DA reply", async () => {
     const router = new InputRouter()
     const terminal = writer()
     const queries = new TerminalQueries(router, terminal)
     const promise = queries.keyboardFlags()
     const decoder = new Decoder()
-    for (const event of decoder.feed("\x1b[?1;2c\x1b[?0u")) router.dispatch(event)
+    for (const event of decoder.feed("\x1b[?1;2c")) router.dispatch(event)
+    expect(decoder.feed("\x1b[?0")).toEqual([])
+    for (const event of decoder.feed("u")) router.dispatch(event)
     expect(await promise).toBe(0)
     expect(terminal.writes).toEqual(["\x1b[?u"])
   })

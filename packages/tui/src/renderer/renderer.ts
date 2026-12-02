@@ -132,6 +132,9 @@ export class Renderer extends Emitter<RenderEvents> {
 
   readonly #decoder = new Decoder()
   readonly #stdin: TerminalReader & { setEncoding?: (enc: string) => void }
+  readonly #onUnhandledRejection = (reason: unknown): void => {
+    this.logger.child("unhandledRejection").error("Unhandled Rejection:", reason)
+  }
 
   #theme = signal<Theme | undefined>(undefined)
   readonly #shiki: ShikiSelection
@@ -413,9 +416,7 @@ export class Renderer extends Emitter<RenderEvents> {
     // setInterval(() => {
     //   console.log(this.stats.get())
     // }, 5000)
-    process.on("unhandledRejection", (reason) =>
-      this.logger.child("unhandledRejection").error("Unhandled Rejection:", reason)
-    )
+    process.on("unhandledRejection", this.#onUnhandledRejection)
   }
 
   stop(): void {
@@ -427,6 +428,7 @@ export class Renderer extends Emitter<RenderEvents> {
     this.#running = false
     this.#syncSystemTheme()
     this.#detachInput()
+    process.off("unhandledRejection", this.#onUnhandledRejection)
     this.terminal.stop()
   }
 

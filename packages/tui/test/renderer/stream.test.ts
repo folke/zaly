@@ -1,13 +1,20 @@
-import { describe, expect, test } from "vitest"
+import { afterEach, describe, expect, test } from "vitest"
 import { createAsync, memo } from "../../src/core/reactive.ts"
 import { Renderer } from "../../src/renderer/renderer.ts"
 import { text } from "../../src/widgets/text.ts"
 import { MockReader, MockWriter } from "./mock.ts"
 
+const terminals: Renderer["terminal"][] = []
+afterEach(() => {
+  for (const terminal of terminals) terminal.stop()
+  terminals.length = 0
+})
+
 function mount(cols = 20, rows = 10) {
   const stdout = new MockWriter(cols, rows)
   const renderer = new Renderer({ hookSignals: false, stdin: new MockReader(), stdout })
   const { stream, terminal } = renderer
+  terminals.push(terminal)
   terminal.start()
   stdout.clear()
   // Tests exercise Stream in isolation (no Renderer present). Self-
