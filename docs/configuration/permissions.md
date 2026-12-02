@@ -128,8 +128,15 @@ that invocation.
 
 Writes need a grant or must target the command's scratch space. `readonly`
 doesn't grant workspace writes; `permissive` does. `strict` needs an explicit
-read grant for the working directory to start Bash. Child processes receive
-only a small allowlist of environment variables.
+read grant for the working directory to start Bash.
+
+Bash starts with the environment inherited when Zaly launched, then applies
+`bash.env` from user and approved project settings. Variables loaded from
+Zaly’s user configuration `.env` are not passed to Bash unless explicitly
+forwarded through `bash.env` (see [API key configuration](models.md#api-key)). The sandbox
+sets `TMPDIR` to its scratch directory and `GIT_OPTIONAL_LOCKS` to `0`.
+File read rules do not hide secrets already present in the environment.
+
 When Bash can write to the project root, its `.git` directory is also an
 explicit write root so Git can update the index. Git hooks and config remain
 protected. This does not follow `.git` symlinks or worktree pointer files.
