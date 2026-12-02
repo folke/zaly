@@ -49,7 +49,33 @@ describe("Decoder — plain characters", () => {
   })
 })
 
+describe("Decoder — legacy modified keys", () => {
+  test("decodes Shift+Tab via CSI Z", () => {
+    expect(keys(new Decoder(), "\x1b[Z\t")).toEqual([
+      { mods: "s", name: "tab" },
+      { mods: "", name: "tab" },
+    ])
+  })
+
+  test("decodes Shift+Enter when modifyOtherKeys reports are already enabled", () => {
+    expect(keys(new Decoder(), "\x1b[27;2;13~")).toEqual([{ mods: "s", name: "enter" }])
+  })
+})
+
 describe("Decoder — Kitty keyboard protocol", () => {
+  test("uses the shifted codepoint for text without changing the binding key", () => {
+    const decoder = new Decoder()
+    expect(decoder.feed("\x1b[97:65;2u")).toEqual([
+      {
+        event: { alt: false, ctrl: false, meta: false, name: "a", shift: true, text: "A" },
+        type: "key",
+      },
+    ])
+    expect(decoder.feed("\x1b[97:65;6u")).toEqual([
+      { event: { alt: false, ctrl: true, meta: false, name: "a", shift: true }, type: "key" },
+    ])
+  })
+
   test("distinguishes split Shift+Enter from plain Enter and legacy Alt+Enter", () => {
     const decoder = new Decoder()
     expect(decoder.feed("\x1b[13;")).toEqual([])

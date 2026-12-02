@@ -261,6 +261,11 @@ function handleCsi(params: string, final: string, out: InputEvent[]): void {
     return
   }
 
+  if (final === "Z" && params === "") {
+    out.push(key({ name: "tab", shift: true }))
+    return
+  }
+
   const parts = params.length === 0 ? [] : params.split(";")
 
   const named = ARROW_NAMES[final] ?? (parts[0] === "1" ? CSI_FUNCTION_NAMES[final] : undefined)
@@ -272,6 +277,12 @@ function handleCsi(params: string, final: string, out: InputEvent[]): void {
   }
 
   if (final === "~") {
+    // Decode modifyOtherKeys reports if the terminal already sends them; don't enable it.
+    const modified = /^27;(\d+);(\d+)$/.exec(params)
+    if (modified) {
+      pushModifiedKey(out, Number(modified[2]), Number(modified[1]))
+      return
+    }
     const code = parts[0] ?? ""
     const name = TILDE_NAMES[code]
     if (name === undefined) return
@@ -284,12 +295,19 @@ function handleCsi(params: string, final: string, out: InputEvent[]): void {
 }
 
 function handleKittyKey(params: string, out: InputEvent[]): void {
-  const match = /^(\d+)(?::\d*(?::\d+)?)?(?:;(\d+)(?::([123]))?)?$/.exec(params)
+  const match = /^(\d+)(?::(\d*)(?::\d+)?)?(?:;(\d+)(?::([123]))?)?$/.exec(params)
   if (!match) return
-  const [, keyCode, modifier = "1", event] = match
+  const [, keyCode, shifted, modifier = "1", event] = match
   if (event === "3") return // Release reports aren't keystrokes.
-  const code = Number(keyCode)
-  const modifiers = Number(modifier)
+  pushModifiedKey(out, Number(keyCode), Number(modifier), Number(shifted))
+}
+
+function pushModifiedKey(
+  out: InputEvent[],
+  code: number,
+  modifiers: number,
+  shifted?: number
+): void {
   if (!Number.isSafeInteger(modifiers) || modifiers < 1) return
   const mods = modBits(modifiers)
   mods.meta ||= ((modifiers - 1) & 32) !== 0 // Kitty Meta, in addition to Super.
@@ -300,17 +318,24 @@ function handleKittyKey(params: string, out: InputEvent[]): void {
   }
   // Disambiguation leaves most functional keys in their legacy CSI forms.
   // Don't insert unsupported private-use key codes as text.
-  if (
-    code < 32 ||
-    (code >= 127 && code < 160) ||
-    (code >= 57_344 && code <= 63_743) ||
-    (code >= 55_296 && code <= 57_343) ||
-    code > 1_114_111
-  )
-    return
-  const ch = String.fromCodePoint(code)
-  const text = mods.ctrl || mods.alt || mods.meta ? undefined : ch
+  const ch = printableCodePoint(code)
+  if (ch === undefined) return
+  const text =
+    mods.ctrl || mods.alt || mods.meta
+      ? undefined
+      : ((mods.shift && shifted !== undefined ? printableCodePoint(shifted) : undefined) ?? ch)
   out.push(key({ ...mods, name: ch === " " ? "space" : ch, text }))
+}
+
+function printableCodePoint(code: number): string | undefined {
+  if (
+    Number.isInteger(code) &&
+    code >= 32 &&
+    !(code >= 127 && code < 160) &&
+    !(code >= 55_296 && code <= 63_743) && // Surrogates and private-use key codes.
+    code <= 1_114_111
+  )
+    return String.fromCodePoint(code)
 }
 
 const KITTY_NAMED_KEYS: Partial<Record<number, string>> = {
