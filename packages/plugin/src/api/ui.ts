@@ -31,14 +31,6 @@ export class UiApi {
     return this.#host.notify(msg, { title: `Plugin ${this.#plugin.name}`, ...opts })
   }
 
-  get theme(): Theme {
-    return this.#renderer.theme
-  }
-
-  set theme(t: Theme) {
-    this.#renderer.theme = t
-  }
-
   bind(binding: KeyBinding): () => void {
     this.#plugin.assertActive()
     const off = this.#renderer.bind(binding)
@@ -51,6 +43,19 @@ export class UiApi {
     const off = this.#renderer.actions.register(action)
     this.#plugin.cleanup(off)
     return off
+  }
+
+  get theme(): Theme {
+    return this.#renderer.theme
+  }
+
+  set theme(t: Theme) {
+    this.#renderer.theme = t
+  }
+
+  async themes(): Promise<Theme[]> {
+    this.#plugin.assertLoaded()
+    return this.#host.themes()
   }
 
   async loadTheme(name: string): Promise<Theme> {

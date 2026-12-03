@@ -33,6 +33,7 @@ export async function loadPlugins(app: App): Promise<void> {
     prompt: (msg: string) => app.prompt.open(msg),
     prompts: await app.ctx.prompts(),
     renderer: app.renderer,
+    themes: () => app.ctx.themes(),
     tools: await app.ctx.tools(),
   }
 

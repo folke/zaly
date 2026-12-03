@@ -8,20 +8,7 @@ import { createRef, untrack } from "@zaly/tui"
 type ThemeItem = PickerItem & { theme: Theme; id: string }
 
 export async function pickTheme(app: App) {
-  const { themeRegistry, loadTheme } = await import("@zaly/tui/themes")
-  const custom = await app.ctx.config.resources.themes()
-
-  // All themes (including duplicates), sorted by highest to lowest precedence.
-  const all = await Promise.all([...custom, ...themeRegistry.keys()].map(loadTheme))
-
-  // Filter out duplicates, keeping the first (highest precedence) theme with a given ID.
-  const seen = new Set<string>()
-  const themes = all.filter((t) => {
-    if (seen.has(t.id)) return false
-    seen.add(t.id)
-    return true
-  })
-
+  const themes = await app.ctx.themes()
   const items: ThemeItem[] = themes
     .map((t) => ({
       id: t.id,

@@ -17,6 +17,7 @@ export type PluginHost = {
   notify: Notifier["notify"]
   prompt: (msg: string) => Promise<string | undefined>
   loadTheme: (name: string) => Promise<Theme>
+  themes: () => Promise<Theme[]>
   tools: ToolCollection
   model: ModelCollection
   prompts: PromptCollection

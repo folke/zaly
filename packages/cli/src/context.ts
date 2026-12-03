@@ -249,6 +249,24 @@ export class Context extends BaseLogger {
     return shiki === "auto" ? theme : { ...theme, shiki }
   }
 
+  async themes(): Promise<Theme[]> {
+    const { themeRegistry, loadTheme } = await import("@zaly/tui/themes")
+    const custom = await this.config.resources.themes()
+
+    // All themes (including duplicates), sorted by highest to lowest precedence.
+    const all = await Promise.all([...custom, ...themeRegistry.keys()].map(loadTheme))
+
+    // Filter out duplicates, keeping the first (highest precedence) theme with a given ID.
+    const seen = new Set<string>()
+    const themes = all.filter((t) => {
+      if (seen.has(t.id)) return false
+      seen.add(t.id)
+      return true
+    })
+
+    return themes
+  }
+
   async stop(): Promise<void> {
     await this.flush()
     await Promise.all(this.#dispose.map((fn) => Promise.resolve(fn())))
