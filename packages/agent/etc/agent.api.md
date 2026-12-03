@@ -72,7 +72,7 @@ export class Agent extends Emitter<AgentEvents> {
     // (undocumented)
     get pressure(): ContextPressure;
     // (undocumented)
-    get prompt(): string[];
+    prompt(): Promise<string[]>;
     // (undocumented)
     reset(): Promise<void>;
     run(): Promise<AgentStopKind>;
@@ -103,7 +103,7 @@ export class Agent extends Emitter<AgentEvents> {
     }): void;
     get tasks(): Tasks;
     // (undocumented)
-    get tools(): Tool<unknown, unknown, object>[];
+    tools(): Promise<Tool<unknown, unknown, object>[]>;
     get totalUsage(): TokenCount_2;
     get usage(): TokenUsage;
     useTool<T extends Tool = Tool>(name: T["name"], params: ParamsOf<T>, msg: string, opts?: {
@@ -141,8 +141,7 @@ export class AgentContext extends Emitter<AgentContextEvents> {
     // (undocumented)
     permissions(): Promise<PermissionManager>;
     // (undocumented)
-    get prompt(): string[];
-    set prompt(p: string[]);
+    prompt(): Promise<string[]>;
     // (undocumented)
     get reasoning(): ReasoningEffort;
     set reasoning(r: ReasoningEffort);
@@ -157,9 +156,8 @@ export class AgentContext extends Emitter<AgentContextEvents> {
     get status(): AgentStatus | undefined;
     // (undocumented)
     swarm(): Promise<Swarm>;
-    set tools(tools: Tool[]);
     // (undocumented)
-    get tools(): Tool[];
+    tools(): Promise<Tool[]>;
     // (undocumented)
     useSession(s: Session): Promise<void>;
 }
@@ -276,14 +274,14 @@ export interface AgentOptions extends CollectOptions {
     model?: Model;
     notify?: boolean | NotifyOptions;
     permissions?: MaybeGetter<Omit<PermissionOptions, "cwd"> | PermissionManager>;
-    prompt?: string[];
+    prompt?: MaybeGetter<MaybePromise<string[]>>;
     request?: StreamOptions;
     search?: MaybeGetter<SearchOptions | undefined>;
     session?: Session | SessionOptions;
     skills?: Skills;
     stop?: StopOptions;
     swarm?: Swarm;
-    tools?: Tool[];
+    tools?: MaybeGetter<MaybePromise<Tool[]>>;
 }
 
 // @public
@@ -533,6 +531,8 @@ export class PermissionManager {
     // (undocumented)
     shell(cwd: string, grants?: readonly ResourceAccess[]): ShellPolicy | undefined;
     // (undocumented)
+    tool(): Promise<Tool | undefined>;
+    // (undocumented)
     get unrestricted(): boolean;
 }
 
@@ -620,6 +620,9 @@ export type ReadToolMeta = FileMeta & {
     offset: number;
     limit: number;
 };
+
+// @public (undocumented)
+export type RequestPermissionTool = typeof requestPermissionTool;
 
 // @public (undocumented)
 export type ResourceAccess = {
@@ -766,7 +769,7 @@ export class Skills {
     // (undocumented)
     static load(opts?: SkillsOptions): Promise<Skills>;
     reload(): Promise<this>;
-    get tool(): Tool | undefined;
+    tool(): Promise<Tool | undefined>;
 }
 
 // @public (undocumented)
@@ -894,7 +897,6 @@ export class Tasks extends Emitter<TasksEvents> {
         running: boolean;
     };
     remove(id: string): boolean;
-    // (undocumented)
     reset(): Promise<void>;
     run(calls: readonly ToolCallPart[], ctx: ToolContext, opts?: {
         onResult?: (call: ToolCallPart, result: ToolResultPart, idx: number) => void;

@@ -83,14 +83,14 @@ export class Masker {
     return this.#agent.session
   }
 
-  #maskOpts(opts?: MaskOpts): Required<MaskOpts> {
+  async #maskOpts(opts?: MaskOpts): Promise<Required<MaskOpts>> {
     const pressure = this.#agent.pressure
     return {
       force: false,
       limit: pressure.limit,
-      prompt: this.#agent.prompt,
+      prompt: await this.#agent.prompt(),
       ratio: pressure.ratio,
-      tools: this.#agent.tools,
+      tools: await this.#agent.tools(),
       ...opts,
     }
   }
@@ -126,7 +126,7 @@ export class Masker {
   async mask(messages: readonly Message[], opts?: MaskOpts): Promise<Message[]> {
     if (!this.enabled || messages.length === 0) return [...messages]
 
-    const resolved = this.#maskOpts(opts)
+    const resolved = await this.#maskOpts(opts)
 
     // Masker has not yet been initialized for this session.
     // Use the session's mask checkpoint to restore the last threshold

@@ -7,7 +7,6 @@ import { glob } from "@zaly/shared/glob"
 import { readFile } from "node:fs/promises"
 import { isDeepStrictEqual } from "node:util"
 import { dirname } from "pathe"
-import { Type } from "typebox"
 
 export type SkillMeta = {
   name: string
@@ -64,7 +63,7 @@ export interface SkillsOptions {
 
 export class Skills {
   readonly catalog = new Map<string, SkillEntry>()
-  #tool?: Tool
+  #tool?: Promise<SkillTool>
   #opts: SkillsOptions
 
   protected constructor(opts: SkillsOptions = {}) {
@@ -127,12 +126,13 @@ export class Skills {
    *  (the agent then omits skills entirely from the model's tool list,
    *  per the spec). Lazily built on first access; invalidated by
    *  `load()`. */
-  get tool(): Tool | undefined {
+  async tool(): Promise<Tool | undefined> {
     if (this.catalog.size === 0) return undefined
     return (this.#tool ??= this.#buildTool())
   }
 
-  #buildTool(): SkillTool {
+  async #buildTool(): Promise<SkillTool> {
+    const { Type } = await import("typebox")
     const names = [...this.catalog.keys()]
     // oxlint-disable-next-line sort-keys -- semantic field order: name, desc, params, call
     return defineTool({

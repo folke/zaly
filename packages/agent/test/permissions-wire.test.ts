@@ -56,6 +56,34 @@ const runWithTimeout = async (agent: Agent, ms = 2000) => {
   return await Promise.race([agent.run(), timeout])
 }
 
+test.each([
+  { approval: false, count: 0, preset: "readonly" },
+  { approval: true, count: 1, preset: "readonly" },
+  { approval: true, count: 0, preset: "yolo" },
+] as const)(
+  "request_permission is exposed $count times for $preset with approval=$approval",
+  async ({ approval, count, preset }) => {
+    const reserved = defineTool({
+      name: "request_permission",
+      params: Type.Object({}),
+      call: async () => "must not use caller-supplied permission tool",
+    })
+    const agent = await loadAgent({
+      allow: approval ? async () => true : undefined,
+      model: mockModel([]),
+      permissions: { preset },
+      tools: [reserved],
+    })
+    try {
+      const tools = await agent.tools()
+      expect(tools.filter((tool) => tool.name === "request_permission")).toHaveLength(count)
+      expect(tools).not.toContain(reserved)
+    } finally {
+      await agent.dispose()
+    }
+  }
+)
+
 test("explicit approvals reach the Bash policy for the requesting turn only", async () => {
   const cwd = realpathSync(mkdtempSync(join(tmpdir(), "zaly-permission-turn-")))
   const target = join(cwd, "build")

@@ -1,3 +1,5 @@
+import type { Tool } from "@zaly/ai"
+import type { RequestPermissionTool } from "../tools/request-permission.ts"
 import type { PermissionPresetName } from "./presets.ts"
 import type {
   CheckResult,
@@ -36,6 +38,7 @@ export class PermissionManager {
   /** Active project directory, used for preset grants and project protections. */
   readonly root: string
   #paths: ResolvedPolicy
+  #tool?: RequestPermissionTool
 
   constructor(opts: PermissionOptions = {}) {
     const { cwd, projectConfigDir, root, ...config } = opts
@@ -49,6 +52,15 @@ export class PermissionManager {
 
   get unrestricted(): boolean {
     return this.#preset === "yolo"
+  }
+
+  async tool(): Promise<Tool | undefined> {
+    if (this.unrestricted) return
+    if (!this.#tool) {
+      const { requestPermissionTool } = await import("../tools/request-permission.ts")
+      this.#tool = requestPermissionTool
+    }
+    return this.#tool
   }
 
   #resolve(projectConfigDir?: string): ResolvedPolicy {

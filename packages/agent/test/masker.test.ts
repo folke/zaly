@@ -48,9 +48,9 @@ function fakeAgent(): FakeAgent {
     ctx: { on: ctxOn },
     on,
     pressure: { limit: 1000, ratio: 1 },
-    prompt: [],
+    prompt: async () => [],
     session,
-    tools: [],
+    tools: async () => [],
   } as unknown as FakeAgent
 }
 

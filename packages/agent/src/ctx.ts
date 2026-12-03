@@ -13,7 +13,6 @@ import type { AgentOptions } from "./types.ts"
 import { resolveReasoning } from "@zaly/ai"
 import { Emitter, isInstance, normPath, toValue } from "@zaly/shared"
 import { LazyCache } from "@zaly/shared/cache"
-import { requestPermissionTool } from "./tools/request-permission.ts"
 
 type AgentContextOptions = Omit<AgentOptions, "session"> & { session: Session }
 
@@ -40,9 +39,7 @@ export class AgentContext extends Emitter<AgentContextEvents> {
   #reasoning: ReasoningEffort
   #cwd: string
   #cache = new LazyCache<Slots>()
-  #tools: Tool[]
   #skills?: Skills
-  #prompt: string[]
 
   constructor(opts: AgentContextOptions) {
     super()
@@ -52,9 +49,7 @@ export class AgentContext extends Emitter<AgentContextEvents> {
     this.#session = opts.session
     this.#model = opts.model
     this.#skills = opts.skills
-    this.#prompt = opts.prompt ?? []
 
-    this.#tools = opts.tools ?? []
     this.onEmitError = (error) => this.#opts.logger?.child("context").error(error)
 
     this.on("model", async ({ model }) => {
@@ -186,29 +181,21 @@ export class AgentContext extends Emitter<AgentContextEvents> {
       void this.emit("reasoning", { effort: this.reasoning, prev: reasoning })
   }
 
-  set tools(tools: Tool[]) {
-    this.#tools = tools
+  async tools(): Promise<Tool[]> {
+    const extra = await Promise.all([
+      this.#skills?.tool(),
+      this.#opts.allow ? this.permissions().then((p) => p.tool()) : undefined,
+    ])
+    const ret: Tool[] = []
+    const builtin = new Set(["request_permission", "skill"])
+    const base = await toValue(this.#opts.tools ?? [])
+    ret.push(...base.filter((t) => !builtin.has(t.name)))
+    ret.push(...extra.filter((t): t is Tool => !!t))
+    return ret
   }
 
-  get tools(): Tool[] {
-    const tools = this.#tools.filter((tool) => tool.name !== requestPermissionTool.name)
-    if (this.skills?.tool) tools.push(this.skills.tool)
-    if (this.#opts.allow) {
-      const opts = toValue(this.#opts.permissions)
-      const unrestricted = isInstance<PermissionManager>(opts)
-        ? opts.unrestricted
-        : opts?.preset === "yolo"
-      if (!unrestricted) tools.push(requestPermissionTool)
-    }
-    return tools
-  }
-
-  get prompt(): string[] {
-    return this.#prompt
-  }
-
-  set prompt(p: string[]) {
-    this.#prompt = p
+  async prompt(): Promise<string[]> {
+    return toValue(this.#opts.prompt ?? [])
   }
 
   async swarm() {

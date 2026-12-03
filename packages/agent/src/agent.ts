@@ -110,7 +110,7 @@ export class Agent extends Emitter<AgentEvents> {
     // the first node fires.
 
     this.#tasks = new Tasks()
-    this.#tasks.$tools = async () => this.tools
+    this.#tasks.$tools = async () => this.tools()
     this.#tasks.heartbeatMs = opts.heartbeatMs
     this.#tasks.onEmitError = (error) => opts.logger?.child("tasks").error(error)
     // Post-round task completions inject a system message into the next
@@ -180,7 +180,7 @@ export class Agent extends Emitter<AgentEvents> {
     // `skill` tool). The child opts out of its own skill scan since
     // the catalog is shared.
 
-    let tools = [...this.tools].filter((t) => t.name !== "skill")
+    let tools = [...(await this.tools())].filter((t) => t.name !== "skill")
     if (childDepth >= this.maxDepth) tools = tools.filter((t) => t.name !== "subagent")
     const { createAgent } = await import("./ctx.ts")
 
@@ -296,12 +296,12 @@ export class Agent extends Emitter<AgentEvents> {
     return this.#parent
   }
 
-  get tools() {
-    return this.#ctx.tools
+  tools() {
+    return this.#ctx.tools()
   }
 
-  get prompt() {
-    return this.#ctx.prompt
+  prompt() {
+    return this.#ctx.prompt()
   }
 
   get ctx(): AgentContext {
@@ -352,7 +352,8 @@ export class Agent extends Emitter<AgentEvents> {
     result: ToolResult<MetaOf<T>>
     messages: [Message<"system">, Message<"assistant">, Message<"tool">]
   }> {
-    const tool = this.tools.find((t) => t.name === name) as T | undefined
+    const tools = await this.tools()
+    const tool = tools.find((t) => t.name === name) as T | undefined
     if (!tool) throw new Error(`cannot inject tool use: no tool named "${name}"`)
 
     const id = uuidv7()
@@ -495,9 +496,9 @@ export class Agent extends Emitter<AgentEvents> {
     const context = {
       cacheKey: this.ctx.session.id,
       messages: [...this.ctx.messages],
-      prompt: this.prompt,
+      prompt: await this.prompt(),
       sessionId: this.ctx.session.id,
-      tools: this.tools,
+      tools: await this.tools(),
     } satisfies Context
     await this.emitSerial("context", context)
     const model = this.model
@@ -629,8 +630,9 @@ export class Agent extends Emitter<AgentEvents> {
   async #parseToolCalls(message: Message): Promise<ToolCallPart[]> {
     if (typeof message.content === "string") return []
     const calls = message.content.filter((p): p is ToolCallPart => p.type === "tool-call")
+    const tools = await this.tools()
     for (const call of calls) {
-      const tool = this.tools.find((t) => t.name === call.name)
+      const tool = tools.find((t) => t.name === call.name)
       if (!tool) continue
       try {
         call.params = (await tool.validator.cleanParams(call.params)) ?? call.params

@@ -1,6 +1,8 @@
 import { AiError, defineTool } from "@zaly/ai"
 import { Type } from "typebox"
 
+export type RequestPermissionTool = typeof requestPermissionTool
+
 // oxlint-disable-next-line sort-keys -- semantic field order: name, desc, params, call
 export const requestPermissionTool = defineTool({
   name: "request_permission",

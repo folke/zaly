@@ -1,6 +1,5 @@
 import type { CliArgs } from "../src/cli.ts"
 
-import { setImmediate as tick } from "node:timers/promises"
 import { expect, test, vi } from "vitest"
 import { mockModel } from "../../agent/test/helpers.ts"
 import { loadAgent } from "../src/app/agent.ts"
@@ -18,20 +17,23 @@ async function withContext(run: (ctx: Context) => Promise<void>) {
   }
 }
 
-test("loadAgent waits for the initial tools and prompt with a supplied model", async () => {
+test("loadAgent defers tools and prompt rendering until requested", async () => {
   await withContext(async (ctx) => {
     const tools = await ctx.tools()
     const load = vi.spyOn(tools, "load").mockResolvedValue([])
     const prompts = await ctx.prompts()
     const render = vi.spyOn(prompts, "render").mockResolvedValue([{ name: "test", text: "ready" }])
     const { agent } = await loadAgent(ctx, { model: mockModel([]), session: {} })
+    expect(load).not.toHaveBeenCalled()
+    expect(render).not.toHaveBeenCalled()
+    expect(await agent.tools()).toEqual([])
+    expect(await agent.prompt()).toEqual(["ready"])
     expect(load).toHaveBeenCalledOnce()
     expect(render).toHaveBeenCalledOnce()
-    expect(agent.ctx.prompt).toEqual(["ready"])
   })
 })
 
-test("loadAgent waits for the latest prompt refresh, not a superseded one", async () => {
+test("prompt reads use current resources without caching a superseded render", async () => {
   await withContext(async (ctx) => {
     const prompts = await ctx.prompts()
     const started = Promise.withResolvers<void>()
@@ -42,25 +44,42 @@ test("loadAgent waits for the latest prompt refresh, not a superseded one", asyn
         return stale.promise
       })
       .mockResolvedValue([{ name: "test", text: "latest" }])
-    const loading = loadAgent(ctx, { model: mockModel([]), session: {} })
+    const { agent } = await loadAgent(ctx, { model: mockModel([]), session: {} })
+    const first = agent.prompt()
     await started.promise
     prompts.register({ name: "test", text: "latest" })
-    const { agent } = await loading
-    expect(agent.ctx.prompt).toEqual(["latest"])
+    expect(await agent.prompt()).toEqual(["latest"])
     stale.resolve([{ name: "test", text: "stale" }])
-    await tick()
-    expect(agent.ctx.prompt).toEqual(["latest"])
+    expect(await first).toEqual(["stale"])
+    expect(await agent.prompt()).toEqual(["latest"])
   })
 })
 
-test("loadAgent rejects if the initial tools loader throws synchronously", async () => {
+test("tools loader failures propagate on demand rather than during loadAgent", async () => {
   await withContext(async (ctx) => {
     const tools = await ctx.tools()
     vi.spyOn(tools, "load").mockImplementation(() => {
       throw new Error("tools failed")
     })
-    await expect(loadAgent(ctx, { model: mockModel([]), session: {} })).rejects.toThrow(
-      "tools failed"
-    )
+    const { agent } = await loadAgent(ctx, { model: mockModel([]), session: {} })
+    await expect(agent.tools()).rejects.toThrow("tools failed")
+  })
+})
+
+test("explicit tools and prompt providers override the CLI defaults", async () => {
+  await withContext(async (ctx) => {
+    const tools = await ctx.tools()
+    const load = vi.spyOn(tools, "load")
+    const customTools = vi.fn(async () => [])
+    const { agent } = await loadAgent(ctx, {
+      model: mockModel([]),
+      prompt: async () => ["custom"],
+      session: {},
+      tools: customTools,
+    })
+    expect(await agent.tools()).toEqual([])
+    expect(await agent.prompt()).toEqual(["custom"])
+    expect(customTools).toHaveBeenCalledOnce()
+    expect(load).not.toHaveBeenCalled()
   })
 })

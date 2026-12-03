@@ -4,44 +4,6 @@ import type { AppState } from "../types.ts"
 
 import { createAgentSession } from "@zaly/agent"
 
-function updater<T>(fn: () => Promise<T>, set: (value: T) => void) {
-  let gen = 0
-  let loading = false
-  let failure: { error: unknown } | undefined
-  let idle: ReturnType<typeof Promise.withResolvers<void>> | undefined
-
-  function wait(): Promise<void> {
-    if (!loading) return failure ? Promise.reject(failure.error) : Promise.resolve()
-    idle ??= Promise.withResolvers<void>()
-    return idle.promise
-  }
-
-  async function run(myGen: number): Promise<void> {
-    try {
-      const value = await fn()
-      if (myGen === gen) set(value)
-    } catch (error) {
-      if (myGen === gen) failure = { error }
-    } finally {
-      if (myGen === gen) {
-        loading = false
-        if (failure) idle?.reject(failure.error)
-        else idle?.resolve()
-        idle = undefined
-      }
-    }
-  }
-
-  function refresh(): Promise<void> {
-    loading = true
-    failure = undefined
-    void run(++gen)
-    return wait()
-  }
-
-  return { refresh, wait }
-}
-
 /**
  * Build a fresh Agent from a resolved `Config` and a pre-loaded
  * session. Pre-loading the session lets the TUI paint replay history
@@ -49,10 +11,7 @@ function updater<T>(fn: () => Promise<T>, set: (value: T) => void) {
  * model id is resolved against the session here (not in `resolveConfig`)
  * because the session has to be loaded async first.
  */
-export async function loadAgent(
-  ctx: Context,
-  opts?: AgentOptions
-): Promise<{ agent: Agent; whenIdle: () => Promise<void> }> {
+export async function loadAgent(ctx: Context, opts?: AgentOptions): Promise<{ agent: Agent }> {
   const { createAgent } = await import("@zaly/agent")
   const session = opts?.session ? await createAgentSession(opts.session) : await ctx.session()
   const settings = ctx.config.$
@@ -78,29 +37,8 @@ export async function loadAgent(
       projectConfigDir: ctx.config.project.dir,
       root: ctx.config.paths.root,
     }),
-    request: {
-      reasoning: ctx.flags.reasoning ?? ss.reasoning ?? settings.reasoning,
-    },
-    search: () => ctx.$.search,
-    ...opts,
-    session,
-  })
-
-  ctx.agent = agent
-
-  const tools = await ctx.tools()
-  const { refresh: refreshTools, wait: waitTools } = updater(
-    () => tools.load(),
-    (value) => (agent.ctx.tools = value)
-  )
-
-  tools.active = ctx.config.$.tools
-  tools.onAny(refreshTools)
-
-  const prompts = await ctx.prompts()
-
-  const { refresh: refreshPrompt, wait: waitPrompt } = updater(
-    async () => {
+    prompt: async () => {
+      const prompts = await ctx.prompts()
       const model = agent.ctx.model
       if (!model) return []
       const rendered = await prompts.render({
@@ -110,11 +48,22 @@ export async function loadAgent(
       })
       return rendered.map((p) => p.text)
     },
-    (value) => (agent.ctx.prompt = value)
-  )
+    request: {
+      reasoning: ctx.flags.reasoning ?? ss.reasoning ?? settings.reasoning,
+    },
+    search: () => ctx.$.search,
+    tools: async () => {
+      const tools = await ctx.tools()
+      return tools.load()
+    },
+    ...opts,
+    session,
+  })
 
-  prompts.onAny(refreshPrompt)
-  agent.ctx.on("cwd", refreshPrompt).on("session", refreshPrompt)
+  ctx.agent = agent
+
+  const tools = await ctx.tools()
+  tools.active = ctx.config.$.tools
 
   const models = await ctx.models()
   models.on("active", ({ active }) => (agent.ctx.model = active))
@@ -131,13 +80,11 @@ export async function loadAgent(
     // via agent.ctx.useSession(), since that loads the session's model
     // directly into agent.ctx.model, bypassing model.active's setter.
     if (models.active !== agent.ctx.model) models.active = agent.ctx.model
-    await refreshPrompt()
   })
 
   await ctx.loadModel()
-  await Promise.all([refreshTools(), refreshPrompt()])
 
-  return { agent, whenIdle: () => Promise.all([waitTools(), waitPrompt()]).then(() => void 0) }
+  return { agent }
 }
 
 /**

@@ -151,8 +151,8 @@ export interface AgentOptions extends CollectOptions {
   env?: MaybeGetter<MaybePromise<NodeJS.ProcessEnv>>
   /** Tools the model may call. Kernel-owned: the agent both passes
    *  these to the provider on every step and dispatches calls against
-   *  them. Mutable post-construction via `agent.tools = …`. */
-  tools?: Tool[]
+   *  them. A getter is resolved on demand and can return updated tools. */
+  tools?: MaybeGetter<MaybePromise<Tool[]>>
   /** Backend selection for the built-in search tool. */
   search?: MaybeGetter<SearchOptions | undefined>
   auth?: MaybeGetter<MaybePromise<AuthManager>>
@@ -177,8 +177,8 @@ export interface AgentOptions extends CollectOptions {
    *  routed by adapters to each provider's dedicated system slot. Use
    *  this for "behave like X" instructions that don't change across
    *  the session. For mid-conversation steering, `send()` a
-   *  `role: "system"` message instead. Mutable via `agent.prompt = …`. */
-  prompt?: string[]
+   *  `role: "system"` message instead. A getter is resolved on demand. */
+  prompt?: MaybeGetter<MaybePromise<string[]>>
   /** Model's declared context window — enables silent-overflow detection. */
   contextLimit?: number
   /** Nesting depth of this agent. `0` = top-level (user-facing).

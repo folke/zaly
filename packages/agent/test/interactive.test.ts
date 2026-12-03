@@ -515,8 +515,8 @@ describe("Agent — persistence integration", () => {
   })
 })
 
-describe("Agent — mutable prompt + tools", () => {
-  test("prompt setter applies to the next step's request", async () => {
+describe("Agent — dynamic prompt + tools", () => {
+  test("prompt getter applies updates to the next step's request", async () => {
     let lastPrompt: string[] | undefined
     const recordingModel = {
       id: "mock/x",
@@ -546,27 +546,29 @@ describe("Agent — mutable prompt + tools", () => {
         }
       },
     } as never
-    const agent = await loadAgent({ model: recordingModel, prompt: ["original"] })
+    let prompt = ["original"]
+    const agent = await loadAgent({ model: recordingModel, prompt: async () => prompt })
     expect(agent.model?.id).toBe("mock/x")
-    expect(agent.prompt).toEqual(["original"])
-    expect(agent.ctx.prompt).toEqual(["original"])
+    expect(await agent.prompt()).toEqual(["original"])
+    expect(await agent.ctx.prompt()).toEqual(["original"])
     agent.send({ content: "go", role: "user" })
     await agent.run()
     expect(lastPrompt).toEqual(["original"])
 
-    agent.ctx.prompt = ["updated"]
+    prompt = ["updated"]
     agent.send({ content: "again", role: "user" })
     await agent.run()
     expect(lastPrompt).toEqual(["updated"])
-    expect(agent.prompt).toEqual(["updated"])
+    expect(await agent.prompt()).toEqual(["updated"])
   })
 
-  test("tools setter rebuilds the dispatch table", async () => {
+  test("tools getter updates the dispatch table", async () => {
     const Sub = defineTool({
       call: ({ a, b }) => a - b,
       name: "sub",
       params: Type.Object({ a: Type.Number(), b: Type.Number() }),
     })
+    let available = [Add]
     const agent = await loadAgent({
       model: mockModel([
         [
@@ -575,11 +577,11 @@ describe("Agent — mutable prompt + tools", () => {
         ],
         okStop(),
       ]),
-      tools: [Add],
+      tools: async () => available,
     })
     // Swap the available set before the call lands so "sub" can dispatch.
-    agent.ctx.tools = [Sub]
-    const tools = agent.tools
+    available = [Sub]
+    const tools = await agent.tools()
     expect(tools.map((t) => t.name)).toEqual(["sub"])
     agent.send({ content: "go", role: "user" })
     await agent.run()
