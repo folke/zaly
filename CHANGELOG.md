@@ -1,5 +1,138 @@
 # Changelog
 
+## [0.5.0](https://github.com/folke/zaly/compare/v0.4.0...v0.5.0) (2026-12-03)
+
+
+### 🚀 Enhancements
+
+* **agent:** add configurable web search backends ([7822d21](https://github.com/folke/zaly/commit/7822d2177b3a9e1b0386a5125cecdb3b628e2a7a))
+* **agent:** add Exa search and backend selection ([045696f](https://github.com/folke/zaly/commit/045696f375ed4c70e40d0ebeb6908456ca23ce83))
+* **agent:** add Firecrawl search backend ([580ea55](https://github.com/folke/zaly/commit/580ea55ef9f76f98a9b183b1371d27365a3e5e93))
+* **agent:** add permission requests and saved project grants ([9fe7a26](https://github.com/folke/zaly/commit/9fe7a266376b651cf7a34eadfd925a6d84a5cbfd))
+* **agent:** add Tavily search backend ([205d857](https://github.com/folke/zaly/commit/205d857cfaa75fc9292da04d5920fff3e9274d88))
+* **agent:** broaden default read permissions ([b73cc46](https://github.com/folke/zaly/commit/b73cc4624e5390c5c10772e8d1a820ca8f67d90c))
+* **agent:** filter session search by date ([660bd56](https://github.com/folke/zaly/commit/660bd56ea1a549c3c18c3f7b331839a0cfceeebf))
+* **agent:** improve the search tool output ([518c358](https://github.com/folke/zaly/commit/518c3586eb6f67aa9edc378c5ece4677fa270947))
+* **agent:** recover masked messages and paginate session search ([ac5d1d9](https://github.com/folke/zaly/commit/ac5d1d96f3a6ac2923cf5510679246c95c3d2594))
+* **agent:** share network permissions across fetch and Bash ([5cc796c](https://github.com/folke/zaly/commit/5cc796c625d436856ecdba74b39746b68de6e812))
+* **agent:** store compact edit patches with legacy snapshot support ([3bf2508](https://github.com/folke/zaly/commit/3bf25081fe1acb1d019022191d4c7b0b13865098))
+* **agent:** support explicit network permission requests ([f53fafe](https://github.com/folke/zaly/commit/f53fafefca2ebc966a59ea277411150ae844c45a))
+* **agent:** support regex and multi-match edits ([55afc3c](https://github.com/folke/zaly/commit/55afc3c137003886b54d04e1afefeda24001d3ac))
+* **cli:** add headless prompts and formatted output ([82a3338](https://github.com/folke/zaly/commit/82a33389478200529a5dd97418c05d05645a8f06))
+* **cli:** added branch name to statusline ([518a954](https://github.com/folke/zaly/commit/518a954501a8ce070f33ec3be2caac46fc53c2b5))
+* **cli:** configure the Bash environment ([38d61f2](https://github.com/folke/zaly/commit/38d61f21e3609e3116f8f2f025759a7c3bb7538e))
+* **cli:** edit composer drafts in an external editor ([ca7ce0e](https://github.com/folke/zaly/commit/ca7ce0e8b549590741464f52174b87bdb34dc81f))
+* **cli:** render images in read and fetch results ([d89d9a1](https://github.com/folke/zaly/commit/d89d9a110813503c715f4fb34da7c4b65d9ee0b8))
+* **cli:** show query text in tool call previews ([30c469a](https://github.com/folke/zaly/commit/30c469acfd06b8aa51d82c2e56c89449ce5f3707))
+* **cli:** show session tree key hints ([8b9112b](https://github.com/folke/zaly/commit/8b9112bace45a513e12cd2d50ef893e9ec514846))
+* **cli:** show task runtime and queue age in task listings ([e62eac0](https://github.com/folke/zaly/commit/e62eac05c905bafff1a100c8580d380bc351b374))
+* **config:** opt in to project resources from user settings ([eee5f24](https://github.com/folke/zaly/commit/eee5f24ec7405e78c3adef177e285edbddb20c48))
+* **config:** require approval for project settings ([6abdfdb](https://github.com/folke/zaly/commit/6abdfdb992079efb8e9b3944a4e2fb3fbfaa2e4c))
+* **dev:** trace cold Node import graphs ([dfeee35](https://github.com/folke/zaly/commit/dfeee3585003b47e6716c254e165183a7298731e))
+* **plugin:** allow registering search backends ([18665d0](https://github.com/folke/zaly/commit/18665d0f141717c851a012be3dbf78f4e1bb4ba8))
+* **plugin:** define lifecycle and cancellable event contracts ([29d0250](https://github.com/folke/zaly/commit/29d02507dfa0acedcfff1f8553d9b34fb7245c6d))
+* **search:** budget excerpts per source and improve previews ([8a5da59](https://github.com/folke/zaly/commit/8a5da599276fdd3c4bdff4525f204734b9c6b351))
+* **search:** resolve provider credentials through auth manager ([e894c06](https://github.com/folke/zaly/commit/e894c06cef40d0d9118db7bcb18ae7ace6f819f2))
+* **shared:** expose collection unregister ([3a51020](https://github.com/folke/zaly/commit/3a51020ad630b969b88c68061aed11ebce7e7b9e))
+* **shared:** send logs to stderr in headless mode ([f5be7aa](https://github.com/folke/zaly/commit/f5be7aaf790d6ba988c50ed9c5219909ddecec72))
+* **tui:** add styled icons and Markdown shortcodes ([d71e1f0](https://github.com/folke/zaly/commit/d71e1f0838d41037f145cefe138f32566c294d37))
+* **tui:** expand collapsed text with a second paste ([2d7a857](https://github.com/folke/zaly/commit/2d7a857d30a888f370c501c2b6ff42baa64ff8d4))
+* **tui:** highlight inline and block HTML in Markdown ([15c85dd](https://github.com/folke/zaly/commit/15c85ddea9d91a76b7fdad9c307f84dd9d6e3e95))
+* **tui:** scroll long composer drafts ([f1c0850](https://github.com/folke/zaly/commit/f1c0850716ef661e4037b13545500ea67cacc12b))
+* **tui:** support Kitty keyboard disambiguation ([41af88d](https://github.com/folke/zaly/commit/41af88d0652b688345c42d417883db5feeb3ea95))
+
+
+### 🩹 Fixes
+
+* **agent:** better errors for loading invalid commands ([3dad9bc](https://github.com/folke/zaly/commit/3dad9bc104068c49f51688e6c6c29b52c4f501c7))
+* **agent:** bound context overflow recovery ([3aa3b9e](https://github.com/folke/zaly/commit/3aa3b9e448de553d00942326245d4a0d0f2c9c02))
+* **agent:** build compaction usage tables from unmasked history ([324fd5d](https://github.com/folke/zaly/commit/324fd5d9737a75d4392380c661d240f1224933d7))
+* **agent:** dont include `task_list` in task list output ([682dd58](https://github.com/folke/zaly/commit/682dd58a83a59bf8bece5ddf5c4a184a5c519c43))
+* **agent:** guard JSONL appends against missing final newline ([33b4cbe](https://github.com/folke/zaly/commit/33b4cbe63bf2d18ae4de88f3fac347c2508a30c6))
+* **agent:** prefer Exa for automatic web search ([17fe154](https://github.com/folke/zaly/commit/17fe15467fe7bb430fed2250245c6753779604f1))
+* **agent:** preserve serial task result ownership ([165ea5f](https://github.com/folke/zaly/commit/165ea5ffd51c37fac7bab60c784a90bb14bf4238))
+* **agent:** recover session tails and isolate task lifecycle ([ec50f51](https://github.com/folke/zaly/commit/ec50f51a7f15b96f80ddcfd107d9bcca7d115a25))
+* **agent:** require network approval in restricted presets ([d7ec4f0](https://github.com/folke/zaly/commit/d7ec4f08d1f13cc041007fdd24a4ed0e42f97912))
+* **agent:** share project write protections with sandboxed Bash ([4c4a141](https://github.com/folke/zaly/commit/4c4a141cd921c044528b7a90f7d2bdd511885641))
+* **agent:** show a warning when a stop-policy triggers ([28a2215](https://github.com/folke/zaly/commit/28a2215f90f5b1ff03fd2d21b30f0daf97fde72c))
+* **ai:** accept blank tool argument buffers ([c3b42a6](https://github.com/folke/zaly/commit/c3b42a6b7390194c77be55aa9e9a129f6ea16b9d))
+* **ai:** normalize strings in content transforms ([c2e499c](https://github.com/folke/zaly/commit/c2e499c4c40178824131a9c6e87c73fb583e5097))
+* **ai:** preserve auth validation and provider reasoning semantics ([323cdbd](https://github.com/folke/zaly/commit/323cdbd9078a29f4eecd535527e04ba2b2fdeac4))
+* **ai:** preserve OpenAI finish reason in usage trailer ([df8a40b](https://github.com/folke/zaly/commit/df8a40b500c71f5fe702446c459a422ac5d3e6f9))
+* **auth:** keep persisted credentials private ([b7ab328](https://github.com/folke/zaly/commit/b7ab328fadd78e14ef0c73d86a5d4044318ab300))
+* **auth:** lock OAuth token refresh across processes ([ad75424](https://github.com/folke/zaly/commit/ad75424961be963820735fc07889115f5575001f))
+* **cli:** better handling of json format ([a6e2351](https://github.com/folke/zaly/commit/a6e235138de7becf625aa153d63697716863c854))
+* **cli:** clean up processes and agents on shutdown ([4e91a71](https://github.com/folke/zaly/commit/4e91a71ecc5dbc750a0fd78746b476acff5df72c))
+* **cli:** disable Bun automatic dotenv loading ([31293a9](https://github.com/folke/zaly/commit/31293a907e75273ed6a396db40ffca5472dc12c4))
+* **cli:** dont show empty tools params object ([a13e228](https://github.com/folke/zaly/commit/a13e2280f78c7224e50549759b7f1f0c3a78a226))
+* **cli:** enable background task heartbeats ([26c3651](https://github.com/folke/zaly/commit/26c36518c7c0bd450cb3708967a32d2f71e4f066))
+* **cli:** loading of custom theme names now works ([b8ab50a](https://github.com/folke/zaly/commit/b8ab50ad5e4d44c5dcab9e73df9f1116e7e1b7fd))
+* **cli:** preserve input history when saving the last model ([f6c5195](https://github.com/folke/zaly/commit/f6c51954e992ab14dbc0eec7bbc8c291aa594c93))
+* **cli:** propagate permission changes on reload ([16620ca](https://github.com/folke/zaly/commit/16620ca0d48cdfa305d27ac0d156ea6d679e72c8))
+* **cli:** read piped prompts through EOF ([2bf456e](https://github.com/folke/zaly/commit/2bf456ef2ab7fa4031aec129025c0b08c36a5205))
+* **cli:** render tool metadata in safe XML fences ([a87c4e4](https://github.com/folke/zaly/commit/a87c4e47cb1f7bc956fbf1b7b491b5554a6dbcb8))
+* **cli:** run user shell commands outside the agent sandbox ([0389ef1](https://github.com/folke/zaly/commit/0389ef10b74fac11e1e92ca4d7a7155d5f9e51b6))
+* **cli:** stop loading .env in the cwd ([28a84b2](https://github.com/folke/zaly/commit/28a84b2b60ef30712cfcfb5d3fb643ddf14612ad))
+* **cli:** surface Bash sandbox violations ([47bb40f](https://github.com/folke/zaly/commit/47bb40f8b17a5b274853b83d0fa84e371468de7e))
+* **config:** preserve permission layers and their path anchors ([dd36e2f](https://github.com/folke/zaly/commit/dd36e2fa84f0a4a847d8550b8ca1de1f3fc18525))
+* **config:** share the project anchor for relative permission rules ([a7efbe0](https://github.com/folke/zaly/commit/a7efbe08d5d3e44fdcd2e0aef409fe0be33b6fc2))
+* **config:** skip scripts when installing plugin packs ([ea2eca9](https://github.com/folke/zaly/commit/ea2eca912c473e07d05b4d0ad7da2e817e5a4c47))
+* **dev:** forward Bun test filters and refresh release docs ([deba903](https://github.com/folke/zaly/commit/deba903d7ea228e65666d9c571eef4adb97bce6a))
+* **logger:** prevent a spurious space for style:text ([f154807](https://github.com/folke/zaly/commit/f154807dcd51d7b7b5457df30392538300f0f32e))
+* **plugin:** finish disposal when cleanup handlers fail ([4d4872e](https://github.com/folke/zaly/commit/4d4872ec4b324910fa8730b8c643a2c389e86b4f))
+* **plugin:** share native host modules across plugin reloads ([2a2591b](https://github.com/folke/zaly/commit/2a2591b116d073f21da691e060a56b4cf760e8cd))
+* preserve live registration overrides during unload ([7be8b56](https://github.com/folke/zaly/commit/7be8b56cdbc6370a310235c10bbd3455db8c9e45))
+* **shared:** format subsecond durations in milliseconds ([3c0873d](https://github.com/folke/zaly/commit/3c0873dfffafdbd2fa66f17e3329d8ae3f4d6949))
+* **shared:** refresh revived JSON after updates ([e66ba62](https://github.com/folke/zaly/commit/e66ba62323e66300c5d9f5d90c835f82a81c3f5c))
+* **tui:** align stream logs with a consistent icon gutter ([2686c7a](https://github.com/folke/zaly/commit/2686c7a353fe4dc7c2df7f7f94323013d1eceb26))
+* **tui:** clean up renderer listeners on stop ([b235d84](https://github.com/folke/zaly/commit/b235d84574adf5cf0737895cff895c35d67879e8))
+* **tui:** handle additional modified key sequences ([422194c](https://github.com/folke/zaly/commit/422194cb00aad58b41e10cc77bc1291adbf626f8))
+* **tui:** ignore Hyper chords and remove the default help shortcut ([f38543a](https://github.com/folke/zaly/commit/f38543aecdd9efd0306ed0829474eb6f2a6218ec))
+* **tui:** inspect of an empty object now returns `{}` instead of `{ }` ([2f9a4ba](https://github.com/folke/zaly/commit/2f9a4ba81a91c78636301ddb233f9e5252080ae6))
+* **tui:** make input editing grapheme-safe ([ceb9b93](https://github.com/folke/zaly/commit/ceb9b935987d39a497e14b5217e51d5603913d49))
+* **tui:** preserve image data during terminal handoff ([b3f3268](https://github.com/folke/zaly/commit/b3f326851fb897a240699bc4b353aa1bdcf18cbe))
+* **tui:** preserve streamed rows across resize ([059269b](https://github.com/folke/zaly/commit/059269bfa72199d88c5221fa8621d2fb0b050771))
+* **tui:** recover from incomplete bracketed pastes ([f07ea0e](https://github.com/folke/zaly/commit/f07ea0e9d41554dc92af719815ca13981c47ec05))
+* **tui:** reuse row measurement and paint renders ([b158803](https://github.com/folke/zaly/commit/b158803f4aa33e94c573addd24b0df04fddb8306))
+* **tui:** smarter detection of non markdow logs ([13ebc7f](https://github.com/folke/zaly/commit/13ebc7fd661bf335e1982d4c8f4ba369aa8d1cf6))
+
+
+### 🔥 Performance
+
+* **agent:** resolve tools and prompts lazily ([e3d100f](https://github.com/folke/zaly/commit/e3d100f2b73236ee307a831b118d319fc56507af))
+* **cli:** don't do a top-level import of agent in autocomplete ([d686fe5](https://github.com/folke/zaly/commit/d686fe513874cdb9875f338887fad7db0f3ae5b8))
+
+
+### 💅 Refactors
+
+* **agent:** unify file permissions and sandbox Bash ([9e8dfea](https://github.com/folke/zaly/commit/9e8dfea9856549eb5be030c5077f9ddf1c50a979))
+* **agent:** use typed file permission checks ([2ffdd90](https://github.com/folke/zaly/commit/2ffdd9049aa1e1398b9c98d8c37ef64fd5b8bd54))
+* **cli:** get rid of --api-key ([ae27350](https://github.com/folke/zaly/commit/ae273500a3aa0e05bd81427b9ac4049497e551f6))
+* **cli:** share agent loading with headless mode ([d2658cc](https://github.com/folke/zaly/commit/d2658ccb410b16b57d84765a2a137bb8e3bca5e5))
+* **cli:** tool result widgets can now return a list of nodes ([ddf3068](https://github.com/folke/zaly/commit/ddf3068b2db537e473bf999cd9421069e61e9e35))
+* **cli:** use the current directory when resuming sessions ([c90dff3](https://github.com/folke/zaly/commit/c90dff3369a1a54732b3a99d5b37e45af7e7dd34))
+
+
+### 🎨 Styles
+
+* **ai:** justText accepts any content ([4ff8031](https://github.com/folke/zaly/commit/4ff8031c81c4f5a5a8002ef3f8e46a1de2064e7a))
+* **tui:** use bullet icons for info/warn logs ([d814cbd](https://github.com/folke/zaly/commit/d814cbde06d6ba2e0d99ff78f10078c12fcc779b))
+
+
+### 📖 Documentation
+
+* clarify the Bash environment ([32b1f7b](https://github.com/folke/zaly/commit/32b1f7b4f792da4b901111617bab9c39089a02ad))
+* consolidate Codex sign-in instructions ([1458754](https://github.com/folke/zaly/commit/1458754dfe314da4299e89c91eb2c078810e1c43))
+* document `bun install --trust` to ensure bun is used as the runtime ([669bcdd](https://github.com/folke/zaly/commit/669bcddda7b768cb33002f3b2f96e86e1b38a80a))
+* update docs ([c47e93a](https://github.com/folke/zaly/commit/c47e93ab5c1549600150cbe5755a2dd467a1ea14))
+
+
+### ✅ Tests
+
+* **agent:** make permission deny test independent of cwd ([4280d05](https://github.com/folke/zaly/commit/4280d0502b5cea26167104b6d02a65cd886cf953))
+* **agent:** skip ripgrep-dependent tests when unavailable ([5393657](https://github.com/folke/zaly/commit/5393657abe53a0042da340e93632853b173a4efd))
+* **tui:** update info and warn icon expectations ([a26126b](https://github.com/folke/zaly/commit/a26126b99f8caf1210236527e7914a5f0573a731))
+
 ## [0.4.0](https://github.com/folke/zaly/compare/v0.3.3...v0.4.0) (2026-11-27)
 
 
