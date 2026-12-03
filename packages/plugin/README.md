@@ -37,6 +37,68 @@ export default function plugin(zaly: PluginApi) {
 
 Exact plugin capabilities may change during alpha.
 
+## Lifetime and ownership
+
+Registrations made through the API belong to the plugin: tools, prompts, model
+providers, search backends, themes, actions, key bindings, and event subscriptions
+are removed when it unloads. The last live named registration wins; unloading an
+older override does not remove a newer one or resurrect an already-unloaded plugin.
+Action registrations merge fields from the remaining live layers.
+
+Use `api.onDispose(() => cleanup())` for your own resources. Callbacks run in reverse
+registration order, are awaited, and all are attempted even if one fails. Disposal
+is idempotent. `api.exiting` becomes true immediately when unloading starts; new
+registrations (including subscriptions and cleanup callbacks) are then rejected.
+Existing cleanup callbacks can still read state and use the API. `api.signal`
+aborts after cleanup finishes, at which point API access is no longer available.
+Async registration methods recheck the lifetime after awaiting, so they cannot
+leave registrations behind if unloading starts while they are pending.
+
+Changing shared state is also allowed, but is **not** a plugin-owned registration:
+assignments such as `api.tools.active = …`, `api.prompts.active = …`,
+`api.model.active = …`, and `api.ui.theme = …` are not automatically rolled back on
+unload. Restoring them could overwrite a later user or plugin choice. Other
+side effects, including sent messages and notifications, are not undone either.
+
+## Events and mutable context
+
+`agent:context` is an awaited, serial hook. You can mutate arrays in place or replace
+`event.prompt`, `event.tools`, and `event.messages`; later listeners and the model
+request see the final values. Event `type` and cancellation controls are read-only
+metadata, not mutable context fields. Other notification payload properties are
+shallow-readonly: property writes are rejected, but referenced objects are not
+recursively frozen.
+
+Contributor note: the typed `events` table in `src/api/events.ts` defines source
+subscriptions, optional payload transformations, and `mutable` / `abortable`
+flags. Listener payload types and runtime behavior are derived from that table.
+Abortable definitions may also set `desc` (defaults to the public event name) and
+`notify` (a log level, default `"warn"`, or `false` to suppress the notification).
+
+`session:switch` is an awaited, serial, cancellable hook for explicit session
+switches and branch checkouts, before session, model, reasoning, or branch-head
+changes. It does not fire during initial startup or delay initial replay. It provides the proposed `session`, the `prev`
+session, an optional checkout `head`, and `abort(reason?: string)` / `signal`. Cancellation
+leaves the current state and CLI replay untouched. The subsequent `session` event
+is a post-change notification and cannot cancel the completed transition.
+Other notifications such as `model`, `cwd`, and `agent:status` report changes that
+already happened; do not rely on asynchronous listeners delaying those operations.
+Wildcard listeners receive the same mutation and cancellation capabilities as
+listeners for a specific event. Cancellation requires the emitting caller to await
+the hook and honor its result; it is not an implicit rollback mechanism.
+
+The first effective explicit plugin abort notifies the user, for example:
+
+```text
+Switch session aborted by hello:
+Unsaved edits are pending.
+```
+
+The reason is optional; without one, only the first sentence is shown. Repeated
+aborts and inherited host cancellation do not generate duplicate or misleading
+notifications. String reasons are preserved when forwarding cancellation to the
+host emitter; the core emitter still accepts arbitrary reason values.
+
 ## Shared host modules
 
 Plugins receive the host's instances of `@zaly/plugin`, `@zaly/agent`, `@zaly/ai`,

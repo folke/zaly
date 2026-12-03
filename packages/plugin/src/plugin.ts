@@ -19,6 +19,7 @@ export function loadPlugin(path: string, host: PluginHost): Promise<PluginLoadRe
 class Plugin {
   #cleanup: (() => MaybePromise)[] = []
   #disposal?: Promise<void>
+  #exiting = false
   #path: string
   #api!: PluginApi
   #ac = new AbortController()
@@ -55,6 +56,15 @@ class Plugin {
     if (!this.running) throw new Error(`Plugin ${this.#path} is not loaded`)
   }
 
+  assertActive(): void {
+    this.assertLoaded()
+    if (this.#exiting) throw new Error(`Plugin ${this.#path} is exiting`)
+  }
+
+  get exiting(): boolean {
+    return this.#exiting
+  }
+
   get running() {
     return !this.#ac.signal.aborted
   }
@@ -81,10 +91,12 @@ class Plugin {
   }
 
   cleanup(fn: () => MaybePromise): void {
+    this.assertLoaded()
     this.#cleanup.push(fn)
   }
 
   dispose(): Promise<void> {
+    this.#exiting = true
     return (this.#disposal ??= Promise.resolve().then(() => this.#dispose()))
   }
 

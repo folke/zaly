@@ -37,6 +37,7 @@ export class PromptsApi implements Collection<AnyPrompt[], Prompt[], Prompt> {
   }
 
   register(def: Prompt): void {
+    this.#plugin.assertActive()
     this.#plugin.cleanup(this.#prompts.register(def))
   }
 }

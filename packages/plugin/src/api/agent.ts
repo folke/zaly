@@ -78,8 +78,9 @@ export class AgentApi {
   }
 
   async registerPrompt(name: string, prompt: string | PromptLoader) {
-    this.#plugin.assertLoaded()
+    this.#plugin.assertActive()
     const { promptRegistry } = await import("@zaly/agent")
+    this.#plugin.assertActive()
     this.#plugin.cleanup(promptRegistry.register(name, toLoader(prompt)))
   }
 }

@@ -1,6 +1,8 @@
+import type { AgentContextEvents, AgentEvents } from "@zaly/agent"
 import type { PluginHost } from "../src/types.ts"
 
-import { searchRegistry } from "@zaly/agent"
+import { createAgent, searchRegistry } from "@zaly/agent"
+import { Session } from "@zaly/agent/session"
 import { Emitter } from "@zaly/shared"
 import { effect, signal } from "@zaly/tui"
 import { defaultTheme, themeRegistry } from "@zaly/tui/themes"
@@ -11,6 +13,7 @@ import { join } from "node:path"
 import { Type } from "typebox"
 import { Check } from "typebox/value"
 import { afterEach, describe, expect, test, vi } from "vitest"
+import { mockModel } from "../../agent/test/helpers.ts"
 import { getPluginLoader } from "../src/loader.ts"
 import { loadPlugin, toLoader } from "../src/plugin.ts"
 
@@ -413,6 +416,176 @@ describe("PluginApi", () => {
     return { api: result.plugin.api, plugin: result.plugin, pluginHost: h }
   }
 
+  async function loadEventApi() {
+    const ret = await loadApi()
+    const h = ret.pluginHost
+    const agent = Object.assign(new Emitter<AgentEvents>(), h.ctx.agent)
+    const ctx = Object.assign(new Emitter<AgentContextEvents>(), h.ctx, { agent })
+    Reflect.deleteProperty(ctx, "on")
+    h.ctx = ctx as never
+    return { ...ret, ctx }
+  }
+
+  test.each([
+    { reason: undefined, message: "Switch session aborted by plugin." },
+    {
+      reason: "Unsaved external edits are pending.",
+      message: "Switch session aborted by plugin:\nUnsaved external edits are pending.",
+    },
+    {
+      reason: "Operation in progress",
+      message: "Switch session aborted by plugin:\nOperation in progress.",
+    },
+  ])("explicit aborts notify once and preserve reason $reason", async ({ reason, message }) => {
+    const { api, plugin, pluginHost, ctx } = await loadEventApi()
+    let abortSignal: AbortSignal | undefined
+    api.events.onAny((event) => {
+      if (event.type !== "session:switch") return
+      abortSignal = event.signal
+      event.abort(reason)
+      event.abort("ignored duplicate")
+      // @ts-expect-error Plugin aborts accept strings, not arbitrary objects.
+      const objectAbort: (reason: object) => void = event.abort
+      expect(typeof objectAbort).toBe("function")
+    })
+    const typed = vi.fn()
+    api.events.on("session:switch", typed)
+    const later = vi.fn()
+    ctx.on("switch-session", later)
+    try {
+      expect(await ctx.emitSerial("switch-session", { session: {} as never })).toBe(false)
+      expect(abortSignal?.aborted).toBe(true)
+      expect(abortSignal?.reason).toEqual(reason ?? expect.any(DOMException))
+      expect(typed).not.toHaveBeenCalled()
+      expect(later).not.toHaveBeenCalled()
+      expect(pluginHost.$notify).toHaveBeenCalledOnce()
+      expect(pluginHost.$notify).toHaveBeenCalledWith(message, { level: "warn" })
+    } finally {
+      await plugin.dispose()
+    }
+  })
+
+  test("parallel plugin aborts notify only the first effective veto and preserve the source reason", async () => {
+    const a = await loadEventApi()
+    const b = await loadPlugin(moduleFile("export default () => {}"), a.pluginHost)
+    if (!b.ok) throw b.error
+    const outer = new AbortController()
+    let sourceSignal: AbortSignal | undefined
+    let sourceAbort: ((reason?: unknown) => void) | undefined
+    a.ctx.on("switch-session", (_, __, ctx) => {
+      sourceSignal = ctx.signal
+      sourceAbort = ctx.abort
+    })
+    a.api.events.on("session:switch", (event) => event.abort("first veto"))
+    b.plugin.api.events.on("session:switch", (event) => event.abort("second veto"))
+    try {
+      expect(
+        await a.ctx.emit("switch-session", { session: {} as never, signal: outer.signal } as never)
+      ).toBe(false)
+      expect(a.pluginHost.$notify).toHaveBeenCalledOnce()
+      expect(a.pluginHost.$notify).toHaveBeenCalledWith(
+        "Switch session aborted by plugin:\nfirst veto.",
+        { level: "warn" }
+      )
+      expect(sourceSignal?.reason).toBe("first veto")
+      expect(sourceAbort).toBeDefined()
+    } finally {
+      await a.plugin.dispose()
+      await b.plugin.dispose()
+    }
+  })
+
+  test("inherited cancellation is never reported as a plugin veto", async () => {
+    const { api, plugin, pluginHost, ctx } = await loadEventApi()
+    let cancelHost: (reason?: unknown) => void = () => {}
+    ctx.on("switch-session", (_, __, source) => {
+      cancelHost = source.abort
+    })
+    api.events.on("session:switch", async (event) => {
+      cancelHost("host cancellation")
+      expect(event.signal.aborted).toBe(true)
+      expect(event.signal.reason).toBe("host cancellation")
+      event.abort("not a plugin veto")
+    })
+    const later = vi.fn()
+    api.events.on("session:switch", later)
+    try {
+      expect(await ctx.emitSerial("switch-session", { session: {} as never })).toBe(false)
+      expect(pluginHost.$notify).not.toHaveBeenCalled()
+      expect(later).not.toHaveBeenCalled()
+    } finally {
+      await plugin.dispose()
+    }
+  })
+
+  test("exiting blocks new registrations while awaited LIFO cleanup can still use the API", async () => {
+    const { api, plugin, pluginHost } = await loadApi()
+    const entered = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    const order: string[] = []
+    const tools = api.tools
+    Object.assign(pluginHost.ctx.agent, { on: vi.fn() })
+    const events = api.events
+    api.onDispose(() => {
+      order.push("first")
+    })
+    api.onDispose(async () => {
+      order.push("second")
+      entered.resolve()
+      await release.promise
+      api.ui.notify("cleaning up")
+    })
+    const closing = plugin.dispose()
+    expect(plugin.exiting).toBe(true)
+    expect(api.exiting).toBe(true)
+    expect(plugin.dispose()).toBe(closing)
+    await entered.promise
+    expect(plugin.running).toBe(true)
+    expect(api.signal.aborted).toBe(false)
+    expect(() => api.onDispose(() => {})).toThrow(/exiting/)
+    expect(() =>
+      tools.register({ name: "late", params: Type.Object({}), call: () => "late" })
+    ).toThrow(/exiting/)
+    expect(() => events.on("agent:start", () => {})).toThrow(/exiting/)
+    release.resolve()
+    await closing
+    expect(order).toEqual(["second", "first"])
+    expect(pluginHost.$notify).toHaveBeenCalledWith("cleaning up", expect.anything())
+    expect(api.signal.aborted).toBe(true)
+    expect(plugin.running).toBe(false)
+  })
+
+  test("async registrations cannot escape disposal while awaiting their module", async () => {
+    const { api, plugin } = await loadApi()
+    const results = Promise.allSettled([
+      api.ui.registerTheme("plugin-late-theme", {}),
+      api.agent.registerPrompt("plugin-late-prompt", "late"),
+    ])
+    await plugin.dispose()
+    for (const result of await results) {
+      expect(result.status).toBe("rejected")
+    }
+    expect(themeRegistry.has("plugin-late-theme")).toBe(false)
+  })
+
+  test("independent plugins can override names and unload in either order", async () => {
+    const a = await loadApi()
+    const b = await loadApi()
+    const backendA = { search: async () => [] }
+    const backendB = { search: async () => [] }
+    try {
+      a.api.search.register("plugin-layered-search", backendA)
+      b.api.search.register("plugin-layered-search", backendB)
+      await a.plugin.dispose()
+      expect(searchRegistry.load("plugin-layered-search")).toBe(backendB)
+      await b.plugin.dispose()
+      expect(searchRegistry.has("plugin-layered-search")).toBe(false)
+    } finally {
+      await a.plugin.dispose()
+      await b.plugin.dispose()
+    }
+  })
+
   test("agent API normalizes sends and delegates control methods", async () => {
     const { api, pluginHost } = await loadApi()
     const agent = pluginHost.ctx.agent as any
@@ -485,17 +658,20 @@ describe("PluginApi", () => {
   test("search API registers a backend and removes it on unload", async () => {
     const { api, plugin } = await loadApi()
     const backend = { search: async () => [] }
+    const original = searchRegistry.load("brave")
     const search = api.search
     try {
       search.register("plugin-test-search", backend)
       expect(searchRegistry.load("plugin-test-search")).toBe(backend)
-      expect(() => search.register("plugin-test-search", backend)).toThrow(/already registered/)
-      expect(() => search.register("brave", backend)).toThrow(/already registered/)
+      search.register("plugin-test-search", backend)
+      search.register("brave", backend)
+      expect(searchRegistry.load("brave")).toBe(backend)
       expect(() => search.register("auto", backend)).toThrow(/Invalid search backend name/)
     } finally {
       await plugin.dispose()
     }
     expect(searchRegistry.has("plugin-test-search")).toBe(false)
+    expect(searchRegistry.load("brave")).toBe(original)
     expect(() => search.register("plugin-test-search", backend)).toThrow(/not loaded/)
   })
 
@@ -503,6 +679,153 @@ describe("PluginApi", () => {
     const { api, pluginHost } = await loadApi()
     ;(pluginHost.ctx as any).model = undefined
     await expect(api.prompts.render()).resolves.toEqual([])
+  })
+
+  test("event declarations drive readonly notifications, transformations, and wildcard metadata", async () => {
+    const h = host()
+    const source = Object.assign(new Emitter<AgentEvents>(), h.ctx.agent)
+    Object.assign(h.ctx, { agent: source })
+    const result = await loadPlugin(moduleFile("export default () => {}"), h)
+    if (!result.ok) throw result.error
+    const api = result.plugin.api
+    const statuses: string[] = []
+    const starts = vi.fn()
+    api.events.onAny((event) => {
+      if (event.type !== "agent:status") return
+      expect(Reflect.set(event, "status", "idle")).toBe(false)
+      expect(Reflect.deleteProperty(event, "status")).toBe(false)
+      expect(Reflect.defineProperty(event, "status", { value: "idle" })).toBe(false)
+      expect(Object.keys(event)).toEqual(expect.arrayContaining(["type", "status"]))
+    })
+    api.events.on("agent:status", (event) => {
+      expect(() => {
+        // @ts-expect-error Notification payload properties are readonly.
+        event.status = "paused"
+      }).toThrow(TypeError)
+      expect(() => {
+        // @ts-expect-error Event metadata is always readonly.
+        event.type = "agent:status"
+      }).toThrow(TypeError)
+      // @ts-expect-error Non-abortable notifications have no cancellation controls.
+      expect(event.abort).toBeUndefined()
+      statuses.push(event.status)
+    })
+    api.events.on("agent:start", (event) => {
+      starts()
+      expect({ ...event }).toEqual({ type: "agent:start" })
+      // @ts-expect-error The start transformer exposes no source payload fields.
+      expect(event.secret).toBeUndefined()
+    })
+    try {
+      await source.emitSerial("status", { status: "streaming" })
+      await (source as any).emit("start", { secret: true })
+      expect(statuses).toEqual(["streaming"])
+      expect(starts).toHaveBeenCalledOnce()
+    } finally {
+      await result.plugin.dispose()
+    }
+  })
+
+  test("context replacements reach later plugin and host listeners without changing host metadata", async () => {
+    const agent = await createAgent({ model: mockModel([]), notify: false })
+    const h = host()
+    h.ctx = agent.ctx
+    const result = await loadPlugin(moduleFile("export default () => {}"), h)
+    if (!result.ok) throw result.error
+    const api = result.plugin.api
+    const messages = [{ role: "user" as const, content: "replaced" }]
+    const context = { prompt: ["original"], tools: [], messages: [] }
+    const seen: string[] = []
+    api.events.onAny((event) => {
+      if (event.type === "agent:context") event.prompt = ["wildcard"]
+    })
+    api.events.on("agent:context", async (event) => {
+      expect(event.prompt).toEqual(["wildcard"])
+      await Promise.resolve()
+      event.messages = messages
+      event.prompt = ["replaced"]
+      event.tools = []
+    })
+    api.events.on("agent:context", (event) => {
+      expect(event.messages).toBe(messages)
+      expect(event.prompt).toEqual(["replaced"])
+    })
+    agent.on("context", (event) => {
+      seen.push(event.type)
+    })
+    try {
+      await agent.emitSerial("context", context)
+      expect(context.messages).toBe(messages)
+      expect(context.prompt).toEqual(["replaced"])
+      expect(seen).toEqual(["context"])
+    } finally {
+      await result.plugin.dispose()
+      await agent.dispose()
+    }
+  })
+
+  test("a real session switch awaits and honors a plugin abort before any state changes", async () => {
+    const loadModel = vi.fn(async () => mockModel([]))
+    const agent = await createAgent({ model: mockModel([]), notify: false, loadModel })
+    const previous = agent.session
+    const next = await Session.load({ defaults: { modelId: "mock/other", reasoning: "high" } })
+    const h = host()
+    h.ctx = agent.ctx
+    const result = await loadPlugin(moduleFile("export default () => {}"), h)
+    if (!result.ok) throw result.error
+    const entered = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    const changed = vi.fn()
+    const reasoning = agent.ctx.reasoning
+    result.plugin.api.events.onAny(async (event) => {
+      if (event.type !== "session:switch") return
+      entered.resolve()
+      await release.promise
+      event.abort("stay")
+    })
+    result.plugin.api.events.on("session", changed)
+    try {
+      const switching = agent.ctx.switchSession(next)
+      await entered.promise
+      expect(agent.session).toBe(previous)
+      release.resolve()
+      expect(await switching).toBe(false)
+      expect(agent.session).toBe(previous)
+      expect(agent.ctx.reasoning).toBe(reasoning)
+      expect(next.started).toBe(false)
+      expect(loadModel).not.toHaveBeenCalled()
+      expect(changed).not.toHaveBeenCalled()
+      await result.plugin.dispose()
+      expect(await agent.ctx.switchSession(next)).toBe(true)
+      expect(agent.session).toBe(next)
+      expect(loadModel).toHaveBeenCalledOnce()
+    } finally {
+      release.resolve()
+      await result.plugin.dispose()
+      await agent.dispose()
+      await previous.close()
+      await next.close()
+    }
+  })
+
+  test("cancelling a same-session branch checkout preserves the active head", async () => {
+    const agent = await createAgent({ model: mockModel([]), notify: false })
+    const session = agent.session
+    const first = await session.add({ role: "user", content: "first" })
+    await session.add({ role: "user", content: "second" })
+    const head = session.head
+    agent.ctx.on("switch-session", (event, _, ctx) => {
+      expect(event.head).toBe(first)
+      ctx.abort("keep branch")
+    })
+    try {
+      expect(await agent.ctx.switchSession(session, { head: first })).toBe(false)
+      expect(session.head).toBe(head)
+      expect(session.messages).toHaveLength(2)
+    } finally {
+      await agent.dispose()
+      await session.close()
+    }
   })
 
   test("events API forwards agent and context events and supports listener removal", async () => {
@@ -525,7 +848,7 @@ describe("PluginApi", () => {
       .onAny(any)
       .on("agent:status", status)
       .once("agent:start", once)
-      .on("session", session)
+      .on("session:switch", session)
     await (agent as any).emit("status", { status: { phase: "busy" } })
     await (agent as any).emit("start")
     await (agent as any).emit("start")
@@ -537,12 +860,12 @@ describe("PluginApi", () => {
     )
     expect(once).toHaveBeenCalledTimes(1)
 
-    await (ctx as any).emitSerial("session", { session: {} })
+    await (ctx as any).emitSerial("switch-session", { session: {} })
     expect(session).toHaveBeenCalledWith(
       expect.objectContaining({
         abort: expect.any(Function),
         signal: expect.any(AbortSignal),
-        type: "session",
+        type: "session:switch",
       }),
       api
     )

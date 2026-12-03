@@ -26,6 +26,7 @@ type Slots = {
 export type AgentContextEvents = {
   model: { model?: Model; prev?: Model }
   reasoning: { effort: ReasoningEffort; prev?: ReasoningEffort }
+  "switch-session": { session: Session; prev?: Session; head?: string }
   session: { session: Session; prev?: Session }
   cwd: { cwd: string; prev?: string }
   skills: { skills?: Skills }
@@ -145,8 +146,14 @@ export class AgentContext extends Emitter<AgentContextEvents> {
     return this.#session
   }
 
-  async useSession(s: Session): Promise<void> {
+  /** Await hooks before an explicit session switch or checkout; not used during initial startup.
+   * Returns false when aborted. */
+  async switchSession(s: Session, opts: { head?: string } = {}): Promise<boolean> {
+    const change = { head: opts.head, prev: this.#session, session: s }
+    if (!(await this.emitSerial("switch-session", change))) return false
     const prev = this.#session
+    s = change.session
+    if (change.head) await s.checkout(change.head)
     this.#session = s
     const modelId = s.settings.modelId
     if (modelId && modelId !== this.model?.id) {
@@ -165,6 +172,7 @@ export class AgentContext extends Emitter<AgentContextEvents> {
         modelId: this.model?.id,
         reasoning: this.reasoning,
       })
+    return true
   }
 
   get model() {

@@ -77,7 +77,7 @@ export async function loadAgent(ctx: Context, opts?: AgentOptions): Promise<{ ag
 
   agent.ctx.on("model", async () => {
     // no-op if set through model.active, but needed when switching
-    // via agent.ctx.useSession(), since that loads the session's model
+    // via agent.ctx.switchSession(), since that loads the session's model
     // directly into agent.ctx.model, bypassing model.active's setter.
     if (models.active !== agent.ctx.model) models.active = agent.ctx.model
   })

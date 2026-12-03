@@ -156,10 +156,11 @@ export class AgentContext extends Emitter<AgentContextEvents> {
     get status(): AgentStatus | undefined;
     // (undocumented)
     swarm(): Promise<Swarm>;
+    switchSession(s: Session, opts?: {
+        head?: string;
+    }): Promise<boolean>;
     // (undocumented)
     tools(): Promise<Tool[]>;
-    // (undocumented)
-    useSession(s: Session): Promise<void>;
 }
 
 // @public (undocumented)
@@ -171,6 +172,11 @@ export type AgentContextEvents = {
     reasoning: {
         effort: ReasoningEffort;
         prev?: ReasoningEffort;
+    };
+    "switch-session": {
+        session: Session;
+        prev?: Session;
+        head?: string;
     };
     session: {
         session: Session;

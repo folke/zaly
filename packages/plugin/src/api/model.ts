@@ -34,6 +34,7 @@ export class ModelApi implements Collection<
   }
 
   register(provider: ModelProvider) {
+    this.#plugin.assertActive()
     this.#plugin.cleanup(this.#model.register(provider))
   }
 }

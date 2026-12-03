@@ -40,12 +40,14 @@ export class UiApi {
   }
 
   bind(binding: KeyBinding): () => void {
+    this.#plugin.assertActive()
     const off = this.#renderer.bind(binding)
     this.#plugin.cleanup(off)
     return off
   }
 
   registerActions(...action: Action[]): () => void {
+    this.#plugin.assertActive()
     const off = this.#renderer.actions.register(action)
     this.#plugin.cleanup(off)
     return off
@@ -57,8 +59,9 @@ export class UiApi {
   }
 
   async registerTheme(name: string, theme: Partial<Theme> | ThemeLoader) {
-    this.#plugin.assertLoaded()
+    this.#plugin.assertActive()
     const { themeRegistry } = await import("@zaly/tui/themes")
+    this.#plugin.assertActive()
     this.#plugin.cleanup(themeRegistry.register(name, toLoader(theme)))
   }
 }

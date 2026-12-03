@@ -6,9 +6,45 @@ import { MemoryStore, Session } from "@zaly/agent/session"
 import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx } from "@zaly/tui"
 import { fileUrl } from "@zaly/tui/ansi"
-import { resolve } from "pathe"
-import { expect, test } from "vitest"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join, resolve } from "pathe"
+import { expect, test, vi } from "vitest"
 import { replay } from "../src/app/replay.ts"
+import { switchSession } from "../src/app/session.ts"
+
+test("a cancelled session switch neither resets nor replays the stream and closes the candidate", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "zaly-cancel-session-"))
+  const reset = vi.fn()
+  const append = vi.fn()
+  let candidate: Session | undefined
+  const selectSession = vi.fn(async (session: Session) => {
+    candidate = session
+    return false
+  })
+  const app = {
+    agent: { ctx: { switchSession: selectSession } },
+    renderer: { stream: { reset, append } },
+  } as unknown as App
+  try {
+    await switchSession(
+      {
+        dir,
+        id: "00000000-0000-7000-8000-000000000001",
+        path: join(dir, "session.jsonl"),
+        workspace: dir,
+      },
+      app
+    )
+    expect(selectSession).toHaveBeenCalledOnce()
+    expect(reset).not.toHaveBeenCalled()
+    expect(append).not.toHaveBeenCalled()
+    await expect(candidate!.add({ role: "user", content: "closed" })).rejects.toThrow(/closed/)
+  } finally {
+    await candidate?.close()
+    await rm(dir, { force: true, recursive: true })
+  }
+})
 
 test.each([18, 19, 20])("replay preserves edit results with %i later messages", async (later) => {
   const messages: Message[] = [

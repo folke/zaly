@@ -12,11 +12,9 @@ export class SearchApi {
 
   /** Register a backend for the existing search tool until this plugin unloads. */
   register(name: string, backend: SearchProvider): void {
-    this.#plugin.assertLoaded()
+    this.#plugin.assertActive()
     if (!name.trim() || name === "auto")
       throw new Error(`Invalid search backend name: ${JSON.stringify(name)}`)
-    if (searchRegistry.has(name))
-      throw new Error(`Search backend ${JSON.stringify(name)} is already registered`)
     this.#plugin.cleanup(searchRegistry.register(name, () => backend))
   }
 }

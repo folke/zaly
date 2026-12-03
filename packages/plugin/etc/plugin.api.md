@@ -8,14 +8,17 @@ import { Action } from '@zaly/tui';
 import { AgentContext } from '@zaly/agent';
 import { AgentStatus } from '@zaly/agent';
 import { AgentStop } from '@zaly/agent';
+import { AgentStopKind } from '@zaly/agent';
 import { AnyPrompt } from '@zaly/agent';
 import { AnyTool } from '@zaly/agent';
 import { Collection } from '@zaly/shared/collection';
 import { Content } from '@zaly/ai';
 import { Emitter } from '@zaly/shared';
 import { KeyBinding } from '@zaly/tui';
+import { ListenerCtx } from '@zaly/shared';
 import { LogApi } from '@zaly/shared/logger';
 import { Logger } from '@zaly/shared/logger';
+import { LogLevel } from '@zaly/shared/logger';
 import { LogMeta } from '@zaly/shared/logger';
 import { MaybePromise } from '@zaly/shared';
 import { Message } from '@zaly/ai';
@@ -41,6 +44,7 @@ import { SendMode } from '@zaly/agent';
 import { Session } from '@zaly/agent/session';
 import { Static } from 'typebox/type';
 import { StaticOf } from '@zaly/ai';
+import { StepKind } from '@zaly/agent';
 import { Theme } from '@zaly/tui';
 import { ThemeLoader } from '@zaly/tui/themes';
 import { TObject } from 'typebox/type';
@@ -51,12 +55,14 @@ import { ToolDef } from '@zaly/ai';
 import { TSchema } from 'typebox/type';
 
 // @public (undocumented)
-export type AbortableEventType = keyof typeof abortable & ApiEventType;
+export type AbortableEventType = { [K in ApiEventType]: (typeof events)[K] extends {
+        abortable: true;
+    } ? K : never; }[ApiEventType];
 
 // @public (undocumented)
 export type ApiEvent<T extends ApiEventType = ApiEventType> = T extends ApiEventType ? {
-    type: T;
-} & PluginEvents[T] & (T extends AbortableEventType ? AbortEvent : {}) : never;
+    readonly type: T;
+} & EventPayload<T> & (T extends AbortableEventType ? AbortEvent : {}) : never;
 
 // @public (undocumented)
 export type ApiEventType = keyof PluginEvents;
@@ -105,6 +111,8 @@ export class Plugin {
     // (undocumented)
     get api(): PluginApi;
     // (undocumented)
+    assertActive(): void;
+    // (undocumented)
     assertLoaded(): void;
     // (undocumented)
     cleanup(fn: () => MaybePromise): void;
@@ -112,6 +120,8 @@ export class Plugin {
     get ctx(): AgentContext;
     // (undocumented)
     dispose(): Promise<void>;
+    // (undocumented)
+    get exiting(): boolean;
     // (undocumented)
     get host(): PluginHost;
     // (undocumented)
@@ -136,9 +146,12 @@ export class PluginApi {
     // (undocumented)
     get events(): EventsApi;
     // (undocumented)
+    get exiting(): boolean;
+    // (undocumented)
     get log(): Logger<LogMeta<    {}>>;
     // (undocumented)
     get model(): ModelApi;
+    onDispose(fn: () => MaybePromise): void;
     // (undocumented)
     get prompts(): PromptsApi;
     // (undocumented)
@@ -152,52 +165,7 @@ export class PluginApi {
 }
 
 // @public (undocumented)
-export type PluginEvents = {
-    model: {
-        model?: Model;
-        prev?: Model;
-    };
-    reasoning: {
-        effort: ReasoningEffort;
-        prev?: ReasoningEffort;
-    };
-    session: {
-        session: Session;
-        prev?: Session;
-    };
-    cwd: {
-        cwd: string;
-        prev?: string;
-    };
-    "agent:status": {
-        status: AgentStatus;
-    };
-    "agent:start": {};
-    "agent:turn-start": {
-        turn: number;
-    };
-    "agent:step-start": {
-        step: number;
-    };
-    "agent:context": {
-        prompt: string[];
-        tools: Tool[];
-        messages: Message[];
-    };
-    "agent:step-end": {
-        step: number;
-        outcome: string;
-    };
-    "agent:turn-end": {
-        turn: number;
-        outcome: string;
-        reason?: string;
-    };
-    "agent:stop": AgentStop & {
-        usage: TokenCount;
-        status: AgentStatus;
-    };
-};
+export type PluginEvents = { [K in keyof typeof events]: PayloadOf<(typeof events)[K]>; };
 
 // @public
 export type PluginHost = {

@@ -78,8 +78,14 @@ export async function pickSession(app: App) {
 export async function switchSession(opts: SessionInfo | undefined, app: App) {
   const { replay } = await import("./replay.ts")
   const s = await loadSession(opts)
+  if (!(await app.agent.ctx.switchSession(s))) {
+    await s.close()
+    return
+  }
+  const active = app.agent.session
+  if (active !== s) await s.close()
   app.renderer.stream.reset()
-  await Promise.all([replay(s, app), app.agent.ctx.useSession(s)])
+  await replay(active, app)
 }
 
 export async function newSession(app: App) {
@@ -326,10 +332,10 @@ export async function sessionTree(app: App, opts: SessionTreeOpts = {}) {
   })
 
   if (!node?.node) return
-  await session.checkout(node.node.uuid)
+  if (!(await app.agent.ctx.switchSession(session, { head: node.node.uuid }))) return
   const { replay } = await import("./replay.ts")
   app.renderer.stream.reset()
-  await Promise.all([replay(session, app), app.agent.ctx.useSession(session)])
+  await replay(app.agent.session, app)
 }
 
 function usageStats(usage: Usage): Record<string, number> {

@@ -214,7 +214,7 @@ describe("background compaction", () => {
     const done = agent.compact().catch((error: unknown) => error)
     const session = await Session.load({ store: new MemoryStore() })
     await session.add({ role: "user", content: "new task" })
-    await agent.ctx.useSession(session)
+    await agent.ctx.switchSession(session)
     expect(await done).toHaveProperty("message", expect.stringMatching(/aborted/i))
     expect(summary.request.opts.signal?.aborted).toBe(true)
     expect(agent.session.messages[0].content).toBe("new task")

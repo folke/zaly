@@ -1,39 +1,93 @@
-import type { AgentContextEvents, AgentEvents, AgentStatus, AgentStop } from "@zaly/agent"
-import type { Session } from "@zaly/agent/session"
-import type { Message, Model, ReasoningEffort, TokenCount, Tool } from "@zaly/ai"
+import type { AgentContextEvents, AgentEvents } from "@zaly/agent"
 import type { EmitArgs, EventMap, EventOf, EventType, ListenerCtx } from "@zaly/shared"
+import type { LogLevel } from "@zaly/shared/logger"
 import type { Plugin } from "../plugin.ts"
 import type { PluginApi } from "./api.ts"
 
 import { Emitter } from "@zaly/shared"
 
-export type PluginEvents = {
-  model: { model?: Model; prev?: Model }
-  reasoning: { effort: ReasoningEffort; prev?: ReasoningEffort }
-  session: { session: Session; prev?: Session }
-  cwd: { cwd: string; prev?: string }
-  "agent:status": { status: AgentStatus }
-  "agent:start": {}
-  "agent:turn-start": { turn: number }
-  "agent:step-start": { step: number }
-  "agent:context": { prompt: string[]; tools: Tool[]; messages: Message[] }
-  "agent:step-end": { step: number; outcome: string }
-  "agent:turn-end": { turn: number; outcome: string; reason?: string }
-  "agent:stop": AgentStop & { usage: TokenCount; status: AgentStatus }
+type WrappedEvent<M extends EventMap, E extends EventType<M>> = {
+  event?: (data: EventOf<M, E>) => object
+  abortable?: boolean
+  desc?: string
+  mutable?: boolean
+  notify?: LogLevel | false
 }
 
+type Payload<M extends EventMap, E extends EventType<M>, O> = O extends {
+  event: (data: never) => infer T extends object
+}
+  ? T
+  : M[E]
+
+type EventDefinition<P extends object> = {
+  abortable: boolean
+  desc?: string
+  mutable: boolean
+  notify: LogLevel | false
+  attach: (plugin: Plugin, listener: (data: P, ctx: ListenerCtx) => Promise<void>) => void
+}
+
+function eventSource<M extends EventMap>(source: (plugin: Plugin) => Pick<Emitter<M>, "on">) {
+  return <E extends EventType<M>, const O extends WrappedEvent<M, E> = {}>(type: E, options?: O) =>
+    ({
+      ...options,
+      abortable: options?.abortable ?? false,
+      attach(plugin, listener) {
+        source(plugin).on(
+          type,
+          (data, _, ctx) => {
+            const payload = options?.event ? options.event(data) : data
+            return listener(payload as Payload<M, E, O>, ctx)
+          },
+          { signal: plugin.signal }
+        )
+      },
+      mutable: options?.mutable ?? false,
+      notify: options?.notify ?? "warn",
+    }) as EventDefinition<Payload<M, E, O>> & O
+}
+
+const agentEvent = eventSource<AgentEvents>((plugin) => plugin.ctx.agent)
+const contextEvent = eventSource<AgentContextEvents>((plugin) => plugin.ctx)
+
+const events = {
+  "agent:context": agentEvent("context", { mutable: true }),
+  "agent:start": agentEvent("start", { event: () => ({}) }),
+  "agent:status": agentEvent("status"),
+  "agent:step-end": agentEvent("step-end"),
+  "agent:step-start": agentEvent("step-start"),
+  "agent:stop": agentEvent("stop"),
+  "agent:turn-end": agentEvent("turn-end"),
+  "agent:turn-start": agentEvent("turn-start"),
+  cwd: contextEvent("cwd"),
+  model: contextEvent("model"),
+  reasoning: contextEvent("reasoning"),
+  session: contextEvent("session"),
+  "session:switch": contextEvent("switch-session", {
+    abortable: true,
+    desc: "Switch session",
+    mutable: true,
+  }),
+}
+
+type PayloadOf<D> = D extends EventDefinition<infer P> ? P : never
+
+export type PluginEvents = { [K in keyof typeof events]: PayloadOf<(typeof events)[K]> }
 export type Events = Emitter<PluginEvents>
 export type ApiEventType = keyof PluginEvents
-export type AbortableEventType = keyof typeof abortable & ApiEventType
+export type AbortableEventType = {
+  [K in ApiEventType]: (typeof events)[K] extends { abortable: true } ? K : never
+}[ApiEventType]
 
-const abortable = {
-  session: true,
-} as const satisfies Partial<Record<ApiEventType, true>>
+type EventPayload<T extends ApiEventType> = (typeof events)[T] extends { mutable: true }
+  ? PluginEvents[T]
+  : Readonly<PluginEvents[T]>
 
-type AbortEvent = { abort: (reason?: unknown) => void; signal: AbortSignal }
+type AbortEvent = { readonly abort: (reason?: string) => void; readonly signal: AbortSignal }
 
 export type ApiEvent<T extends ApiEventType = ApiEventType> = T extends ApiEventType
-  ? { type: T } & PluginEvents[T] & (T extends AbortableEventType ? AbortEvent : {})
+  ? { readonly type: T } & EventPayload<T> & (T extends AbortableEventType ? AbortEvent : {})
   : never
 
 export type Listener<T extends ApiEventType> = (
@@ -47,86 +101,117 @@ type WrappedListener<T extends ApiEventType> = (
   ctx: ListenerCtx
 ) => void | Promise<void>
 
-function canAbort(type: ApiEventType): type is AbortableEventType {
-  return type in abortable
-}
-
 const ANY = Symbol("any")
 
 export class EventsApi {
   #emitter: Events = new Emitter<PluginEvents>()
   #plugin: Plugin
+  #sources = new WeakMap<object, ListenerCtx>()
   #wrapped = new Map<ApiEventType | typeof ANY, WeakMap<Listener<any>, WrappedListener<any>>>()
 
   constructor(plugin: Plugin) {
+    plugin.assertActive()
     this.#plugin = plugin
-    this.#emitter.onEmitError = (error) => plugin.logger.error("Error in event litener:", error)
-    this.#attach()
-  }
-
-  #attach() {
-    const agent = this.#source<AgentEvents>(this.#plugin.ctx.agent)
-    agent("status", "agent:status", (event) => event)
-    agent("start", "agent:start", () => ({}))
-    agent("step-start", "agent:step-start", (event) => event)
-    agent("context", "agent:context", (event) => event)
-    agent("step-end", "agent:step-end", (event) => event)
-    agent("stop", "agent:stop", (event) => event)
-    agent("turn-start", "agent:turn-start", (event) => event)
-    agent("turn-end", "agent:turn-end", (event) => event)
-
-    const ctx = this.#source<AgentContextEvents>(this.#plugin.ctx)
-    ctx("model", "model", (event) => event)
-    ctx("reasoning", "reasoning", (event) => event)
-    ctx("session", "session", (event) => event)
-    ctx("cwd", "cwd", (event) => event)
-  }
-
-  #source<Source extends EventMap>(emitter: Pick<Emitter<Source>, "on">) {
-    return <S extends EventType<Source>, K extends ApiEventType>(
-      source: S,
-      target: K,
-      fn: (event: EventOf<Source, S>) => PluginEvents[K]
-    ) => {
-      emitter.on(
-        source,
-        async (data, _, ctx) => {
-          const event = fn(data)
-          const args = (event ? [event] : []) as EmitArgs<PluginEvents[K]>
-          const ok = await (ctx.serial
-            ? this.#emitter.emitSerial(target, ...args)
-            : this.#emitter.emit(target, ...args))
-
-          if (!ok && canAbort(target)) ctx.abort()
-        },
-        { signal: this.#plugin.signal }
+    this.#emitter.onEmitError = (error) => plugin.logger.error("Error in event listener:", error)
+    for (const [type, definition] of Object.entries(events)) {
+      definition.attach(plugin, (data: object, ctx: ListenerCtx) =>
+        this.#forward(type as ApiEventType, data as PluginEvents[ApiEventType], ctx)
       )
     }
   }
 
-  #wrap<K extends ApiEventType>(type: K | typeof ANY, fn: Listener<K>): WrappedListener<K> {
-    const ret: WrappedListener<K> = (data, _, ctx) => {
-      const event = {
-        ...data,
-        type: type === ANY ? data.type : type,
-        ...(type !== ANY && canAbort(type)
-          ? { abort: (reason?: unknown) => ctx.abort(reason), signal: ctx.signal }
-          : {}),
-      } as ApiEvent<K>
-      return fn(event, this.#plugin.api)
+  async #forward<K extends ApiEventType>(
+    type: K,
+    data: PluginEvents[K],
+    ctx: ListenerCtx
+  ): Promise<void> {
+    if (ctx.signal.aborted) return
+    // The plugin event name is metadata; payload writes still reach the host event.
+    const event = new Proxy(data, {
+      get: (payload, key) => {
+        if (key === "type") return type
+        if (key === "signal" && events[type].abortable) return ctx.signal
+        return Reflect.get(payload, key)
+      },
+      set: (payload, key, value) => key === "type" || Reflect.set(payload, key, value),
+    })
+    const args = [event] as EmitArgs<PluginEvents[K]>
+    this.#sources.set(event, ctx)
+    try {
+      await (ctx.serial
+        ? this.#emitter.emitSerial(type, ...args)
+        : this.#emitter.emit(type, ...args))
+    } finally {
+      this.#sources.delete(event)
     }
+  }
+
+  #wrap<K extends ApiEventType>(type: K | typeof ANY, fn: Listener<K>): WrappedListener<K> {
     let wrapped = this.#wrapped.get(type)
     if (!wrapped) this.#wrapped.set(type, (wrapped = new WeakMap()))
+    const existing = wrapped.get(fn)
+    if (existing) return existing
+    const ret: WrappedListener<K> = (data, _, ctx) => {
+      const eventType = type === ANY ? data.type : type
+      const definition = events[eventType]
+      const controls = definition.abortable
+        ? {
+            abort: (reason?: string) => {
+              const source = this.#sources.get(data)
+              if (!source || source.signal.aborted || ctx.signal.aborted) return
+              source.abort(reason)
+              ctx.abort(reason)
+              if (definition.notify !== false) {
+                const message = `${definition.desc ?? eventType} aborted by ${this.#plugin.name}`
+                const content = reason === undefined ? message : `${message}:\n${reason}`
+                this.#plugin.host.notify(/[.!?]$/.test(content) ? content : `${content}.`, {
+                  level: definition.notify,
+                })
+              }
+            },
+            signal: ctx.signal,
+          }
+        : {}
+      const writable = (key: PropertyKey) =>
+        definition.mutable && key !== "type" && !Object.hasOwn(controls, key)
+      const event = new Proxy(data, {
+        defineProperty: (target, key, descriptor) =>
+          writable(key) && Reflect.defineProperty(target, key, descriptor),
+        deleteProperty: (target, key) => writable(key) && Reflect.deleteProperty(target, key),
+        get: (target, key) => {
+          if (key === "type") return eventType
+          if (Object.hasOwn(controls, key)) return Reflect.get(controls, key)
+          return Reflect.get(target, key)
+        },
+        getOwnPropertyDescriptor: (target, key) => {
+          if (key === "type")
+            return { configurable: true, enumerable: true, value: eventType, writable: false }
+          const control = Reflect.getOwnPropertyDescriptor(controls, key)
+          return control
+            ? { ...control, writable: false }
+            : Reflect.getOwnPropertyDescriptor(target, key)
+        },
+        has: (target, key) =>
+          key === "type" || Object.hasOwn(controls, key) || Reflect.has(target, key),
+        ownKeys: (target) => [
+          ...new Set(["type", ...Reflect.ownKeys(target), ...Reflect.ownKeys(controls)]),
+        ],
+        set: (target, key, value) => writable(key) && Reflect.set(target, key, value),
+      }) as ApiEvent<K>
+      return fn(event, this.#plugin.api)
+    }
     wrapped.set(fn, ret)
     return ret
   }
 
   on<K extends ApiEventType>(type: K, fn: Listener<K>): this {
+    this.#plugin.assertActive()
     this.#emitter.on(type, this.#wrap(type, fn), { signal: this.#plugin.signal })
     return this
   }
 
   onAny(fn: Listener<ApiEventType>): this {
+    this.#plugin.assertActive()
     this.#emitter.onAny(this.#wrap(ANY, fn), { signal: this.#plugin.signal })
     return this
   }
@@ -138,6 +223,7 @@ export class EventsApi {
   }
 
   once<K extends ApiEventType>(type: K, fn: Listener<K>): this {
+    this.#plugin.assertActive()
     this.#emitter.once(type, this.#wrap(type, fn), { signal: this.#plugin.signal })
     return this
   }

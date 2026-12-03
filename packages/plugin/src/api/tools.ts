@@ -36,6 +36,7 @@ export class ToolsApi implements Collection<AnyTool[], AnyTool[], ToolDef> {
   register<Params extends TObject, Result extends TSchema = TSchema, Meta extends object = object>(
     def: ToolDef<Params, Result, Meta>
   ): Tool<Static<Params>, StaticOf<Result>, Meta> {
+    this.#plugin.assertActive()
     const ret = defineTool(def)
     this.#plugin.cleanup(this.#tools.register(ret))
     return ret

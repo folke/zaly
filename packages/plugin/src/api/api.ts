@@ -1,3 +1,4 @@
+import type { MaybePromise } from "@zaly/shared"
 import type { Plugin } from "../plugin.ts"
 
 import { AgentApi } from "./agent.ts"
@@ -60,6 +61,16 @@ export class PluginApi {
   get log() {
     this.#plugin.assertLoaded()
     return this.#plugin.logger
+  }
+
+  /** Register awaited cleanup, run in reverse order when the plugin unloads. */
+  onDispose(fn: () => MaybePromise): void {
+    this.#plugin.assertActive()
+    this.#plugin.cleanup(fn)
+  }
+
+  get exiting(): boolean {
+    return this.#plugin.exiting
   }
 
   get signal() {
