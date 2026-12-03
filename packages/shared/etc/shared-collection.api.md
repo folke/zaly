@@ -16,6 +16,8 @@ export abstract class BaseCollection<A, L, R> extends Emitter<CollectionEvents<A
     register(value: R): () => void;
     // (undocumented)
     get registered(): R[];
+    // (undocumented)
+    unregister(value: R): void;
 }
 
 // @public (undocumented)

@@ -45,12 +45,14 @@ export abstract class BaseCollection<A, L, R>
   register(value: R): () => void {
     this.#registered.push(value)
     void this.emit("register", { value })
-    return () => {
-      const idx = this.#registered.indexOf(value)
-      if (idx !== -1) {
-        this.#registered.splice(idx, 1)
-        void this.emit("unregister", { value })
-      }
+    return () => this.unregister(value)
+  }
+
+  unregister(value: R): void {
+    const idx = this.#registered.indexOf(value)
+    if (idx !== -1) {
+      this.#registered.splice(idx, 1)
+      void this.emit("unregister", { value })
     }
   }
 }
