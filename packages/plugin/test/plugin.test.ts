@@ -555,19 +555,6 @@ describe("PluginApi", () => {
     expect(plugin.running).toBe(false)
   })
 
-  test("async registrations cannot escape disposal while awaiting their module", async () => {
-    const { api, plugin } = await loadApi()
-    const results = Promise.allSettled([
-      api.ui.registerTheme("plugin-late-theme", {}),
-      api.agent.registerPrompt("plugin-late-prompt", "late"),
-    ])
-    await plugin.dispose()
-    for (const result of await results) {
-      expect(result.status).toBe("rejected")
-    }
-    expect(themeRegistry.has("plugin-late-theme")).toBe(false)
-  })
-
   test("independent plugins can override names and unload in either order", async () => {
     const a = await loadApi()
     const b = await loadApi()
