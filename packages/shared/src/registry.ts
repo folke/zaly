@@ -35,7 +35,7 @@ export type { Registry }
 
 class Registry<L extends Loader, I extends LoaderMap<L> = LoaderMap<L>> {
   readonly #label: string
-  readonly #entries = new Map<string, L>()
+  readonly #entries = new Map<string, { loader: L }[]>()
   #parent?: Registry<L, I>
 
   constructor(label: string) {
@@ -49,7 +49,7 @@ class Registry<L extends Loader, I extends LoaderMap<L> = LoaderMap<L>> {
   }
 
   protected loader(name: string): L | undefined {
-    return this.#entries.get(name) ?? this.#parent?.loader(name)
+    return this.#entries.get(name)?.at(-1)?.loader ?? this.#parent?.loader(name)
   }
 
   /** Resolve a loader by name. The `(keyof I & string) | (string & {})`
@@ -72,16 +72,18 @@ class Registry<L extends Loader, I extends LoaderMap<L> = LoaderMap<L>> {
     return loader(opts)
   }
 
-  /** Add (or replace) a loader. Returns an unregister function — only
-   *  removes the entry if it's still ours, so a later replacement
-   *  isn't accidentally undone. */
+  /** Override a name until unregistered. The last live registration wins;
+   *  removing an older registration never resurrects it on a later unload. */
   register(name: string, loader: L): () => void {
-    const prev = this.#entries.get(name)
-    this.#entries.set(name, loader)
+    const entry = { loader }
+    const entries = this.#entries.get(name) ?? []
+    entries.push(entry)
+    this.#entries.set(name, entries)
     return () => {
-      if (this.#entries.get(name) !== loader) return
-      if (prev !== undefined) this.#entries.set(name, prev)
-      else this.#entries.delete(name)
+      const index = entries.indexOf(entry)
+      if (index === -1) return
+      entries.splice(index, 1)
+      if (entries.length === 0) this.#entries.delete(name)
     }
   }
 
@@ -98,7 +100,7 @@ class Registry<L extends Loader, I extends LoaderMap<L> = LoaderMap<L>> {
    *  needing inference at this call site) is what preserves the
    *  per-key narrow types in `I`. */
   from<const E extends LoaderMap<L>>(entries: E): Registry<L, E> {
-    for (const [name, loader] of Object.entries(entries)) this.#entries.set(name, loader)
+    for (const [name, loader] of Object.entries(entries)) this.register(name, loader)
     return this as Registry<L, E>
   }
 }

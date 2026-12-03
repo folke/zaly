@@ -117,6 +117,8 @@ type ActionEvents = {
   change: {}
 }
 
+type ActionRegistration = { action: Action; default: boolean }
+
 /**
  * Runtime registry of action metadata + impls.
  *
@@ -136,6 +138,7 @@ type ActionEvents = {
  * `list()` returns the catalog for command palette / help enumeration.
  */
 export class Actions extends Emitter<ActionEvents> {
+  readonly #registrations = new Map<string, ActionRegistration[]>()
   readonly #catalog = new Map<string, Action>()
   /** Optional focus-chain walker. Supplied by the Renderer so Actions
    *  doesn't have to know about the router directly. Returns the
@@ -182,23 +185,45 @@ export class Actions extends Emitter<ActionEvents> {
       ? Object.fromEntries(actions.map((a) => [a.id, a]))
       : actions
     const isDefault = opts.default ?? false
-    const ids = Object.keys(entries)
-    const prior = new Map<string, Action | undefined>()
-    for (const id of ids) prior.set(id, this.#catalog.get(id))
+    const registered: { id: string; entry: ActionRegistration }[] = []
     for (const [id, info] of Object.entries(entries)) {
-      info.keys = info.keys?.map((k) => canonical(k))
-      const existing = this.#catalog.get(id)
-      this.#catalog.set(id, isDefault ? { ...info, ...existing, id } : { ...existing, ...info, id })
+      const entry = {
+        action: { ...info, ...(info.keys ? { keys: info.keys.map((k) => canonical(k)) } : {}), id },
+        default: isDefault,
+      }
+      const layers = this.#registrations.get(id) ?? []
+      layers.push(entry)
+      this.#registrations.set(id, layers)
+      registered.push({ entry, id })
+      this.#refresh(id)
     }
     void this.emit("change")
     return () => {
-      for (const id of ids) {
-        const before = prior.get(id)
-        if (before === undefined) this.#catalog.delete(id)
-        else this.#catalog.set(id, before)
+      let changed = false
+      for (const { id, entry } of registered) {
+        const layers = this.#registrations.get(id)
+        const index = layers?.indexOf(entry) ?? -1
+        if (!layers || index === -1) continue
+        layers.splice(index, 1)
+        if (layers.length === 0) this.#registrations.delete(id)
+        this.#refresh(id)
+        changed = true
       }
-      void this.emit("change")
+      if (changed) void this.emit("change")
     }
+  }
+
+  #refresh(id: string): void {
+    const layers = this.#registrations.get(id)
+    if (!layers?.length) {
+      this.#catalog.delete(id)
+      return
+    }
+    let action: Action = { id }
+    for (const entry of layers) {
+      action = entry.default ? { ...entry.action, ...action } : { ...action, ...entry.action }
+    }
+    this.#catalog.set(id, action)
   }
 
   /** Remove entries by id. */
@@ -206,6 +231,7 @@ export class Actions extends Emitter<ActionEvents> {
     const ids = Array.isArray(filter) ? filter : this.list(filter).map((a) => a.id)
     let changed = false
     for (const id of ids) {
+      this.#registrations.delete(id)
       if (this.#catalog.delete(id)) changed = true
     }
     if (changed) void this.emit("change")
