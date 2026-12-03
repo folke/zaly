@@ -41,6 +41,8 @@ export class TuiReporter implements LogReporter {
 
 // @public (undocumented)
 export interface TuiReporterOpts extends InspectOpts {
+    // (undocumented)
+    defaultStyle?: LogStyleOverride;
     factory?: LogEntryFactory;
     markdown?: boolean;
     styles?: Partial<Record<LogLevel, LogStyleOverride>>;

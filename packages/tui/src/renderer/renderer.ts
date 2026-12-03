@@ -238,7 +238,10 @@ export class Renderer extends Emitter<RenderEvents> {
       return useActiveOwner() as Owner
     })
 
-    const reporter = new TuiReporter(opts.reporter)
+    const reporter = new TuiReporter({
+      ...opts.reporter,
+      defaultStyle: { bullet: true, ...opts.reporter?.defaultStyle },
+    })
     reporter.attach({ append: (node) => this.stream.append(node) })
 
     this.logger.attach("tui", reporter)

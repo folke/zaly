@@ -27,6 +27,7 @@ export interface TuiReporterOpts extends InspectOpts {
   /** Fallback writer for when no stream is attached. Defaults to
    *  `process.stdout/stderr`. Injectable for tests. */
   write?: (text: string, kind: "stdout" | "stderr") => void
+  defaultStyle?: LogStyleOverride
 }
 
 const ERR_LEVELS = new Set<LogLevel>(["error", "fatal", "warn"])
@@ -87,6 +88,7 @@ export class TuiReporter implements LogReporter {
     const overrides = this.#opts.styles?.[level] ?? {}
     return log(
       {
+        ...this.#opts.defaultStyle,
         content: text ?? ((ctx) => inspectFormat(msg, { ...this.#opts, style: ctx.style })),
         level,
         markdown,

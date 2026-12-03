@@ -19,6 +19,8 @@ export const log: (state: State<LogState>, ...children: Node[]) => Box<{}>;
 
 // @public (undocumented)
 export interface LogState {
+    // (undocumented)
+    bullet?: boolean;
     color?: Color<false>;
     // (undocumented)
     content: TextContent;

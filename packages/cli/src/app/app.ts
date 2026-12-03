@@ -193,7 +193,7 @@ export class App {
       reporter: {
         stacktrace: this.#ctx.flags.debug,
         wrap: (node) => {
-          const n = box({ padding: [1, 0, 0, 1], sticky: this.#loading }, node)
+          const n = box({ padding: [1, 0, 0, 0], sticky: this.#loading }, node)
           if (this.#loading) this.#stickyLogs.push(n)
           return n
         },

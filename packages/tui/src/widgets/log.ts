@@ -17,6 +17,8 @@ import { widget } from "./widget.ts"
 
 export type LogStyle = "badge" | "icon" | "prompt" | "title" | "text" | "notif"
 
+const BULLET = "●"
+
 export interface LogState {
   level: LogLevel
   content: TextContent
@@ -34,6 +36,7 @@ export interface LogState {
   /** Theme slot or color name for the body text. Defaults by level, except */
   textColor?: Color<false>
   markdown?: boolean
+  bullet?: boolean
 }
 
 interface LevelDefaults {
@@ -50,11 +53,11 @@ const defaultLogStyles: Record<LogLevel, LevelDefaults> = {
   debug: { color: "info", icon: "⚙ ", style: "prompt" },
   error: { color: "error", icon: "✖ ", style: "badge", textColor: "error" },
   fatal: { color: "error", icon: "☢ ", style: "badge" },
-  info: { color: "info", icon: "●", style: "icon" },
-  log: { color: "muted", icon: "●", style: "icon" },
+  info: { color: "info", icon: "ℹ ", style: "icon" },
+  log: { color: "muted", icon: BULLET, style: "icon" },
   success: { color: "success", icon: "✔ ", style: "icon" },
   trace: { color: "muted", icon: "⠿", style: "icon", textColor: "muted" },
-  warn: { color: "warn", icon: "●", style: "badge", textColor: "warn" },
+  warn: { color: "warn", icon: "⚠", style: "badge", textColor: "warn" },
 }
 
 const noColorStyles: Record<LogStyle, LogStyle | undefined> = {
@@ -76,26 +79,32 @@ function renderPrefix(s: LogState, style: StyleBuilder): string {
   const base = defaultLogStyles[s.level]
   const ls = getLogStyle(s)
   let icon = s.icon ?? base.icon ?? ""
-  icon = icon === "" ? "" : `${icon}${" ".repeat(2 - stringWidth(icon))}`
   const color: Color<false> = s.color ?? base.color ?? "inherit"
 
+  const parts: string[] = []
+  if (s.bullet && !(icon && (ls === "icon" || ls === "prompt")))
+    parts.push(style.fg(color)(` ${BULLET}`))
+  icon = icon ? `${" ".repeat(Math.max(0, 2 - stringWidth(icon)))}${icon}` : ""
+
   // text doesn't get a prefix
-  let styledPrefix = ""
   if (ls === "badge") {
-    styledPrefix = style.bg(color).bold(` ${s.level} `)
-  } else if (ls === "icon") {
-    styledPrefix = style.fg(color)(icon)
+    parts.push(style.bg(color).fg(color).darken(60).bold(` ${s.level} `))
+  } else if (ls === "icon" && icon) {
+    parts.push(style.fg(color)(icon))
   } else if (ls === "prompt") {
-    styledPrefix = style.fg(color).bold(`${icon} ${s.level}`)
+    if (icon) parts.push(style.fg(color)(icon))
+    parts.push(style.fg(color).bold(s.level))
   } else if (ls === "title") {
-    styledPrefix = style.fg(color).bold(`${s.level}:`)
+    parts.push(style.fg(color).bold(`${s.level}:`))
   } else if (ls === "notif") {
-    styledPrefix = style.fg(color).bold(`${icon} ${s.title ?? s.level}`)
+    if (icon) parts.push(style.fg(color)(icon))
+    parts.push(style.fg(color).bold(s.title ?? s.level))
   }
 
-  if (s.prefix) styledPrefix = s.prefix + styledPrefix
-  if (s.title && ls !== "notif") styledPrefix += style.bold(` ${s.title}`)
-  return styledPrefix
+  if (s.prefix) parts.unshift(s.prefix)
+  if (s.title && ls !== "notif") parts.push(style.bold(s.title))
+
+  return parts.join(" ")
 }
 
 /**
