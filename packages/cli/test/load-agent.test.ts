@@ -1,5 +1,10 @@
+import type { State } from "@zaly/config"
 import type { CliArgs } from "../src/cli.ts"
 
+import { JsonFile } from "@zaly/shared/json"
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "pathe"
 import { expect, test, vi } from "vitest"
 import { mockModel } from "../../agent/test/helpers.ts"
 import { loadAgent } from "../src/app/agent.ts"
@@ -16,6 +21,35 @@ async function withContext(run: (ctx: Context) => Promise<void>) {
     await ctx.stop()
   }
 }
+
+test("saving the last model preserves input history across state reloads", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "zaly-history-state-"))
+  try {
+    await withContext(async (ctx) => {
+      const model = mockModel([])
+      await loadAgent(ctx, { model, session: {} })
+      const state = new JsonFile<State, State>(join(dir, "state.json"), { default: {} })
+      const history = ["first prompt", "second prompt"]
+      await state.update({ inputHistory: history, lastModel: "old/model" })
+      Object.defineProperty(ctx.config, "state", { configurable: true, value: state })
+      Object.defineProperty(ctx, "headless", { configurable: true, value: false })
+      try {
+        const models = await ctx.models()
+        vi.spyOn(models, "load").mockResolvedValue(model)
+        await ctx.loadModel("mock/x", { reload: true })
+        expect(state.$).toEqual({ inputHistory: history, lastModel: model.id })
+        const reopened = new JsonFile<State, State>(state.path, { default: {} })
+        await reopened.refresh()
+        expect(reopened.$).toEqual({ inputHistory: history, lastModel: model.id })
+      } finally {
+        Reflect.deleteProperty(ctx.config, "state")
+        Reflect.deleteProperty(ctx, "headless")
+      }
+    })
+  } finally {
+    rmSync(dir, { force: true, recursive: true })
+  }
+})
 
 test("loadAgent defers tools and prompt rendering until requested", async () => {
   await withContext(async (ctx) => {

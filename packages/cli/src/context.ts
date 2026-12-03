@@ -207,7 +207,8 @@ export class Context extends BaseLogger {
     const models = await this.models()
     try {
       const ret = await models.load(m)
-      if (!this.headless) void this.config.state.update({ lastModel: ret.id })
+      if (!this.headless && this.config.state.$.lastModel !== ret.id)
+        await this.config.state.set(["lastModel"], ret.id)
       models.active = ret
       return ret
     } catch (error) {
