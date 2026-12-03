@@ -50,11 +50,11 @@ const defaultLogStyles: Record<LogLevel, LevelDefaults> = {
   debug: { color: "info", icon: "⚙ ", style: "prompt" },
   error: { color: "error", icon: "✖ ", style: "badge", textColor: "error" },
   fatal: { color: "error", icon: "☢ ", style: "badge" },
-  info: { color: "info", icon: "ℹ ", style: "icon" },
+  info: { color: "info", icon: "●", style: "icon" },
   log: { color: "muted", icon: "●", style: "icon" },
   success: { color: "success", icon: "✔ ", style: "icon" },
   trace: { color: "muted", icon: "⠿", style: "icon", textColor: "muted" },
-  warn: { color: "warn", icon: "⚠", style: "badge", textColor: "warn" },
+  warn: { color: "warn", icon: "●", style: "badge", textColor: "warn" },
 }
 
 const noColorStyles: Record<LogStyle, LogStyle | undefined> = {
