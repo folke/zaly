@@ -1,8 +1,6 @@
-import type { AgentStatus, AgentStop, PromptLoader, SendMode } from "@zaly/agent"
-import type { Content, Message, TokenCount } from "@zaly/ai"
+import type { AgentStatus, AgentStop, SendMode } from "@zaly/agent"
+import type { Content, Message, ReasoningEffort, TokenCount } from "@zaly/ai"
 import type { Plugin } from "../plugin.ts"
-
-import { toLoader } from "../plugin.ts"
 
 function isMessage(obj: unknown): obj is Message {
   return typeof obj === "object" && obj !== null && "role" in obj && "content" in obj
@@ -43,6 +41,14 @@ export class AgentApi {
     return this.#ctx.agent.lastStop
   }
 
+  get reasoning(): ReasoningEffort {
+    return this.#ctx.reasoning
+  }
+
+  set reasoning(r: ReasoningEffort) {
+    this.#ctx.reasoning = r
+  }
+
   send(
     content: Content | Message | Message[],
     opts: { mode?: SendMode; run?: boolean } = {}
@@ -75,12 +81,5 @@ export class AgentApi {
   compact(): Promise<void> {
     this.#plugin.assertLoaded()
     return this.#ctx.agent.compact()
-  }
-
-  async registerPrompt(name: string, prompt: string | PromptLoader) {
-    this.#plugin.assertActive()
-    const { promptRegistry } = await import("@zaly/agent")
-    this.#plugin.assertActive()
-    this.#plugin.cleanup(promptRegistry.register(name, toLoader(prompt)))
   }
 }
