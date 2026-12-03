@@ -183,10 +183,22 @@ const main = defineCommand({
       meta: {
         name: "bench",
         description:
-          "Run mitata `*.bench.ts` under bench/; --imports times cold `bun -e 'import X'` via hyperfine",
+          "Run mitata benchmarks; --imports times cold imports; --graph traces a cold Node import graph",
       },
       args: {
-        pattern: { type: "positional", required: false, description: "Substring or glob filter" },
+        pattern: {
+          type: "positional",
+          required: false,
+          description: "Bench filter, or import specifier with --graph",
+        },
+        graph: {
+          type: "boolean",
+          description: "Trace a cold Node import graph (defaults to the current package)",
+        },
+        output: {
+          type: "string",
+          description: "Directory for --graph JSON, text, and Graphviz DOT reports",
+        },
         imports: {
           type: "boolean",
           description: "Bench cold imports (deps + exports) via hyperfine",
@@ -198,8 +210,20 @@ const main = defineCommand({
         },
       },
       run: async ({ args }) => {
-        const { runMitata, runImports } = await import("./bench.ts")
         const pkgs = await resolvePkgs()
+        if (args.graph) {
+          const target = args.pattern ?? (pkgs.length === 1 ? pkgs[0]!.name : undefined)
+          if (!target) throw new Error("Specify a module, e.g. bun z bench --graph @zaly/agent")
+          const pkg = pkgs.find(
+            (candidate) => target === candidate.name || target.startsWith(`${candidate.name}/`)
+          )
+          const { defaultImportSpecifier, runImportGraph } = await import("./import-graph.ts")
+          const specifier = pkg?.name === target ? defaultImportSpecifier(pkg) : target
+          if (!specifier) throw new Error(`No importable export found for ${target}`)
+          await runImportGraph(specifier, { cwd: pkg?.dir ?? process.cwd(), output: args.output })
+          return
+        }
+        const { runMitata, runImports } = await import("./bench.ts")
         if (args.imports) {
           await runImports(pkgs, { exec, runtime: args.node ? "node" : "bun" })
           return

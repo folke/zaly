@@ -23,6 +23,30 @@ bun z api
 From inside a package directory, `bun z ...` operates on that package where
 supported.
 
+## Import diagnostics
+
+Trace an observed cold Node import graph (Node >= 22.18):
+
+```sh
+bun z bench --graph @zaly/agent
+bun z bench --graph @zaly/agent --output /tmp/agent-imports
+```
+
+Inside a package, `bun z bench --graph` defaults to its root export, or its first
+non-binary public entry if there is no root export (`@zaly/cli/main` for the CLI).
+Dependencies can also be traced from its directory, e.g. `bun z bench --graph typebox`.
+The command prints an importer → module tree and saves `graph.json`, `graph.txt`,
+and Graphviz `graph.dot` reports. Shared dependencies and cycles are marked rather
+than expanded repeatedly. Only imports executed during the initial import are
+observed; uncalled dynamic imports are not included.
+
+Hook timings measure resolution and source loading, **not parsing or evaluation**.
+The instrumented wall time is diagnostic, not a replacement for `--imports` benchmarks.
+Pair the graph with a Node `--cpu-prof` profile to attribute CPU costs. Node uses
+the built `dist/` exports, so rebuild before tracing source changes.
+
+Render the DOT graph with `dot -Tsvg /tmp/agent-imports/graph.dot -o /tmp/agent-imports/graph.svg`.
+
 ## Documentation website
 
 Run `bun docs:dev` or `bun docs:build` from the repository root. The reference
