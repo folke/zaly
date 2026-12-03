@@ -45,6 +45,15 @@ await agent.run()
 
 For provider/model loading and tool definitions, see [`@zaly/ai`](../ai).
 
+## Edit snapshots
+
+Successful edit results include `meta.original` and either `meta.patch` or
+`meta.content`. Patches are single-file, zero-context unified diffs against the
+exact original, including its line endings and final-newline state. New edits
+store whichever representation is smaller; older sessions retain full `content`.
+Consumers can reconstruct the new text with standard unified-patch tooling or
+pass either representation to `@zaly/tui/widgets/diff`. No session migration is needed.
+
 ## License
 
 MIT © Folke Lemaitre

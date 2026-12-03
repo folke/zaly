@@ -88,6 +88,28 @@ assert(markdown.text.includes("[Guide](https://example.com/guide)"), "Packed fet
 assert(/\| A\s*\|/.test(markdown.text), "Packed fetch lost table conversion")
 
 const { createCtx, effect, signal } = await import("@zaly/tui")
+const { diff } = await import("@zaly/tui/widgets/diff")
+const editPath = join(profile, "patch-edit.txt")
+const editOriginal = `${Array.from({ length: 100 }, (_, i) => `line ${i}`).join("\r\n")}\r\n`
+writeFileSync(editPath, editOriginal)
+const edited = await runTool(
+  await toolRegistry.load("edit"),
+  {
+    path: editPath,
+    edits: [{ oldText: "line 50", newText: "patched 😀" }],
+  },
+  {}
+)
+assert.equal(edited.isError, false)
+assert.equal(typeof edited.meta.patch, "string", "Packed edits did not emit a patch")
+assert.equal(edited.meta.content, undefined)
+const patchDiff = diff({ original: edited.meta.original, patch: edited.meta.patch })
+const fullDiff = diff({ original: editOriginal, modified: readFileSync(editPath, "utf8") })
+assert.deepEqual(patchDiff.input, fullDiff.input, "Packed patch reconstruction lost content")
+const editCtx = await createCtx({ width: 80 })
+assert.deepEqual(await patchDiff.render(editCtx), await fullDiff.render(editCtx))
+patchDiff.unmount()
+fullDiff.unmount()
 const { input } = await import("@zaly/tui/widgets/input")
 const { Emitter } = await import("@zaly/shared")
 const { loadPlugin } = await import("@zaly/plugin")

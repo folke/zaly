@@ -4,6 +4,7 @@ import type { Layout, State } from "../core/state.ts"
 import type { WrapMode } from "../layout/text.ts"
 
 import { splitAnsi, stringWidth, wrapAnsi } from "@zaly/shared/ansi"
+import { applyPatch, diffArrays, parsePatch } from "diff"
 import { basename, extname } from "pathe"
 // oxlint-disable no-nested-ternary
 // oxlint-disable typescript/no-unnecessary-condition
@@ -14,13 +15,10 @@ import { calcLayout, expandTabs } from "../layout/text.ts"
 import { codeToAnsi } from "../shiki/shiki.ts"
 import { shikiTheme } from "../shiki/theme.ts"
 
-export interface DiffState {
+export type DiffState = {
   /** Pre-state file content. Plain string or reactive accessor —
    *  pass a signal to live-update the diff as either side changes. */
   original: Reactive<string>
-  /** Post-state file content. The widget runs `diffLines` between
-   *  `original` and `modified` and renders the resulting hunks. */
-  modified: Reactive<string>
   /** Optional file path. Drives the default `lang` (extension or
    *  basename — shiki recognises both `.ts` and `Dockerfile`-style
    *  names) and `title` when those aren't set explicitly. */
@@ -31,7 +29,18 @@ export interface DiffState {
   /** Lines of surrounding context per hunk. Default: 3. */
   context?: number
   wrap?: WrapMode
-}
+} & (
+  | {
+      /** Full post-state content. Mutually exclusive with `patch`. */
+      modified: Reactive<string>
+      patch?: never
+    }
+  | {
+      /** Single-file unified patch, applied before highlighting. Empty means unchanged. */
+      patch: Reactive<string>
+      modified?: never
+    }
+)
 
 const NO_NEWLINE = String.raw`\ No newline at end of file`
 
@@ -58,11 +67,32 @@ type DiffOpts = {
  * don't get truncated by the hunk window.
  */
 export class Diff extends Node<DiffState> {
+  #input: Accessor<{ original: string; modified: string }>
   #lang: Accessor<string | undefined>
   #highlighted: Accessor<{ original: string; modified: string }>
 
   constructor(state: DiffState) {
     super({ wrap: "word", ...state })
+
+    this.#input = memo(() => {
+      const original = unwrap(this.state.original)
+      const patch = unwrap(this.state.patch)
+      let modified = unwrap(this.state.modified)
+      if ((patch === undefined) === (modified === undefined)) {
+        throw new Error("Diff requires exactly one of modified or patch")
+      }
+      if (patch === "") modified = original
+      else if (patch !== undefined) {
+        const patches = parsePatch(patch)
+        if (patches.length !== 1 || !patches[0].oldFileName || !patches[0].newFileName) {
+          throw new Error("Diff requires a single-file unified patch")
+        }
+        const applied = applyPatch(original, patches[0], { autoConvertLineEndings: false })
+        if (applied === false) throw new Error("Diff patch does not apply to the original content")
+        modified = applied
+      }
+      return { modified: this.#norm(modified!), original: this.#norm(original) }
+    })
 
     this.#lang = memo(() => {
       const path = unwrap(this.state.path)
@@ -93,10 +123,7 @@ export class Diff extends Node<DiffState> {
   }
 
   get input(): { original: string; modified: string } {
-    return {
-      modified: this.#norm(unwrap(this.state.modified)),
-      original: this.#norm(unwrap(this.state.original)),
-    }
+    return this.#input()
   }
 
   protected async _render(ctx: RenderCtx): Promise<string[]> {
@@ -143,7 +170,8 @@ export class Diff extends Node<DiffState> {
 }
 
 /**
- * Factory for `Diff`.
+ * Factory for `Diff`. Pass either full `modified` content or a single-file
+ * unified `patch`; both render through the same full-file highlighting path.
  *
  * ```ts
  * diff({
@@ -175,10 +203,6 @@ type DiffRow = { terminated: boolean } & (
 
 async function buildDiffRows(opts: DiffOpts): Promise<string[]> {
   const context = opts.context
-  // Async-import keeps cold start snappy — only the diff widget pulls
-  // in the library, and it lands at first render rather than at module
-  // load.
-  const { diffArrays } = await import("diff")
   const segments = diffArrays(opts.original, opts.modified, {
     comparator: (a, b) => a.text === b.text && a.terminated === b.terminated,
   })

@@ -1,8 +1,10 @@
 import type { RenderCtx } from "../../src/core/ctx.ts"
 
 import { stringWidth } from "@zaly/shared/ansi"
+import { createTwoFilesPatch } from "diff"
 import { describe, expect, test } from "vitest"
 import { createCtx } from "../../src/core/ctx.ts"
+import { signal } from "../../src/core/reactive.ts"
 import { defaultTheme as theme } from "../../src/themes/registry.ts"
 import { diff } from "../../src/widgets/diff.ts"
 
@@ -12,6 +14,75 @@ const stripAnsi = (s: string): string => s.replace(/\x1b\[[0-9;]*m/g, "")
 // Collapse to "gutter|prefix|trimmed content" for readable assertions.
 const simplify = (rows: readonly string[]): string[] =>
   rows.map((r) => stripAnsi(r).replace(/ +$/, ""))
+
+describe("diff() patch input", () => {
+  const patch = (original: string, modified: string) =>
+    createTwoFilesPatch("original", "modified", original, modified, undefined, undefined, {
+      context: 0,
+    })
+
+  test.each([
+    { original: "", modified: "created\n" },
+    { original: "deleted\n", modified: "" },
+    { original: "before", modified: "after" },
+    { original: "before\n", modified: "after" },
+    { original: "before", modified: "after\n" },
+    { original: "a\r\nb\r\n", modified: "a\r\nB\r\n" },
+    { original: "a\r\nb\nlast", modified: "a\r\nB\nlast" },
+    { original: "héllo 😀\ne\u0301\n", modified: "héllo 👍🏽\ne\u0301\n" },
+    { original: "unchanged\n", modified: "unchanged\n" },
+  ])("matches full-content rendering for $original → $modified", async ({ original, modified }) => {
+    const fromPatch = diff({ original, patch: patch(original, modified) })
+    const fromContent = diff({ original, modified })
+    expect(fromPatch.input).toEqual(fromContent.input)
+    expect(fromPatch.layout()).toEqual(fromContent.layout())
+    expect(await fromPatch.render(ctx)).toEqual(await fromContent.render(ctx))
+  })
+
+  test("reconstructs the complete source before syntax highlighting", async () => {
+    const original = "/* multi-line\nold comment\n*/\nconst value = 1\n"
+    const modified = "/* multi-line\nnew comment\n*/\nconst value = 2\n"
+    const fromPatch = diff({ original, patch: patch(original, modified), lang: "typescript" })
+    const fromContent = diff({ original, modified, lang: "typescript" })
+    expect(fromPatch.input.modified).toBe(modified)
+    expect(await fromPatch.render(ctx)).toEqual(await fromContent.render(ctx))
+  })
+
+  test("memoizes reconstruction and reacts to patch changes", () => {
+    const change = signal(patch("a\n", "b\n"))
+    const node = diff({ original: "a\n", patch: change.get })
+    const first = node.input
+    node.layout()
+    node.state.context = 0
+    expect(node.input).toBe(first)
+    change.set(patch("a\n", "c\n"))
+    expect(node.input.modified).toBe("c\n")
+    expect(node.input).not.toBe(first)
+  })
+
+  test("an empty patch is an unchanged file", async () => {
+    const node = diff({ original: "unchanged\n", patch: "" })
+    expect(node.input.modified).toBe("unchanged\n")
+    expect(await node.render(ctx)).toEqual([])
+  })
+
+  test("rejects malformed, multi-file, and non-applicable patches", () => {
+    expect(() => diff({ original: "a\n", patch: "garbage" })).toThrow(/single-file unified patch/)
+    expect(() =>
+      diff({ original: "a\n", patch: patch("a\n", "b\n") + patch("c\n", "d\n") })
+    ).toThrow(/single-file unified patch/)
+    expect(() => diff({ original: "wrong\n", patch: patch("a\n", "b\n") })).toThrow(
+      /does not apply/
+    )
+  })
+
+  test("requires exactly one representation", () => {
+    // @ts-expect-error A diff accepts content or a patch, not both.
+    expect(() => diff({ original: "a", modified: "b", patch: "" })).toThrow(/exactly one/)
+    // @ts-expect-error A diff needs a modified representation.
+    expect(() => diff({ original: "a" })).toThrow(/exactly one/)
+  })
+})
 
 const files = [
   { name: "empty file", text: "", lines: [], terminated: false },

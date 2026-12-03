@@ -41,6 +41,7 @@
         "@mozilla/readability": "^0.6.0",
         "@types/shell-quote": "^1.7.5",
         "@types/turndown": "^5.0.6",
+        "diff": "^9.0.0",
         "ignore": "^7.0.17",
         "jsonpath-plus": "^11.3.0",
         "linkedom": "^0.18.15",

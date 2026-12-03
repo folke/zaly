@@ -63,6 +63,7 @@
     "@mozilla/readability": "^0.6.0",
     "@types/shell-quote": "^1.7.5",
     "@types/turndown": "^5.0.6",
+    "diff": "^9.0.0",
     "ignore": "^7.0.17",
     "jsonpath-plus": "^11.3.0",
     "linkedom": "^0.18.15",
@@ -84,6 +85,7 @@
     "css-select": "7.0.0",
     "css-what": "8.1.0",
     "cssomnom": "0.1.12",
+    "diff": "9.0.0",
     "dom-serializer": [
       "2.0.0",
       "3.1.1"

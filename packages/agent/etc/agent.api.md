@@ -401,8 +401,13 @@ export type EditTool = typeof editTool;
 // @public (undocumented)
 export type EditToolMeta = FileMeta & {
     original: string;
+} & ({
     content: string;
-};
+    patch?: never;
+} | {
+    patch: string;
+    content?: never;
+});
 
 // @public (undocumented)
 export function estimatePart(p: AnyPart, ctx?: MessageTokenContext): TokenCount;

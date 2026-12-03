@@ -31,15 +31,19 @@ export class Diff extends Node<DiffState> {
 export function diff(state: State<DiffState>): Diff;
 
 // @public (undocumented)
-export interface DiffState {
-    context?: number;
-    lang?: string;
-    modified: Reactive<string>;
+export type DiffState = {
     original: Reactive<string>;
     path?: Reactive<string>;
-    // (undocumented)
+    lang?: string;
+    context?: number;
     wrap?: WrapMode;
-}
+} & ({
+    modified: Reactive<string>;
+    patch?: never;
+} | {
+    patch: Reactive<string>;
+    modified?: never;
+});
 
 // (No @packageDocumentation comment for this package)
 

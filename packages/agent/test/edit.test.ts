@@ -1,3 +1,7 @@
+import type { ToolContext } from "@zaly/ai"
+import type { EditToolMeta } from "../src/tools/edit.ts"
+
+import { applyPatch } from "diff"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "pathe"
@@ -17,6 +21,45 @@ async function edit(edits: Parameters<typeof editTool.call>[0]["edits"]) {
   const params = await editTool.validator.validateParams({ edits, path })
   return await editTool.call(params, {})
 }
+
+test.each(["\n", "\r\n"])(
+  "stores a reversible patch for a small edit in a larger %j file",
+  async (eol) => {
+    const original = Array.from({ length: 100 }, (_, i) => `line ${i}`).join(eol) + eol
+    const modified = original.replace("line 50", "changed 😀")
+    writeFileSync(path, original)
+    const ctx: ToolContext<EditToolMeta> = {}
+    await editTool.call({ path, edits: [{ oldText: "line 50", newText: "changed 😀" }] }, ctx)
+    const meta = ctx.meta
+    if (!meta) throw new Error("expected edit metadata")
+    expect(meta.original).toBe(original)
+    expect(meta.content).toBeUndefined()
+    expect(meta.patch).toBeTypeOf("string")
+    expect(applyPatch(original, meta.patch!, { autoConvertLineEndings: false })).toBe(modified)
+    expect(readFileSync(path, "utf8")).toBe(modified)
+  }
+)
+
+test("keeps full content when a whole-file replacement is smaller than its patch", async () => {
+  writeFileSync(path, "before")
+  const ctx: ToolContext<EditToolMeta> = {}
+  await editTool.call({ path, edits: [{ oldText: "before", newText: "after" }] }, ctx)
+  expect(ctx.meta).toMatchObject({ original: "before", content: "after" })
+  expect(ctx.meta?.patch).toBeUndefined()
+})
+
+test("patch-backed edit metadata survives JSON serialization exactly", async () => {
+  const original = `${"unchanged\n".repeat(100)}last line`
+  writeFileSync(path, original)
+  const ctx: ToolContext<EditToolMeta> = {}
+  await editTool.call({ path, edits: [{ oldText: "last line", newText: "last line\n" }] }, ctx)
+  const serialized = JSON.stringify(ctx.meta)
+  const meta = JSON.parse(serialized) as EditToolMeta
+  expect(meta.patch).toBeTypeOf("string")
+  expect(applyPatch(meta.original, meta.patch!, { autoConvertLineEndings: false })).toBe(
+    `${original}\n`
+  )
+})
 
 test("requires a non-empty edits array", async () => {
   await expect(editTool.validator.validateParams({ edits: [], path })).rejects.toThrow()

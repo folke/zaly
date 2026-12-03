@@ -49,6 +49,22 @@ renderer.ui.add(
 renderer.start()
 ```
 
+## Diff inputs
+
+The diff widget accepts either full modified text or a unified patch:
+
+```ts
+import { diff } from "@zaly/tui/widgets/diff"
+
+diff({ original, modified, path: "file.ts" })
+diff({ original, patch, path: "file.ts" })
+```
+
+Both inputs can be reactive. Patches are applied to the exact original before
+normalizing display line endings and highlighting both complete files. Reconstruction
+is memoized; malformed, multi-file, or non-applicable patches throw an error. An
+empty patch means unchanged content. Pass exactly one of `modified` and `patch`.
+
 ## Notes
 
 This package is built for zaly first. It is usable on its own, but API names and

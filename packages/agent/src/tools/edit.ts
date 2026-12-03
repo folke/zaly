@@ -13,9 +13,18 @@ export type EditTool = typeof editTool
 export type EditToolMeta = FileMeta & {
   /** File content before any edit was applied. */
   original: string
-  /** File content after all edits were applied — exactly what's now on disk. */
-  content: string
-}
+} & (
+    | {
+        /** Full post-edit content, including legacy session snapshots. */
+        content: string
+        patch?: never
+      }
+    | {
+        /** Single-file, zero-context unified patch against the exact original content. */
+        patch: string
+        content?: never
+      }
+  )
 
 const multi = Type.Optional(
   Type.Boolean({
@@ -105,10 +114,21 @@ export const editTool = defineTool({
     const report = reportRanges
       ? { matchCounts, ...rangeReport(original === updated ? [] : ranges, lines) }
       : {}
+    const { createTwoFilesPatch } = await import("diff")
+    const patch = createTwoFilesPatch(
+      "original",
+      "modified",
+      original,
+      updated,
+      undefined,
+      undefined,
+      { context: 0 }
+    )
+    const snapshot = patch.length < updated.length ? { patch } : { content: updated }
     ctx.signal?.throwIfAborted()
     await writeFile(path, updated, "utf8")
     const fstat = await stat(path)
-    ctx.meta = { content: updated, kind: "edit", mtime: fstat.mtimeMs, original, path }
+    ctx.meta = { ...snapshot, kind: "edit", mtime: fstat.mtimeMs, original, path }
 
     return {
       ...report,
