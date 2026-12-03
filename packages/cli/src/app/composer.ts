@@ -14,6 +14,7 @@ import { ActionsComposer } from "./composer/actions.ts"
 import { BashComposer } from "./composer/bash.ts"
 import { FilesComposer } from "./composer/files.ts"
 import { MessageComposer } from "./composer/message.ts"
+import { messageWidgets } from "./message.ts"
 
 export type FileRef = {
   ref: string
@@ -26,8 +27,8 @@ export type ComposerCtx = {
   cwd?: string
   value: string
   app: App
-  input: Input
   message?: Message<"user">
+  input: Input
   stop: () => void
 }
 
@@ -35,13 +36,15 @@ export type ComposerFormatCtx = ComposerCtx & {
   style: StyleBuilder
 }
 
-export type ComposerRenderCtx = Omit<ComposerCtx, "message"> & {
+export type ComposerRenderCtx = ComposerCtx & {
   message: Message<"user">
 }
 
 export type ComposerSubmitCtx = ComposerCtx &
   InputValue & {
+    extra: Message[]
     agent: Agent
+    send?: boolean
   }
 
 export type ComposerPlugin = {
@@ -163,14 +166,28 @@ export class Composer {
 
   async submit(value: InputValue): Promise<void> {
     if (value.value.trim() === "") return
-    const ctx = this.ctx({ ...value, agent: this.#app.agent })
+    const ctx = this.ctx({ ...value, agent: this.#app.agent, extra: [], send: true })
     for (const plugin of this.plugins("submit", ctx)) {
       if (plugin === false) return
       await plugin.submit(value.value, ctx)
     }
     void this.#app.renderer.stream.scrollBottom()
-    this.#app.agent.send()
-    void this.#app.agent.waitIdle()
+
+    const messages: Message[] = []
+    if (ctx.message) messages.push(ctx.message)
+    messages.push(...ctx.extra)
+    if (!messages.length) return
+
+    if (ctx.send) {
+      this.#app.agent.send(messages)
+      void this.#app.agent.waitIdle()
+    } else {
+      const entries = messageWidgets(messages, ctx.app, {
+        cwd: ctx.app.config.paths.cwd,
+      })
+      for (const { widgets } of entries)
+        for (const node of widgets) ctx.app.renderer.stream.append(node)
+    }
   }
 
   get ui() {

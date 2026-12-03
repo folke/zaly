@@ -24,7 +24,6 @@ export class MessageComposer implements ComposerPlugin {
       role: "user",
     }
     ctx.message = message
-    ctx.agent.send(message, { run: false })
   }
 
   validate(_text: string, ctx: ComposerCtx): true | string {

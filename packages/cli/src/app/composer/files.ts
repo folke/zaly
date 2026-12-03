@@ -1,5 +1,4 @@
 import type { ReadTool } from "@zaly/agent"
-import type { Message } from "@zaly/ai"
 import type { Node } from "@zaly/tui"
 import type {
   ComposerFormatCtx,
@@ -65,8 +64,6 @@ export class FilesComposer implements ComposerPlugin {
       ctx.message.meta.fileRefs = [...refs.values()]
     }
 
-    const messages: Message[] = []
-
     await Promise.all(
       [...refs.values()].map(async (ref) => {
         const { path, from, to } = ref
@@ -92,10 +89,9 @@ export class FilesComposer implements ComposerPlugin {
           "File references from the previous user message were read automatically",
           { hidden: true }
         )
-        messages.push(...toolUse.messages)
+        ctx.extra.push(...toolUse.messages)
       })
     )
-    ctx.agent.send(messages, { run: false })
   }
 
   async render(ctx: ComposerRenderCtx): Promise<Node[]> {

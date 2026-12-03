@@ -1,9 +1,10 @@
 import type { BashTool } from "@zaly/agent"
+import type { Message } from "@zaly/ai"
 import type { ComposerFormatCtx, ComposerPlugin, ComposerSubmitCtx } from "../composer.ts"
 
 import { codeToAnsi, shikiTheme } from "@zaly/tui"
 
-const bashCmdRe = () => /^(\s*!\s*)(.*)$/
+const bashCmdRe = () => /^(\s*!!?\s*)(.*)$/s
 
 export class BashComposer implements ComposerPlugin {
   name = "bash"
@@ -23,6 +24,7 @@ export class BashComposer implements ComposerPlugin {
   async submit(value: string, ctx: ComposerSubmitCtx): Promise<void> {
     const bashMatch = value.match(bashCmdRe())
     if (!bashMatch) return
+    const prefix = bashMatch[1].trim()
     const command = bashMatch[2]
     const toolUse = await ctx.agent.useTool<BashTool>(
       "bash",
@@ -30,6 +32,12 @@ export class BashComposer implements ComposerPlugin {
       "Bash command from the previous user message was executed automatically",
       { sandbox: false }
     )
-    ctx.agent.send(toolUse.messages, { run: false })
+    const messages: Message[] = [...toolUse.messages]
+    if (prefix === "!!") {
+      ctx.message = undefined
+      messages.shift() // Remove the system message
+      ctx.send = false
+    }
+    ctx.extra.push(...messages)
   }
 }
