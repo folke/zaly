@@ -20,7 +20,12 @@ describe("log() widget", () => {
     const rows = await log({ content: "hello", level: "info" }).render(ctx)
     expect(rows).toHaveLength(1)
     const plain = strip(rows[0]).replace(/ +$/, "")
-    expect(plain).toMatch(/^ℹ\s+hello$/)
+    expect(plain).toMatch(/^●\s+hello$/)
+  })
+
+  test("warn uses a bullet when rendered with an icon prefix", async () => {
+    const rows = await log({ content: "careful", level: "warn", style: "icon" }).render(ctx)
+    expect(strip(rows[0]).trimEnd()).toMatch(/^●\s+careful$/)
   })
 
   test("error emits a badge-style prefix containing the level", async () => {
@@ -41,7 +46,7 @@ describe("log() widget", () => {
     expect(rows.length).toBeGreaterThan(1)
     const first = strip(rows[0])
     const cont = strip(rows[1])
-    expect(first).toMatch(/^ℹ\s+one/)
+    expect(first).toMatch(/^●\s+one/)
     // Continuation lines start with spaces (aligned with prefix body).
     expect(cont.startsWith("  ")).toBe(true)
   })
