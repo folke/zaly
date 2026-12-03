@@ -346,7 +346,7 @@ export class Agent extends Emitter<AgentEvents> {
     name: T["name"],
     params: ParamsOf<T>,
     msg: string,
-    opts: { hidden?: boolean; sandbox?: false } = {}
+    opts: { visible?: boolean; sandbox?: false } = {}
   ): Promise<{
     call: ToolCallPart<T["name"], ParamsOf<T>>
     result: ToolResult<MetaOf<T>>
@@ -395,7 +395,8 @@ export class Agent extends Emitter<AgentEvents> {
       },
     ]
 
-    if (opts.hidden) for (const m of messages) m.hidden = true
+    if (opts.visible !== undefined)
+      for (const m of messages) m.meta = { ...m.meta, visible: opts.visible }
 
     return { call, messages, result: result as ToolResult<MetaOf<T>> }
   }

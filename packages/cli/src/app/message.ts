@@ -35,12 +35,12 @@ export function messageWidgets(
   // decouples us from that ordering assumption.
   const results = new Map<string, ToolResultPart>()
   for (const m of messages) {
-    if (m.role !== "tool") continue
+    if (m.role !== "tool" || m.meta?.visible === false) continue
     for (const part of m.content) results.set(part.id, part)
   }
 
   for (const m of messages) {
-    if (m.hidden) continue
+    if (m.meta?.visible === false) continue
     m.id ??= uuidv7()
     const cwd = typeof opts.cwd === "function" ? opts.cwd(m) : opts.cwd
     const [pending, setPending] = opts.pending ? signal(true) : []

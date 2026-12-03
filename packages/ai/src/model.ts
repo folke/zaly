@@ -39,8 +39,10 @@ import { withRetry } from "./utils/retry.ts"
 
 const ATTACHMENT_KINDS: readonly Attachment["type"][] = ["image", "pdf", "audio", "video"]
 
+type AssistantMeta = NonNullable<Message<"assistant">["meta"]>
+
 export type AssistantMessage = Omit<Message<"assistant">, "meta"> & {
-  meta: Required<NonNullable<Message<"assistant">["meta"]>>
+  meta: AssistantMeta & Required<Pick<AssistantMeta, "finishReason" | "usage" | "modelId">>
 }
 
 export type ModelStreamOptions = Omit<StreamOptions, "model" | "quirks"> & CollectOptions

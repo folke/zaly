@@ -22,7 +22,7 @@ import { uuidv7 } from "../utils/uuid.ts"
 import { JsonlStore } from "./jsonl.ts"
 import { MemoryStore } from "./memory.ts"
 
-const VERSION = 2
+const VERSION = 3
 
 /**
  * Conversation primitive. Owns a DAG of message + compaction + meta
@@ -489,28 +489,38 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
   #migrate(nodes: Map<string, SessionNodeView>) {
     for (const n of nodes.values()) {
       const version = n.settings.version ?? 0
-      if (version === VERSION) continue
+      if (version >= VERSION) continue
+
+      if (version < 2) {
+        if (n.type === "compact" && n.summary.meta?.kind === undefined)
+          n.summary.meta = { ...n.summary.meta, kind: "compaction-summary" }
+
+        if (
+          n.type === "message" &&
+          n.message.meta?.kind === undefined &&
+          n.message.role === "system" &&
+          Array.isArray(n.message.content) &&
+          n.message.content[0]?.type === "meta" &&
+          n.message.content[0].tag === "task"
+        )
+          n.message.meta = { ...n.message.meta, kind: "task" }
+      }
+
+      if (version < 3) {
+        let m: Message | undefined
+        if (n.type === "message") m = n.message
+        else if (n.type === "compact") m = n.summary
+        if (m && ("hidden" in m || (m.meta && "hidden" in m.meta))) {
+          const legacy = m as Message & { hidden?: boolean }
+          const { hidden, ...meta } = m.meta ?? {}
+          const wasHidden = typeof hidden === "boolean" ? hidden : legacy.hidden
+          if (meta.visible === undefined && wasHidden !== undefined) meta.visible = !wasHidden
+          delete legacy.hidden
+          m.meta = meta
+        }
+      }
+
       n.settings = { ...n.settings, version: VERSION }
-
-      if (n.type === "compact") {
-        n.summary.meta = { kind: "compaction-summary", ...n.summary.meta }
-        continue
-      }
-
-      if (n.type !== "message") continue
-      const m = n.message
-
-      if (
-        m.role === "system" &&
-        Array.isArray(m.content) &&
-        m.content[0].type === "meta" &&
-        m.content[0].tag === "task"
-      ) {
-        // Missing task meta data kind
-        m.meta = { kind: "task", ...m.meta }
-      }
-
-      n.message = m
     }
   }
 }

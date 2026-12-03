@@ -578,20 +578,33 @@ describe("PluginApi", () => {
     const agent = pluginHost.ctx.agent as any
 
     api.agent.send("hello", { mode: "append", run: false })
-    expect(agent.send).toHaveBeenLastCalledWith([{ content: "hello", role: "user" }], {
-      mode: "append",
-      run: false,
-    })
+    expect(agent.send).toHaveBeenLastCalledWith(
+      [{ content: "hello", role: "user", meta: { source: "plugin:plugin" } }],
+      {
+        mode: "append",
+        run: false,
+      }
+    )
 
     api.agent.send([{ text: "part", type: "text" }])
     expect(agent.send).toHaveBeenLastCalledWith(
-      [{ content: [{ text: "part", type: "text" }], role: "user" }],
+      [
+        {
+          content: [{ text: "part", type: "text" }],
+          role: "user",
+          meta: { source: "plugin:plugin" },
+        },
+      ],
       {}
     )
 
     const message = { content: "assistant", role: "assistant" } as const
     api.agent.send(message)
-    expect(agent.send).toHaveBeenLastCalledWith([message], {})
+    expect(agent.send).toHaveBeenLastCalledWith(
+      [{ ...message, meta: { source: "plugin:plugin" } }],
+      {}
+    )
+    expect(message).not.toHaveProperty("meta")
 
     api.agent.notify("custom", { ok: true })
     expect(agent.notify).toHaveBeenCalledWith("custom", { ok: true })
@@ -599,6 +612,31 @@ describe("PluginApi", () => {
     expect(agent.stop).toHaveBeenCalledWith({ reason: "stop" })
     await expect(api.agent.waitIdle(100)).resolves.toEqual({ phase: "idle" })
     await expect(api.agent.compact()).resolves.toBeUndefined()
+  })
+
+  test("agent sends preserve existing provenance and do not mutate caller-owned metadata", async () => {
+    const { api, pluginHost } = await loadApi()
+    const agent = pluginHost.ctx.agent as any
+    const authored = Object.freeze({
+      role: "user" as const,
+      content: "authored",
+      meta: Object.freeze({ visible: false, custom: "kept" }),
+    })
+    const forwarded = Object.freeze({
+      role: "assistant" as const,
+      content: "forwarded",
+      meta: Object.freeze({ source: "composer:files" as const, custom: "kept" }),
+    })
+    api.agent.send([authored, forwarded])
+    expect(agent.send).toHaveBeenCalledWith(
+      [
+        { ...authored, meta: { visible: false, custom: "kept", source: "plugin:plugin" } },
+        { ...forwarded, meta: { source: "composer:files", custom: "kept" } },
+      ],
+      {}
+    )
+    expect(authored.meta).toEqual({ visible: false, custom: "kept" })
+    expect(forwarded.meta).toEqual({ source: "composer:files", custom: "kept" })
   })
 
   test("model, prompt, tool, and ui APIs delegate and register cleanup", async () => {

@@ -36,7 +36,6 @@ import { Picker } from '@zaly/tui/services/picker';
 import { PickOpts } from '@zaly/tui/services/picker';
 import { Prompt } from '@zaly/agent';
 import { PromptCollection } from '@zaly/agent';
-import { PromptLoader } from '@zaly/agent';
 import { ReasoningEffort } from '@zaly/ai';
 import { Renderer } from '@zaly/tui';
 import { SearchProvider } from '@zaly/agent';
@@ -177,6 +176,7 @@ export type PluginHost = {
     notify: Notifier["notify"];
     prompt: (msg: string) => Promise<string | undefined>;
     loadTheme: (name: string) => Promise<Theme>;
+    themes: () => Promise<Theme[]>;
     tools: ToolCollection;
     model: ModelCollection;
     prompts: PromptCollection;
@@ -219,6 +219,8 @@ export class UiApi {
     // (undocumented)
     get theme(): Theme;
     set theme(t: Theme);
+    // (undocumented)
+    themes(): Promise<Theme[]>;
 }
 
 // (No @packageDocumentation comment for this package)

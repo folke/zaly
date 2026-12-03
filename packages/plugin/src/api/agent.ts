@@ -60,7 +60,18 @@ export class AgentApi {
       if (content.every(isMessage)) messages.push(...content)
       else messages.push({ content, role: "user" })
     } else messages.push(content)
-    this.#ctx.agent.send(messages, opts)
+
+    this.#ctx.agent.send(
+      // oxlint-disable-next-line oxc/no-map-spread
+      messages.map((message) => ({
+        ...message,
+        meta: {
+          ...message.meta,
+          source: message.meta?.source ?? `plugin:${this.#plugin.name}`,
+        },
+      })),
+      opts
+    )
   }
 
   notify(type: string, data: Content | Record<string, unknown>): void {

@@ -59,7 +59,11 @@ function recentConversation(messages: readonly Message[]): string {
   let remaining = MAX_REFERENCE_CHARS
   for (let i = messages.length - 1; i >= 0 && sections.length < MAX_MESSAGES; i--) {
     const message = messages[i]
-    if (message.hidden || (message.role !== "user" && message.role !== "assistant")) continue
+    if (
+      message.meta?.visible === false ||
+      (message.role !== "user" && message.role !== "assistant")
+    )
+      continue
     const content =
       typeof message.content === "string"
         ? message.content

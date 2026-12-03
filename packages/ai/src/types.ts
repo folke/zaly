@@ -180,13 +180,25 @@ export interface ReasoningPart {
   redacted?: string
 }
 
+export type MessageSource =
+  | `plugin:${string}`
+  | `composer:${string}`
+  | `agent:${string}`
+  | `command:${string}`
+
+export type MessageMeta = {
+  source?: MessageSource
+  /** UI visibility hint. Does not affect model context or persistence. */
+  visible?: boolean
+  [key: string]: unknown
+}
+
 type MessageBase = {
   /** Stable session-scoped identifier. Set by `Session.add`. */
   id?: string
   /** Wall-clock commit time (ms). Set by `Session.add`. */
   ts?: number
-  /** Hint for renderers to skip this message. */
-  hidden?: boolean
+  meta?: MessageMeta
 } & (
   | {
       role: "system"
@@ -197,12 +209,11 @@ type MessageBase = {
        *  transforms it (see `errorToMeta()`) — until that's wired up
        *  end-to-end, provider adapters throw on a raw `ErrorPart`. */
       content: string | (TextPart | MetaPart | ErrorPart)[]
-      meta?: Record<string, unknown> & { kind?: string }
+      meta?: { kind?: string }
     }
   | {
       role: "user"
       content: string | (TextPart | MetaPart | Attachment | ErrorPart)[]
-      meta?: Record<string, unknown>
     }
   | {
       role: "assistant"

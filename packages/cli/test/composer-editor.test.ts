@@ -54,7 +54,7 @@ else writeFileSync(path, file.replace(/^draft/, "edited"));`
           i === 4 ? `prior message ${i}\n${marker}\nAfter the quoted marker` : `prior message ${i}`,
         role: "user",
       })),
-      { content: "do not show hidden", hidden: true, role: "user" },
+      { content: "do not show hidden", meta: { visible: false }, role: "user" },
       { content: "do not show system", role: "system" },
       {
         content: [

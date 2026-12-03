@@ -57,7 +57,7 @@ export type ApiKeySecret = {
 
 // @public (undocumented)
 export type AssistantMessage = Omit<Message<"assistant">, "meta"> & {
-    meta: Required<NonNullable<Message<"assistant">["meta"]>>;
+    meta: AssistantMeta & Required<Pick<AssistantMeta, "finishReason" | "usage" | "modelId">>;
 };
 
 // @public (undocumented)
@@ -396,6 +396,16 @@ export type LoginCallbacks = OAuthCallbacks & {};
 export type Message<T extends Role = Role> = Extract<MessageBase, {
     role: T;
 }>;
+
+// @public (undocumented)
+export type MessageMeta = {
+    source?: MessageSource;
+    visible?: boolean;
+    [key: string]: unknown;
+};
+
+// @public (undocumented)
+export type MessageSource = `plugin:${string}` | `composer:${string}` | `agent:${string}` | `command:${string}`;
 
 // @public (undocumented)
 export type MetaOf<T extends Tool = Tool> = T extends Tool<unknown, unknown, infer M> ? M : object;

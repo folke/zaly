@@ -87,7 +87,7 @@ export class FilesComposer implements ComposerPlugin {
           "read",
           { limit, offset, path },
           "File references from the previous user message were read automatically",
-          { hidden: true }
+          { visible: false }
         )
         ctx.extra.push(...toolUse.messages)
       })

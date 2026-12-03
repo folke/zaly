@@ -107,7 +107,7 @@ export class Agent extends Emitter<AgentEvents> {
     get totalUsage(): TokenCount_2;
     get usage(): TokenUsage;
     useTool<T extends Tool = Tool>(name: T["name"], params: ParamsOf<T>, msg: string, opts?: {
-        hidden?: boolean;
+        visible?: boolean;
         sandbox?: false;
     }): Promise<{
         call: ToolCallPart<T["name"], ParamsOf<T>>;

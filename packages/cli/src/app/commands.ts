@@ -30,14 +30,14 @@ export async function loadCommands(app: App): Promise<void> {
         desc: cmd.description,
 
         fn: async ({ args }) => {
-          const text = await commands.format(args ?? "", cmd)
+          const content = await commands.format(args ?? "", cmd)
           if (args?.preview) {
-            console.log(text)
+            console.log(content)
           } else
             app.agent.send([
               {
-                content: text,
-                meta: { markdown: true, name: cmd.name, source: "command" },
+                content,
+                meta: { markdown: true, name: cmd.name, source: `command:${cmd.name}` },
                 role: "user",
               },
             ])
