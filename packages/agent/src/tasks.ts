@@ -856,7 +856,8 @@ function formatTaskCompletion(task: DoneTaskInfo): (TextPart | MetaPart)[] {
 export function taskCompletionMessage(task: DoneTaskInfo): Message<"system"> {
   return {
     content: formatTaskCompletion(task),
-    meta: { kind: "task", taskId: task.id },
+    kind: "task",
+    meta: { taskId: task.id },
     role: "system",
   }
 }

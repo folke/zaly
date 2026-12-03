@@ -172,7 +172,7 @@ function estimateContent(
 function estimateMessage(m: Message, ctx: TokenContext): TokenCount {
   const type = m.role
   const children = estimateContent(m.content, { ...ctx, message: m })
-  const kind = m.role === "system" ? m.meta?.kind : undefined
+  const kind = m.role === "system" ? m.kind : undefined
   return {
     children,
     kind,

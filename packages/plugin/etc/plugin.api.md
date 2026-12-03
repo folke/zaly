@@ -66,6 +66,12 @@ export type ApiEvent<T extends ApiEventType = ApiEventType> = T extends ApiEvent
 // @public (undocumented)
 export type ApiEventType = keyof PluginEvents;
 
+// @public
+export type CustomMessage = Omit<Message<"system">, "role" | "kind"> & {
+    role?: never;
+    kind: string;
+};
+
 // @public (undocumented)
 export type Events = Emitter<PluginEvents>;
 

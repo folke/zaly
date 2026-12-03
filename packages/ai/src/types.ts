@@ -196,6 +196,9 @@ export type MessageMeta = {
 type MessageBase = {
   /** Stable session-scoped identifier. Set by `Session.add`. */
   id?: string
+  /** Application-defined message kind, used to select custom renderers.
+   *  Does not affect the message's role or model-context participation. */
+  kind?: string
   /** Wall-clock commit time (ms). Set by `Session.add`. */
   ts?: number
   meta?: MessageMeta
@@ -209,7 +212,6 @@ type MessageBase = {
        *  transforms it (see `errorToMeta()`) — until that's wired up
        *  end-to-end, provider adapters throw on a raw `ErrorPart`. */
       content: string | (TextPart | MetaPart | ErrorPart)[]
-      meta?: { kind?: string }
     }
   | {
       role: "user"

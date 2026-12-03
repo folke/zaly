@@ -37,6 +37,26 @@ export default function plugin(zaly: PluginApi) {
 
 Exact plugin capabilities may change during alpha.
 
+## Custom messages
+
+`api.agent.send()` accepts ordinary messages/content or a kind-tagged system-message
+shorthand:
+
+```ts
+api.agent.send({
+  kind: "build-report",
+  content: "Build completed: 42 tests passed.",
+  meta: { data: { passed: 42, failed: 0 } },
+})
+```
+
+Only this plugin-facing boundary permits an omitted role. It defaults to `"system"`
+before delegating to the agent; internal messages and stored session messages always
+have a role. Arrays can mix shorthand and ordinary messages, and explicit roles are
+preserved. `kind` remains top-level; metadata stays auxiliary and plugin provenance
+is added when absent. A kind does not by itself make a system message visible or
+register a renderer. These messages still participate in model context.
+
 ## Lifetime and ownership
 
 Registrations made through the API belong to the plugin: tools, prompts, model

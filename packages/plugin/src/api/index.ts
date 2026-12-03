@@ -1,4 +1,5 @@
 export type * from "./api.ts"
+export type { CustomMessage } from "./agent.ts"
 export type * from "./events.ts"
 export type * from "./model.ts"
 export type * from "./search.ts"

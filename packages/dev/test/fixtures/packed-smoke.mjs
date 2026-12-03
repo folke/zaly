@@ -159,11 +159,16 @@ try {
       import { runTool } from '@zaly/ai'
       import { Emitter } from '@zaly/shared'
       import { loadPlugin } from '@zaly/plugin'
+      import type { CustomMessage } from '@zaly/plugin'
       import { Type } from 'typebox'
       import { Check } from 'typebox/value'
       import { value } from './helper.ts'
       export default async (api: any) => {
         await api.ui.registerTheme('packed-plugin-probe', {})
+        api.agent.send([
+          { kind: 'build-report', content: 'passed', meta: { data: { passed: ${version} } } } satisfies CustomMessage,
+          { role: 'user', kind: 'explicit-user', content: 'user input' },
+        ], { run: false })
         api.agent.notify('probe', {
           version: ${version}, value, signal, effect, themeRegistry, input,
           toolRegistry, runTool, Emitter, loadPlugin, Type, Check,
@@ -173,10 +178,14 @@ try {
     `
       )
       let captured
+      let sent
       const result = await loadPlugin(path, {
         logger: new Logger(),
         ctx: {
           agent: {
+            send: (messages) => {
+              sent = messages
+            },
             notify: (_name, data) => {
               captured = data
             },
@@ -185,6 +194,24 @@ try {
       })
       if (!result.ok) throw result.error
       try {
+        assert.deepEqual(
+          sent,
+          [
+            {
+              role: "system",
+              kind: "build-report",
+              content: "passed",
+              meta: { data: { passed: version }, source: "plugin:plugin" },
+            },
+            {
+              role: "user",
+              kind: "explicit-user",
+              content: "user input",
+              meta: { source: "plugin:plugin" },
+            },
+          ],
+          "Packed plugin messages were not normalized at the API boundary"
+        )
         assert.equal(captured.version, version, "Plugin entry did not reload")
         assert.equal(captured.value, version, "Plugin helper did not reload")
         for (const [name, expected] of Object.entries({

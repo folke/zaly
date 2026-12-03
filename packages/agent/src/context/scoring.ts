@@ -225,7 +225,7 @@ const defaults: ContextScoringOptions = {
       mask: (part) => maskedMeta(part, part.part.type, "attach"),
     },
     {
-      filter: (part) => part.message.role === "system" && part.message.meta?.kind === "task",
+      filter: (part) => part.message.role === "system" && part.message.kind === "task",
       halfLife: 25,
       mask: (part) => {
         if (part.part.type === "meta") return part.part

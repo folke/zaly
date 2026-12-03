@@ -614,6 +614,67 @@ describe("PluginApi", () => {
     await expect(api.agent.compact()).resolves.toBeUndefined()
   })
 
+  test("agent API defaults custom messages to system without moving the kind into metadata", async () => {
+    const { api, pluginHost } = await loadApi()
+    const agent = pluginHost.ctx.agent as any
+    const custom = Object.freeze({
+      kind: "build-report",
+      content: "42 tests passed",
+      meta: Object.freeze({ data: { passed: 42 }, visible: false }),
+    })
+    api.agent.send(custom, { run: false })
+    expect(agent.send).toHaveBeenLastCalledWith(
+      [{ ...custom, role: "system", meta: { ...custom.meta, source: "plugin:plugin" } }],
+      { run: false }
+    )
+    expect(custom).not.toHaveProperty("role")
+    expect(custom.meta).not.toHaveProperty("kind")
+    expect(custom.meta).not.toHaveProperty("source")
+  })
+
+  test("agent API distinguishes mixed message arrays from content-part arrays", async () => {
+    const { api, pluginHost } = await loadApi()
+    const agent = pluginHost.ctx.agent as any
+    const custom = { kind: "report", content: [{ type: "text" as const, text: "report text" }] }
+    const user = { role: "user" as const, kind: "user-report", content: "user text" }
+    const assistant = {
+      role: "assistant" as const,
+      kind: "assistant-report",
+      content: "assistant text",
+      meta: { source: "agent:report" as const },
+    }
+    api.agent.send([custom, user, assistant])
+    expect(agent.send).toHaveBeenLastCalledWith(
+      [
+        { ...custom, role: "system", meta: { source: "plugin:plugin" } },
+        { ...user, meta: { source: "plugin:plugin" } },
+        assistant,
+      ],
+      {}
+    )
+    const parts = [
+      { type: "text" as const, text: "ordinary content" },
+      { type: "meta" as const, tag: "note", content: "context" },
+    ]
+    api.agent.send(parts)
+    expect(agent.send).toHaveBeenLastCalledWith(
+      [{ role: "user", content: parts, meta: { source: "plugin:plugin" } }],
+      {}
+    )
+    api.agent.send([{ kind: "only-custom", content: "system context" }])
+    expect(agent.send).toHaveBeenLastCalledWith(
+      [
+        {
+          role: "system",
+          kind: "only-custom",
+          content: "system context",
+          meta: { source: "plugin:plugin" },
+        },
+      ],
+      {}
+    )
+  })
+
   test("agent sends preserve existing provenance and do not mutate caller-owned metadata", async () => {
     const { api, pluginHost } = await loadApi()
     const agent = pluginHost.ctx.agent as any

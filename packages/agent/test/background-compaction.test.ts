@@ -82,7 +82,7 @@ describe("background compaction", () => {
     expect(agent.session.messages.at(-1)?.content).toBe("arrived meanwhile")
     const first = agent.session.messages[0]
     if (first.role !== "system") throw new Error("Expected the applied summary")
-    expect(first.meta?.kind).toBe("compaction-summary")
+    expect(first.kind).toBe("compaction-summary")
   })
 
   test("blocking and background callers reuse one job and reset masking only after applying", async () => {

@@ -687,7 +687,7 @@ describe("Session — versioned migrations", () => {
           expect(session.messages[0].meta).toMatchObject({ visible: expected, custom: "kept" })
           expect(session.messages[0]).not.toHaveProperty("hidden")
           expect(session.messages[0].meta).not.toHaveProperty("hidden")
-          expect((await session.node("entry"))?.settings.version).toBe(3)
+          expect((await session.node("entry"))?.settings.version).toBe(4)
         } finally {
           await session.close()
         }
@@ -721,8 +721,8 @@ describe("Session — versioned migrations", () => {
       try {
         expect(session.messages[0].meta?.visible).toBe(false)
         expect(session.messages[0]).not.toHaveProperty("hidden")
-        if ((version ?? 0) < 2) expect(session.messages[0].meta?.kind).toBe("compaction-summary")
-        else expect(session.messages[0].meta?.kind).toBeUndefined()
+        if ((version ?? 0) < 2) expect(session.messages[0].kind).toBe("compaction-summary")
+        else expect(session.messages[0].kind).toBeUndefined()
       } finally {
         await session.close()
       }
@@ -737,7 +737,7 @@ describe("Session — versioned migrations", () => {
         version
       )
       try {
-        expect(session.messages[0].meta?.kind).toBe((version ?? 0) < 2 ? "task" : undefined)
+        expect(session.messages[0].kind).toBe((version ?? 0) < 2 ? "task" : undefined)
       } finally {
         await session.close()
       }
@@ -755,7 +755,8 @@ describe("Session — versioned migrations", () => {
     )
     const empty = await loadLegacy({ role: "system", content: [] }, 1)
     try {
-      expect(tagged.messages[0].meta?.kind).toBe("custom")
+      expect(tagged.messages[0].kind).toBe("custom")
+      expect(tagged.messages[0].meta).not.toHaveProperty("kind")
       expect(empty.messages[0].meta).toBeUndefined()
     } finally {
       await tagged.close()
@@ -763,7 +764,129 @@ describe("Session — versioned migrations", () => {
     }
   })
 
-  test.each([3, 4])("does not rerun or downgrade version %s", async (version) => {
+  for (const version of [undefined, 1, 2, 3]) {
+    test.each(["system", "user", "assistant", "tool"] as const)(
+      `v${version ?? 0} lifts %s message kinds out of metadata`,
+      async (role) => {
+        const message = {
+          role,
+          content: role === "tool" ? [] : "legacy",
+          meta: { kind: "report", visible: false, custom: { kept: true } },
+        } as Message
+        const session = await loadLegacy(message, version)
+        try {
+          expect(session.messages[0].kind).toBe("report")
+          expect(session.messages[0].meta).toMatchObject({ visible: false, custom: { kept: true } })
+          expect(session.messages[0].meta).not.toHaveProperty("kind")
+        } finally {
+          await session.close()
+        }
+      }
+    )
+  }
+
+  test.each([undefined, 1, 2, 3])("lifts kinds from v%s compaction summaries", async (version) => {
+    const session = await loadLegacy(
+      { role: "system", content: "summary", meta: { kind: "compaction-summary", custom: "kept" } },
+      version,
+      true
+    )
+    try {
+      expect(session.messages[0].kind).toBe("compaction-summary")
+      expect(session.messages[0].meta).toEqual({ custom: "kept" })
+    } finally {
+      await session.close()
+    }
+  })
+
+  test("v4 preserves explicit top-level kinds and removes the legacy discriminator", async () => {
+    const session = await loadLegacy(
+      {
+        role: "system",
+        kind: "explicit",
+        content: "report",
+        meta: { kind: "legacy", visible: false },
+      },
+      3
+    )
+    try {
+      expect(session.messages[0].kind).toBe("explicit")
+      expect(session.messages[0].meta).toEqual({ visible: false })
+      await session.checkout("entry")
+      expect(session.messages[0].kind).toBe("explicit")
+    } finally {
+      await session.close()
+    }
+  })
+
+  test("v4 leaves unrelated non-string metadata intact", async () => {
+    const session = await loadLegacy(
+      { role: "user", content: "data", meta: { kind: { custom: true }, value: 42 } },
+      3
+    )
+    try {
+      expect(session.messages[0].kind).toBeUndefined()
+      expect(session.messages[0].meta).toEqual({ kind: { custom: true }, value: 42 })
+    } finally {
+      await session.close()
+    }
+  })
+
+  test("v3 JSONL messages migrate on reload and new writes persist top-level kinds", async () => {
+    const file = tmpPath("kind-migration")
+    const fs = await import("node:fs/promises")
+    const nodes: SessionNode[] = [
+      { type: "session-start", uuid: "start", ts: 1 },
+      {
+        type: "session-settings",
+        uuid: "settings",
+        parentUuid: "start",
+        ts: 2,
+        settings: { version: 3 },
+      },
+      {
+        type: "message",
+        uuid: "legacy",
+        parentUuid: "settings",
+        ts: 3,
+        message: { role: "system", content: "old task", meta: { kind: "task", taskId: "task-1" } },
+      },
+    ]
+    await fs.writeFile(file, `${nodes.map((node) => JSON.stringify(node)).join("\n")}\n`)
+    try {
+      const session = await Session.load({ path: file })
+      expect(session.messages[0].kind).toBe("task")
+      expect(session.messages[0].meta).toEqual({ taskId: "task-1" })
+      await session.add({
+        role: "system",
+        kind: "report",
+        content: "new report",
+        meta: { data: 42 },
+      })
+      await session.close()
+      const resumed = await Session.load({ path: file })
+      try {
+        expect(resumed.messages.map((message) => message.kind)).toEqual(["task", "report"])
+        expect(resumed.messages.every((message) => message.role === "system")).toBe(true)
+        const lines = (await fs.readFile(file, "utf8"))
+          .trim()
+          .split("\n")
+          .map((line) => JSON.parse(line) as SessionNode)
+        const last = lines.at(-1)
+        expect(last?.type).toBe("message")
+        if (last?.type === "message") {
+          expect(last.message.kind).toBe("report")
+          expect(last.message.meta).not.toHaveProperty("kind")
+        }
+      } finally {
+        await resumed.close()
+      }
+    } finally {
+      await fs.rm(file, { force: true })
+    }
+  })
+
+  test.each([4, 5])("does not rerun or downgrade version %s", async (version) => {
     const message = {
       role: "user" as const,
       content: "current",
@@ -804,7 +927,7 @@ describe("Session — meta on disk", () => {
     for (const m of metas) {
       expect(m.settings.cwd).toBe("/foo")
       expect(m.settings.sessionId).toBe(s.id)
-      expect(m.settings.version).toBe(3)
+      expect(m.settings.version).toBe(4)
     }
     // The latest session-meta carries the most recent modelId
     const latestMeta = metas.at(-1)

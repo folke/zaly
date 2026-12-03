@@ -2,8 +2,25 @@ import type { AgentStatus, AgentStop, SendMode } from "@zaly/agent"
 import type { Content, Message, ReasoningEffort, TokenCount } from "@zaly/ai"
 import type { Plugin } from "../plugin.ts"
 
-function isMessage(obj: unknown): obj is Message {
-  return typeof obj === "object" && obj !== null && "role" in obj && "content" in obj
+/** Plugin-only shorthand for a kind-tagged system message. */
+export type CustomMessage = Omit<Message<"system">, "role" | "kind"> & {
+  role?: never
+  kind: string
+}
+
+type MessageInput = Message | CustomMessage
+
+function toMessage(message: MessageInput): Message {
+  return message.role === undefined ? { ...message, role: "system" } : message
+}
+
+function isMessage(obj: unknown): obj is MessageInput {
+  return (
+    typeof obj === "object" &&
+    obj !== null &&
+    "content" in obj &&
+    ("role" in obj || ("kind" in obj && typeof obj.kind === "string"))
+  )
 }
 
 export class AgentApi {
@@ -50,16 +67,16 @@ export class AgentApi {
   }
 
   send(
-    content: Content | Message | Message[],
+    content: Content | MessageInput | MessageInput[],
     opts: { mode?: SendMode; run?: boolean } = {}
   ): void {
     this.#plugin.assertLoaded()
     const messages: Message[] = []
     if (typeof content === "string") messages.push({ content, role: "user" })
     else if (Array.isArray(content)) {
-      if (content.every(isMessage)) messages.push(...content)
+      if (content.every(isMessage)) messages.push(...content.map(toMessage))
       else messages.push({ content, role: "user" })
-    } else messages.push(content)
+    } else messages.push(toMessage(content))
 
     this.#ctx.agent.send(
       // oxlint-disable-next-line oxc/no-map-spread

@@ -264,7 +264,7 @@ describe("ContextScoring", () => {
     const scoring = new ContextScoring()
     const groups = scoring.score([
       user([{ mime: "image/png", source: { data: "abc", type: "base64" }, type: "image" }]),
-      { content: [text("task details")], meta: { kind: "task" }, role: "system" },
+      { content: [text("task details")], kind: "task", role: "system" },
     ])
 
     expect(groups.map((group) => group.parts[0].part.type).toSorted()).toEqual(["image", "text"])

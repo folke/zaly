@@ -107,7 +107,7 @@ export class Compaction {
         { text: fileUsage, type: "text" },
         { text: bashUsage, type: "text" },
       ],
-      meta: { kind: "compaction-summary" },
+      kind: "compaction-summary",
       role: "system",
     }
     await session.compact({

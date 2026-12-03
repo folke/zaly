@@ -22,7 +22,7 @@ import { uuidv7 } from "../utils/uuid.ts"
 import { JsonlStore } from "./jsonl.ts"
 import { MemoryStore } from "./memory.ts"
 
-const VERSION = 3
+const VERSION = 4
 
 /**
  * Conversation primitive. Owns a DAG of message + compaction + meta
@@ -516,6 +516,17 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
           const wasHidden = typeof hidden === "boolean" ? hidden : legacy.hidden
           if (meta.visible === undefined && wasHidden !== undefined) meta.visible = !wasHidden
           delete legacy.hidden
+          m.meta = meta
+        }
+      }
+
+      if (version < 4) {
+        let m: Message | undefined
+        if (n.type === "message") m = n.message
+        else if (n.type === "compact") m = n.summary
+        if (typeof m?.meta?.kind === "string") {
+          const { kind, ...meta } = m.meta
+          m.kind ??= kind
           m.meta = meta
         }
       }
