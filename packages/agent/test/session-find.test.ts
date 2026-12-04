@@ -24,17 +24,18 @@ describe("Session.find", () => {
         const nodes = await session.find({ scope, filter })
         expect(ids(nodes)).toEqual([second, first])
         for (const node of nodes) {
-          expect(node.v).toBe(1)
+          expect(node.v).toBe(2)
           expect(node).not.toHaveProperty("settings")
         }
         expect(ids(await session.find({ scope, filter, limit: 1 }))).toEqual([second])
         const snapshots = await session.find({
           scope,
-          filter: (node) => node.type === "session-settings",
+          filter: (node) => node.type === "state" && node.kind === "session-settings",
         })
-        expect(
-          snapshots.map((node) => node.type === "session-settings" && node.settings.modelId)
-        ).toEqual(["model-b", "model-a"])
+        expect(snapshots.map((node) => node.type === "state" && node.data.modelId)).toEqual([
+          "model-b",
+          "model-a",
+        ])
       }
     } finally {
       await session.close()
@@ -79,7 +80,7 @@ describe("Session.find", () => {
       for (const scope of ["active", "branch", "full"] as const) {
         const nodes = await session.find({ scope })
         const result = nodes.find((node) => node.uuid === compact)
-        expect(result).toMatchObject({ type: "compact", v: 1, summary: { content: "summary" } })
+        expect(result).toMatchObject({ type: "compact", v: 2, summary: { content: "summary" } })
         expect(result).not.toHaveProperty("message")
         expect(result).not.toHaveProperty("settings")
         expect(nodes.filter((node) => node.type === "message").map((node) => node.uuid)).toEqual(
@@ -115,7 +116,7 @@ describe("Session.find", () => {
       expect(nodes.find((node) => node.uuid === compact)?.type).toBe("compact")
       expect(ids(nodes.filter((node) => node.type === "message"))).toEqual([newest, kept])
       for (const node of nodes) {
-        if (node.type !== "session-settings") expect(node).not.toHaveProperty("settings")
+        expect(node).not.toHaveProperty("settings")
       }
       expect(session.messages[0]).toMatchObject({ id: compact, content: "summary" })
       expect(await session.node(compact)).toBeUndefined()
@@ -134,7 +135,7 @@ describe("Session.find", () => {
           parentUuid: "start",
           ts: 2,
           settings: { modelId: "historical", cwd: "/workspace" },
-        },
+        } as unknown as SessionNode,
         {
           type: "message",
           uuid: "reply",
@@ -205,7 +206,7 @@ describe("Session.find", () => {
       })
       expect(ids(results)).toEqual(["right", "left"])
       for (const node of results) {
-        expect(node.v).toBe(1)
+        expect(node.v).toBe(2)
         expect(node).not.toHaveProperty("settings")
         if (node.type !== "message") throw new Error("expected message")
         expect(node.message).not.toHaveProperty("hidden")
@@ -338,7 +339,7 @@ describe("Session.find", () => {
         parentUuid: "compact",
         ts: 5,
         settings: { modelId: "current" },
-      },
+      } as unknown as SessionNode,
       {
         type: "custom",
         uuid: "head",
@@ -363,7 +364,7 @@ describe("Session.find", () => {
         filter: (node) => node.type === "message" && node.message.kind === "report",
       })
       expect(ids(results)).toEqual(["old-branch"])
-      expect(results[0]?.v).toBe(1)
+      expect(results[0]?.v).toBe(2)
       expect(results[0]).not.toHaveProperty("settings")
     } finally {
       await session.close()

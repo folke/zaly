@@ -174,10 +174,7 @@ test.each([false, true])(
     const second = resolve("second-project")
     const session = await Session.load({ store: new MemoryStore() })
     await session.start({ cwd: first })
-    if (compacted) {
-      await session.add({ role: "user", content: "old" })
-      await session.update({ modelId: "test" })
-    }
+    if (compacted) await session.add({ role: "user", content: "old" })
     await session.add({ role: "assistant", content: "[first](README.md)" })
     if (compacted) {
       const compact = await session.compact({

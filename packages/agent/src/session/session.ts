@@ -23,20 +23,14 @@ import { uuidv7 } from "../utils/uuid.ts"
 import { JsonlStore } from "./jsonl.ts"
 import { MemoryStore } from "./memory.ts"
 
-const VERSION = 1
+const VERSION = 2
+const SETTINGS = "session-settings"
 
 /**
- * Conversation primitive. Owns a DAG of message + compaction + meta
- * nodes via a `SessionStore` backend; the *active* message list is
- * whatever you get by walking `parentUuid` backwards from the store's
- * root until you hit a `compact` node (or the start).
- *
- * **Meta is snapshot-based.** `session-meta` nodes carry the full
- * cumulative meta as of their commit time. Other node types (start,
- * resume, message, compact) don't carry meta — `Session` reconstructs
- * the cumulative meta at any point by finding the most recent
- * `session-meta` ancestor in a forward pass over the chain. Public
- * Message views retain effective settings; searches return migrated nodes without decoration.
+ * Conversation DAG with a bounded active message projection and branch-relative state.
+ * State nodes replace one value by kind; compactions checkpoint the state preceding
+ * their retained tail so reload never needs to scan summarized history for state.
+ * Session settings use the reserved `session-settings` kind.
  *
  * Designed so the loop, the persistor, the TUI, and any replay tool
  * all read from one source of truth and never mutate the DAG behind
@@ -60,7 +54,7 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
   #id: string
   #dir: string
   #settings: SessionSettings = {}
-  #view: SessionView = { messages: [], nodes: new Map() }
+  #view: SessionView = { messages: [], nodes: new Map(), state: new Map() }
   #closed = false
   #started = false
   #path?: string
@@ -161,7 +155,7 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
   }
 
   async update(settings: SessionUpdate, opts?: { force?: boolean }): Promise<string> {
-    return this.#mutate(() => this.#commit({ settings, type: "session-settings" }, opts))
+    return this.#mutate(() => this.#commit({ data: settings, kind: SETTINGS, type: "state" }, opts))
   }
 
   /** Lazily emits `session-start` on a fresh session or `session-resume`
@@ -182,13 +176,13 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
   async #start(settings?: SessionUpdate): Promise<string | undefined> {
     if (this.#started)
       return settings
-        ? this.#commit({ settings, type: "session-settings" })
+        ? this.#commit({ data: settings, kind: SETTINGS, type: "state" })
         : this.#store.root?.uuid
     this.#started = true
     const type = this.messages.length > 0 ? ("session-resume" as const) : ("session-start" as const)
     await this.#commit({ type })
     void this.emit(type)
-    await this.#commit({ settings: settings ?? {}, type: "session-settings" })
+    await this.#commit({ data: settings ?? {}, kind: SETTINGS, type: "state" })
     return this.#store.root?.uuid
   }
 
@@ -242,7 +236,6 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
   async *#findNodes(scope: "active" | "branch" | "full"): AsyncIterable<readonly SessionNode[]> {
     if (scope === "active") {
       yield [...this.#view.nodes.values()].toReversed().map((node) => {
-        if (node.type === "session-settings") return node
         const { settings: _settings, ...raw } = node
         return raw
       })
@@ -287,11 +280,23 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
     return this.#mutate(() => this.#commit({ ...entry, type: "custom" }))
   }
 
+  /** Effective branch-relative state. Compaction checkpoints make this a direct lookup. */
+  getState(kind: string): Record<string, unknown> | undefined {
+    const data = this.#view.state.get(kind)?.data
+    return data === undefined ? undefined : structuredClone(data)
+  }
+
+  /** Replace one branch-relative state value with a full JSON-serializable snapshot. */
+  async setState(kind: string, data: Record<string, unknown>): Promise<string> {
+    const snapshot = structuredClone(data)
+    return this.#mutate(() => this.#commit({ data: snapshot, kind, type: "state" }))
+  }
+
   /** Summarize an active prefix through a message ID, preserving everything
    *  appended after it. Boundary validation and tail calculation share the
    *  serialized commit with the new summary. Legacy tail-only calls remain
-   *  supported. Original history stays in the store; a fresh settings anchor
-   *  follows the compact node for reconstruction. */
+   *  supported. Original history stays in the store; state immediately before
+   *  the retained tail is checkpointed inside the compact node. */
   async compact(opts: {
     trigger?: "manual" | "auto"
     preTokens?: number
@@ -318,17 +323,34 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
       if (tail === undefined || !Number.isInteger(tail) || tail < 0) {
         throw new Error("Compaction requires a message boundary or a non-negative integer tail")
       }
+      await this.#autostart()
+      const kept = tail > 0 ? this.messages.slice(-tail) : []
+      const boundary = kept[0]?.id
+      const state = new Map<string, SessionNode<"state">>()
+      if (boundary && boundary === this.#view.compact?.uuid) {
+        // The summary precedes its tail in the message projection, not in DAG order.
+        for (const node of this.#view.compact.state ?? []) state.set(node.kind, node)
+      } else {
+        for (const node of this.#view.nodes.values()) {
+          if (node.uuid === boundary) break
+          if (node.type === "state") {
+            const { settings: _settings, ...raw } = node
+            state.delete(node.kind)
+            state.set(node.kind, raw)
+          }
+        }
+      }
       const compactUuid = await this.#commit({
         durationMs: opts.durationMs,
         from: opts.from,
         preTokens: opts.preTokens,
+        state: [...state.values()],
         summary: opts.summary,
         tail,
         to: opts.to,
         trigger: opts.trigger ?? "manual",
         type: "compact",
       })
-      await this.#commit({ settings: {}, type: "session-settings" }, { force: true })
       await this.#rebuild()
       const node = this.#view.compact!
       void this.emit("compact", { node })
@@ -407,15 +429,17 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
     const next: SessionSettings = {
       ...this.#opts.defaults,
       ...this.#settings,
-      ...(node.type === "session-settings" ? node.settings : {}),
+      ...(node.type === "state" && node.kind === SETTINGS ? node.data : {}),
       sessionId: this.#id,
     }
     if (next.cwd) next.cwd = normPath(next.cwd)
     if (next.workspace) next.workspace = normPath(next.workspace)
 
-    if (node.type === "session-settings") {
-      if (!opts.force && isDeepStrictEqual(this.#settings, next)) return this.#store.root!.uuid
-      node = { ...node, settings: next }
+    if (node.type === "state") {
+      const data = node.kind === SETTINGS ? next : node.data
+      const previous = this.#view.state.get(node.kind)
+      if (!opts.force && previous && isDeepStrictEqual(previous.data, data)) return previous.uuid
+      node = { ...node, data }
     }
 
     node = { ...node, parentUuid: this.head }
@@ -426,9 +450,13 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
     // active chain view
     this.#view.nodes.set(node.uuid, { ...node, settings: next })
     if (node.type === "message") this.#view.messages.push(node.message)
+    if (node.type === "state") {
+      this.#view.state.delete(node.kind)
+      this.#view.state.set(node.kind, node)
+    }
 
-    // cwd / meta event signaling
-    if (node.type === "session-settings") {
+    // Session settings retain their existing events while sharing the state-node format.
+    if (node.type === "state" && node.kind === SETTINGS) {
       const prev = this.#settings
       this.#settings = next
       this.#emitChanges(prev)
@@ -490,16 +518,27 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
         limit = Math.min(limit, messageNodes.length + node.tail)
       }
       if (opts.stop?.(node)) break
+      // A checkpoint is the complete baseline; older between-message state must not override it.
+      if (compact?.state && messageNodes.length >= limit) break
     }
 
-    // Forward pass: decorate with cumulative meta. session-meta nodes
-    // redefine the meta; everything else inherits the running snapshot.
+    // Checkpoint state precedes the retained tail; state changes in that tail win.
     const nodes = new Map<string, SessionNodeView>()
+    const state = new Map<string, SessionNode<"state">>()
     let settings: SessionSettings = {}
-    for (const n of reverse.toReversed()) {
-      if (n.type === "session-settings") settings = n.settings
-      nodes.set(n.uuid, { ...n, settings })
+    const append = (node: SessionNode) => {
+      if (nodes.has(node.uuid)) return
+      if (node.type === "state") {
+        state.delete(node.kind)
+        state.set(node.kind, node)
+        if (node.kind === SETTINGS) settings = node.data
+      }
+      nodes.set(node.uuid, { ...node, settings })
     }
+    if ((opts.active ?? true) && compact?.state) {
+      for (const node of compact.state) append(node)
+    }
+    for (const node of reverse.toReversed()) append(node)
 
     const messages: SessionMessage[] = []
     for (const n of messageNodes) {
@@ -527,47 +566,59 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
       messages: messages.toReversed(),
       nodes,
       settings,
+      state,
     }
   }
 
   #migrate(node: SessionNode): void {
-    if ((node.v ?? 0) >= VERSION) return
+    if (node.type === "compact") {
+      for (const state of node.state ?? []) this.#migrate(state)
+    }
+    const version = node.v ?? 0
+    if (version >= VERSION) return
 
-    let message: Message | undefined
-    if (node.type === "message") message = node.message
-    else if (node.type === "compact") message = node.summary
+    if (version < 1) {
+      let message: Message | undefined
+      if (node.type === "message") message = node.message
+      else if (node.type === "compact") message = node.summary
 
-    if (message) {
-      if (message.kind === undefined && message.meta?.kind === undefined) {
-        if (node.type === "compact") message.kind = "compaction-summary"
-        else if (
-          message.role === "system" &&
-          Array.isArray(message.content) &&
-          message.content[0]?.type === "meta" &&
-          message.content[0].tag === "task"
-        )
-          message.kind = "task"
-      }
-
-      if ("hidden" in message || (message.meta && "hidden" in message.meta)) {
-        const legacy = message as Message & { hidden?: boolean }
-        const { hidden, ...meta } = message.meta ?? {}
-        const wasHidden = typeof hidden === "boolean" ? hidden : legacy.hidden
-        if (meta.visible === undefined && wasHidden !== undefined) meta.visible = !wasHidden
-        delete legacy.hidden
-        message.meta = meta
-      }
-
-      if (typeof message.meta?.kind === "string") {
-        const { kind, ...meta } = message.meta
-        message.kind ??= kind
-        message.meta = meta
+      if (message) {
+        if (message.kind === undefined && message.meta?.kind === undefined) {
+          if (node.type === "compact") message.kind = "compaction-summary"
+          else if (
+            message.role === "system" &&
+            Array.isArray(message.content) &&
+            message.content[0]?.type === "meta" &&
+            message.content[0].tag === "task"
+          )
+            message.kind = "task"
+        }
+        if ("hidden" in message || (message.meta && "hidden" in message.meta)) {
+          const legacy = message as Message & { hidden?: boolean }
+          const { hidden, ...meta } = message.meta ?? {}
+          const wasHidden = typeof hidden === "boolean" ? hidden : legacy.hidden
+          if (meta.visible === undefined && wasHidden !== undefined) meta.visible = !wasHidden
+          delete legacy.hidden
+          message.meta = meta
+        }
+        if (typeof message.meta?.kind === "string") {
+          const { kind, ...meta } = message.meta
+          message.kind ??= kind
+          message.meta = meta
+        }
       }
     }
 
-    if (node.type === "session-settings" && "version" in node.settings) {
-      const { version: _legacyVersion, ...settings } = node.settings
-      node.settings = settings
+    if (version < 2) {
+      const legacy = node as unknown as {
+        type: string
+        settings: SessionSettings & { version?: number }
+      }
+      if (legacy.type === "session-settings") {
+        const { version: _legacyVersion, ...data } = legacy.settings
+        Object.assign(node, { data, kind: SETTINGS, type: "state" })
+        Reflect.deleteProperty(node, "settings")
+      }
     }
     node.v = VERSION
   }

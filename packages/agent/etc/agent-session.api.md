@@ -99,6 +99,7 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
         filter?: (node: SessionNode) => boolean;
         limit?: number;
     }): Promise<SessionNode[]>;
+    getState(kind: string): Record<string, unknown> | undefined;
     get head(): string | undefined;
     // (undocumented)
     get id(): string;
@@ -123,6 +124,7 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
     get path(): string | undefined;
     // (undocumented)
     get root(): SessionNode | undefined;
+    setState(kind: string, data: Record<string, unknown>): Promise<string>;
     get settings(): SessionSettings;
     start(settings?: SessionUpdate): Promise<string | undefined>;
     // (undocumented)
@@ -213,7 +215,7 @@ export type SessionOptions<T extends SessionStore = SessionStore> = {
     store?: T;
     path?: string;
     dir?: string;
-    defaults?: Omit<SessionSettings, "version">;
+    defaults?: SessionSettings;
 };
 
 // @public (undocumented)
@@ -241,6 +243,7 @@ export type SessionUpdate = Omit<SessionSettings, "sessionId">;
 export type SessionView = {
     messages: Message[];
     nodes: Map<string, SessionNodeView>;
+    state: Map<string, SessionNode<"state">>;
     compact?: SessionNode<"compact">;
     maskCheckpoint?: MaskCheckpoint;
 };

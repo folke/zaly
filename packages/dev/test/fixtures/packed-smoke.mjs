@@ -75,6 +75,7 @@ const { Session } = await import("@zaly/agent/session")
 const timelinePath = join(mkdtempSync(join(profile, "custom-entry-")), "session.jsonl")
 const timeline = await Session.load({ path: timelinePath })
 await timeline.start({ modelId: "packed/search-model" })
+const stateId = await timeline.setState("packed-state", { count: 42 })
 await timeline.add({ role: "user", content: "before custom data" })
 const customId = await timeline.addCustom({
   kind: "packed-report",
@@ -87,13 +88,14 @@ const restoredTimeline = await Session.load({ path: timelinePath })
 try {
   assert.equal(restoredTimeline.head, customId)
   assert.equal(restoredTimeline.messages.length, 1)
+  assert.deepEqual(restoredTimeline.getState("packed-state"), { count: 42 })
   const storedCustom = []
   for (const node of await restoredTimeline.nodes())
     if (node.type === "custom") storedCustom.push(node)
   assert.equal(storedCustom.length, 1)
   assert.deepEqual(storedCustom[0].data, { passed: 42, labels: ["node", "bun"] })
   assert.equal(storedCustom[0].kind, "packed-report")
-  assert.equal(storedCustom[0].v, 1)
+  assert.equal(storedCustom[0].v, 2)
   assert.equal("settings" in storedCustom[0], false)
   const compactId = await restoredTimeline.compact({
     summary: { role: "system", kind: "compaction-summary", content: "packed summary" },
@@ -107,9 +109,23 @@ try {
   assert.equal(compacts[0].uuid, compactId)
   assert.equal(compacts[0].type, "compact", "Session.find projected a compaction as a message")
   assert.equal(compacts[0].summary.content, "packed summary")
-  assert.equal(compacts[0].v, 1)
+  assert.equal(compacts[0].v, 2)
   assert.equal("settings" in compacts[0], false)
   assert.equal(restoredTimeline.messages[0].content, "packed summary")
+  assert.equal(compacts[0].state.find((node) => node.kind === "packed-state").uuid, stateId)
+  assert.deepEqual(restoredTimeline.getState("packed-state"), { count: 42 })
+  const physicalState = await restoredTimeline.find({
+    scope: "full",
+    filter: (node) => node.type === "state" && node.kind === "packed-state",
+  })
+  assert.equal(physicalState.length, 1)
+  const reloaded = await Session.load({ path: timelinePath })
+  try {
+    assert.deepEqual(reloaded.getState("packed-state"), { count: 42 })
+    assert.equal(reloaded.settings.modelId, "packed/search-model")
+  } finally {
+    await reloaded.close()
+  }
 } finally {
   await restoredTimeline.close()
 }

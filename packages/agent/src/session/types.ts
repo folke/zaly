@@ -3,13 +3,9 @@ import type { SessionStore } from "./store.ts"
 
 // ── Records ──────────────────────────────────────────────────────────────
 
-/** A single node in the session DAG. Same shape on disk (JSONL) as in
- *  memory — what we persist *is* what we navigate. Session settings live ONLY on
- *  `session-settings` nodes as a full snapshot of the cumulative session
- *  settings at that point. Other node types are pure markers / payload —
- *  consumers reading "the settings as of node X" use `SessionNodeView`,
- *  which decorates raw nodes with cumulative settings computed by `Session`'s
- *  chain-walk forward pass. */
+/** A persisted DAG node. State records replace one branch-relative value by kind.
+ *  Compactions checkpoint state before their retained tail; searches expose the
+ *  original nodes while message views can include effective session settings. */
 type SessionN = {
   uuid: string
   /** Node format version. Absent on legacy nodes, which migrate independently on read. */
@@ -21,7 +17,7 @@ type SessionN = {
 } & (
   | { type: "session-start" }
   | { type: "session-resume" }
-  | { type: "session-settings"; settings: SessionSettings }
+  | { type: "state"; kind: string; data: Record<string, unknown> }
   | { type: "message"; message: Message }
   | { type: "mask-checkpoint"; threshold: number; messageId: string }
   | {
@@ -32,6 +28,8 @@ type SessionN = {
     }
   | {
       type: "compact"
+      /** Effective state immediately before the retained tail. Absent on legacy compactions. */
+      state?: SessionNode<"state">[]
       /** Whether the loop kicked off compaction itself or the user did. */
       trigger: "manual" | "auto"
       /** Last known cumulative input+output tokens at compaction time. */
@@ -72,6 +70,7 @@ export type SessionNodeView = SessionNode & { settings: SessionSettings }
 export type SessionView = {
   messages: Message[]
   nodes: Map<string, SessionNodeView>
+  state: Map<string, SessionNode<"state">>
   compact?: SessionNode<"compact">
   maskCheckpoint?: MaskCheckpoint
 }
@@ -122,8 +121,8 @@ export type SessionOptions<T extends SessionStore = SessionStore> = {
    *  need to write somewhere session-scoped. */
   dir?: string
   /** Initial session settings. Only used to fill in missing fields in the
-   * session's first `session-settings` node; */
-  defaults?: Omit<SessionSettings, "version">
+   * session's first `state` node with kind `session-settings`. */
+  defaults?: SessionSettings
 }
 
 export type SessionInit<T extends SessionStore = SessionStore> = SessionOptions & {

@@ -75,9 +75,10 @@ describe("Session — basics", () => {
     // node committed right after by update().
     const nodes = await allNodes(s)
     expect(nodes[0].type).toBe("session-start")
-    expect(nodes[1].type).toBe("session-settings")
-    if (nodes[1].type !== "session-settings") throw new Error("expected session-settings")
-    expect(nodes[1].settings.modelId).toBe("openai/gpt-4o")
+    expect(nodes[1].type).toBe("state")
+    if (nodes[1].type !== "state") throw new Error("expected settings state")
+    expect(nodes[1].kind).toBe("session-settings")
+    expect(nodes[1].data.modelId).toBe("openai/gpt-4o")
   })
 
   test("start() on an already-started session is idempotent (no extra marker)", async () => {
@@ -258,18 +259,18 @@ describe("Session — compact", () => {
     expect(captured?.node.tail).toBe(1)
   })
 
-  test("commits a meta-snapshot anchor right after the compact", async () => {
-    // Post-compact session-meta ensures lazy walks always have a nearby
-    // meta entry without scanning back across the compact boundary.
+  test("checkpoints session settings inside the compact without adding a state entry", async () => {
     const s = await startedSession()
     await s.update({ modelId: "openai/gpt-4o" })
     await s.add(u("hi"))
     await compactStub(s, { tail: 0 })
     const nodes = await allNodes(s)
     const last = nodes.at(-1)
-    expect(last?.type).toBe("session-settings")
-    if (last?.type !== "session-settings") throw new Error("expected session-settings anchor")
-    expect(last.settings.modelId).toBe("openai/gpt-4o")
+    expect(last?.type).toBe("compact")
+    if (last?.type !== "compact") throw new Error("expected compact checkpoint")
+    expect(last.state?.find((node) => node.kind === "session-settings")?.data.modelId).toBe(
+      "openai/gpt-4o"
+    )
   })
 })
 
@@ -782,7 +783,7 @@ describe("Session — versioned migrations", () => {
         parentUuid: "start",
         ts: 2,
         settings,
-      },
+      } as unknown as SessionNode,
       compact
         ? {
             type: "compact",
@@ -817,7 +818,7 @@ describe("Session — versioned migrations", () => {
           expect(session.messages[0].meta).toMatchObject({ visible: expected, custom: "kept" })
           expect(session.messages[0]).not.toHaveProperty("hidden")
           expect(session.messages[0].meta).not.toHaveProperty("hidden")
-          expect((await session.node("entry"))?.v).toBe(1)
+          expect((await session.node("entry"))?.v).toBe(2)
           expect(session.settings).not.toHaveProperty("version")
         } finally {
           await session.close()
@@ -973,7 +974,7 @@ describe("Session — versioned migrations", () => {
         parentUuid: "start",
         ts: 2,
         settings: { modelId: "legacy" },
-      },
+      } as unknown as SessionNode,
       {
         type: "message",
         uuid: "legacy",
@@ -1048,7 +1049,7 @@ describe("Session — versioned migrations", () => {
     }
   )
 
-  test.each([1, 2, 99])("does not rerun or downgrade node version %s", async (version) => {
+  test.each([2, 3, 99])("does not rerun or downgrade node version %s", async (version) => {
     const message = {
       role: "user" as const,
       content: "current",
@@ -1081,23 +1082,23 @@ describe("Session — meta on disk", () => {
 
     // session-start is a pure marker — no meta field
     expect(records[0].type).toBe("session-start")
-    expect(records.every((node) => node.v === 1)).toBe(true)
+    expect(records.every((node) => node.v === 2)).toBe(true)
     expect((records[0] as { meta?: unknown }).meta).toBeUndefined()
 
     // session-settings carries full snapshot including internals
     const metas = records.filter(
-      (r): r is Extract<SessionNode, { type: "session-settings" }> => r.type === "session-settings"
+      (r): r is SessionNode<"state"> => r.type === "state" && r.kind === "session-settings"
     )
     expect(metas.length).toBeGreaterThan(0)
     for (const m of metas) {
-      expect(m.settings.cwd).toBe("/foo")
-      expect(m.settings.sessionId).toBe(s.id)
-      expect(m.v).toBe(1)
-      expect(m.settings).not.toHaveProperty("version")
+      expect(m.data.cwd).toBe("/foo")
+      expect(m.data.sessionId).toBe(s.id)
+      expect(m.v).toBe(2)
+      expect(m.data).not.toHaveProperty("version")
     }
     // The latest session-meta carries the most recent modelId
     const latestMeta = metas.at(-1)
-    expect(latestMeta?.settings.modelId).toBe("anthropic/claude")
+    expect(latestMeta?.data.modelId).toBe("anthropic/claude")
 
     // message records don't carry meta
     const messageRecord = records.find((r) => r.type === "message")
