@@ -1,6 +1,10 @@
+import type { RenderCtx } from "../core/ctx.ts"
 import type { Node } from "../core/node.ts"
+import type { Text } from "./text.ts"
 
+import { isNode } from "../core/node.ts"
 import { createNode } from "../core/reactive.ts"
+import { text } from "./text.ts"
 
 export type Props = Record<string, unknown>
 
@@ -15,16 +19,14 @@ export type Props = Record<string, unknown>
  * `A` explicitly for a precise signature: `Widget<[State<LogState>]>`.
  */
 export type Widget<A extends unknown[] = never[], N extends Node = Node> = (...args: A) => N
+export type WidgetFactory<A extends unknown[] = never[]> = (
+  ...args: A
+) => Node | { render: (ctx: RenderCtx) => string }
 
 /**
- * Type helper for declaring widgets — runtime identity, just `return fn`.
- *
- * Three things it earns:
- *   1. Inference at the declaration site: TS infers `S` from the function
- *      parameter and enforces it on every call site.
- *   2. A consistent grep target: every component reads as
- *      `export const foo = widget((props) => …)`.
- *   3. A future seam for instrumentation, lifecycle wrappers, devtools.
+ * Declare a widget factory with its own ownership scope, disposed when the
+ * returned node unmounts. Node factories retain their exact type; render-only
+ * objects are wrapped in a Text node whose reactive reads track at render time.
  *
  * The factory body runs **once** at construction. Reactive content lives
  * in leaf thunks (`text(({ style }) => …)`), not by re-running the body
@@ -39,15 +41,15 @@ export type Widget<A extends unknown[] = never[], N extends Node = Node> = (...a
  * status({ level: "ok", msg: "all systems nominal" })
  * ```
  */
-/**
- * Call-site args derived from `S`:
- *   - If `S` declares `children`, `children` is injected from rest args;
- *     state at the call site has `children` omitted, then `...children`.
- *   - Otherwise, no rest is allowed.
- *   - Either way, the state arg is optional when every field of the
- *     resolved state is optional (so bare `widget()` works).
- */
-
-export function widget<T extends Widget>(fn: T): T {
-  return ((...args: Parameters<T>) => createNode(() => fn(...args))) as T
+export function widget<T extends Widget>(fn: T): T
+export function widget<A extends unknown[]>(
+  fn: (...args: A) => { render: (ctx: RenderCtx) => string }
+): Widget<A, Text>
+export function widget<T extends WidgetFactory>(fn: T): Widget<Parameters<T>>
+export function widget(fn: WidgetFactory): Widget {
+  return (...args: never[]) =>
+    createNode(() => {
+      const result = fn(...args)
+      return isNode(result) ? result : text((ctx) => result.render(ctx))
+    })
 }

@@ -1,5 +1,9 @@
-import { describe, expect, test } from "vitest"
+import type { Node } from "../src/core/node.ts"
+import type { WidgetFactory } from "../src/widgets/widget.ts"
+
+import { describe, expect, test, vi } from "vitest"
 import { createCtx } from "../src/core/ctx.ts"
+import { onCleanup, signal } from "../src/core/reactive.ts"
 import { box, Box } from "../src/widgets/box.ts"
 import { text, Text } from "../src/widgets/text.ts"
 import { widget } from "../src/widgets/widget.ts"
@@ -59,6 +63,65 @@ describe("box()", () => {
 })
 
 describe("widget()", () => {
+  test("render-only factories return reactive Text nodes without rebuilding", async () => {
+    const [status, setStatus] = signal("idle")
+    const constructed = vi.fn()
+    const rendered = vi.fn()
+    const factory = widget((prefix: string) => {
+      constructed()
+      return {
+        render: ({ style }) => {
+          rendered()
+          return style.dim(`${prefix}: ${status()}`)
+        },
+      }
+    })
+    const node: Text = factory("status")
+    const renderCtx = ctx(30)
+    expect(node).toBeInstanceOf(Text)
+    expect(rendered).not.toHaveBeenCalled()
+    const idle = await node.render(renderCtx)
+    expect(idle[0]).toContain("status: idle")
+    setStatus("busy")
+    const busy = await node.render(renderCtx)
+    expect(busy[0]).toContain("status: busy")
+    expect(constructed).toHaveBeenCalledOnce()
+    expect(rendered).toHaveBeenCalledTimes(2)
+  })
+
+  test("node factories preserve concrete and generic return types", () => {
+    const factory = widget(<T>(value: T) => Object.assign(text("value"), { value }))
+    const stringNode: Text & { value: string } = factory("hello")
+    const numberNode: Text & { value: number } = factory(42)
+    expect(stringNode.value).toBe("hello")
+    expect(numberNode.value).toBe(42)
+  })
+
+  test("union factories normalize either result to a Node", () => {
+    const factory = widget<WidgetFactory<[boolean]>>((rich) =>
+      rich ? box({}, text("rich")) : { render: () => "simple" }
+    )
+    const rich: Node = factory(true)
+    const simple: Node = factory(false)
+    expect(rich).toBeInstanceOf(Box)
+    expect(simple).toBeInstanceOf(Text)
+  })
+
+  test.each([false, true])("%s node result has independently owned cleanup", async (rich) => {
+    const cleanup = vi.fn()
+    const factory = widget(() => {
+      onCleanup(cleanup)
+      return rich ? box({}) : { render: () => "simple" }
+    })
+    const first = factory()
+    const second = factory()
+    expect(cleanup).not.toHaveBeenCalled()
+    await first.emit("unmount")
+    expect(cleanup).toHaveBeenCalledOnce()
+    await second.emit("unmount")
+    expect(cleanup).toHaveBeenCalledTimes(2)
+  })
+
   test("calling the widget eagerly returns the inner Node", async () => {
     const greeting = widget((props: { name: string }) => text(`hi ${props.name}`))
     const node = greeting({ name: "ada" })
