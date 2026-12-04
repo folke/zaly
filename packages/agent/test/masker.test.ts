@@ -35,6 +35,7 @@ type FakeAgent = Agent & {
 
 function fakeAgent(): FakeAgent {
   const session = {
+    messages: [] as Message[],
     maskCheckpoint: undefined as { messageId: string; threshold: number } | undefined,
     addMaskCheckpoint: vi.fn(async (checkpoint: { messageId: string; threshold: number }) => {
       session.maskCheckpoint = checkpoint
@@ -72,13 +73,14 @@ describe("Masker", () => {
       assistant("tail", "done"),
     ]
     const masker = new Masker(agent, { keepTurns: 0, minTokens: 1, target: 0.5 })
+    Object.assign(agent.session, { messages })
     const projected = await masker.mask(messages, { force: true, limit: 100 })
     expect(projected[0].content[0]).toEqual(reasoning)
     expect(projected[0].content[1]).toMatchObject({ type: "tool-call", params: { masked: true } })
     expect(masker.isMasked("a", 0)).toBe(false)
     expect(masker.isMasked("a", 1)).toBe(true)
   })
-  test("registers agent hooks and resets masks on session events", async () => {
+  test("registers the internal context masker and session reset hooks", async () => {
     const agent = fakeAgent()
     const masker = new Masker(agent, { keepTurns: 0 })
     expect(agent.$on).toHaveBeenCalledWith("context", expect.any(Function))
@@ -91,6 +93,7 @@ describe("Masker", () => {
     const masker = new Masker(agent, { enabled: false })
     const messages = [user("u1", "hello")]
 
+    Object.assign(agent.session, { messages })
     const projected = await masker.mask(messages, { force: true })
     expect(projected).toEqual(messages)
     expect(projected).not.toBe(messages)
@@ -107,6 +110,7 @@ describe("Masker", () => {
       assistant("a1"),
     ]
 
+    Object.assign(agent.session, { messages })
     const projected = await masker.mask(messages, { force: true, limit: 1000, ratio: 1 })
 
     expect(agent.session.addMaskCheckpoint).toHaveBeenCalledWith({
@@ -137,6 +141,7 @@ describe("Masker", () => {
       assistant("a1"),
     ]
 
+    Object.assign(agent.session, { messages })
     const projected = await masker.mask(messages, { force: true, limit: 1000, ratio: 1 })
 
     expect(masker.masked).toBe(0)
@@ -155,6 +160,7 @@ describe("Masker", () => {
       assistant("a2"),
     ]
 
+    Object.assign(agent.session, { messages })
     await masker.mask(messages, { force: true, limit: 1000, ratio: 1 })
 
     expect(masker.masked).toBe(0)
@@ -169,6 +175,7 @@ describe("Masker", () => {
       user("u1", [{ mime: "image/png", source: { data: "abc", type: "base64" }, type: "image" }]),
       assistant("a1"),
     ]
+    Object.assign(agent.session, { messages })
     await masker.mask(messages, { limit: 1000, ratio: 0.01 })
     expect(masker.isMasked("u1", 0)).toBe(true)
     expect(agent.session.addMaskCheckpoint).not.toHaveBeenCalled()
@@ -185,6 +192,7 @@ describe("Masker", () => {
       assistant("a2"),
     ]
 
+    Object.assign(agent.session, { messages })
     const projected = await masker.mask(messages, { limit: 1000, ratio: 0.2 })
 
     expect(agent.session.addMaskCheckpoint).not.toHaveBeenCalled()
@@ -201,7 +209,21 @@ describe("Masker", () => {
     expect(projected[2]).toBe(messages[2])
   })
 
-  test("throws when a masking pass has no latest message id", async () => {
+  test("checkpoints the last persisted message when request-only messages have no id", async () => {
+    const agent = fakeAgent()
+    const persisted = [user("persisted", "history")]
+    Object.assign(agent.session, { messages: persisted })
+    const masker = new Masker(agent, { keepTurns: 0, minTokens: 1 })
+    await masker.mask([...persisted, { role: "assistant", content: "request-only" }], {
+      force: true,
+    })
+    expect(agent.session.addMaskCheckpoint).toHaveBeenCalledWith({
+      messageId: "persisted",
+      threshold: 0.75,
+    })
+  })
+
+  test("throws when a masking pass has no persisted message id", async () => {
     const agent = fakeAgent()
     const masker = new Masker(agent, { keepTurns: 0, minTokens: 1 })
     await expect(

@@ -67,7 +67,14 @@ export class Masker {
   constructor(agent: Agent, opts: MaybeGetter<MaskerOptions> = {}) {
     this.#o = opts
     this.#agent = agent
-    agent.on("context", async (ctx) => (ctx.messages = await this.mask(ctx.messages)))
+    agent.on(
+      "context",
+      async (ctx) =>
+        (ctx.messages = await this.mask(ctx.messages, {
+          prompt: ctx.prompt,
+          tools: ctx.tools,
+        }))
+    )
     agent.ctx.on("session", () => this.reset())
   }
 
@@ -88,10 +95,10 @@ export class Masker {
     return {
       force: false,
       limit: pressure.limit,
-      prompt: await this.#agent.prompt(),
       ratio: pressure.ratio,
-      tools: await this.#agent.tools(),
       ...opts,
+      prompt: opts?.prompt ?? (await this.#agent.prompt()),
+      tools: opts?.tools ?? (await this.#agent.tools()),
     }
   }
 
@@ -149,11 +156,11 @@ export class Masker {
 
     // If the current pressure ratio exceeds the threshold, rebuild the mask decisions.
     if (resolved.ratio >= this.#threshold || resolved.force) {
-      const messageId = messages.at(-1)?.id
-      if (!messageId) throw new Error("Message in masker without ID. Should never happen.")
+      const m = this.#agent.session.messages.at(-1)
+      if (!m?.id) throw new Error("Message in masker without ID. Should never happen.")
       // Create a checkpoint first, with the CURRENT threshold, not the new one.
       await this.#session.addMaskCheckpoint({
-        messageId,
+        messageId: m.id,
         threshold: this.#threshold,
       })
       this.#update(messages, resolved)
