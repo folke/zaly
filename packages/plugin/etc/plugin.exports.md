@@ -1,26 +1,34 @@
-# @zaly/plugin (16)
+# @zaly/plugin (24)
 
-## Functions (2)
+## Functions (4)
 
+- defineAction
+- defineTool
 - loadPlugin
 - toLoader
 
-## Types Classes (6)
+## Types Classes (8)
 
 - EventsApi
 - ModelApi
 - Plugin
 - PluginApi
 - SearchApi
+- SessionApi
+- StateApi
 - UiApi
 
-## Types (8)
+## Types (12)
 
 - AbortableEventType
 - ApiEvent
 - ApiEventType
+- CustomMessage
 - Events
 - Listener
 - PluginEvents
 - PluginHost
 - PluginLoadResult
+- PluginState
+- PluginStateScope
+- SessionTarget

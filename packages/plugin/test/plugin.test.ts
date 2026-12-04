@@ -53,8 +53,8 @@ function host(): FakeHost {
     $agentNotify: agentNotify,
     $cleanup: cleanup,
     $notify: notify,
-    ctx: {
-      agent: {
+    ctx: Object.assign(new Emitter(), {
+      agent: Object.assign(new Emitter(), {
         compact: vi.fn(async () => {}),
         contextSize: 42,
         lastStop: { reason: "done" },
@@ -64,14 +64,13 @@ function host(): FakeHost {
         stop: vi.fn(),
         usage: { input: 1, output: 2 },
         waitIdle: vi.fn(async () => ({ phase: "idle" })),
-      },
+      }),
       cwd: "/repo",
       model: { id: "mock/model" },
-      on: vi.fn(),
       reasoning: "medium",
-      session: {},
+      session: new Emitter(),
       status: { phase: "idle" },
-    },
+    }),
     loadTheme: vi.fn(async () => ({ name: "loaded" })),
     log: { info: vi.fn() } as never,
     logger: {
@@ -426,6 +425,59 @@ describe("PluginApi", () => {
     return { ...ret, ctx }
   }
 
+  test.each(["on", "once", "onAny"] as const)(
+    "%s accepts a caller subscription signal",
+    async (method) => {
+      const { api, plugin } = await loadEventApi()
+      const controller = new AbortController()
+      const listener = vi.fn()
+      const unaffected = vi.fn()
+      try {
+        if (method === "onAny") api.events.onAny(listener, { signal: controller.signal })
+        else api.events[method]("custom:signal", listener, { signal: controller.signal })
+        api.events.on("custom:signal", unaffected)
+        await api.events.emit("custom:signal")
+        expect(listener).toHaveBeenCalledOnce()
+        controller.abort()
+        await api.events.emit("custom:signal")
+        expect(listener).toHaveBeenCalledOnce()
+        expect(unaffected).toHaveBeenCalledTimes(2)
+      } finally {
+        await plugin.dispose()
+      }
+    }
+  )
+
+  test.each(["on", "once", "onAny"] as const)(
+    "%s skips already aborted subscriptions and retains plugin ownership",
+    async (method) => {
+      const receiver = await loadEventApi()
+      const sender = await loadEventApi()
+      const aborted = vi.fn()
+      const owned = vi.fn()
+      const controller = new AbortController()
+      try {
+        if (method === "onAny") {
+          receiver.api.events.onAny(aborted, { signal: AbortSignal.abort() })
+        } else {
+          receiver.api.events[method]("custom:signal", aborted, { signal: AbortSignal.abort() })
+        }
+        await sender.api.events.emit("custom:signal")
+        expect(aborted).not.toHaveBeenCalled()
+        if (method === "onAny") receiver.api.events.onAny(owned, { signal: controller.signal })
+        else receiver.api.events[method]("custom:signal", owned, { signal: controller.signal })
+        await receiver.plugin.dispose()
+        await sender.api.events.emit("custom:signal")
+        expect(aborted).not.toHaveBeenCalled()
+        expect(owned).not.toHaveBeenCalled()
+        expect(controller.signal.aborted).toBe(false)
+      } finally {
+        await receiver.plugin.dispose()
+        await sender.plugin.dispose()
+      }
+    }
+  )
+
   test("custom events broadcast across plugins and await listener completion", async () => {
     const sender = await loadEventApi()
     const receiver = await loadEventApi()
@@ -590,12 +642,15 @@ describe("PluginApi", () => {
     api.events.on("session:switch", typed)
     const later = vi.fn()
     ctx.on("switch-session", later)
+    const afterPlugin = vi.fn()
+    ctx.onAny(afterPlugin)
     try {
       expect(await ctx.emitSerial("switch-session", { session: {} as never })).toBe(false)
       expect(abortSignal?.aborted).toBe(true)
       expect(abortSignal?.reason).toEqual(reason ?? expect.any(DOMException))
-      expect(typed).not.toHaveBeenCalled()
-      expect(later).not.toHaveBeenCalled()
+      expect(typed).toHaveBeenCalledOnce()
+      expect(later).toHaveBeenCalledOnce()
+      expect(afterPlugin).not.toHaveBeenCalled()
       expect(pluginHost.$notify).toHaveBeenCalledOnce()
       expect(pluginHost.$notify).toHaveBeenCalledWith(message, { level: "warn" })
     } finally {
@@ -950,7 +1005,7 @@ describe("PluginApi", () => {
     }
   })
 
-  test("context replacements reach later plugin and host listeners without changing host metadata", async () => {
+  test("internal context hooks run before typed plugin hooks and plugin wildcards", async () => {
     const agent = await createAgent({ model: mockModel([]), notify: false })
     const h = host()
     h.ctx = agent.ctx
@@ -961,10 +1016,14 @@ describe("PluginApi", () => {
     const context = { prompt: ["original"], tools: [], messages: [] }
     const seen: string[] = []
     api.events.onAny((event) => {
-      if (event.type === "agent:context") event.prompt = ["wildcard"]
+      if (event.type !== "agent:context") return
+      expect(event.prompt).toEqual(["replaced"])
+      event.prompt = ["wildcard"]
+      seen.push("plugin:any")
     })
     api.events.on("agent:context", async (event) => {
-      expect(event.prompt).toEqual(["wildcard"])
+      expect(event.prompt).toEqual(["internal"])
+      seen.push("plugin:first")
       await Promise.resolve()
       event.messages = messages
       event.prompt = ["replaced"]
@@ -973,15 +1032,19 @@ describe("PluginApi", () => {
     api.events.on("agent:context", (event) => {
       expect(event.messages).toBe(messages)
       expect(event.prompt).toEqual(["replaced"])
+      seen.push("plugin:second")
     })
-    agent.on("context", (event) => {
+    agent.on("context", async (event) => {
+      await Promise.resolve()
+      expect(event.prompt).toEqual(["original"])
+      event.prompt = ["internal"]
       seen.push(event.type)
     })
     try {
       await agent.emitSerial("context", context)
       expect(context.messages).toBe(messages)
-      expect(context.prompt).toEqual(["replaced"])
-      expect(seen).toEqual(["context"])
+      expect(context.prompt).toEqual(["wildcard"])
+      expect(seen).toEqual(["context", "plugin:first", "plugin:second", "plugin:any"])
     } finally {
       await result.plugin.dispose()
       await agent.dispose()
@@ -1052,6 +1115,103 @@ describe("PluginApi", () => {
     }
   })
 
+  test("session subscriptions rebind before activation listeners and detach old sessions", async () => {
+    const { api, plugin, ctx } = await loadEventApi()
+    const first = await Session.load()
+    const second = await Session.load()
+    Object.assign(ctx, { session: first })
+    const kinds: string[] = []
+    const navigated = vi.fn()
+    const unexpected = vi.fn()
+    try {
+      api.events.on("session:node", (event) => {
+        expect(Reflect.set(event, "node", {})).toBe(false)
+        if (event.node.type === "custom") kinds.push(event.node.kind)
+      })
+      api.events.on("session:navigate", navigated)
+      api.events.on("cwd", unexpected)
+      await first.addCustom({ kind: "first", data: {} })
+      await first.emit("cwd", { cwd: "/not-a-context-change" })
+      expect(unexpected).not.toHaveBeenCalled()
+      api.events.on("session", async () => {
+        await api.session.addCustom({ kind: "activation", data: {} })
+      })
+      Object.assign(ctx, { session: second })
+      await ctx.emit("session", { prev: first, session: second })
+      await first.addCustom({ kind: "detached", data: {} })
+      await second.addCustom({ kind: "second", data: {} })
+      expect(kinds).toEqual(["first", "activation", "second"])
+      const head = second.head!
+      await ctx.emit("session", { prev: second, session: second })
+      await expect(second.checkout("missing-node")).rejects.toThrow("Session node not found")
+      expect(navigated).not.toHaveBeenCalled()
+      await second.checkout(head)
+      expect(navigated).toHaveBeenCalledOnce()
+      expect(navigated).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "session:navigate", head, messages: second.messages }),
+        api
+      )
+      expect(kinds).toEqual(["first", "activation", "second", "activation"])
+      await plugin.dispose()
+      await second.addCustom({ kind: "after-disposal", data: {} })
+      expect(kinds).toHaveLength(4)
+      expect(plugin.logger.error).not.toHaveBeenCalled()
+    } finally {
+      await plugin.dispose()
+      await first.close()
+      await second.close()
+    }
+  })
+
+  test("cancelled switches retain subscriptions and do not attach proposed sessions", async () => {
+    const agent = await createAgent({ model: mockModel([]), notify: false })
+    const first = agent.session
+    const second = await Session.load()
+    const h = host()
+    h.ctx = agent.ctx
+    const result = await loadPlugin(moduleFile("export default () => {}"), h)
+    if (!result.ok) throw result.error
+    const seen: string[] = []
+    try {
+      result.plugin.api.events.on("session:node", (event) => {
+        if (event.node.type === "custom") seen.push(event.node.kind)
+      })
+      result.plugin.api.events.on("session:switch", (event) => event.abort())
+      expect(await agent.ctx.switchSession(second)).toBe(false)
+      await first.addCustom({ kind: "retained", data: {} })
+      await second.addCustom({ kind: "unadopted", data: {} })
+      expect(seen).toEqual(["retained"])
+    } finally {
+      await result.plugin.dispose()
+      await agent.dispose()
+      await first.close()
+      await second.close()
+    }
+  })
+
+  test("session event mapping exposes lifecycle and compaction but filters internal events", async () => {
+    const { api, plugin, ctx } = await loadEventApi()
+    const session = await Session.load()
+    Object.assign(ctx, { session })
+    const types: string[] = []
+    try {
+      api.events.onAny((event) => {
+        types.push(event.type)
+      })
+      await session.emit("session-start")
+      await session.emit("session-resume")
+      const compact = { type: "compact" as const, uuid: "compact" }
+      await session.emit("compact", { node: compact as never })
+      await session.emit("model", { model: "not-a-context-change" })
+      await session.emit("reasoning", { effort: "off" })
+      expect(types).toEqual(["session:start", "session:resume", "session:compact"])
+      expect(plugin.logger.error).not.toHaveBeenCalled()
+    } finally {
+      await plugin.dispose()
+      await session.close()
+    }
+  })
+
   test("events API forwards agent and context events and supports listener removal", async () => {
     const h = host()
     const agent = Object.assign(new Emitter(), h.ctx.agent)
@@ -1097,6 +1257,6 @@ describe("PluginApi", () => {
     api.events.off("agent:status", status).offAny(any)
     await (agent as any).emit("status", { status: { phase: "idle" } })
     expect(status).toHaveBeenCalledTimes(1)
-    expect(any).toHaveBeenCalledTimes(4)
+    expect(any).toHaveBeenCalledTimes(3)
   })
 })

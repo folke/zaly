@@ -1,13 +1,14 @@
-# @zaly/agent (118)
+# @zaly/agent (120)
 
 ## Classes (2)
 
 - Commands
 - Skills
 
-## Functions (18)
+## Functions (19)
 
 - createAgent
+- createAgentSession
 - estimatePart
 - estimateText
 - extractBashUsage
@@ -55,7 +56,7 @@
 
 - SEARCH_FRESHNESS
 
-## Types (81)
+## Types (82)
 
 - AgentContextEvents
 - AgentEvents
@@ -99,6 +100,7 @@
 - PromptLoader
 - ReadTool
 - ReadToolMeta
+- RequestPermissionTool
 - ResourceAccess
 - Search
 - SearchOptions

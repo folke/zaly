@@ -1,4 +1,4 @@
-# @zaly/ai (161)
+# @zaly/ai (163)
 
 ## Classes (5)
 
@@ -77,7 +77,7 @@
 - filterModel
 - filterModels
 
-## Types (99)
+## Types (101)
 
 - AnyContent
 - AnyPart
@@ -111,6 +111,8 @@
 - JsonValue
 - LoginCallbacks
 - Message
+- MessageMeta
+- MessageSource
 - MetaOf
 - MetaPart
 - Modality

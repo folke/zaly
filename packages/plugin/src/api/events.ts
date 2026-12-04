@@ -1,5 +1,13 @@
 import type { AgentContextEvents, AgentEvents } from "@zaly/agent"
-import type { EmitArgs, EventMap, EventOf, EventType, ListenerCtx } from "@zaly/shared"
+import type { Session, SessionEvents } from "@zaly/agent/session"
+import type {
+  EmitArgs,
+  EventMap,
+  EventOf,
+  EventType,
+  ListenerCtx,
+  ListenerOpts,
+} from "@zaly/shared"
 import type { LogLevel } from "@zaly/shared/logger"
 import type { Plugin } from "../plugin.ts"
 import type { PluginApi } from "./api.ts"
@@ -20,36 +28,35 @@ type Payload<M extends EventMap, E extends EventType<M>, O> = O extends {
   ? T
   : M[E]
 
+type Source = "agent" | "context" | "session" | "custom"
+
 type EventDefinition<P extends object> = {
+  source: Source
+  type: string
+  event: (data: object) => P
   abortable: boolean
   desc?: string
   mutable: boolean
   notify: LogLevel | false
-  attach: (plugin: Plugin, listener: (data: P, ctx: ListenerCtx) => Promise<void>) => void
 }
 
-function eventSource<M extends EventMap>(source: (plugin: Plugin) => Pick<Emitter<M>, "on">) {
+function eventSource<M extends EventMap>(source: Source) {
   return <E extends EventType<M>, const O extends WrappedEvent<M, E> = {}>(type: E, options?: O) =>
     ({
       ...options,
       abortable: options?.abortable ?? false,
-      attach(plugin, listener) {
-        source(plugin).on(
-          type,
-          (data, _, ctx) => {
-            const payload = options?.event ? options.event(data) : data
-            return listener(payload as Payload<M, E, O>, ctx)
-          },
-          { signal: plugin.signal }
-        )
-      },
+      event: (data: object) =>
+        (options?.event ? options.event(data as EventOf<M, E>) : data) as Payload<M, E, O>,
       mutable: options?.mutable ?? false,
       notify: options?.notify ?? "warn",
-    }) as EventDefinition<Payload<M, E, O>> & O
+      source,
+      type,
+    }) as unknown as EventDefinition<Payload<M, E, O>> & Omit<O, "event">
 }
 
-const agentEvent = eventSource<AgentEvents>((plugin) => plugin.ctx.agent)
-const contextEvent = eventSource<AgentContextEvents>((plugin) => plugin.ctx)
+const agentEvent = eventSource<AgentEvents>("agent")
+const contextEvent = eventSource<AgentContextEvents>("context")
+const sessionEvent = eventSource<SessionEvents>("session")
 
 const events = {
   "agent:context": agentEvent("context", { mutable: true }),
@@ -64,6 +71,11 @@ const events = {
   model: contextEvent("model"),
   reasoning: contextEvent("reasoning"),
   session: contextEvent("session"),
+  "session:compact": sessionEvent("compact"),
+  "session:navigate": sessionEvent("navigate"),
+  "session:node": sessionEvent("node"),
+  "session:resume": sessionEvent("session-resume"),
+  "session:start": sessionEvent("session-start"),
   "session:switch": contextEvent("switch-session", {
     abortable: true,
     desc: "Switch session",
@@ -71,8 +83,9 @@ const events = {
   }),
 }
 
-const custom = new Emitter<{ custom: { name: `custom:${string}`; data: unknown } }>()
-const customEvent = eventSource(() => custom)("custom")
+type CustomEvents = { custom: { name: `custom:${string}`; data: unknown } }
+const custom = new Emitter<CustomEvents>()
+const customEvent = eventSource<CustomEvents>("custom")("custom")
 
 type PayloadOf<D> = D extends EventDefinition<infer P> ? P : never
 type BuiltinEventType = keyof typeof events
@@ -119,6 +132,8 @@ const ANY = Symbol("any")
 export class EventsApi {
   #emitter: Events = new Emitter<PluginEvents>()
   #plugin: Plugin
+  #session?: Session
+  #sessionController?: AbortController
   #sources = new WeakMap<object, ListenerCtx>()
   #wrapped = new Map<ApiEventType | typeof ANY, WeakMap<Listener<any>, WrappedListener<any>>>()
 
@@ -126,12 +141,57 @@ export class EventsApi {
     plugin.assertActive()
     this.#plugin = plugin
     this.#emitter.onEmitError = (error) => plugin.logger.error("Error in event listener:", error)
-    for (const [type, definition] of Object.entries(events)) {
-      definition.attach(plugin, (data: object, ctx: ListenerCtx) =>
-        this.#forward(type as ApiEventType, data as PluginEvents[ApiEventType], ctx)
-      )
-    }
-    customEvent.attach(plugin, ({ name, data }, ctx) => this.#forward(name, { data }, ctx))
+    this.#attach(plugin.ctx.agent, "agent")
+    this.#attach(plugin.ctx, "context")
+    this.#attachSession()
+    this.#attach(custom, "custom")
+  }
+
+  #attach<M extends EventMap>(
+    emitter: Pick<Emitter<M>, "onAny">,
+    source: Source,
+    signal = this.#plugin.signal
+  ) {
+    const definitions = new Map(
+      Object.entries(events)
+        .filter(([, definition]) => definition.source === source)
+        .map(([type, definition]) => [
+          definition.type,
+          { ...definition, type: type as BuiltinEventType },
+        ])
+    )
+    emitter.onAny(
+      (data, _, ctx) => {
+        if (signal.aborted) return
+        if (source === "context" && data.type === "session") this.#attachSession()
+        if (source === "custom") {
+          const event = data as EventOf<CustomEvents, "custom">
+          return this.#forward(event.name, { data: event.data }, ctx)
+        }
+        const definition = definitions.get(data.type)
+        if (definition) {
+          return this.#forward(
+            definition.type,
+            definition.event(data) as PluginEvents[BuiltinEventType],
+            ctx
+          )
+        }
+      },
+      { signal }
+    )
+  }
+
+  #attachSession() {
+    const session = this.#plugin.ctx.session
+    if (session === this.#session) return
+    this.#sessionController?.abort()
+    this.#session = session
+    this.#sessionController = new AbortController()
+    this.#attach(
+      session,
+      "session",
+      AbortSignal.any([this.#plugin.signal, this.#sessionController.signal])
+    )
   }
 
   /** Broadcast a transient notification to all active plugins, including this one. */
@@ -226,15 +286,19 @@ export class EventsApi {
     return ret
   }
 
-  on<K extends ApiEventType>(type: K, fn: Listener<K>): this {
+  #signal(signal?: AbortSignal): AbortSignal {
+    return signal ? AbortSignal.any([this.#plugin.signal, signal]) : this.#plugin.signal
+  }
+
+  on<K extends ApiEventType>(type: K, fn: Listener<K>, opts: ListenerOpts = {}): this {
     this.#plugin.assertActive()
-    this.#emitter.on(type, this.#wrap(type, fn), { signal: this.#plugin.signal })
+    this.#emitter.on(type, this.#wrap(type, fn), { signal: this.#signal(opts.signal) })
     return this
   }
 
-  onAny(fn: Listener<ApiEventType>): this {
+  onAny(fn: Listener<ApiEventType>, opts: ListenerOpts = {}): this {
     this.#plugin.assertActive()
-    this.#emitter.onAny(this.#wrap(ANY, fn), { signal: this.#plugin.signal })
+    this.#emitter.onAny(this.#wrap(ANY, fn), { signal: this.#signal(opts.signal) })
     return this
   }
 
@@ -244,9 +308,9 @@ export class EventsApi {
     return this
   }
 
-  once<K extends ApiEventType>(type: K, fn: Listener<K>): this {
+  once<K extends ApiEventType>(type: K, fn: Listener<K>, opts: ListenerOpts = {}): this {
     this.#plugin.assertActive()
-    this.#emitter.once(type, this.#wrap(type, fn), { signal: this.#plugin.signal })
+    this.#emitter.once(type, this.#wrap(type, fn), { signal: this.#signal(opts.signal) })
     return this
   }
 

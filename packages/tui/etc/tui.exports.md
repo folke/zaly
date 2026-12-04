@@ -1,4 +1,4 @@
-# @zaly/tui (124)
+# @zaly/tui (125)
 
 ## Classes (3)
 
@@ -6,7 +6,7 @@
 - Owner
 - TerminalQueries
 
-## Functions (39)
+## Functions (40)
 
 - canonical
 - codeToAnsi
@@ -37,6 +37,7 @@
 - parseTerminalColor
 - peek
 - provideContext
+- shikiLangs
 - shikiTheme
 - shikiThemes
 - signal

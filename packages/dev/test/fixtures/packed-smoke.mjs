@@ -346,6 +346,9 @@ try {
     api.events.on('custom:packed-bus', async (event: any) => {
       api.agent.notify('packed-bus', event.data)
     })
+    api.events.on('session:node', (event: any) => {
+      api.agent.notify('session-node', event.node.kind)
+    })
   }`
   )
   writeFileSync(
@@ -355,11 +358,16 @@ try {
   }`
   )
   const customNotifications = []
+  const sessionNotifications = []
   const eventHost = {
     logger: new Logger(),
     ctx: Object.assign(new Emitter(), {
+      session: new Emitter(),
       agent: Object.assign(new Emitter(), {
-        notify: (_name, data) => customNotifications.push(data),
+        notify: (name, data) => {
+          if (name === "session-node") sessionNotifications.push(data)
+          else customNotifications.push(data)
+        },
       }),
     }),
   }
@@ -374,7 +382,21 @@ try {
         [{ shared: true }],
         "Plugins did not share the custom event bus"
       )
+      const previousSession = eventHost.ctx.session
+      await previousSession.emit("node", { node: { kind: "before" } })
+      const nextSession = new Emitter()
+      eventHost.ctx.session = nextSession
+      await eventHost.ctx.emit("session", { prev: previousSession, session: nextSession })
+      await previousSession.emit("node", { node: { kind: "detached" } })
+      await nextSession.emit("node", { node: { kind: "after" } })
+      assert.deepEqual(
+        sessionNotifications,
+        ["before", "after"],
+        "Session event source did not rebind"
+      )
       await receiver.plugin.dispose()
+      await nextSession.emit("node", { node: { kind: "disposed" } })
+      assert.equal(sessionNotifications.length, 2, "Disposed plugin retained session subscriptions")
       await sender.plugin.api.events.emit("custom:packed-bus", { shared: false })
       assert.equal(
         customNotifications.length,

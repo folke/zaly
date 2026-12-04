@@ -1,7 +1,8 @@
-# @zaly/shared/paths (7)
+# @zaly/shared/paths (8)
 
-## Functions (2)
+## Functions (3)
 
+- dotenv
 - isRemotePath
 - projectPaths
 

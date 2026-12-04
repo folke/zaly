@@ -15,10 +15,12 @@ import { Collection } from '@zaly/shared/collection';
 import { ConfigManager } from '@zaly/config';
 import { Content } from '@zaly/ai';
 import { CustomEntry } from '@zaly/agent/session';
+import { defineAction } from '@zaly/tui';
+import { defineTool } from '@zaly/ai';
 import { Emitter } from '@zaly/shared';
 import { JsonObject } from '@zaly/shared/json';
 import { KeyBinding } from '@zaly/tui';
-import { ListenerCtx } from '@zaly/shared';
+import { ListenerOpts } from '@zaly/shared';
 import { LogApi } from '@zaly/shared/logger';
 import { Logger } from '@zaly/shared/logger';
 import { LogLevel } from '@zaly/shared/logger';
@@ -79,6 +81,10 @@ export type CustomMessage = Omit<Message<"system">, "role" | "kind"> & {
     kind: string;
 };
 
+export { defineAction }
+
+export { defineTool }
+
 // @public (undocumented)
 export type Events = Emitter<PluginEvents>;
 
@@ -91,11 +97,11 @@ export class EventsApi {
     // (undocumented)
     offAny(fn: Listener<ApiEventType>): this;
     // (undocumented)
-    on<K extends ApiEventType>(type: K, fn: Listener<K>): this;
+    on<K extends ApiEventType>(type: K, fn: Listener<K>, opts?: ListenerOpts): this;
     // (undocumented)
-    onAny(fn: Listener<ApiEventType>): this;
+    onAny(fn: Listener<ApiEventType>, opts?: ListenerOpts): this;
     // (undocumented)
-    once<K extends ApiEventType>(type: K, fn: Listener<K>): this;
+    once<K extends ApiEventType>(type: K, fn: Listener<K>, opts?: ListenerOpts): this;
 }
 
 // @public (undocumented)

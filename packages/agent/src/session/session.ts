@@ -367,6 +367,7 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
       if (!(await this.#store.get(uuid))) throw new Error(`Session node not found: ${uuid}`)
       this.#head = uuid
       await this.#rebuild()
+      void this.emit("navigate", { head: this.head, messages: this.messages })
     })
   }
 

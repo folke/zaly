@@ -104,6 +104,11 @@ side effects, including sent messages and notifications, are not undone either.
 
 ## Events and mutable context
 
+`on(type, fn, { signal })`, `once(type, fn, { signal })`, and
+`onAny(fn, { signal })` accept an optional subscription signal. Either that signal
+or the plugin lifetime signal removes the subscription; omitting it keeps the
+usual plugin-owned lifetime. This does not cancel an already-running callback.
+
 `agent:context` is an awaited, serial hook. You can mutate arrays in place or replace
 `event.prompt`, `event.tools`, and `event.messages`; later listeners and the model
 request see the final values. Event `type` and cancellation controls are read-only
@@ -112,8 +117,13 @@ shallow-readonly: property writes are rejected, but referenced objects are not
 recursively frozen.
 
 Contributor note: the typed `events` table in `src/api/events.ts` defines source
-subscriptions, optional payload transformations, and `mutable` / `abortable`
-flags. Listener payload types and runtime behavior are derived from that table.
+names, optional payload transformations, and `mutable` / `abortable` flags.
+Events are forwarded through one wildcard subscription per source, with an
+explicit allowlist. Serial source emission awaits internal typed listeners before
+forwarding to plugins. Within each plugin, typed listeners run before wildcard
+listeners, preserving registration order within each bucket. Parallel emission
+does not wait for internal asynchronous work before invoking plugin listeners.
+Listener payload types and runtime behavior are derived from that table.
 Abortable definitions may also set `desc` (defaults to the public event name) and
 `notify` (a log level, default `"warn"`, or `false` to suppress the notification).
 
@@ -140,6 +150,21 @@ The reason is optional; without one, only the first sentence is shown. Repeated
 aborts and inherited host cancellation do not generate duplicate or misleading
 notifications. String reasons are preserved when forwarding cancellation to the
 host emitter; the core emitter still accepts arbitrary reason values.
+
+### Current-session notifications
+
+`session:node`, `session:navigate`, `session:compact`, `session:start`, and
+`session:resume` forward notifications from the current Session. Their subscriptions
+follow successful activation: the old source is detached and the new source is
+attached before plugin `session` listeners run. Same-session checkout retains the
+attachment without duplicating listeners; cancelled switches do not rebind.
+Session-local cwd/model/reasoning events are not forwarded separately from the
+existing context notifications.
+
+These are live notifications, not a replay of startup or history. `session:navigate`
+reports a completed checkout with its head and model-message projection. A checkout
+on another session before activation is not observed; use the context `session`
+notification to observe the completed activation itself.
 
 ## Custom events
 

@@ -1,11 +1,12 @@
-# @zaly/shared/env (8)
+# @zaly/shared/env (9)
 
-## Constants (8)
+## Constants (9)
 
 - hasColors
 - hasTTY
 - isBun
 - isCI
+- isHeadless
 - isSSH
 - isTest
 - isWin
