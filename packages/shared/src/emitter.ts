@@ -73,9 +73,9 @@ const ANY = Symbol("any")
  *  if unset) so a buggy subscriber never takes down the emitter loop.
  *
  *  Wildcard subscriptions go through `.onAny(fn)` — those receive a
- *  synthesized `{ type, ...payload }` envelope and fire *before* typed
- *  listeners on every emit, in registration order within the wildcard
- *  bucket. */
+ *  synthesized `{ type, ...payload }` envelope and run after typed
+ *  listeners, in registration order within each bucket. Serial emission
+ *  awaits all typed listeners before running wildcard listeners. */
 class BaseEmitter<T extends EventMap = EventMap> {
   readonly #listeners = new Map<string | symbol, Set<AnyListener>>()
   readonly #wrappers = new WeakMap<AnyListener, AnyListener>()
@@ -161,7 +161,7 @@ class BaseEmitter<T extends EventMap = EventMap> {
     opts: { serial?: boolean } = {},
     ...args: EmitArgs<T[K]>
   ): Promise<boolean> {
-    const todo = [...(this.#listeners.get(ANY) ?? []), ...(this.#listeners.get(type) ?? [])]
+    const todo = [...(this.#listeners.get(type) ?? []), ...(this.#listeners.get(ANY) ?? [])]
     if (!todo.length) return true
 
     const event = (args[0] ?? {}) as T[K] as EventOf<T, K>

@@ -107,17 +107,25 @@ describe("Emitter — onAny", () => {
     expect(seen.map((s) => s.type)).toEqual(["foo", "bar", "ready"])
   })
 
-  test("onAny fires before typed listeners", async () => {
+  test("serial emission awaits typed listeners before wildcards regardless of registration order", async () => {
     const e = new Emitter<Events>()
     const seen: string[] = []
-    e.on("foo", () => {
-      seen.push("typed")
+    e.onAny(async () => {
+      await Promise.resolve()
+      seen.push("any:first")
+    })
+    e.on("foo", async () => {
+      await Promise.resolve()
+      seen.push("typed:first")
     })
     e.onAny(() => {
-      seen.push("any")
+      seen.push("any:second")
+    })
+    e.on("foo", () => {
+      seen.push("typed:second")
     })
     await e.emitSerial("foo", { value: 1 })
-    expect(seen).toEqual(["any", "typed"])
+    expect(seen).toEqual(["typed:first", "typed:second", "any:first", "any:second"])
   })
 
   test("offAny removes the wildcard listener", async () => {
@@ -396,7 +404,7 @@ describe("Emitter — microtask scheduling", () => {
 })
 
 describe("Emitter — wildcard + typed interaction", () => {
-  test("onAny fires before typed even when registered after", async () => {
+  test("onAny fires after typed when registered after", async () => {
     const e = new Emitter<Events>()
     const seen: string[] = []
     e.on("foo", () => {
@@ -406,7 +414,7 @@ describe("Emitter — wildcard + typed interaction", () => {
       seen.push("any")
     })
     await e.emitSerial("foo", { value: 1 })
-    expect(seen).toEqual(["any", "typed"])
+    expect(seen).toEqual(["typed", "any"])
   })
 
   test("multiple onAny listeners fire in registration order", async () => {
