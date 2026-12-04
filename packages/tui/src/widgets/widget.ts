@@ -2,7 +2,6 @@ import type { RenderCtx } from "../core/ctx.ts"
 import type { Node } from "../core/node.ts"
 import type { Text } from "./text.ts"
 
-import { isNode } from "../core/node.ts"
 import { createNode } from "../core/reactive.ts"
 import { text } from "./text.ts"
 
@@ -21,12 +20,12 @@ export type Props = Record<string, unknown>
 export type Widget<A extends unknown[] = never[], N extends Node = Node> = (...args: A) => N
 export type WidgetFactory<A extends unknown[] = never[]> = (
   ...args: A
-) => Node | { render: (ctx: RenderCtx) => string }
+) => Node | ((ctx: RenderCtx) => string)
 
 /**
  * Declare a widget factory with its own ownership scope, disposed when the
  * returned node unmounts. Node factories retain their exact type; render-only
- * objects are wrapped in a Text node whose reactive reads track at render time.
+ * callbacks are wrapped in a Text node whose reactive reads track at render time.
  *
  * The factory body runs **once** at construction. Reactive content lives
  * in leaf thunks (`text(({ style }) => …)`), not by re-running the body
@@ -41,15 +40,15 @@ export type WidgetFactory<A extends unknown[] = never[]> = (
  * status({ level: "ok", msg: "all systems nominal" })
  * ```
  */
-export function widget<T extends Widget>(fn: T): T
 export function widget<A extends unknown[]>(
-  fn: (...args: A) => { render: (ctx: RenderCtx) => string }
+  fn: (...args: A) => (ctx: RenderCtx) => string
 ): Widget<A, Text>
+export function widget<T extends Widget>(fn: T): T
 export function widget<T extends WidgetFactory>(fn: T): Widget<Parameters<T>>
 export function widget(fn: WidgetFactory): Widget {
   return (...args: never[]) =>
     createNode(() => {
       const result = fn(...args)
-      return isNode(result) ? result : text((ctx) => result.render(ctx))
+      return typeof result === "function" ? text(result) : result
     })
 }

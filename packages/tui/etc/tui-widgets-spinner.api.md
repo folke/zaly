@@ -17,6 +17,8 @@ import { TryResult } from '@zaly/shared/logger';
 export class Spinner extends Node<SpinnerState> {
     constructor(state: SpinnerState);
     // (undocumented)
+    layout(ctx: RenderCtx): Layout;
+    // (undocumented)
     protected _render(ctx: RenderCtx): string[];
     start(): this;
     stop(): this;

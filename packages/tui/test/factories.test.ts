@@ -69,11 +69,9 @@ describe("widget()", () => {
     const rendered = vi.fn()
     const factory = widget((prefix: string) => {
       constructed()
-      return {
-        render: ({ style }) => {
-          rendered()
-          return style.dim(`${prefix}: ${status()}`)
-        },
+      return ({ style }) => {
+        rendered()
+        return style.dim(`${prefix}: ${status()}`)
       }
     })
     const node: Text = factory("status")
@@ -99,7 +97,7 @@ describe("widget()", () => {
 
   test("union factories normalize either result to a Node", () => {
     const factory = widget<WidgetFactory<[boolean]>>((rich) =>
-      rich ? box({}, text("rich")) : { render: () => "simple" }
+      rich ? box({}, text("rich")) : () => "simple"
     )
     const rich: Node = factory(true)
     const simple: Node = factory(false)
@@ -111,7 +109,7 @@ describe("widget()", () => {
     const cleanup = vi.fn()
     const factory = widget(() => {
       onCleanup(cleanup)
-      return rich ? box({}) : { render: () => "simple" }
+      return rich ? box({}) : () => "simple"
     })
     const first = factory()
     const second = factory()

@@ -15,6 +15,7 @@ import { TryResult } from '@zaly/shared/logger';
 
 // @public (undocumented)
 export class Box<T extends object = {}> extends Node<BoxStyle & T> {
+    constructor(state: State<BoxStyle & T>, ...children: Node[]);
     layout(ctx: RenderCtx): Promise<{
         minWidth: number;
         width: number;
@@ -35,13 +36,16 @@ export interface BoxStyle extends Style {
     borderTitle?: TextContent;
     borderTitleAlign?: TitleAlign;
     borderTitleStyle?: AnyStyle;
+    columnGap?: number;
     // (undocumented)
     flexDirection?: "row" | "column";
-    // (undocumented)
+    flexWrap?: "nowrap" | "wrap";
     gap?: number;
     height?: number;
     // (undocumented)
     padding?: Padding;
+    rowGap?: number;
+    sep?: () => Node;
     verticalAlign?: "top" | "bottom";
 }
 

@@ -6,6 +6,8 @@ import type { AnyStyle } from "../style/types.ts"
 import { stringWidth } from "@zaly/shared/ansi"
 import { Node } from "../core/node.ts"
 import { effect, untrack, unwrap } from "../core/reactive.ts"
+import { calcLayout } from "../layout/text.ts"
+import { textContent } from "./text.ts"
 
 /**
  * Frame sets from the common terminal-spinner vocabulary. Pick one to taste.
@@ -129,9 +131,18 @@ export class Spinner extends Node<SpinnerState> {
     animator.add(this)
   }
 
-  protected _render(ctx: RenderCtx): string[] {
+  get #frames(): readonly string[] {
     const f = this.state.frames
-    const frames = (typeof f === "string" ? spinnerFrames[f] : f) ?? spinnerFrames.dots
+    return (typeof f === "string" ? spinnerFrames[f] : f) ?? spinnerFrames.dots
+  }
+
+  override layout(ctx: RenderCtx) {
+    const frames = this.#frames
+    return calcLayout(textContent(frames[0], ctx), { wrap: "none" })
+  }
+
+  protected _render(ctx: RenderCtx): string[] {
+    const frames = this.#frames
     let frame = frames[Spinner.tick(SPEED) % frames.length]
     // When stopped, hold the slot open with blank space of the same
     // cell width so surrounding layout doesn't jump as the spinner

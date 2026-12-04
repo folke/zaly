@@ -41,6 +41,21 @@ describe("Spinner.tick", () => {
 })
 
 describe("spinner()", () => {
+  test.each([
+    { frames: "bouncingBar" as const, first: "[    ]", width: 6 },
+    { frames: ["界", "語"], first: "界", width: 2 },
+    { frames: undefined, first: spinnerFrames.dots[0], width: 1 },
+  ])("measures frames without rendering: $first", async ({ frames, first, width }) => {
+    const ctx = createCtx({ width: 40 })
+    const s = spinner({ frames })
+    const paint = vi.spyOn(s, "render")
+    expect(await s.getLayout(ctx)).toEqual({ minWidth: width, width })
+    expect(paint).not.toHaveBeenCalled()
+    const rows = await s.render(ctx)
+    expect(rows[0]).toContain(first)
+    s.stop()
+  })
+
   test("picks a frame based on wall time, not render count", async () => {
     const ctx = createCtx({ width: 40 })
     const s = spinner({ frames: ["A", "B", "C", "D"] })
