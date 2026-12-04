@@ -1,4 +1,5 @@
 import type { AgentContext, PromptCollection, ToolCollection } from "@zaly/agent"
+import type { Session } from "@zaly/agent/session"
 import type { ModelCollection } from "@zaly/ai"
 import type { ConfigManager } from "@zaly/config"
 import type { LogApi, Logger } from "@zaly/shared/logger"
@@ -11,6 +12,8 @@ import type { Picker } from "@zaly/tui/services/picker"
  */
 export type PluginHost = {
   config: ConfigManager
+  /** Owns candidate cleanup, cancellable activation/checkout, and replay. */
+  switchSession: (session: Session, opts?: { head?: string }) => Promise<boolean>
   ctx: AgentContext
   logger: Logger
   log: LogApi

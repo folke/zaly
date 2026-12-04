@@ -9,6 +9,11 @@ import { Message } from '@zaly/ai';
 import { ReasoningEffort } from '@zaly/ai';
 import { Stats } from 'node:fs';
 
+// @public (undocumented)
+export const BUILTIN_STATE: {
+    readonly settings: "session-settings";
+};
+
 // @public
 export type CustomEntry = Pick<SessionNode<"custom">, "kind" | "data">;
 
@@ -94,11 +99,6 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
     }): Promise<string>;
     // (undocumented)
     get dir(): string;
-    find(opts?: {
-        scope?: "active" | "branch" | "full";
-        filter?: (node: SessionNode) => boolean;
-        limit?: number;
-    }): Promise<SessionNode[]>;
     getState(kind: string): Record<string, unknown> | undefined;
     get head(): string | undefined;
     // (undocumented)
@@ -119,7 +119,11 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
     node(id?: string | Message): Promise<(SessionNodeView & {
         type: "message";
     }) | undefined>;
-    nodes(): Promise<Iterable<SessionNode>>;
+    nodes(opts?: {
+        scope?: "active" | "branch" | "full";
+        filter?: (node: SessionNode) => boolean;
+        limit?: number;
+    }): Promise<SessionNode[]>;
     // (undocumented)
     get path(): string | undefined;
     // (undocumented)

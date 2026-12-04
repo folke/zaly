@@ -71,7 +71,7 @@ const server = createServer((_req, res) => {
 })
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve))
 const { runTool } = await import("@zaly/ai")
-const { Session } = await import("@zaly/agent/session")
+const { BUILTIN_STATE, Session } = await import("@zaly/agent/session")
 const timelinePath = join(mkdtempSync(join(profile, "custom-entry-")), "session.jsonl")
 const timeline = await Session.load({ path: timelinePath })
 await timeline.start({ modelId: "packed/search-model" })
@@ -90,7 +90,7 @@ try {
   assert.equal(restoredTimeline.messages.length, 1)
   assert.deepEqual(restoredTimeline.getState("packed-state"), { count: 42 })
   const storedCustom = []
-  for (const node of await restoredTimeline.nodes())
+  for (const node of await restoredTimeline.nodes({ scope: "full" }))
     if (node.type === "custom") storedCustom.push(node)
   assert.equal(storedCustom.length, 1)
   assert.deepEqual(storedCustom[0].data, { passed: 42, labels: ["node", "bun"] })
@@ -101,20 +101,20 @@ try {
     summary: { role: "system", kind: "compaction-summary", content: "packed summary" },
     tail: 0,
   })
-  const compacts = await restoredTimeline.find({
+  const compacts = await restoredTimeline.nodes({
     filter: (node) => node.type === "compact",
     limit: 1,
   })
   assert.equal(compacts.length, 1)
   assert.equal(compacts[0].uuid, compactId)
-  assert.equal(compacts[0].type, "compact", "Session.find projected a compaction as a message")
+  assert.equal(compacts[0].type, "compact", "Session.nodes projected a compaction as a message")
   assert.equal(compacts[0].summary.content, "packed summary")
   assert.equal(compacts[0].v, 2)
   assert.equal("settings" in compacts[0], false)
   assert.equal(restoredTimeline.messages[0].content, "packed summary")
   assert.equal(compacts[0].state.find((node) => node.kind === "packed-state").uuid, stateId)
   assert.deepEqual(restoredTimeline.getState("packed-state"), { count: 42 })
-  const physicalState = await restoredTimeline.find({
+  const physicalState = await restoredTimeline.nodes({
     scope: "full",
     filter: (node) => node.type === "state" && node.kind === "packed-state",
   })
@@ -237,9 +237,12 @@ try {
       )
       let captured
       let sent
+      const facadeSession = await Session.load({ defaults: { workspace: process.cwd() } })
       const result = await loadPlugin(path, {
+        config,
         logger: new Logger(),
         ctx: {
+          session: facadeSession,
           agent: {
             send: (messages) => {
               sent = messages
@@ -252,6 +255,26 @@ try {
       })
       if (!result.ok) throw result.error
       try {
+        const sessionApi = result.plugin.api.session
+        assert.equal(sessionApi.id, facadeSession.id)
+        assert.equal(sessionApi.workspace, process.cwd())
+        await sessionApi.setState("packed-shared-state", { version })
+        assert.deepEqual(facadeSession.getState("packed-shared-state"), { version })
+        assert.deepEqual(sessionApi.getState("packed-shared-state"), { version })
+        await assert.rejects(
+          sessionApi.setState(BUILTIN_STATE.settings, {}),
+          /built-in session state/
+        )
+        await sessionApi.addCustom({ kind: BUILTIN_STATE.settings, data: { annotation: true } })
+        const sessionNodes = await sessionApi.nodes()
+        assert(
+          sessionNodes.some(
+            (node) => node.type === "custom" && node.kind === BUILTIN_STATE.settings
+          )
+        )
+        assert(
+          sessionNodes.some((node) => node.type === "state" && node.kind === "packed-shared-state")
+        )
         assert.deepEqual(
           sent,
           [
@@ -309,6 +332,7 @@ try {
         }
       } finally {
         await result.plugin.dispose()
+        await facadeSession.close()
       }
       assert(!themeRegistry.has("packed-plugin-probe"), "Plugin theme cleanup did not reach host")
     }

@@ -48,7 +48,7 @@ async function compactStub(
 
 /** Materialize oldest-first for chronological assertions; the public search is newest-first. */
 async function allNodes(s: Session): Promise<SessionNode[]> {
-  return [...(await s.nodes())].toReversed()
+  return [...(await s.nodes({ scope: "full" }))].toReversed()
 }
 
 describe("Session — basics", () => {
@@ -1032,10 +1032,10 @@ describe("Session — versioned migrations", () => {
       )
       let second: Session | undefined
       try {
-        const migrated = await first.find({ scope: "full" })
+        const migrated = await first.nodes({ scope: "full" })
         const unversioned = structuredClone(migrated.map(({ v: _v, ...node }) => node).toReversed())
         second = await Session.load({ store: new MemoryStore(unversioned) })
-        expect(await second.find({ scope: "full" })).toEqual(migrated)
+        expect(await second.nodes({ scope: "full" })).toEqual(migrated)
         expect(second.messages[0].kind).toBe("explicit")
         expect(second.messages[0].meta).toMatchObject({
           visible: true,

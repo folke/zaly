@@ -46,6 +46,80 @@ test("a cancelled session switch neither resets nor replays the stream and close
   }
 })
 
+test("cancelling checkout never closes the borrowed active session", async () => {
+  const session = await Session.load()
+  const reset = vi.fn()
+  try {
+    const first = await session.add({ role: "user", content: "first" })
+    const head = await session.add({ role: "user", content: "second" })
+    const select = vi.fn(async () => false)
+    const app = {
+      agent: { session, ctx: { switchSession: select } },
+      renderer: { stream: { reset } },
+    } as unknown as App
+    expect(await switchSession(session, app, { head: first })).toBe(false)
+    expect(select).toHaveBeenCalledWith(session, { head: first })
+    expect(reset).not.toHaveBeenCalled()
+    expect(session.head).toBe(head)
+    await expect(session.add({ role: "user", content: "still open" })).resolves.toBeTypeOf("string")
+  } finally {
+    await session.close()
+  }
+})
+
+test("host switching cleans up an unadopted candidate when activation fails", async () => {
+  const candidate = await Session.load()
+  const current = await Session.load()
+  const reset = vi.fn()
+  const app = {
+    agent: {
+      session: current,
+      ctx: {
+        switchSession: vi.fn(async () => {
+          throw new Error("activation failed")
+        }),
+      },
+    },
+    renderer: { stream: { reset } },
+  } as unknown as App
+  try {
+    await expect(switchSession(candidate, app)).rejects.toThrow("activation failed")
+    expect(reset).not.toHaveBeenCalled()
+    await expect(candidate.add({ role: "user", content: "closed" })).rejects.toThrow("closed")
+  } finally {
+    await candidate.close()
+    await current.close()
+  }
+})
+
+test("host switching replays the adopted session and closes a redirected candidate", async () => {
+  const candidate = await Session.load()
+  const adopted = await Session.load()
+  await candidate.add({ role: "user", content: "must not replay" })
+  const reset = vi.fn()
+  const append = vi.fn()
+  const agent = {
+    session: candidate,
+    ctx: {
+      switchSession: vi.fn(async () => {
+        agent.session = adopted
+        return true
+      }),
+    },
+  }
+  const app = { agent, renderer: { stream: { reset, append } } } as unknown as App
+  try {
+    expect(await switchSession(candidate, app)).toBe(true)
+    expect(reset).toHaveBeenCalledOnce()
+    expect(append).not.toHaveBeenCalled()
+    await expect(candidate.add({ role: "user", content: "closed" })).rejects.toThrow("closed")
+    await expect(adopted.add({ role: "user", content: "still open" })).resolves.toBeTypeOf("string")
+  } finally {
+    await candidate.close()
+    await adopted.close()
+  }
+})
+
 test.each([18, 19, 20])("replay preserves edit results with %i later messages", async (later) => {
   const messages: Message[] = [
     {

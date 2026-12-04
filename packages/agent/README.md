@@ -85,7 +85,7 @@ Legacy compactions keep their missing checkpoint rather than scanning older hist
 
 ## Session searches
 
-`session.find({ scope, filter, limit })` returns actual DAG nodes, newest-first,
+`session.nodes({ scope, filter, limit })` returns actual DAG nodes, newest-first,
 with node-local migrations and no settings decoration. Scope defaults to
 `"active"` (current compaction window and retained tail); `"branch"` walks the
 selected head's full ancestry, and `"full"` searches every branch. Filters run after
@@ -93,7 +93,7 @@ migration, and limits count matches. Non-positive limits return no nodes.
 
 Compaction records remain `type: "compact"`; searches never substitute summary
 messages. Use `session.messages` or `session.branch()` for chronological message
-projections. `session.nodes()` is the full-scope search without a filter. State
+projections. Full-history reads require an explicit `scope: "full"`. State
 payloads live in `data`; searches never resolve ancestors for decoration or
 migration. New nodes persist `v: 2`; older `session-settings` nodes migrate to state
 records on read. Nested checkpoint nodes migrate by their own version.
@@ -102,7 +102,7 @@ Storage backends expose `scan()`, an async iterable of newest-first raw batches.
 Each cursor snapshots local appends at first iteration and may stop early without
 closing the shared reader. Ancestor lookups can read ahead; other cursors still see
 those cached batches. Query filtering, limits, and migrations belong only
-to `Session.find()`.
+to `Session.nodes()`.
 
 ## License
 

@@ -6,6 +6,7 @@ import type { App } from "./app.ts"
 
 import { loadPlugin } from "@zaly/plugin"
 import { createProgressive, signal } from "@zaly/tui"
+import { switchSession } from "./session.ts"
 
 export async function disposePlugins(app: App, plugins = app.plugins.splice(0)): Promise<void> {
   for (const plugin of plugins) {
@@ -34,6 +35,7 @@ export async function loadPlugins(app: App): Promise<void> {
     prompt: (msg: string) => app.prompt.open(msg),
     prompts: await app.ctx.prompts(),
     renderer: app.renderer,
+    switchSession: (session, opts) => switchSession(session, app, opts),
     themes: () => app.ctx.themes(),
     tools: await app.ctx.tools(),
   }

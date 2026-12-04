@@ -424,7 +424,7 @@ describe("Compaction — snapshots", () => {
       "arrived during compaction",
     ])
     const nodes: SessionNode[] = []
-    for (const node of await task.agent.session.nodes()) nodes.push(node)
+    for (const node of await task.agent.session.nodes({ scope: "full" })) nodes.push(node)
     expect(nodes.find((node) => node.type === "compact")).toMatchObject({ to, tail: 2 })
   })
 

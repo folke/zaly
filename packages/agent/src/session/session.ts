@@ -24,7 +24,8 @@ import { JsonlStore } from "./jsonl.ts"
 import { MemoryStore } from "./memory.ts"
 
 const VERSION = 2
-const SETTINGS = "session-settings"
+export const BUILTIN_STATE = { settings: "session-settings" } as const
+const SETTINGS = BUILTIN_STATE.settings
 
 /**
  * Conversation DAG with a bounded active message projection and branch-relative state.
@@ -203,13 +204,8 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
     return this.#head ?? this.#store.root?.uuid
   }
 
-  /** Full DAG, newest-first, with node-local migrations but no decoration or projection. */
-  async nodes(): Promise<Iterable<SessionNode>> {
-    return this.find({ scope: "full" })
-  }
-
   /** Search actual DAG nodes newest-first. Filters see migrated nodes without settings decoration. */
-  async find(
+  async nodes(
     opts: {
       scope?: "active" | "branch" | "full"
       filter?: (node: SessionNode) => boolean
@@ -368,6 +364,7 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
   async checkout(uuid: string): Promise<void> {
     return this.#mutate(async () => {
       if (this.#closed) throw new Error("Session is closed")
+      if (!(await this.#store.get(uuid))) throw new Error(`Session node not found: ${uuid}`)
       this.#head = uuid
       await this.#rebuild()
     })

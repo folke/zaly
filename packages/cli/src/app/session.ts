@@ -1,4 +1,4 @@
-import type { Session, SessionInfo, SessionNode } from "@zaly/agent/session"
+import type { SessionInfo, SessionNode } from "@zaly/agent/session"
 import type { Message, TextPart, Usage } from "@zaly/ai"
 import type { AnyStyle, RenderCtx } from "@zaly/tui"
 import type { Option } from "@zaly/tui/widgets/select"
@@ -6,7 +6,7 @@ import type { TreeItem } from "@zaly/tui/widgets/tree"
 import type { Flags } from "../types.ts"
 import type { App } from "./app.ts"
 
-import { loadSession, resumeSession } from "@zaly/agent/session"
+import { loadSession, resumeSession, Session } from "@zaly/agent/session"
 import { formatNumber, normPath, prettyPath, safeStatAsync } from "@zaly/shared"
 import { toolParams } from "../widgets/params.ts"
 
@@ -47,7 +47,7 @@ function isClaudePath(p: string): boolean {
 type SessionItem = Option & { value: SessionInfo }
 
 export async function pickSession(app: App) {
-  const { listSessions, Session } = await import("@zaly/agent/session")
+  const { listSessions } = await import("@zaly/agent/session")
   const { stringifyContent } = await import("@zaly/ai")
   const { formatRelativeTime, formatSize } = await import("@zaly/shared")
   const sessions = await listSessions({
@@ -75,17 +75,27 @@ export async function pickSession(app: App) {
   await switchSession(ret.value, app)
 }
 
-export async function switchSession(opts: SessionInfo | undefined, app: App) {
+export async function switchSession(
+  target: SessionInfo | Session | undefined,
+  app: App,
+  opts: { head?: string } = {}
+): Promise<boolean> {
   const { replay } = await import("./replay.ts")
-  const s = await loadSession(opts)
-  if (!(await app.agent.ctx.switchSession(s))) {
-    await s.close()
-    return
+  const candidate = target instanceof Session ? target : await loadSession(target)
+  try {
+    if (!(await app.agent.ctx.switchSession(candidate, opts))) {
+      if (candidate !== app.agent.session) await candidate.close()
+      return false
+    }
+    const active = app.agent.session
+    if (active !== candidate) await candidate.close()
+    app.renderer.stream.reset()
+    await replay(active, app)
+    return true
+  } catch (error) {
+    if (candidate !== app.agent.session) await candidate.close()
+    throw error
   }
-  const active = app.agent.session
-  if (active !== s) await s.close()
-  app.renderer.stream.reset()
-  await replay(active, app)
 }
 
 export async function newSession(app: App) {
@@ -211,7 +221,7 @@ export async function sessionTree(app: App, opts: SessionTreeOpts = {}) {
   const sessionNodes = new Map<string, SessionNode>()
   const now = performance.now()
   // oxlint-disable-next-line unicorn/no-array-reverse
-  const all = [...(await session.nodes())].reverse()
+  const all = [...(await session.nodes({ scope: "full" }))].reverse()
   for (const node of all) sessionNodes.set(node.uuid, node)
   const diff = performance.now() - now
   app.notify(`Loaded ${sessionNodes.size} session nodes in ${diff.toFixed(2)}ms`)
@@ -333,10 +343,7 @@ export async function sessionTree(app: App, opts: SessionTreeOpts = {}) {
   })
 
   if (!node?.node) return
-  if (!(await app.agent.ctx.switchSession(session, { head: node.node.uuid }))) return
-  const { replay } = await import("./replay.ts")
-  app.renderer.stream.reset()
-  await replay(app.agent.session, app)
+  await switchSession(session, app, { head: node.node.uuid })
 }
 
 function usageStats(usage: Usage): Record<string, number> {

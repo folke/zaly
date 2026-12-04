@@ -14,6 +14,7 @@ import { AnyTool } from '@zaly/agent';
 import { Collection } from '@zaly/shared/collection';
 import { ConfigManager } from '@zaly/config';
 import { Content } from '@zaly/ai';
+import { CustomEntry } from '@zaly/agent/session';
 import { Emitter } from '@zaly/shared';
 import { JsonObject } from '@zaly/shared/json';
 import { KeyBinding } from '@zaly/tui';
@@ -44,6 +45,9 @@ import { ResolvedConfig } from '@zaly/config';
 import { SearchProvider } from '@zaly/agent';
 import { SendMode } from '@zaly/agent';
 import { Session } from '@zaly/agent/session';
+import { SessionInfo } from '@zaly/agent/session';
+import { SessionListOpts } from '@zaly/agent/session';
+import { SessionNode } from '@zaly/agent/session';
 import { Static } from 'typebox/type';
 import { StaticOf } from '@zaly/ai';
 import { StepKind } from '@zaly/agent';
@@ -168,6 +172,8 @@ export class PluginApi {
     // (undocumented)
     get search(): SearchApi;
     // (undocumented)
+    get session(): SessionApi;
+    // (undocumented)
     get signal(): AbortSignal;
     // (undocumented)
     get state(): StateApi;
@@ -183,6 +189,9 @@ export type PluginEvents = { [K in keyof typeof events]: PayloadOf<(typeof event
 // @public
 export type PluginHost = {
     config: ConfigManager;
+    switchSession: (session: Session, opts?: {
+        head?: string;
+    }) => Promise<boolean>;
     ctx: AgentContext;
     logger: Logger;
     log: LogApi;
@@ -218,6 +227,34 @@ export class SearchApi {
     constructor(plugin: Plugin);
     register(name: string, backend: SearchProvider): void;
 }
+
+// @public (undocumented)
+export class SessionApi {
+    constructor(plugin: Plugin);
+    addCustom(entry: CustomEntry): Promise<string>;
+    checkout(head: string): Promise<boolean>;
+    // (undocumented)
+    get dir(): string;
+    getState(kind: string): Record<string, unknown> | undefined;
+    // (undocumented)
+    get head(): string | undefined;
+    // (undocumented)
+    get id(): string;
+    list(opts?: SessionListOpts): Promise<SessionInfo[]>;
+    new(opts?: {
+        workspace?: string;
+    }): Promise<boolean>;
+    nodes(opts?: Parameters<Session["nodes"]>[0]): Promise<SessionNode[]>;
+    // (undocumented)
+    get path(): string | undefined;
+    // (undocumented)
+    setState(kind: string, data: Record<string, unknown>): Promise<string>;
+    switch(target: SessionTarget): Promise<boolean>;
+    get workspace(): string;
+}
+
+// @public
+export type SessionTarget = Pick<SessionInfo, "path"> & Partial<Pick<SessionInfo, "id" | "dir" | "workspace">>;
 
 // @public (undocumented)
 export class StateApi {

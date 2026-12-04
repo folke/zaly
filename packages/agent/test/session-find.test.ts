@@ -11,7 +11,7 @@ import { MemoryStore, Session } from "../src/session/index.ts"
 const u = (content: string): Message<"user"> => ({ role: "user", content })
 const ids = (nodes: Iterable<SessionNode>) => Array.from(nodes, (node) => node.uuid)
 
-describe("Session.find", () => {
+describe("Session.nodes", () => {
   test("every scope returns actual migrated nodes newest-first without inherited settings", async () => {
     const session = await Session.load()
     try {
@@ -21,14 +21,14 @@ describe("Session.find", () => {
       const second = await session.addCustom({ kind: "report", data: { position: "second" } })
       for (const scope of ["active", "branch", "full"] as const) {
         const filter = (node: SessionNode) => node.type === "custom"
-        const nodes = await session.find({ scope, filter })
+        const nodes = await session.nodes({ scope, filter })
         expect(ids(nodes)).toEqual([second, first])
         for (const node of nodes) {
           expect(node.v).toBe(2)
           expect(node).not.toHaveProperty("settings")
         }
-        expect(ids(await session.find({ scope, filter, limit: 1 }))).toEqual([second])
-        const snapshots = await session.find({
+        expect(ids(await session.nodes({ scope, filter, limit: 1 }))).toEqual([second])
+        const snapshots = await session.nodes({
           scope,
           filter: (node) => node.type === "state" && node.kind === "session-settings",
         })
@@ -53,13 +53,13 @@ describe("Session.find", () => {
       await session.update({ modelId: "right" })
       const right = await session.addCustom({ kind: "report", data: { branch: "right" } })
       const filter = (node: SessionNode) => node.type === "custom"
-      expect(ids(await session.find({ scope: "full", filter }))).toEqual([right, left])
-      expect(ids(await session.find({ scope: "branch", filter }))).toEqual([right])
+      expect(ids(await session.nodes({ scope: "full", filter }))).toEqual([right, left])
+      expect(ids(await session.nodes({ scope: "branch", filter }))).toEqual([right])
       await session.checkout(left)
-      expect(ids(await session.find({ scope: "active", filter }))).toEqual([left])
-      expect(ids(await session.find({ scope: "branch", filter }))).toEqual([left])
+      expect(ids(await session.nodes({ scope: "active", filter }))).toEqual([left])
+      expect(ids(await session.nodes({ scope: "branch", filter }))).toEqual([left])
       const continued = await session.addCustom({ kind: "report", data: { branch: "left again" } })
-      expect(ids(await session.find({ scope: "full", filter }))).toEqual([continued, right, left])
+      expect(ids(await session.nodes({ scope: "full", filter }))).toEqual([continued, right, left])
       expect(session.settings.modelId).toBe("left")
     } finally {
       await session.close()
@@ -78,7 +78,7 @@ describe("Session.find", () => {
       })
       const newest = await session.add(u("newest"))
       for (const scope of ["active", "branch", "full"] as const) {
-        const nodes = await session.find({ scope })
+        const nodes = await session.nodes({ scope })
         const result = nodes.find((node) => node.uuid === compact)
         expect(result).toMatchObject({ type: "compact", v: 2, summary: { content: "summary" } })
         expect(result).not.toHaveProperty("message")
@@ -111,7 +111,7 @@ describe("Session.find", () => {
       })
       const newest = await session.add(u("newest"))
       const get = vi.spyOn(store, "get")
-      const nodes = await session.find({ scope: "active" })
+      const nodes = await session.nodes({ scope: "active" })
       expect(get).not.toHaveBeenCalled()
       expect(nodes.find((node) => node.uuid === compact)?.type).toBe("compact")
       expect(ids(nodes.filter((node) => node.type === "message"))).toEqual([newest, kept])
@@ -146,8 +146,8 @@ describe("Session.find", () => {
       ]),
     })
     try {
-      const active = await session.find({ scope: "active" })
-      expect(active).toEqual(await session.find({ scope: "full" }))
+      const active = await session.nodes({ scope: "active" })
+      expect(active).toEqual(await session.nodes({ scope: "full" }))
       const reply = active.find((node) => node.type === "message")
       expect(reply).toMatchObject({
         message: { id: "reply", ts: 3, meta: { modelId: "historical" } },
@@ -197,7 +197,7 @@ describe("Session.find", () => {
     ]
     const session = await Session.load({ store: new MemoryStore(nodes) })
     try {
-      const results = await session.find({
+      const results = await session.nodes({
         scope: "full",
         filter: (node) =>
           node.type === "message" &&
@@ -213,7 +213,7 @@ describe("Session.find", () => {
         expect(node.message.meta).not.toHaveProperty("kind")
       }
       const compact = (
-        await session.find({
+        await session.nodes({
           scope: "full",
           filter: (node) => node.type === "compact" && node.summary.kind === "compaction-summary",
         })
@@ -221,7 +221,7 @@ describe("Session.find", () => {
       expect(compact.type).toBe("compact")
       expect(
         ids(
-          await session.find({
+          await session.nodes({
             scope: "full",
             filter: (node) => node.type === "message" && node.message.kind === "report",
           })
@@ -239,8 +239,8 @@ describe("Session.find", () => {
       await session.add(u("existing"))
       try {
         const filter = vi.fn(() => true)
-        expect(await session.find({ scope, filter, limit: 0 })).toEqual([])
-        expect(await session.find({ scope, filter, limit: -1 })).toEqual([])
+        expect(await session.nodes({ scope, filter, limit: 0 })).toEqual([])
+        expect(await session.nodes({ scope, filter, limit: -1 })).toEqual([])
         expect(filter).not.toHaveBeenCalled()
       } finally {
         await session.close()
@@ -279,11 +279,11 @@ describe("Session.find", () => {
     const session = await Session.load({ store })
     store.gets = []
     try {
-      expect(ids(await session.find({ scope: "full", limit: 1 }))).toEqual(["entry-999"])
+      expect(ids(await session.nodes({ scope: "full", limit: 1 }))).toEqual(["entry-999"])
       expect(store.batches).toBe(1)
       expect(
         ids(
-          await session.find({
+          await session.nodes({
             scope: "full",
             limit: 1,
             filter: (node) => node.uuid === "entry-900",
@@ -358,7 +358,7 @@ describe("Session.find", () => {
     )
     const session = await Session.load({ path })
     try {
-      const results = await session.find({
+      const results = await session.nodes({
         scope: "full",
         limit: 1,
         filter: (node) => node.type === "message" && node.message.kind === "report",
@@ -391,8 +391,8 @@ describe("Session.find", () => {
       const memory = await Session.load({ store: new MemoryStore(raw) })
       try {
         const filter = (node: SessionNode) => node.type === "custom"
-        const actual = await disk.find({ scope: "full", filter })
-        expect(actual).toEqual(await memory.find({ scope: "full", filter }))
+        const actual = await disk.nodes({ scope: "full", filter })
+        expect(actual).toEqual(await memory.nodes({ scope: "full", filter }))
         expect(actual.every((node) => !("settings" in node))).toBe(true)
       } finally {
         await memory.close()

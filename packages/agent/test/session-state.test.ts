@@ -37,7 +37,7 @@ describe("Session state", () => {
       expect(session.head).toBe(head)
       expect(emitted).toHaveLength(count)
       const nodes = states(
-        await session.find({
+        await session.nodes({
           filter: (node) => node.type === "state" && node.kind !== "session-settings",
         })
       )
@@ -103,7 +103,7 @@ describe("Session state", () => {
     try {
       await session.start({ cwd: "/before", modelId: "before" })
       const originalSettings = (
-        await session.find({
+        await session.nodes({
           filter: (node) => node.type === "state" && node.kind === "session-settings",
         })
       )[0]!
@@ -114,9 +114,9 @@ describe("Session state", () => {
       await session.update({ cwd: "/after", modelId: "after" })
       const keptSecond = await session.add({ role: "assistant", content: "kept second" })
       const trailing = await session.setState("review", { count: 2 })
-      const before = states(await session.find({ scope: "full" })).map((node) => node.uuid)
+      const before = states(await session.nodes({ scope: "full" })).map((node) => node.uuid)
       const id = await session.compact({ to: boundary, summary: summary() })
-      const compact = (await session.find({ filter: (node) => node.uuid === id }))[0]!
+      const compact = (await session.nodes({ filter: (node) => node.uuid === id }))[0]!
       if (compact.type !== "compact") throw new Error("expected compact")
       expect(compact.tail).toBe(2)
       expect(compact.state?.map((node) => node.uuid)).toEqual([originalSettings.uuid, baseline])
@@ -133,11 +133,11 @@ describe("Session state", () => {
         modelId: "after",
       })
       expect(
-        states(await session.find())
+        states(await session.nodes())
           .filter((node) => node.kind === "review")
           .map((node) => node.uuid)
       ).toEqual([trailing, inTail, baseline])
-      expect(states(await session.find({ scope: "full" })).map((node) => node.uuid)).toEqual(before)
+      expect(states(await session.nodes({ scope: "full" })).map((node) => node.uuid)).toEqual(before)
       expect(session.root?.uuid).toBe(id)
       expect(session.messages.map((message) => message.content)).toEqual([
         "summary",
@@ -164,7 +164,7 @@ describe("Session state", () => {
       expect(session.settings.modelId).toBe("latest")
       expect((await session.node(kept))?.settings.modelId).toBe("latest")
       expect(
-        states(await session.find())
+        states(await session.nodes())
           .filter((node) => node.kind === "review")
           .map((node) => node.uuid)
       ).toEqual([latest])
@@ -181,14 +181,14 @@ describe("Session state", () => {
       const a = await session.setState("a", { count: 1 })
       await session.add(u("summarized"))
       const compactId = await session.compact({ tail: 0, summary: summary() })
-      const compact = (await session.find({ filter: (node) => node.uuid === compactId }))[0]!
+      const compact = (await session.nodes({ filter: (node) => node.uuid === compactId }))[0]!
       if (compact.type !== "compact") throw new Error("expected compact")
       expect(
         compact.state?.filter((node) => node.kind !== "session-settings").map((node) => node.uuid)
       ).toEqual([b, a])
       expect(session.getState("a")).toEqual({ count: 1 })
       expect(session.getState("b")).toEqual({ count: 0 })
-      expect(states(await session.find()).filter((node) => node.kind === "a")).toHaveLength(1)
+      expect(states(await session.nodes()).filter((node) => node.kind === "a")).toHaveLength(1)
     } finally {
       await session.close()
     }
@@ -208,14 +208,14 @@ describe("Session state", () => {
       expect(session.getState("review")).toEqual({ count: 1 })
       expect(session.getState("untouched")).toEqual({ value: 42 })
       expect((await session.node(kept))?.settings.cwd).toBe("/workspace")
-      const compactNode = (await session.find({ filter: (node) => node.uuid === second }))[0]!
+      const compactNode = (await session.nodes({ filter: (node) => node.uuid === second }))[0]!
       if (compactNode.type !== "compact") throw new Error("expected compact")
       expect(
         compactNode.state
           ?.filter((node) => node.kind !== "session-settings")
           .map((node) => node.uuid)
       ).toEqual([untouched, updated])
-      expect(states(await session.find()).map((node) => node.uuid)).toHaveLength(3)
+      expect(states(await session.nodes()).map((node) => node.uuid)).toHaveLength(3)
       await session.checkout(first)
       expect(session.getState("review")).toEqual({ count: 0 })
       await session.setState("review", { count: 99 })
@@ -305,13 +305,13 @@ describe("Session state", () => {
         expect(restored.getState("review")).toEqual({ count: 42 })
         expect(restored.settings.modelId).toBe("after")
         expect((await restored.node(kept))?.settings.modelId).toBe("before")
-        expect(await restored.find()).toEqual(await disk.find())
-        const active = await restored.find({
+        expect(await restored.nodes()).toEqual(await disk.nodes())
+        const active = await restored.nodes({
           filter: (node) => node.type === "state" && node.kind === "review",
         })
         expect(active.map((node) => node.uuid)).toEqual([stateId])
         expect(
-          states(await disk.find({ scope: "full" })).filter((node) => node.kind === "review")
+          states(await disk.nodes({ scope: "full" })).filter((node) => node.kind === "review")
         ).toHaveLength(1)
       } finally {
         await restored.close()
@@ -344,7 +344,7 @@ describe("Session state", () => {
           sessionId: "legacy-id",
           modelId: "old",
         })
-        expect((await session.find())[0]).toMatchObject({
+        expect((await session.nodes())[0]).toMatchObject({
           type: "state",
           kind: "session-settings",
           uuid: "settings",
@@ -353,7 +353,7 @@ describe("Session state", () => {
           v: 2,
           extra: "kept",
         })
-        expect((await session.find())[0]).not.toHaveProperty("settings")
+        expect((await session.nodes())[0]).not.toHaveProperty("settings")
       } finally {
         await session.close()
       }
@@ -393,7 +393,7 @@ describe("Session state", () => {
     try {
       expect(session.getState("session-settings")).toBeUndefined()
       expect(session.settings.modelId).toBeUndefined()
-      const compact = (await session.find())[0]!
+      const compact = (await session.nodes())[0]!
       expect(compact).not.toHaveProperty("state")
     } finally {
       await session.close()
@@ -427,7 +427,7 @@ describe("Session state", () => {
     })
     try {
       expect(session.getState("session-settings")).toEqual({ modelId: "nested" })
-      expect((await session.find({ filter: (node) => node.type === "state" }))[0]).toMatchObject({
+      expect((await session.nodes({ filter: (node) => node.type === "state" }))[0]).toMatchObject({
         uuid: "settings",
         type: "state",
         kind: "session-settings",
@@ -435,7 +435,7 @@ describe("Session state", () => {
         data: { modelId: "nested" },
       })
       expect(
-        await session.find({ scope: "full", filter: (node) => node.type === "state" })
+        await session.nodes({ scope: "full", filter: (node) => node.type === "state" })
       ).toEqual([])
     } finally {
       await session.close()

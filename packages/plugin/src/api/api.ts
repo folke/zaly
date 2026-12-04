@@ -7,6 +7,7 @@ import { EventsApi } from "./events.ts"
 import { ModelApi } from "./model.ts"
 import { PromptsApi } from "./prompts.ts"
 import { SearchApi } from "./search.ts"
+import { SessionApi } from "./session.ts"
 import { StateApi } from "./state.ts"
 import { ToolsApi } from "./tools.ts"
 import { UiApi } from "./ui.ts"
@@ -20,6 +21,7 @@ export class PluginApi {
   #prompts?: PromptsApi
   #search?: SearchApi
   #state?: StateApi
+  #session?: SessionApi
   #ui?: UiApi
 
   constructor(plugin: Plugin) {
@@ -30,6 +32,11 @@ export class PluginApi {
   get config(): ResolvedConfig {
     this.#plugin.assertLoaded()
     return structuredClone(this.#plugin.config.$)
+  }
+
+  get session() {
+    this.#plugin.assertLoaded()
+    return (this.#session ??= new SessionApi(this.#plugin))
   }
 
   get state() {
