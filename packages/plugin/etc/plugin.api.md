@@ -61,9 +61,9 @@ import { ToolDef } from '@zaly/ai';
 import { TSchema } from 'typebox/type';
 
 // @public (undocumented)
-export type AbortableEventType = { [K in ApiEventType]: (typeof events)[K] extends {
+export type AbortableEventType = { [K in BuiltinEventType]: (typeof events)[K] extends {
         abortable: true;
-    } ? K : never; }[ApiEventType];
+    } ? K : never; }[BuiltinEventType];
 
 // @public (undocumented)
 export type ApiEvent<T extends ApiEventType = ApiEventType> = T extends ApiEventType ? {
@@ -85,6 +85,7 @@ export type Events = Emitter<PluginEvents>;
 // @public (undocumented)
 export class EventsApi {
     constructor(plugin: Plugin);
+    emit(name: `custom:${string}`, data?: unknown): Promise<void>;
     // (undocumented)
     off<K extends ApiEventType>(type: K, fn: Listener<K>): this;
     // (undocumented)
@@ -184,7 +185,9 @@ export class PluginApi {
 }
 
 // @public (undocumented)
-export type PluginEvents = { [K in keyof typeof events]: PayloadOf<(typeof events)[K]>; };
+export type PluginEvents = { [K in BuiltinEventType]: PayloadOf<(typeof events)[K]>; } & Record<`custom:${string}`, {
+    data: unknown;
+}>;
 
 // @public
 export type PluginHost = {

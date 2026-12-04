@@ -426,6 +426,144 @@ describe("PluginApi", () => {
     return { ...ret, ctx }
   }
 
+  test("custom events broadcast across plugins and await listener completion", async () => {
+    const sender = await loadEventApi()
+    const receiver = await loadEventApi()
+    const data = Object.freeze({ value: 42 })
+    const received = vi.fn()
+    const own = vi.fn()
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let completed = false
+    try {
+      sender.api.events.on("custom:probe:ready", own)
+      receiver.api.events.on("custom:probe:ready", async (event, api) => {
+        expect(event.type).toBe("custom:probe:ready")
+        expect(event.data).toBe(data)
+        expect(api).toBe(receiver.api)
+        received()
+        await gate
+        completed = true
+      })
+      const pending = sender.api.events.emit("custom:probe:ready", data)
+      expect(received).toHaveBeenCalledOnce()
+      expect(own).toHaveBeenCalledOnce()
+      expect(completed).toBe(false)
+      release()
+      await expect(pending).resolves.toBeUndefined()
+      expect(completed).toBe(true)
+      expect(data).toEqual({ value: 42 })
+    } finally {
+      release()
+      await sender.plugin.dispose()
+      await receiver.plugin.dispose()
+    }
+  })
+
+  test("custom events support wildcard, once, and listener removal without replay", async () => {
+    const sender = await loadEventApi()
+    const receiver = await loadEventApi()
+    const any = vi.fn()
+    const once = vi.fn()
+    const removed = vi.fn()
+    const removedOnce = vi.fn()
+    try {
+      await sender.api.events.emit("custom:probe:listeners", "before subscription")
+      receiver.api.events
+        .onAny(any)
+        .once("custom:probe:listeners", once)
+        .on("custom:probe:listeners", removed)
+        .once("custom:probe:listeners", removedOnce)
+        .off("custom:probe:listeners", removed)
+        .off("custom:probe:listeners", removedOnce)
+      expect(any).not.toHaveBeenCalled()
+      await sender.api.events.emit("custom:probe:listeners")
+      await sender.api.events.emit("custom:probe:listeners", "payload")
+      expect(any).toHaveBeenCalledTimes(2)
+      expect(any.mock.calls[0]?.[0]).toEqual({ type: "custom:probe:listeners", data: {} })
+      expect(any.mock.calls[1]?.[0].data).toBe("payload")
+      expect(once).toHaveBeenCalledOnce()
+      expect(removed).not.toHaveBeenCalled()
+      expect(removedOnce).not.toHaveBeenCalled()
+      receiver.api.events.offAny(any)
+      await sender.api.events.emit("custom:probe:listeners", 42)
+      expect(any).toHaveBeenCalledTimes(2)
+    } finally {
+      await sender.plugin.dispose()
+      await receiver.plugin.dispose()
+    }
+  })
+
+  test("custom envelopes are readonly non-abortable notifications with isolated metadata", async () => {
+    const { api, plugin } = await loadEventApi()
+    const hostSwitch = vi.fn()
+    const data = Object.freeze({ type: "session:switch", signal: AbortSignal.abort(), abort: true })
+    const received = vi.fn()
+    try {
+      api.events.on("session:switch", hostSwitch)
+      api.events.on("custom:session:switch", (event) => {
+        expect(event.data).toBe(data)
+        expect(event.type).toBe("custom:session:switch")
+        expect("abort" in event).toBe(false)
+        expect("signal" in event).toBe(false)
+        expect(Reflect.set(event, "data", {})).toBe(false)
+        expect(Reflect.set(event, "type", "cwd")).toBe(false)
+        expect(Reflect.deleteProperty(event, "data")).toBe(false)
+        expect(Reflect.defineProperty(event, "data", { value: {} })).toBe(false)
+        received()
+      })
+      await expect(api.events.emit("session:switch" as `custom:${string}`, data)).rejects.toThrow(
+        "Plugins can only emit custom: events"
+      )
+      await api.events.emit("custom:session:switch", data)
+      expect(received).toHaveBeenCalledOnce()
+      expect(hostSwitch).not.toHaveBeenCalled()
+    } finally {
+      await plugin.dispose()
+    }
+  })
+
+  test("custom listener errors are logged without preventing other deliveries", async () => {
+    const sender = await loadEventApi()
+    const receiver = await loadEventApi()
+    const healthy = vi.fn()
+    const error = new Error("custom listener failed")
+    try {
+      receiver.api.events.on("custom:probe:error", () => {
+        throw error
+      })
+      receiver.api.events.on("custom:probe:error", healthy)
+      await expect(sender.api.events.emit("custom:probe:error")).resolves.toBeUndefined()
+      expect(healthy).toHaveBeenCalledOnce()
+      expect(receiver.plugin.logger.error).toHaveBeenCalledWith("Error in event listener:", error)
+    } finally {
+      await sender.plugin.dispose()
+      await receiver.plugin.dispose()
+    }
+  })
+
+  test("custom subscriptions are removed on disposal and exiting plugins cannot emit", async () => {
+    const sender = await loadEventApi()
+    const receiver = await loadEventApi()
+    const received = vi.fn()
+    const events = receiver.api.events
+    events.onAny(received).on("custom:probe:dispose", received)
+    receiver.api.onDispose(async () => {
+      await expect(events.emit("custom:probe:dispose")).rejects.toThrow()
+    })
+    try {
+      await receiver.plugin.dispose()
+      await sender.api.events.emit("custom:probe:dispose")
+      expect(received).not.toHaveBeenCalled()
+      await expect(events.emit("custom:probe:dispose")).rejects.toThrow()
+    } finally {
+      await sender.plugin.dispose()
+      await receiver.plugin.dispose()
+    }
+  })
+
   test.each([
     { reason: undefined, message: "Switch session aborted by plugin." },
     {

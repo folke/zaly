@@ -141,6 +141,31 @@ aborts and inherited host cancellation do not generate duplicate or misleading
 notifications. String reasons are preserved when forwarding cancellation to the
 host emitter; the core emitter still accepts arbitrary reason values.
 
+## Custom events
+
+Plugins can broadcast transient notifications on a shared in-process bus. Both
+emission and subscription use the same `custom:`-prefixed name; plugins cannot
+emit host events.
+
+```ts
+api.events.on("custom:build:finished", (event) => {
+  // event.data is unknown; validate it according to your shared contract.
+})
+
+await api.events.emit("custom:build:finished", { passed: 42 })
+```
+
+Payloads are wrapped as `{ type, data }`, so arbitrary data cannot overwrite event
+metadata. `data` defaults to `{}`; it is passed by reference, not cloned. The
+envelope is shallow-readonly and has no cancellation controls. Names are shared,
+not automatically plugin-namespaced; use a descriptive prefix to avoid collisions.
+
+`emit()` awaits all listeners, including the emitting plugin's own subscriptions.
+Listener errors are logged by the receiving plugin without blocking other
+listeners. `onAny()`, `once()`, `off()`, and automatic unload cleanup work as for
+host events. There is no replay or persistence. Emitting requires an active
+plugin and is rejected during disposal. Avoid recursive awaited emission cycles.
+
 ## Shared host modules
 
 Plugins receive the host's instances of `@zaly/plugin`, `@zaly/agent`, `@zaly/ai`,

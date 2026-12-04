@@ -338,6 +338,56 @@ try {
     }
   }
 
+  const eventReceiverPath = join(pluginDir, "event-receiver.ts")
+  const eventSenderPath = join(pluginDir, "event-sender.ts")
+  writeFileSync(
+    eventReceiverPath,
+    `export default (api: any) => {
+    api.events.on('custom:packed-bus', async (event: any) => {
+      api.agent.notify('packed-bus', event.data)
+    })
+  }`
+  )
+  writeFileSync(
+    eventSenderPath,
+    `export default async (api: any) => {
+    await api.events.emit('custom:packed-bus', { shared: true })
+  }`
+  )
+  const customNotifications = []
+  const eventHost = {
+    logger: new Logger(),
+    ctx: Object.assign(new Emitter(), {
+      agent: Object.assign(new Emitter(), {
+        notify: (_name, data) => customNotifications.push(data),
+      }),
+    }),
+  }
+  const receiver = await loadPlugin(eventReceiverPath, eventHost)
+  if (!receiver.ok) throw receiver.error
+  try {
+    const sender = await loadPlugin(eventSenderPath, eventHost)
+    if (!sender.ok) throw sender.error
+    try {
+      assert.deepEqual(
+        customNotifications,
+        [{ shared: true }],
+        "Plugins did not share the custom event bus"
+      )
+      await receiver.plugin.dispose()
+      await sender.plugin.api.events.emit("custom:packed-bus", { shared: false })
+      assert.equal(
+        customNotifications.length,
+        1,
+        "Disposed plugin retained a custom event listener"
+      )
+    } finally {
+      await sender.plugin.dispose()
+    }
+  } finally {
+    await receiver.plugin.dispose()
+  }
+
   const pluginManifest = pluginRequire("@zaly/plugin/package.json")
   const hostPackages = [
     "@zaly/plugin",

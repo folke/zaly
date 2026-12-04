@@ -71,17 +71,30 @@ const events = {
   }),
 }
 
-type PayloadOf<D> = D extends EventDefinition<infer P> ? P : never
+const custom = new Emitter<{ custom: { name: `custom:${string}`; data: unknown } }>()
+const customEvent = eventSource(() => custom)("custom")
 
-export type PluginEvents = { [K in keyof typeof events]: PayloadOf<(typeof events)[K]> }
+type PayloadOf<D> = D extends EventDefinition<infer P> ? P : never
+type BuiltinEventType = keyof typeof events
+
+export type PluginEvents = { [K in BuiltinEventType]: PayloadOf<(typeof events)[K]> } & Record<
+  `custom:${string}`,
+  { data: unknown }
+>
 export type Events = Emitter<PluginEvents>
 export type ApiEventType = keyof PluginEvents
 export type AbortableEventType = {
-  [K in ApiEventType]: (typeof events)[K] extends { abortable: true } ? K : never
-}[ApiEventType]
+  [K in BuiltinEventType]: (typeof events)[K] extends { abortable: true } ? K : never
+}[BuiltinEventType]
 
-type EventPayload<T extends ApiEventType> = (typeof events)[T] extends { mutable: true }
-  ? PluginEvents[T]
+function definitionFor(type: ApiEventType) {
+  return type.startsWith("custom:") ? customEvent : events[type as BuiltinEventType]
+}
+
+type EventPayload<T extends ApiEventType> = T extends BuiltinEventType
+  ? (typeof events)[T] extends { mutable: true }
+    ? PluginEvents[T]
+    : Readonly<PluginEvents[T]>
   : Readonly<PluginEvents[T]>
 
 type AbortEvent = { readonly abort: (reason?: string) => void; readonly signal: AbortSignal }
@@ -118,6 +131,14 @@ export class EventsApi {
         this.#forward(type as ApiEventType, data as PluginEvents[ApiEventType], ctx)
       )
     }
+    customEvent.attach(plugin, ({ name, data }, ctx) => this.#forward(name, { data }, ctx))
+  }
+
+  /** Broadcast a transient notification to all active plugins, including this one. */
+  async emit(name: `custom:${string}`, data: unknown = {}): Promise<void> {
+    this.#plugin.assertActive()
+    if (!name.startsWith("custom:")) throw new Error("Plugins can only emit custom: events")
+    await custom.emit("custom", { data, name })
   }
 
   async #forward<K extends ApiEventType>(
@@ -126,11 +147,12 @@ export class EventsApi {
     ctx: ListenerCtx
   ): Promise<void> {
     if (ctx.signal.aborted) return
+    const eventDefinition = definitionFor(type)
     // The plugin event name is metadata; payload writes still reach the host event.
     const event = new Proxy(data, {
       get: (payload, key) => {
         if (key === "type") return type
-        if (key === "signal" && events[type].abortable) return ctx.signal
+        if (key === "signal" && eventDefinition.abortable) return ctx.signal
         return Reflect.get(payload, key)
       },
       set: (payload, key, value) => key === "type" || Reflect.set(payload, key, value),
@@ -153,7 +175,7 @@ export class EventsApi {
     if (existing) return existing
     const ret: WrappedListener<K> = (data, _, ctx) => {
       const eventType = type === ANY ? data.type : type
-      const definition = events[eventType]
+      const definition = definitionFor(eventType)
       const controls = definition.abortable
         ? {
             abort: (reason?: string) => {
@@ -230,7 +252,7 @@ export class EventsApi {
 
   off<K extends ApiEventType>(type: K, fn: Listener<K>): this {
     const wrapped = this.#wrapped.get(type)?.get(fn)
-    if (wrapped) this.#emitter.off(type, wrapped)
+    if (wrapped) this.#emitter.off(type, wrapped as WrappedListener<K>)
     return this
   }
 }
