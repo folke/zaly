@@ -66,7 +66,7 @@ export class MemoryStore implements SessionStore {
 }
 
 // @public (undocumented)
-export type PartialNode = DistributiveOmit<SessionNode, "parentUuid" | "uuid" | "ts">;
+export type PartialNode = DistributiveOmit<SessionNode, "parentUuid" | "uuid" | "ts" | "v">;
 
 // @public (undocumented)
 export function resumeSession(filter: string | SessionFilter): Promise<Session | undefined>;
@@ -96,9 +96,9 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
     get dir(): string;
     find(opts?: {
         scope?: "active" | "branch" | "full";
-        filter?: (node: SessionNodeView) => boolean;
+        filter?: (node: SessionNode) => boolean;
         limit?: number;
-    }): Promise<SessionNodeView[]>;
+    }): Promise<SessionNode[]>;
     get head(): string | undefined;
     // (undocumented)
     get id(): string;
@@ -118,7 +118,7 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
     node(id?: string | Message): Promise<(SessionNodeView & {
         type: "message";
     }) | undefined>;
-    nodes(): Promise<Iterable<SessionNodeView>>;
+    nodes(): Promise<Iterable<SessionNode>>;
     // (undocumented)
     get path(): string | undefined;
     // (undocumented)
@@ -218,7 +218,6 @@ export type SessionOptions<T extends SessionStore = SessionStore> = {
 
 // @public (undocumented)
 export type SessionSettings = {
-    version?: number;
     sessionId?: string;
     cwd?: string;
     workspace?: string;
@@ -236,7 +235,7 @@ export interface SessionStore {
 }
 
 // @public (undocumented)
-export type SessionUpdate = Omit<SessionSettings, "version" | "sessionId">;
+export type SessionUpdate = Omit<SessionSettings, "sessionId">;
 
 // @public (undocumented)
 export type SessionView = {

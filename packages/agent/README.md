@@ -68,20 +68,22 @@ session-settings snapshots; transcript rendering is a separate concern.
 ## Session searches
 
 `session.find({ scope, filter, limit })` returns actual DAG nodes, newest-first,
-with effective branch-relative `settings` and migrated payloads. Scope defaults to
+with node-local migrations and no settings decoration. Scope defaults to
 `"active"` (current compaction window and retained tail); `"branch"` walks the
 selected head's full ancestry, and `"full"` searches every branch. Filters run after
-decoration/migration, and limits count matches. Non-positive limits return no nodes.
+migration, and limits count matches. Non-positive limits return no nodes.
 
 Compaction records remain `type: "compact"`; searches never substitute summary
 messages. Use `session.messages` or `session.branch()` for chronological message
-projections. `session.nodes()` is the full-scope search without a filter. Settings
-resolution is cached and follows parent links, not neighboring records in the file.
+projections. `session.nodes()` is the full-scope search without a filter. Only
+`session-settings` nodes carry a settings payload; searches never resolve ancestors
+for decoration or migration. New nodes persist `v: 1`; legacy nodes without `v` are
+migrated idempotently on read, independently of historical settings.
 
 Storage backends expose `scan()`, an async iterable of newest-first raw batches.
 Each cursor snapshots local appends at first iteration and may stop early without
 closing the shared reader. Ancestor lookups can read ahead; other cursors still see
-those cached batches. Query filtering, limits, settings, and migrations belong only
+those cached batches. Query filtering, limits, and migrations belong only
 to `Session.find()`.
 
 ## License

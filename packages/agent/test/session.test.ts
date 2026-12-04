@@ -772,7 +772,8 @@ describe("Session — custom timeline entries", () => {
 })
 
 describe("Session — versioned migrations", () => {
-  async function loadLegacy(message: Message, version?: number, compact = false) {
+  async function loadLegacy(message: Message, version?: number, compact = false, v?: number) {
+    const settings = { modelId: "legacy", version }
     const nodes: SessionNode[] = [
       { type: "session-start", uuid: "start", ts: 1 },
       {
@@ -780,7 +781,7 @@ describe("Session — versioned migrations", () => {
         uuid: "settings",
         parentUuid: "start",
         ts: 2,
-        settings: { version },
+        settings,
       },
       compact
         ? {
@@ -791,13 +792,14 @@ describe("Session — versioned migrations", () => {
             trigger: "manual",
             tail: 0,
             summary: message as Message<"system">,
+            v,
           }
-        : { type: "message", uuid: "entry", parentUuid: "settings", ts: 3, message },
+        : { type: "message", uuid: "entry", parentUuid: "settings", ts: 3, message, v },
     ]
     return Session.load({ store: new MemoryStore(nodes) })
   }
 
-  for (const version of [undefined, 1, 2]) {
+  for (const version of [undefined, 1, 2, 3, 4, 99]) {
     test.each([
       { hidden: true, meta: { custom: "kept" }, expected: false },
       { hidden: false, meta: { custom: "kept" }, expected: true },
@@ -807,7 +809,7 @@ describe("Session — versioned migrations", () => {
       { hidden: false, meta: { visible: false, custom: "kept" }, expected: false },
       { hidden: true, meta: { hidden: true, visible: true, custom: "kept" }, expected: true },
     ])(
-      `v${version ?? 0} visibility migration preserves explicit values: %j`,
+      `unversioned nodes with legacy settings version ${version ?? "absent"} preserve visibility: %j`,
       async ({ expected, ...legacy }) => {
         const message = { role: "user" as const, content: "legacy", ...legacy }
         const session = await loadLegacy(message, version)
@@ -815,7 +817,8 @@ describe("Session — versioned migrations", () => {
           expect(session.messages[0].meta).toMatchObject({ visible: expected, custom: "kept" })
           expect(session.messages[0]).not.toHaveProperty("hidden")
           expect(session.messages[0].meta).not.toHaveProperty("hidden")
-          expect((await session.node("entry"))?.settings.version).toBe(4)
+          expect((await session.node("entry"))?.v).toBe(1)
+          expect(session.settings).not.toHaveProperty("version")
         } finally {
           await session.close()
         }
@@ -824,7 +827,7 @@ describe("Session — versioned migrations", () => {
   }
 
   test.each(["system", "user", "assistant", "tool"] as const)(
-    "v2 migration supports %s messages",
+    "node-local migration supports %s messages",
     async (role) => {
       const message = {
         role,
@@ -841,31 +844,30 @@ describe("Session — versioned migrations", () => {
     }
   )
 
-  test.each([undefined, 1, 2])(
-    "migrates visibility on v%s compaction summaries without crossing the boundary",
+  test.each([undefined, 1, 2, 3, 4, 99])(
+    "migrates unversioned summaries regardless of settings version %s",
     async (version) => {
       const message = { role: "system" as const, content: "summary", hidden: true }
       const session = await loadLegacy(message, version, true)
       try {
         expect(session.messages[0].meta?.visible).toBe(false)
         expect(session.messages[0]).not.toHaveProperty("hidden")
-        if ((version ?? 0) < 2) expect(session.messages[0].kind).toBe("compaction-summary")
-        else expect(session.messages[0].kind).toBeUndefined()
+        expect(session.messages[0].kind).toBe("compaction-summary")
       } finally {
         await session.close()
       }
     }
   )
 
-  test.each([undefined, 1, 2])(
-    "only runs task repairs for versions older than v2: %s",
+  test.each([undefined, 1, 2, 3, 4, 99])(
+    "infers legacy task kinds regardless of settings version %s",
     async (version) => {
       const session = await loadLegacy(
         { role: "system", content: [{ type: "meta", tag: "task", content: "done" }] },
         version
       )
       try {
-        expect(session.messages[0].kind).toBe((version ?? 0) < 2 ? "task" : undefined)
+        expect(session.messages[0].kind).toBe("task")
       } finally {
         await session.close()
       }
@@ -970,7 +972,7 @@ describe("Session — versioned migrations", () => {
         uuid: "settings",
         parentUuid: "start",
         ts: 2,
-        settings: { version: 3 },
+        settings: { modelId: "legacy" },
       },
       {
         type: "message",
@@ -1014,16 +1016,50 @@ describe("Session — versioned migrations", () => {
     }
   })
 
-  test.each([4, 5])("does not rerun or downgrade version %s", async (version) => {
+  test.each([false, true])(
+    "legacy repairs are idempotent and preserve explicit kinds (compact: %s)",
+    async (compact) => {
+      const first = await loadLegacy(
+        {
+          role: "system",
+          kind: "explicit",
+          content: [{ type: "meta", tag: "task", content: "done" }],
+          meta: { visible: true, source: "plugin:test", custom: { kept: true } },
+        },
+        99,
+        compact
+      )
+      let second: Session | undefined
+      try {
+        const migrated = await first.find({ scope: "full" })
+        const unversioned = structuredClone(migrated.map(({ v: _v, ...node }) => node).toReversed())
+        second = await Session.load({ store: new MemoryStore(unversioned) })
+        expect(await second.find({ scope: "full" })).toEqual(migrated)
+        expect(second.messages[0].kind).toBe("explicit")
+        expect(second.messages[0].meta).toMatchObject({
+          visible: true,
+          source: "plugin:test",
+          custom: { kept: true },
+        })
+      } finally {
+        await first.close()
+        await second?.close()
+      }
+    }
+  )
+
+  test.each([1, 2, 99])("does not rerun or downgrade node version %s", async (version) => {
     const message = {
       role: "user" as const,
       content: "current",
-      meta: { visible: false, custom: "kept" },
+      hidden: true,
+      meta: { kind: "left-alone", hidden: true, visible: false, custom: "kept" },
     }
-    const session = await loadLegacy(message, version)
+    const session = await loadLegacy(message, 99, false, version)
     try {
       expect(session.messages[0].meta).toEqual(message.meta)
-      expect((await session.node("entry"))?.settings.version).toBe(version)
+      expect(session.messages[0]).toHaveProperty("hidden", true)
+      expect((await session.node("entry"))?.v).toBe(version)
     } finally {
       await session.close()
     }
@@ -1045,6 +1081,7 @@ describe("Session — meta on disk", () => {
 
     // session-start is a pure marker — no meta field
     expect(records[0].type).toBe("session-start")
+    expect(records.every((node) => node.v === 1)).toBe(true)
     expect((records[0] as { meta?: unknown }).meta).toBeUndefined()
 
     // session-settings carries full snapshot including internals
@@ -1055,7 +1092,8 @@ describe("Session — meta on disk", () => {
     for (const m of metas) {
       expect(m.settings.cwd).toBe("/foo")
       expect(m.settings.sessionId).toBe(s.id)
-      expect(m.settings.version).toBe(4)
+      expect(m.v).toBe(1)
+      expect(m.settings).not.toHaveProperty("version")
     }
     // The latest session-meta carries the most recent modelId
     const latestMeta = metas.at(-1)

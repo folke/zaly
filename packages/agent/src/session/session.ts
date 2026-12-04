@@ -23,7 +23,7 @@ import { uuidv7 } from "../utils/uuid.ts"
 import { JsonlStore } from "./jsonl.ts"
 import { MemoryStore } from "./memory.ts"
 
-const VERSION = 4
+const VERSION = 1
 
 /**
  * Conversation primitive. Owns a DAG of message + compaction + meta
@@ -36,7 +36,7 @@ const VERSION = 4
  * resume, message, compact) don't carry meta — `Session` reconstructs
  * the cumulative meta at any point by finding the most recent
  * `session-meta` ancestor in a forward pass over the chain. Public
- * APIs return `SessionNodeView` (raw node + decorated `meta`).
+ * Message views retain effective settings; searches return migrated nodes without decoration.
  *
  * Designed so the loop, the persistor, the TUI, and any replay tool
  * all read from one source of truth and never mutate the DAG behind
@@ -61,7 +61,6 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
   #dir: string
   #settings: SessionSettings = {}
   #view: SessionView = { messages: [], nodes: new Map() }
-  #nodeSettings = new Map<string, SessionSettings>()
   #closed = false
   #started = false
   #path?: string
@@ -210,32 +209,29 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
     return this.#head ?? this.#store.root?.uuid
   }
 
-  /** Full DAG, newest-first, with effective settings and migrations but no message projection. */
-  async nodes(): Promise<Iterable<SessionNodeView>> {
+  /** Full DAG, newest-first, with node-local migrations but no decoration or projection. */
+  async nodes(): Promise<Iterable<SessionNode>> {
     return this.find({ scope: "full" })
   }
 
-  /** Search actual DAG nodes newest-first. Filters see migrated payloads and branch-relative settings. */
+  /** Search actual DAG nodes newest-first. Filters see migrated nodes without settings decoration. */
   async find(
     opts: {
       scope?: "active" | "branch" | "full"
-      filter?: (node: SessionNodeView) => boolean
+      filter?: (node: SessionNode) => boolean
       limit?: number
     } = {}
-  ): Promise<SessionNodeView[]> {
+  ): Promise<SessionNode[]> {
     const limit = opts.limit ?? Infinity
     if (limit <= 0) return []
     const scope = opts.scope ?? "active"
-    const ret: SessionNodeView[] = []
+    const ret: SessionNode[] = []
 
     for await (const nodes of this.#findNodes(scope)) {
       for (const node of nodes) {
-        // oxlint-disable-next-line no-await-in-loop
-        const settings = this.#nodeSettings.get(node.uuid) ?? (await this.#settingsFor(node))
-        const view = { ...node, settings }
-        this.#migrate([view])
-        if (opts.filter?.(view) ?? true) {
-          ret.push(view)
+        this.#migrate(node)
+        if (opts.filter?.(node) ?? true) {
+          ret.push(node)
           if (ret.length >= limit) return ret
         }
       }
@@ -245,11 +241,11 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
 
   async *#findNodes(scope: "active" | "branch" | "full"): AsyncIterable<readonly SessionNode[]> {
     if (scope === "active") {
-      for (const uuid of [...this.#view.nodes.keys()].toReversed()) {
-        // oxlint-disable-next-line no-await-in-loop
-        const node = await this.#store.get(uuid)
-        if (node) yield [node]
-      }
+      yield [...this.#view.nodes.values()].toReversed().map((node) => {
+        if (node.type === "session-settings") return node
+        const { settings: _settings, ...raw } = node
+        return raw
+      })
     } else if (scope === "branch") {
       let cursor = this.head
       while (cursor) {
@@ -260,50 +256,8 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
         cursor = node.parentUuid
       }
     } else {
-      for await (const nodes of this.#store.scan()) {
-        // Resolve snapshots within this batch without I/O; missing ancestors stay lazy.
-        for (let i = nodes.length - 1; i >= 0; i--) {
-          const node = nodes[i]!
-          if (node.type === "session-settings") this.#nodeSettings.set(node.uuid, node.settings)
-          else if (!node.parentUuid) this.#nodeSettings.set(node.uuid, {})
-          else {
-            const settings = this.#nodeSettings.get(node.parentUuid)
-            if (settings) this.#nodeSettings.set(node.uuid, settings)
-          }
-        }
-        yield nodes
-      }
+      yield* this.#store.scan()
     }
-  }
-
-  async #settingsFor(node: SessionNode): Promise<SessionSettings> {
-    const path: SessionNode[] = []
-    let cursor: SessionNode | undefined = node
-    let settings: SessionSettings = {}
-    while (cursor) {
-      const cached = this.#nodeSettings.get(cursor.uuid)
-      if (cached) {
-        settings = cached
-        break
-      }
-      path.push(cursor)
-      if (cursor.type === "session-settings") {
-        settings = cursor.settings
-        break
-      }
-      if (cursor.parentUuid) {
-        const inherited = this.#nodeSettings.get(cursor.parentUuid)
-        if (inherited) {
-          settings = inherited
-          break
-        }
-        // oxlint-disable-next-line no-await-in-loop
-        cursor = await this.#store.get(cursor.parentUuid)
-      } else cursor = undefined
-    }
-    // Keep the on-disk version here: caching migrated settings would skip child migrations.
-    for (const ancestor of path) this.#nodeSettings.set(ancestor.uuid, settings)
-    return settings
   }
 
   get root(): SessionNode | undefined {
@@ -442,6 +396,7 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
       parentUuid: this.head,
       ts: n.type === "message" ? (n.message.ts ?? Date.now()) : Date.now(),
       uuid: n.type === "message" ? (n.message.id ?? uuidv7()) : uuidv7(),
+      v: VERSION,
     }
 
     if (!this.#started && node.type !== "session-start" && node.type !== "session-resume") {
@@ -454,7 +409,6 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
       ...this.#settings,
       ...(node.type === "session-settings" ? node.settings : {}),
       sessionId: this.#id,
-      version: VERSION,
     }
     if (next.cwd) next.cwd = normPath(next.cwd)
     if (next.workspace) next.workspace = normPath(next.workspace)
@@ -498,8 +452,8 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
    *  The `active` flag controls what counts:
    *    - `true`      — only the active chain (stops at first compact /
    *                    session-start, with the kept tail spliced in via
-   *                    the compact's `tail` field, summary substituted
-   *                    in place of the compact node).
+   *                    the compact's `tail` field; summary projected into
+   *                    messages while nodes retain the compact record).
    *    - `false`     — includes everything back to the root
    *  Returns chronological order. */
   async #chain(
@@ -523,6 +477,7 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
       // eslint-disable-next-line no-await-in-loop
       const node = await this.#store.get(cursor)
       if (!node || (node.type === "message" && messageNodes.length + 1 > limit)) break
+      this.#migrate(node)
       cursor = node.parentUuid
       reverse.push(node)
       // Keep track if the last mask-checkpoint, until we hit a compaction.
@@ -546,8 +501,6 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
       nodes.set(n.uuid, { ...n, settings })
     }
 
-    this.#migrate(nodes.values())
-
     const messages: SessionMessage[] = []
     for (const n of messageNodes) {
       // add `id`, `ts` and `modelId` (if assistant turn) to the message
@@ -558,20 +511,14 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
         m.meta = { ...m.meta, modelId: m.meta?.modelId ?? s.modelId }
       }
       n.message = m
+      const view = nodes.get(n.uuid)
+      if (view?.type === "message") view.message = m
       messages.push(m)
     }
 
     // Add compaction summary as the first message
     if (compact) {
       messages.push({ ...compact.summary, id: compact.uuid, ts: compact.ts })
-      nodes.set(compact.uuid, {
-        message: compact.summary,
-        parentUuid: compact.parentUuid,
-        settings: nodes.get(compact.uuid)?.settings ?? {},
-        ts: compact.ts,
-        type: "message",
-        uuid: compact.uuid,
-      })
     }
 
     return {
@@ -583,52 +530,45 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
     }
   }
 
-  #migrate(nodes: Iterable<SessionNodeView>) {
-    for (const n of nodes) {
-      const version = n.settings.version ?? 0
-      if (version >= VERSION) continue
+  #migrate(node: SessionNode): void {
+    if ((node.v ?? 0) >= VERSION) return
 
-      if (version < 2) {
-        if (n.type === "compact" && n.summary.meta?.kind === undefined)
-          n.summary.meta = { ...n.summary.meta, kind: "compaction-summary" }
+    let message: Message | undefined
+    if (node.type === "message") message = node.message
+    else if (node.type === "compact") message = node.summary
 
-        if (
-          n.type === "message" &&
-          n.message.meta?.kind === undefined &&
-          n.message.role === "system" &&
-          Array.isArray(n.message.content) &&
-          n.message.content[0]?.type === "meta" &&
-          n.message.content[0].tag === "task"
+    if (message) {
+      if (message.kind === undefined && message.meta?.kind === undefined) {
+        if (node.type === "compact") message.kind = "compaction-summary"
+        else if (
+          message.role === "system" &&
+          Array.isArray(message.content) &&
+          message.content[0]?.type === "meta" &&
+          message.content[0].tag === "task"
         )
-          n.message.meta = { ...n.message.meta, kind: "task" }
+          message.kind = "task"
       }
 
-      if (version < 3) {
-        let m: Message | undefined
-        if (n.type === "message") m = n.message
-        else if (n.type === "compact") m = n.summary
-        if (m && ("hidden" in m || (m.meta && "hidden" in m.meta))) {
-          const legacy = m as Message & { hidden?: boolean }
-          const { hidden, ...meta } = m.meta ?? {}
-          const wasHidden = typeof hidden === "boolean" ? hidden : legacy.hidden
-          if (meta.visible === undefined && wasHidden !== undefined) meta.visible = !wasHidden
-          delete legacy.hidden
-          m.meta = meta
-        }
+      if ("hidden" in message || (message.meta && "hidden" in message.meta)) {
+        const legacy = message as Message & { hidden?: boolean }
+        const { hidden, ...meta } = message.meta ?? {}
+        const wasHidden = typeof hidden === "boolean" ? hidden : legacy.hidden
+        if (meta.visible === undefined && wasHidden !== undefined) meta.visible = !wasHidden
+        delete legacy.hidden
+        message.meta = meta
       }
 
-      if (version < 4) {
-        let m: Message | undefined
-        if (n.type === "message") m = n.message
-        else if (n.type === "compact") m = n.summary
-        if (typeof m?.meta?.kind === "string") {
-          const { kind, ...meta } = m.meta
-          m.kind ??= kind
-          m.meta = meta
-        }
+      if (typeof message.meta?.kind === "string") {
+        const { kind, ...meta } = message.meta
+        message.kind ??= kind
+        message.meta = meta
       }
-
-      n.settings = { ...n.settings, version: VERSION }
     }
+
+    if (node.type === "session-settings" && "version" in node.settings) {
+      const { version: _legacyVersion, ...settings } = node.settings
+      node.settings = settings
+    }
+    node.v = VERSION
   }
 }

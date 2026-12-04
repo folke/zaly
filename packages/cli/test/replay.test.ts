@@ -167,34 +167,49 @@ test("completed tail tools stay sticky and expanded until replay releases them",
   expect(frames[1].output).toContain("finished body")
 })
 
-test("replay uses each message's historical cwd before an agent is initialized", async () => {
-  const first = resolve("first-project")
-  const second = resolve("second-project")
-  const session = await Session.load({ store: new MemoryStore() })
-  await session.start({ cwd: first })
-  await session.add({ role: "assistant", content: "[first](README.md)" })
-  await session.update({ cwd: second })
-  await session.add({ role: "assistant", content: "[second](README.md)" })
-  const nodes: Node[] = []
-  const app = {
-    $: { ui: { reasoning: false, collapsedTools: [] } },
-    config: { paths: { cwd: resolve("unrelated-project") } },
-    renderer: {
-      render: async () => {},
-      stream: {
-        append: (create: () => Node) => {
-          const node = create()
-          nodes.push(node)
-          return node
+test.each([false, true])(
+  "replay uses historical cwd without synthetic summary nodes (compacted: %s)",
+  async (compacted) => {
+    const first = resolve("first-project")
+    const second = resolve("second-project")
+    const session = await Session.load({ store: new MemoryStore() })
+    await session.start({ cwd: first })
+    if (compacted) {
+      await session.add({ role: "user", content: "old" })
+      await session.update({ modelId: "test" })
+    }
+    await session.add({ role: "assistant", content: "[first](README.md)" })
+    if (compacted) {
+      const compact = await session.compact({
+        tail: 1,
+        summary: { role: "system", content: "summary" },
+      })
+      expect(await session.node(compact)).toBeUndefined()
+    }
+    await session.update({ cwd: second })
+    await session.add({ role: "assistant", content: "[second](README.md)" })
+    const nodes: Node[] = []
+    const app = {
+      $: { ui: { reasoning: false, collapsedTools: [] } },
+      config: { paths: { cwd: resolve("unrelated-project") } },
+      renderer: {
+        render: async () => {},
+        stream: {
+          append: (create: () => Node) => {
+            const node = create()
+            nodes.push(node)
+            return node
+          },
+          waitIdle: async () => {},
         },
-        waitIdle: async () => {},
       },
-    },
-  } as unknown as App
-  await replay(session, app)
-  const ctx = await createCtx({ width: 100 })
-  const firstRows = await nodes[0].render(ctx)
-  const secondRows = await nodes[1].render(ctx)
-  expect(firstRows.join("\n")).toContain(fileUrl("README.md", first))
-  expect(secondRows.join("\n")).toContain(fileUrl("README.md", second))
-})
+    } as unknown as App
+    await replay(session, app)
+    const ctx = await createCtx({ width: 100 })
+    const firstRows = await nodes[0].render(ctx)
+    const secondRows = await nodes[1].render(ctx)
+    expect(firstRows.join("\n")).toContain(fileUrl("README.md", first))
+    expect(secondRows.join("\n")).toContain(fileUrl("README.md", second))
+    await session.close()
+  }
+)

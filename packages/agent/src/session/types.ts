@@ -12,6 +12,8 @@ import type { SessionStore } from "./store.ts"
  *  chain-walk forward pass. */
 type SessionN = {
   uuid: string
+  /** Node format version. Absent on legacy nodes, which migrate independently on read. */
+  v?: number
   /** Absent only on the very first node (`session-start`). */
   parentUuid?: string
   /** Wall-clock millisecond timestamp when the node was created. */
@@ -64,7 +66,7 @@ export type SessionNode<T extends SessionNodeType = SessionNodeType> = Extract<
 export type CustomEntry = Pick<SessionNode<"custom">, "kind" | "data">
 
 /** A `SessionNode` decorated with the effective settings on its own ancestry.
- *  Returned by `Session.node()` and `Session.find()`; settings are always defined. */
+ *  Returned by `Session.node()`; settings are always defined. Searches return actual nodes. */
 export type SessionNodeView = SessionNode & { settings: SessionSettings }
 
 export type SessionView = {
@@ -75,7 +77,6 @@ export type SessionView = {
 }
 
 export type SessionSettings = {
-  version?: number
   sessionId?: string
   cwd?: string
   workspace?: string
@@ -83,11 +84,11 @@ export type SessionSettings = {
   reasoning?: ReasoningEffort
 }
 
-export type SessionUpdate = Omit<SessionSettings, "version" | "sessionId">
+export type SessionUpdate = Omit<SessionSettings, "sessionId">
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 
-export type PartialNode = DistributiveOmit<SessionNode, "parentUuid" | "uuid" | "ts">
+export type PartialNode = DistributiveOmit<SessionNode, "parentUuid" | "uuid" | "ts" | "v">
 
 // ── Events ───────────────────────────────────────────────────────────────
 
