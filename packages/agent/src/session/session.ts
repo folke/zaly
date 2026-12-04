@@ -1,6 +1,7 @@
 import type { Message } from "@zaly/ai"
 import type { SessionStore } from "./store.ts"
 import type {
+  CustomEntry,
   MaskCheckpoint,
   PartialNode,
   SessionEvents,
@@ -60,6 +61,7 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
   #dir: string
   #settings: SessionSettings = {}
   #view: SessionView = { messages: [], nodes: new Map() }
+  #nodeSettings = new Map<string, SessionSettings>()
   #closed = false
   #started = false
   #path?: string
@@ -208,10 +210,100 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
     return this.#head ?? this.#store.root?.uuid
   }
 
-  /** Full DAG iterator — backed by `store.all()`. Yields raw nodes
-   *  (no meta decoration). */
-  nodes(): Iterable<SessionNode> | AsyncIterable<SessionNode> {
-    return this.#store.all?.() ?? []
+  /** Full DAG, newest-first, with effective settings and migrations but no message projection. */
+  async nodes(): Promise<Iterable<SessionNodeView>> {
+    return this.find({ scope: "full" })
+  }
+
+  /** Search actual DAG nodes newest-first. Filters see migrated payloads and branch-relative settings. */
+  async find(
+    opts: {
+      scope?: "active" | "branch" | "full"
+      filter?: (node: SessionNodeView) => boolean
+      limit?: number
+    } = {}
+  ): Promise<SessionNodeView[]> {
+    const limit = opts.limit ?? Infinity
+    if (limit <= 0) return []
+    const scope = opts.scope ?? "active"
+    const ret: SessionNodeView[] = []
+
+    for await (const nodes of this.#findNodes(scope)) {
+      for (const node of nodes) {
+        // oxlint-disable-next-line no-await-in-loop
+        const settings = this.#nodeSettings.get(node.uuid) ?? (await this.#settingsFor(node))
+        const view = { ...node, settings }
+        this.#migrate([view])
+        if (opts.filter?.(view) ?? true) {
+          ret.push(view)
+          if (ret.length >= limit) return ret
+        }
+      }
+    }
+    return ret
+  }
+
+  async *#findNodes(scope: "active" | "branch" | "full"): AsyncIterable<readonly SessionNode[]> {
+    if (scope === "active") {
+      for (const uuid of [...this.#view.nodes.keys()].toReversed()) {
+        // oxlint-disable-next-line no-await-in-loop
+        const node = await this.#store.get(uuid)
+        if (node) yield [node]
+      }
+    } else if (scope === "branch") {
+      let cursor = this.head
+      while (cursor) {
+        // oxlint-disable-next-line no-await-in-loop
+        const node = await this.#store.get(cursor)
+        if (!node) break
+        yield [node]
+        cursor = node.parentUuid
+      }
+    } else {
+      for await (const nodes of this.#store.scan()) {
+        // Resolve snapshots within this batch without I/O; missing ancestors stay lazy.
+        for (let i = nodes.length - 1; i >= 0; i--) {
+          const node = nodes[i]!
+          if (node.type === "session-settings") this.#nodeSettings.set(node.uuid, node.settings)
+          else if (!node.parentUuid) this.#nodeSettings.set(node.uuid, {})
+          else {
+            const settings = this.#nodeSettings.get(node.parentUuid)
+            if (settings) this.#nodeSettings.set(node.uuid, settings)
+          }
+        }
+        yield nodes
+      }
+    }
+  }
+
+  async #settingsFor(node: SessionNode): Promise<SessionSettings> {
+    const path: SessionNode[] = []
+    let cursor: SessionNode | undefined = node
+    let settings: SessionSettings = {}
+    while (cursor) {
+      const cached = this.#nodeSettings.get(cursor.uuid)
+      if (cached) {
+        settings = cached
+        break
+      }
+      path.push(cursor)
+      if (cursor.type === "session-settings") {
+        settings = cursor.settings
+        break
+      }
+      if (cursor.parentUuid) {
+        const inherited = this.#nodeSettings.get(cursor.parentUuid)
+        if (inherited) {
+          settings = inherited
+          break
+        }
+        // oxlint-disable-next-line no-await-in-loop
+        cursor = await this.#store.get(cursor.parentUuid)
+      } else cursor = undefined
+    }
+    // Keep the on-disk version here: caching migrated settings would skip child migrations.
+    for (const ancestor of path) this.#nodeSettings.set(ancestor.uuid, settings)
+    return settings
   }
 
   get root(): SessionNode | undefined {
@@ -234,6 +326,11 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
     const ts = message.ts ?? Date.now()
     const m = { ...message, id: uuid, ts }
     return this.#mutate(() => this.#commit({ message: m, type: "message" }))
+  }
+
+  /** Append timeline data outside model context. Advances the head and emits a node event. */
+  async addCustom(entry: CustomEntry): Promise<string> {
+    return this.#mutate(() => this.#commit({ ...entry, type: "custom" }))
   }
 
   /** Summarize an active prefix through a message ID, preserving everything
@@ -307,7 +404,7 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
    *
    *  `limit` truncates from the front (oldest), so the most recent
    *  history messages always make it through. */
-  async history(limit?: number): Promise<readonly Message[]> {
+  async branch(limit?: number): Promise<readonly Message[]> {
     const chain = await this.#chain({ active: false, limit })
     return chain.messages
   }
@@ -449,7 +546,7 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
       nodes.set(n.uuid, { ...n, settings })
     }
 
-    this.#migrate(nodes)
+    this.#migrate(nodes.values())
 
     const messages: SessionMessage[] = []
     for (const n of messageNodes) {
@@ -486,8 +583,8 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
     }
   }
 
-  #migrate(nodes: Map<string, SessionNodeView>) {
-    for (const n of nodes.values()) {
+  #migrate(nodes: Iterable<SessionNodeView>) {
+    for (const n of nodes) {
       const version = n.settings.version ?? 0
       if (version >= VERSION) continue
 

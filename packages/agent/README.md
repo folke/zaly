@@ -54,6 +54,36 @@ store whichever representation is smaller; older sessions retain full `content`.
 Consumers can reconstruct the new text with standard unified-patch tooling or
 pass either representation to `@zaly/tui/widgets/diff`. No session migration is needed.
 
+## Custom timeline entries
+
+```ts
+await agent.session.addCustom({ kind: "build-report", data: { passed: 42, failed: 0 } })
+```
+
+Custom entries contain JSON-serializable data, advance the branch head, and emit the
+normal `node` event. They persist in the session DAG but never appear in `messages`
+or `branch()` and never enter model context. They are ordered occurrences, not
+session-settings snapshots; transcript rendering is a separate concern.
+
+## Session searches
+
+`session.find({ scope, filter, limit })` returns actual DAG nodes, newest-first,
+with effective branch-relative `settings` and migrated payloads. Scope defaults to
+`"active"` (current compaction window and retained tail); `"branch"` walks the
+selected head's full ancestry, and `"full"` searches every branch. Filters run after
+decoration/migration, and limits count matches. Non-positive limits return no nodes.
+
+Compaction records remain `type: "compact"`; searches never substitute summary
+messages. Use `session.messages` or `session.branch()` for chronological message
+projections. `session.nodes()` is the full-scope search without a filter. Settings
+resolution is cached and follows parent links, not neighboring records in the file.
+
+Storage backends expose `scan()`, an async iterable of newest-first raw batches.
+Each cursor snapshots local appends at first iteration and may stop early without
+closing the shared reader. Ancestor lookups can read ahead; other cursors still see
+those cached batches. Query filtering, limits, settings, and migrations belong only
+to `Session.find()`.
+
 ## License
 
 MIT © Folke Lemaitre

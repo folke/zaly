@@ -23,6 +23,12 @@ type SessionN = {
   | { type: "message"; message: Message }
   | { type: "mask-checkpoint"; threshold: number; messageId: string }
   | {
+      type: "custom"
+      kind: string
+      /** JSON-serializable timeline data. Never included in model context. */
+      data: Record<string, unknown>
+    }
+  | {
       type: "compact"
       /** Whether the loop kicked off compaction itself or the user did. */
       trigger: "manual" | "auto"
@@ -54,9 +60,11 @@ export type SessionNode<T extends SessionNodeType = SessionNodeType> = Extract<
   { type: T }
 >
 
-/** A `SessionNode` decorated with the cumulative settings as of that
- *  node's position in the chain. Returned by `Session.node()` and
- *  `Session#chain` — consumers always see a defined `settings`. */
+/** Payload accepted by Session.addCustom; node identity and parentage are assigned by the session. */
+export type CustomEntry = Pick<SessionNode<"custom">, "kind" | "data">
+
+/** A `SessionNode` decorated with the effective settings on its own ancestry.
+ *  Returned by `Session.node()` and `Session.find()`; settings are always defined. */
 export type SessionNodeView = SessionNode & { settings: SessionSettings }
 
 export type SessionView = {

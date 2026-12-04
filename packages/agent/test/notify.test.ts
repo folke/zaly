@@ -113,12 +113,13 @@ describe("Notifier — event-driven lifecycle", () => {
     await seed.start()
     await seed.add({ content: "hi", role: "user" })
     const seedNodes: SessionNode[] = []
-    for await (const n of seed.nodes()) seedNodes.push(n)
+    for (const n of await seed.nodes()) seedNodes.push(n)
 
     // Phase 2: load via the seeded store — Session.load runs #rebuild()
     // so view.messages reflects the hydrated content. Subsequent autostart
     // sees messages.length > 0 and fires session-resume (not session-start).
-    const session = await Session.load({ store: new MemoryStore(seedNodes) })
+    // Searches are newest-first; a store seed is in append order.
+    const session = await Session.load({ store: new MemoryStore(seedNodes.toReversed()) })
     const notifications: Omit<MetaPart, "type">[] = []
     const agent = {
       ctx: {

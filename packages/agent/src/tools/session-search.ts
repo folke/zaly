@@ -149,7 +149,7 @@ export const sessionSearchTool = defineTool({
     const cutoff = before === undefined ? undefined : Value.Decode(Before, before).getTime()
     const regex = pattern === undefined ? undefined : matcher(pattern, args.fixed_strings ?? false)
     ctx.signal?.throwIfAborted()
-    const messages = await session.history()
+    const messages = await session.branch()
     ctx.signal?.throwIfAborted()
 
     const end = cursor === undefined ? messages.length : messages.findIndex((m) => m.id === cursor)

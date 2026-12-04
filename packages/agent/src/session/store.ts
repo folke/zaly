@@ -9,8 +9,8 @@ import type { SessionNode } from "./types.ts"
  * Implementations:
  *   - `MemoryStore` — `Map<uuid, SessionNode>`, no persistence. Used
  *     by tests and ephemeral / in-process sessions.
- *   - `JsonlStore` — append-only JSONL file. Eager-loads all records on
- *     `load()`; future versions may add lazy reads + LRU caching.
+ *   - `JsonlStore` — append-only JSONL file. Lazily reads newest-first
+ *     batches and shares their cache across independent scan cursors.
  *
  * Async by design — even `get()` may involve I/O for backends that don't
  * cache the full DAG in memory. Callers that need synchronous reads
@@ -18,10 +18,9 @@ import type { SessionNode } from "./types.ts"
  * own caches as it goes).
  *
  * `root` is the most recently appended node. Loading a store sets `root`
- * from the last persisted record. Writes advance `root` synchronously
- * (the in-memory state must reflect the append before `write()` resolves)
- * so subsequent `root` reads see the new node — even if the underlying
- * I/O completes asynchronously.
+ * from the last persisted record. The in-memory state must reflect an
+ * append before `write()` resolves, so reads after awaiting the write
+ * see the new root.
  */
 export interface SessionStore {
   /** The most recently appended node — drives chain walks. Undefined
@@ -31,16 +30,15 @@ export interface SessionStore {
   /** Lookup by uuid. Returns undefined for unknown ids. */
   get: (id: string) => Promise<SessionNode | undefined>
 
-  /** Append a node. Becomes the new `root`. The in-memory state must
-   *  reflect the append synchronously (so a follow-up `root` read sees
-   *  it) even when underlying I/O is still in flight. */
+  /** Append a node. Becomes the new root before the returned promise resolves. */
   write: (node: SessionNode) => Promise<void>
 
   /** Optional flush + cleanup hook — called by `Session.close()`. */
   close?: () => Promise<void>
 
-  /** Optional bulk iterator for the full DAG — used by `/tree` UI and
-   *  the masker's full-history scans. Backends with lazy reads can
-   *  override with a more efficient bulk-scan implementation. */
-  all?: () => Iterable<SessionNode> | AsyncIterable<SessionNode>
+  /** Raw batches in newest-first append order. Each cursor sees the local writes
+   *  present at first iteration and may stop early without closing the shared reader.
+   *  Consumers may call get() between batches; read-ahead by another consumer
+   *  must not cause this cursor to skip nodes. Session supplies query semantics. */
+  scan: () => AsyncIterable<readonly SessionNode[]>
 }

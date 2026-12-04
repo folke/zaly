@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, test } from "vitest"
@@ -133,6 +133,86 @@ describe("loadClaudeSession", () => {
         type: "tool-result",
       },
     ])
+  })
+
+  test("selects the newest main-chain head and ignores alternate branches and sidechains", async () => {
+    const path = fixture([
+      { type: "user", uuid: "root", message: { role: "user", content: "root" } },
+      {
+        type: "assistant",
+        uuid: "old-branch",
+        parentUuid: "root",
+        message: { role: "assistant", content: "old branch" },
+      },
+      {
+        type: "assistant",
+        uuid: "latest",
+        parentUuid: "root",
+        message: { role: "assistant", content: "latest branch" },
+      },
+      {
+        type: "assistant",
+        uuid: "side",
+        parentUuid: "latest",
+        isSidechain: true,
+        message: { role: "assistant", content: "sidechain" },
+      },
+    ])
+    const { messages } = await loadClaudeSession(path)
+    expect(messages.map((message) => message.id)).toEqual(["root", "latest"])
+  })
+
+  test("caches the remainder of a parent batch after resolving an interleaved record", async () => {
+    const path = fixture([
+      {
+        type: "user",
+        uuid: "summary",
+        isCompactSummary: true,
+        message: { role: "user", content: "summary" },
+      },
+      {
+        type: "user",
+        uuid: "parent",
+        parentUuid: "summary",
+        message: { role: "user", content: "parent" },
+      },
+      {
+        type: "progress",
+        uuid: "progress",
+        parentUuid: "parent",
+        padding: "x".repeat(4 * 1024 * 1024 + 128),
+      },
+      {
+        type: "assistant",
+        uuid: "head",
+        parentUuid: "progress",
+        message: { role: "assistant", content: "head" },
+      },
+    ])
+    const { messages } = await loadClaudeSession(path)
+    expect(messages.map((message) => message.id)).toEqual(["summary", "parent", "head"])
+  })
+
+  test("stops after the active summary without consuming older chunks", async () => {
+    const path = fixture([
+      { type: "progress", padding: "x".repeat(4 * 1024 * 1024 + 128) },
+      {
+        type: "user",
+        uuid: "summary",
+        parentUuid: "unreachable",
+        isCompactSummary: true,
+        message: { role: "user", content: "summary" },
+      },
+      {
+        type: "assistant",
+        uuid: "head",
+        parentUuid: "summary",
+        message: { role: "assistant", content: "head" },
+      },
+    ])
+    writeFileSync(path, `malformed historical record\n${readFileSync(path, "utf8")}`)
+    const { messages } = await loadClaudeSession(path)
+    expect(messages.map((message) => message.id)).toEqual(["summary", "head"])
   })
 
   test("walk all imports sidechain-free records and de-duplicates repeated tool ids", async () => {

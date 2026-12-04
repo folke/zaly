@@ -210,8 +210,9 @@ export async function sessionTree(app: App, opts: SessionTreeOpts = {}) {
   const root: Node = { root: true, text: "root" }
   const sessionNodes = new Map<string, SessionNode>()
   const now = performance.now()
-  const all = await Array.fromAsync(session.nodes())
-  for (const node of all.toReversed()) sessionNodes.set(node.uuid, node)
+  // oxlint-disable-next-line unicorn/no-array-reverse
+  const all = [...(await session.nodes())].reverse()
+  for (const node of all) sessionNodes.set(node.uuid, node)
   const diff = performance.now() - now
   app.notify(`Loaded ${sessionNodes.size} session nodes in ${diff.toFixed(2)}ms`)
 

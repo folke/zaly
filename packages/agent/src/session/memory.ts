@@ -33,7 +33,8 @@ export class MemoryStore implements SessionStore {
     this.#root = node
   }
 
-  *all(): Iterable<SessionNode> {
-    yield* this.#nodes.values()
+  async *scan(): AsyncIterable<readonly SessionNode[]> {
+    const nodes = [...this.#nodes.values()].toReversed()
+    if (nodes.length) yield nodes
   }
 }

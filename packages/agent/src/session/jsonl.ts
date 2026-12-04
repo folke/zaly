@@ -11,10 +11,10 @@ const NEWLINE = 0x0a
 /**
  * JSONL-backed `SessionStore` — append-only file, one record per line.
  *
- * Current implementation reads the entire file on `load()` and keeps the
- * full DAG in memory. Future optimizations (lazy reads with offset
- * index, LRU cache for huge sessions) can land behind this same
- * interface without changing `Session`.
+ * Reads newest-first batches lazily and caches parsed nodes. Local writes
+ * are tracked separately so scans visit them before older disk records.
+ * Scans have independent cursors over shared cached batches. Only fetching
+ * the next disk batch is coalesced; cache-hit lookups never wait.
  *
  * Crash tolerance: a truncated last line (interrupted mid-write) is
  * silently dropped; any other JSON parse error mid-file throws so real
@@ -22,46 +22,87 @@ const NEWLINE = 0x0a
  */
 export class JsonlStore implements SessionStore {
   readonly path: string
-  #nodes = new Map<string, SessionNode>()
+  #reads = new Map<string, SessionNode>()
+  #writes = new Map<string, SessionNode>()
   #root?: SessionNode
   #jsonl: JsonlReader<SessionNode>
+  #batches: SessionNode[][] = []
+  #reading?: Promise<void>
+  #done = false
+  #closed = false
 
   constructor(path: string) {
     this.path = path
     this.#jsonl = new JsonlReader(path)
   }
 
-  /** Load + open: hydrate the DAG from `path` (when the file exists),
-   *  then open the writer in append mode. New nodes land on disk as
-   *  they're committed. */
+  /** Prime the newest batch when the file exists. Older batches stay lazy;
+   *  writes open the file in append mode only when needed. */
   static async load(path: string): Promise<JsonlStore> {
     path = normPath(path)
     const ret = new JsonlStore(path)
-    await ret.#fetch({ limit: 1 })
+    await ret.#readNext()
     return ret
-  }
-
-  async #fetch(opts?: { id?: string; limit?: number }): Promise<SessionNode | undefined> {
-    let count = 0
-    let value: SessionNode | undefined
-    // oxlint-disable-next-line no-await-in-loop
-    while ((value = await this.#jsonl.next()) !== undefined) {
-      this.#nodes.set(value.uuid, value)
-      this.#root ??= value
-      if (opts?.limit && count++ >= opts.limit) break // safe — doesn't call .return()
-      if (opts?.id && value.uuid === opts.id) return value
-    }
   }
 
   get root(): SessionNode | undefined {
     return this.#root
   }
 
+  #readNext(): Promise<void> {
+    if (this.#done) return Promise.resolve()
+    if (this.#closed) return Promise.reject(new Error("JsonlStore is closed"))
+    if (this.#reading) return this.#reading
+    const pending = this.#jsonl.next().then((batch) => {
+      if (!batch) {
+        this.#done = true
+        return
+      }
+      if (batch.length === 0) return
+      for (const node of batch) this.#reads.set(node.uuid, node)
+      this.#batches.push(batch)
+      this.#root ??= batch[0]
+    })
+    this.#reading = pending
+    void pending.then(
+      () => {
+        if (this.#reading === pending) this.#reading = undefined
+      },
+      // Preserve a terminal read failure for every subsequent cursor.
+      () => {}
+    )
+    return pending
+  }
+
+  /** Independent newest-first cursor. Local appends are snapshotted at first iteration. */
+  async *scan(): AsyncIterable<readonly SessionNode[]> {
+    const writes = [...this.#writes.values()].toReversed()
+    if (writes.length) yield writes
+    let index = 0
+    for (;;) {
+      if (index < this.#batches.length) {
+        yield this.#batches[index++]!
+      } else {
+        if (this.#done) return
+        // oxlint-disable-next-line no-await-in-loop
+        await this.#readNext()
+      }
+    }
+  }
+
   async get(id: string): Promise<SessionNode | undefined> {
-    return this.#nodes.get(id) ?? (await this.#fetch({ id }))
+    for (;;) {
+      const node = this.#writes.get(id) ?? this.#reads.get(id)
+      if (node || this.#done) return node
+      // oxlint-disable-next-line no-await-in-loop
+      await this.#readNext()
+    }
   }
 
   async write(node: SessionNode): Promise<void> {
+    if (this.#closed) throw new Error("JsonlStore is closed")
+    // Fix the disk snapshot before appending when constructed without load().
+    if (!this.#done && this.#batches.length === 0) await this.#readNext()
     const line = `${safeStringify(node)}\n`
     await withLock(this.path, async () => {
       const fd = await open(this.path, "a+")
@@ -78,17 +119,14 @@ export class JsonlStore implements SessionStore {
         await fd.close()
       }
     })
-    this.#nodes.set(node.uuid, node)
+    this.#writes.set(node.uuid, node)
     this.#root = node
   }
 
   async close(): Promise<void> {
+    this.#closed = true
+    await this.#reading?.catch(() => {})
     await this.#jsonl.close()
-  }
-
-  async *all(): AsyncIterable<SessionNode> {
-    await this.#fetch()
-    yield* this.#nodes.values()
   }
 }
 
@@ -120,7 +158,7 @@ async function recoverTail(fd: FileHandle, size: number): Promise<void> {
 export class JsonlReader<T> {
   #fd?: FileHandle
   #path: string
-  #it?: AsyncIterableIterator<T>
+  #it?: AsyncIterableIterator<T[]>
   #count = 0
 
   constructor(readonly path: string) {
@@ -145,7 +183,7 @@ export class JsonlReader<T> {
     }
   }
 
-  private async *generator(): AsyncIterableIterator<T> {
+  private async *generator(): AsyncIterableIterator<T[]> {
     try {
       this.#fd = await open(this.#path, "r")
     } catch (error) {
@@ -153,28 +191,49 @@ export class JsonlReader<T> {
       throw error
     }
     let { size: position } = await this.#fd.stat()
-    let leftover: Buffer = Buffer.alloc(0)
+    let buffer = Buffer.allocUnsafe(Math.min(position, CHUNK_SIZE))
+    let leftoverLength = 0
     let trailing = true
     try {
       while (position > 0) {
         const length = Math.min(position, CHUNK_SIZE)
         position -= length
-        // oxlint-disable-next-line no-await-in-loop
-        const { buffer, bytesRead } = await this.#fd.read(Buffer.alloc(length), 0, length, position)
-        const bytes = Buffer.concat([buffer.subarray(0, bytesRead), leftover])
+        const required = length + leftoverLength
+        const next =
+          required > buffer.length
+            ? Buffer.allocUnsafe(Math.max(required, buffer.length * 2))
+            : buffer
+        if (leftoverLength > 0) {
+          // Move the unparsed prefix before the read overwrites it; copy handles overlap.
+          buffer.copy(next, length, 0, leftoverLength)
+        }
+        buffer = next
+        let read = 0
+        while (read < length) {
+          // oxlint-disable-next-line no-await-in-loop
+          const { bytesRead } = await this.#fd.read(buffer, read, length - read, position + read)
+          if (bytesRead === 0)
+            throw new Error(`Session file truncated while reading "${this.#path}"`)
+          read += bytesRead
+        }
+        const bytes = buffer.subarray(0, required)
         let end = bytes.length
-        for (let i = bytes.length - 1; i >= 0; i--) {
-          if (bytes[i] !== NEWLINE) continue
-          const v = this.#toJson(bytes.subarray(i + 1, end).toString("utf8"), trailing)
+        const batch: T[] = []
+        while (end > 0) {
+          const i = bytes.lastIndexOf(NEWLINE, end - 1)
+          if (i === -1) break
+
+          const value = this.#toJson(bytes.toString("utf8", i + 1, end), trailing)
           trailing = false
-          if (v) yield v
+          if (value) batch.push(value)
           end = i
         }
-        leftover = bytes.subarray(0, end)
+        leftoverLength = end
+        if (batch.length) yield batch
       }
-      if (leftover.length) {
-        const v = this.#toJson(leftover.toString("utf8"), trailing)
-        if (v) yield v
+      if (leftoverLength > 0) {
+        const v = this.#toJson(buffer.toString("utf8", 0, leftoverLength), trailing)
+        if (v) yield [v]
       }
     } finally {
       await this.#fd.close()
@@ -182,7 +241,7 @@ export class JsonlReader<T> {
     }
   }
 
-  async next(): Promise<T | undefined> {
+  async next(): Promise<T[] | undefined> {
     if (!this.#it) return
     const { value, done } = await this.#it.next()
     return done ? undefined : value

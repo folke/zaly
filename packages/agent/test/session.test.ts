@@ -46,12 +46,9 @@ async function compactStub(
   return s.compact({ summary: stubSummary, tail: 0, ...opts })
 }
 
-/** Materialize the store's full DAG into an array — for assertions about
- *  total node count and direct lookups. */
+/** Materialize oldest-first for chronological assertions; the public search is newest-first. */
 async function allNodes(s: Session): Promise<SessionNode[]> {
-  const out: SessionNode[] = []
-  for await (const node of s.nodes()) out.push(node)
-  return out
+  return [...(await s.nodes())].toReversed()
 }
 
 describe("Session — basics", () => {
@@ -436,7 +433,7 @@ describe("Session — summary boundaries", () => {
 describe("Session — history", () => {
   test("returns empty when there's nothing past the active chain", async () => {
     const s = await startedSession([u("hi"), a("hello")])
-    expect(bare(await s.history())).toEqual([u("hi"), a("hello")])
+    expect(bare(await s.branch())).toEqual([u("hi"), a("hello")])
   })
 
   test("returns pre-compact messages, chronological", async () => {
@@ -446,7 +443,7 @@ describe("Session — history", () => {
     await compactStub(s)
     await s.add(u("fresh"))
     expect(bare(s.messages)).toEqual([stubSummary, u("fresh")])
-    expect(bare(await s.history())).toEqual([u("old1"), a("old2"), u("fresh")])
+    expect(bare(await s.branch())).toEqual([u("old1"), a("old2"), u("fresh")])
   })
 
   test("walks past multiple compacts and returns everything before active", async () => {
@@ -457,7 +454,7 @@ describe("Session — history", () => {
     await compactStub(s)
     await s.add(u("a3"))
     expect(bare(s.messages)).toEqual([stubSummary, u("a3")])
-    expect(bare(await s.history())).toEqual([u("a1"), u("a2"), u("a3")])
+    expect(bare(await s.branch())).toEqual([u("a1"), u("a2"), u("a3")])
   })
 
   test("limit truncates from the front (oldest)", async () => {
@@ -467,8 +464,8 @@ describe("Session — history", () => {
     await s.add(u("newest"))
     await compactStub(s)
     await s.add(u("active"))
-    expect(bare(await s.history(3))).toEqual([u("middle"), u("newest"), u("active")])
-    expect(bare(await s.history(1))).toEqual([u("active")])
+    expect(bare(await s.branch(3))).toEqual([u("middle"), u("newest"), u("active")])
+    expect(bare(await s.branch(1))).toEqual([u("active")])
   })
 
   test("when active is just the summary (tail:0), history walks past compact", async () => {
@@ -477,7 +474,7 @@ describe("Session — history", () => {
     await s.add(u("b"))
     await compactStub(s)
     expect(bare(s.messages)).toEqual([stubSummary])
-    expect(bare(await s.history())).toEqual([u("a"), u("b")])
+    expect(bare(await s.branch())).toEqual([u("a"), u("b")])
   })
 })
 
@@ -509,7 +506,7 @@ describe("Session — session-resume markers", () => {
     await s.start() // resume after compact
     await s.add(u("post-compact"))
     expect(bare(s.messages)).toEqual([stubSummary, u("post-compact")])
-    expect(bare(await s.history())).toEqual([u("pre-compact"), u("post-compact")])
+    expect(bare(await s.branch())).toEqual([u("pre-compact"), u("post-compact")])
   })
 })
 
@@ -640,6 +637,137 @@ describe("Session — JSONL persistence", () => {
     await loaded.checkout(rightId)
     expect(bare(loaded.messages)).toEqual([u("original"), u("right")])
     await loaded.close()
+  })
+})
+
+describe("Session — custom timeline entries", () => {
+  test("auto-starts, advances the head, and emits a custom node without changing messages", async () => {
+    const session = await newSession()
+    const observed: SessionNode[] = []
+    session.on("node", ({ node }) => {
+      observed.push(node)
+    })
+    try {
+      const entry = {
+        kind: "build-report",
+        data: { passed: 42, nested: { checks: ["lint", "test"] } },
+      }
+      const id = await session.addCustom(entry)
+      expect(session.started).toBe(true)
+      expect(session.head).toBe(id)
+      expect(session.root).toMatchObject({ uuid: id, type: "custom", ...entry })
+      expect(session.root?.ts).toBeTypeOf("number")
+      expect(session.root?.parentUuid).toBeTypeOf("string")
+      expect(observed.at(-1)).toBe(session.root)
+      expect(session.messages).toEqual([])
+      expect(await session.branch()).toEqual([])
+    } finally {
+      await session.close()
+    }
+  })
+
+  test("serializes custom entries and messages through the same mutation queue", async () => {
+    const session = await newSession()
+    try {
+      const [before, custom, after] = await Promise.all([
+        session.add(u("before")),
+        session.addCustom({ kind: "annotation", data: { text: "between messages" } }),
+        session.add(a("after")),
+      ])
+      const nodes = await allNodes(session)
+      expect(nodes.find((node) => node.uuid === custom)?.parentUuid).toBe(before)
+      expect(nodes.find((node) => node.uuid === after)?.parentUuid).toBe(custom)
+      expect(bare(session.messages)).toEqual([u("before"), a("after")])
+    } finally {
+      await session.close()
+    }
+  })
+
+  test("custom nodes participate in branching but not conversation history", async () => {
+    const session = await startedSession([u("root")])
+    try {
+      const root = session.head!
+      const left = await session.addCustom({ kind: "report", data: { branch: "left" } })
+      await session.add(a("left"))
+      await session.checkout(root)
+      const right = await session.addCustom({ kind: "report", data: { branch: "right" } })
+      await session.add(a("right"))
+      expect(bare(session.messages)).toEqual([u("root"), a("right")])
+      await session.checkout(left)
+      expect(session.head).toBe(left)
+      expect(bare(session.messages)).toEqual([u("root")])
+      const continued = await session.add(a("continued left"))
+      const nodes = await allNodes(session)
+      expect(nodes.find((node) => node.uuid === continued)?.parentUuid).toBe(left)
+      expect(nodes.filter((node) => node.type === "custom").map((node) => node.uuid)).toEqual([
+        left,
+        right,
+      ])
+      expect(bare(await session.branch())).toEqual([u("root"), a("continued left")])
+    } finally {
+      await session.close()
+    }
+  })
+
+  test("round-trips custom data through JSONL and resumes from a custom head", async () => {
+    const file = tmpPath("custom-entry")
+    const fs = await import("node:fs/promises")
+    const data = { text: "héllo 😀", values: [1, true, "value"], nested: { path: "file.ts" } }
+    try {
+      const session = await Session.load({ path: file })
+      await session.add(u("before"))
+      const id = await session.addCustom({ kind: "custom-report", data })
+      await session.close()
+      const resumed = await Session.load({ path: file })
+      try {
+        expect(resumed.head).toBe(id)
+        expect(bare(resumed.messages)).toEqual([u("before")])
+        const node = (await allNodes(resumed)).find((candidate) => candidate.uuid === id)
+        expect(node).toMatchObject({ type: "custom", kind: "custom-report", data })
+        await resumed.add(a("after"))
+        expect(bare(resumed.messages)).toEqual([u("before"), a("after")])
+      } finally {
+        await resumed.close()
+      }
+    } finally {
+      await fs.rm(file, { force: true })
+    }
+  })
+
+  test("compaction keeps conversation semantics and retains raw custom history", async () => {
+    const store = new MemoryStore()
+    const session = await Session.load({ store })
+    await session.add(u("old"))
+    const before = await session.addCustom({ kind: "report", data: { stage: "before" } })
+    await session.add(a("kept"))
+    await compactStub(session, { tail: 1 })
+    const after = await session.addCustom({ kind: "report", data: { stage: "after" } })
+    try {
+      expect(bare(session.messages)).toEqual([stubSummary, a("kept")])
+      const resumed = await Session.load({ store })
+      try {
+        expect(bare(resumed.messages)).toEqual([stubSummary, a("kept")])
+        expect(
+          (await allNodes(resumed))
+            .filter((node) => node.type === "custom")
+            .map((node) => node.uuid)
+        ).toEqual([before, after])
+        expect(bare(await resumed.branch())).toEqual([u("old"), a("kept")])
+      } finally {
+        await resumed.close()
+      }
+    } finally {
+      await session.close()
+    }
+  })
+
+  test("rejects custom appends after closing", async () => {
+    const session = await newSession()
+    await session.close()
+    await expect(session.addCustom({ kind: "closed", data: {} })).rejects.toThrow(
+      "Session is closed"
+    )
+    expect(session.root).toBeUndefined()
   })
 })
 

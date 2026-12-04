@@ -71,6 +71,45 @@ const server = createServer((_req, res) => {
 })
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve))
 const { runTool } = await import("@zaly/ai")
+const { Session } = await import("@zaly/agent/session")
+const timelinePath = join(mkdtempSync(join(profile, "custom-entry-")), "session.jsonl")
+const timeline = await Session.load({ path: timelinePath })
+await timeline.start({ modelId: "packed/search-model" })
+await timeline.add({ role: "user", content: "before custom data" })
+const customId = await timeline.addCustom({
+  kind: "packed-report",
+  data: { passed: 42, labels: ["node", "bun"] },
+})
+assert.equal(timeline.head, customId)
+assert.equal(timeline.messages.length, 1, "Custom node entered model context")
+await timeline.close()
+const restoredTimeline = await Session.load({ path: timelinePath })
+try {
+  assert.equal(restoredTimeline.head, customId)
+  assert.equal(restoredTimeline.messages.length, 1)
+  const storedCustom = []
+  for (const node of await restoredTimeline.nodes())
+    if (node.type === "custom") storedCustom.push(node)
+  assert.equal(storedCustom.length, 1)
+  assert.deepEqual(storedCustom[0].data, { passed: 42, labels: ["node", "bun"] })
+  assert.equal(storedCustom[0].kind, "packed-report")
+  assert.equal(storedCustom[0].settings.modelId, "packed/search-model")
+  const compactId = await restoredTimeline.compact({
+    summary: { role: "system", kind: "compaction-summary", content: "packed summary" },
+    tail: 0,
+  })
+  const compacts = await restoredTimeline.find({
+    filter: (node) => node.type === "compact" && node.settings.modelId === "packed/search-model",
+    limit: 1,
+  })
+  assert.equal(compacts.length, 1)
+  assert.equal(compacts[0].uuid, compactId)
+  assert.equal(compacts[0].type, "compact", "Session.find projected a compaction as a message")
+  assert.equal(compacts[0].summary.content, "packed summary")
+  assert.equal(restoredTimeline.messages[0].content, "packed summary")
+} finally {
+  await restoredTimeline.close()
+}
 let fetched
 try {
   fetched = await runTool(fetchTool, { url: `http://127.0.0.1:${server.address().port}/` }, {})

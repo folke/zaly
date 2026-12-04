@@ -238,14 +238,15 @@ async function walkChainLazy(path: string): Promise<ClaudeRecord[]> {
     // Phase 1: read backward until we find the most recent on-chain
     // (non-sidechain) user/assistant message.
     let lastOnChain: string | undefined
-    let value: ClaudeRecord | undefined
+    let batch: ClaudeRecord[] | undefined
     // eslint-disable-next-line no-await-in-loop
-    while ((value = await reader.next()) !== undefined) {
-      if (value.uuid !== undefined) byUuid.set(value.uuid, value)
-      if (isMessageRecord(value) && value.isSidechain !== true) {
-        lastOnChain = value.uuid
-        break
+    while ((batch = await reader.next()) !== undefined) {
+      for (const value of batch) {
+        if (value.uuid !== undefined) byUuid.set(value.uuid, value)
+        if (lastOnChain === undefined && isMessageRecord(value) && value.isSidechain !== true)
+          lastOnChain = value.uuid
       }
+      if (lastOnChain !== undefined) break
     }
     if (lastOnChain === undefined) return []
 
@@ -264,12 +265,12 @@ async function walkChainLazy(path: string): Promise<ClaudeRecord[]> {
         // (or run out). Records pulled along the way get cached for
         // later cursor lookups.
         // eslint-disable-next-line no-await-in-loop
-        while ((value = await reader.next()) !== undefined) {
-          if (value.uuid !== undefined) byUuid.set(value.uuid, value)
-          if (value.uuid === cursor) {
-            rec = value
-            break
+        while ((batch = await reader.next()) !== undefined) {
+          for (const value of batch) {
+            if (value.uuid !== undefined) byUuid.set(value.uuid, value)
           }
+          rec = byUuid.get(cursor)
+          if (rec) break
         }
       }
       if (!rec) break
@@ -305,10 +306,11 @@ async function collectAll(path: string): Promise<ClaudeRecord[]> {
   const reader = new JsonlReader<ClaudeRecord>(path)
   const records: ClaudeRecord[] = []
   try {
-    let value: ClaudeRecord | undefined
+    let batch: ClaudeRecord[] | undefined
     // eslint-disable-next-line no-await-in-loop
-    while ((value = await reader.next()) !== undefined) {
-      if (isMessageRecord(value) && value.isSidechain !== true) records.push(value)
+    while ((batch = await reader.next()) !== undefined) {
+      for (const value of batch)
+        if (isMessageRecord(value) && value.isSidechain !== true) records.push(value)
     }
   } finally {
     await reader.close()
