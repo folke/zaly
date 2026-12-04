@@ -122,10 +122,10 @@ host emitter; the core emitter still accepts arbitrary reason values.
 ## Shared host modules
 
 Plugins receive the host's instances of `@zaly/plugin`, `@zaly/agent`, `@zaly/ai`,
-`@zaly/shared`, `@zaly/tui`, and `typebox`, including their public subpaths. These
-modules load lazily and retain their identity across plugin reloads; plugin-local
-copies do not override them. Other `@zaly/*` packages, including `@zaly/config`
-and `@zaly/cli`, are not exposed. Use `PluginApi` for host interactions.
+`@zaly/config`, `@zaly/shared`, `@zaly/tui`, and `typebox`, including their public
+subpaths. These modules load lazily and retain their identity across plugin reloads;
+plugin-local copies do not override them. Other `@zaly/*` packages, including
+`@zaly/cli`, are not exposed. Use `PluginApi` for host interactions.
 
 TypeBox is supplied by the host through the package's peer dependency. Plugins
 must target that supported range: importing a different plugin-local major version

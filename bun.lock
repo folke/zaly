@@ -132,6 +132,7 @@
       "dependencies": {
         "@zaly/agent": "workspace:*",
         "@zaly/ai": "workspace:*",
+        "@zaly/config": "workspace:*",
         "@zaly/shared": "workspace:*",
         "@zaly/tui": "workspace:*",
       },

@@ -271,7 +271,7 @@ describe("getPluginLoader", () => {
     expect(capture).toHaveBeenCalledWith(Type, Check)
   })
 
-  test.each(["@zaly/config", "@zaly/cli", "@zaly/tuii"])(
+  test.each(["@zaly/unknown", "@zaly/cli", "@zaly/tuii"])(
     "rejects unsupported host package %s even when available locally",
     async (id) => {
       const path = moduleFile(`import '${id}'; export default () => {}`, "plugin.ts")

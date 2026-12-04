@@ -1,5 +1,6 @@
 import type { AgentContext, PromptCollection, ToolCollection } from "@zaly/agent"
 import type { ModelCollection } from "@zaly/ai"
+import type { ConfigManager } from "@zaly/config"
 import type { LogApi, Logger } from "@zaly/shared/logger"
 import type { Renderer, Theme } from "@zaly/tui"
 import type { Notifier } from "@zaly/tui/services/notifier"
@@ -9,6 +10,7 @@ import type { Picker } from "@zaly/tui/services/picker"
  *  Never exposed directly to plugin code.
  */
 export type PluginHost = {
+  config: ConfigManager
   ctx: AgentContext
   logger: Logger
   log: LogApi

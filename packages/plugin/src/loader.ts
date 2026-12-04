@@ -11,6 +11,7 @@ let $jiti: Promise<Jiti> | undefined
 
 const hostPackages = new Set([
   "@zaly/agent",
+  "@zaly/config",
   "@zaly/ai",
   "@zaly/plugin",
   "@zaly/shared",

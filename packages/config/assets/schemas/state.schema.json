@@ -1,8 +1,59 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
-  "definitions": {},
+  "definitions": {
+    "JsonArray": {
+      "items": {
+        "$ref": "#/definitions/JsonValue"
+      },
+      "type": "array"
+    },
+    "JsonObject": {
+      "additionalProperties": {
+        "$ref": "#/definitions/JsonValue"
+      },
+      "type": "object"
+    },
+    "JsonPrimitive": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "not": {}
+        }
+      ]
+    },
+    "JsonValue": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/JsonPrimitive"
+        },
+        {
+          "$ref": "#/definitions/JsonObject"
+        },
+        {
+          "$ref": "#/definitions/JsonArray"
+        }
+      ]
+    }
+  },
   "properties": {
+    "custom": {
+      "additionalProperties": {
+        "$ref": "#/definitions/JsonObject"
+      },
+      "type": "object"
+    },
     "inputHistory": {
       "items": {
         "type": "string"

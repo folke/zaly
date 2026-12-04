@@ -8,6 +8,7 @@ import { AnyTool } from '@zaly/agent';
 import { DeepPartial } from '@zaly/shared';
 import { EnvPaths } from '@zaly/shared/paths';
 import { JsonFile } from '@zaly/shared/json';
+import { JsonObject } from '@zaly/shared/json';
 import { KeyPatterns } from '@zaly/tui';
 import { Logger } from '@zaly/shared/logger';
 import { ModelsJson } from '@zaly/ai';
@@ -347,6 +348,7 @@ export function settingsReviverIssues(settings: Config): ReviverIssue[];
 export type State = {
     lastModel?: string;
     inputHistory?: string[];
+    custom?: Record<string, JsonObject>;
 };
 
 // (No @packageDocumentation comment for this package)

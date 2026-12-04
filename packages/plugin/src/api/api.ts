@@ -1,3 +1,4 @@
+import type { ResolvedConfig } from "@zaly/config"
 import type { MaybePromise } from "@zaly/shared"
 import type { Plugin } from "../plugin.ts"
 
@@ -6,6 +7,7 @@ import { EventsApi } from "./events.ts"
 import { ModelApi } from "./model.ts"
 import { PromptsApi } from "./prompts.ts"
 import { SearchApi } from "./search.ts"
+import { StateApi } from "./state.ts"
 import { ToolsApi } from "./tools.ts"
 import { UiApi } from "./ui.ts"
 
@@ -17,10 +19,22 @@ export class PluginApi {
   #tools?: ToolsApi
   #prompts?: PromptsApi
   #search?: SearchApi
+  #state?: StateApi
   #ui?: UiApi
 
   constructor(plugin: Plugin) {
     this.#plugin = plugin
+  }
+
+  /** Detached snapshot of the current resolved configuration; changes do not affect the host. */
+  get config(): ResolvedConfig {
+    this.#plugin.assertLoaded()
+    return structuredClone(this.#plugin.config.$)
+  }
+
+  get state() {
+    this.#plugin.assertLoaded()
+    return (this.#state ??= new StateApi(this.#plugin))
   }
 
   get events() {

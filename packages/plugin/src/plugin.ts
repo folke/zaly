@@ -82,6 +82,11 @@ class Plugin {
     return this.#host
   }
 
+  get config() {
+    this.assertLoaded()
+    return this.#host.config
+  }
+
   get signal() {
     return this.#ac.signal
   }

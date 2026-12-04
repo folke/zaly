@@ -1,6 +1,7 @@
 import type { AnyTool, PathRules, PermissionPresetName, SearchOptions } from "@zaly/agent"
 import type { ReasoningEffort } from "@zaly/ai"
 import type { DeepPartial, Simplify } from "@zaly/shared"
+import type { JsonObject } from "@zaly/shared/json"
 import type { KeyPatterns, ShikiSelection } from "@zaly/tui"
 
 export type ResourceFilter = {
@@ -144,4 +145,5 @@ export type ConfigScope = "user" | "project"
 export type State = {
   lastModel?: string
   inputHistory?: string[]
+  custom?: Record<string, JsonObject>
 }

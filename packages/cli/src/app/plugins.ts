@@ -23,6 +23,7 @@ export async function loadPlugins(app: App): Promise<void> {
   if (app.isExiting()) return
 
   const host: PluginHost = {
+    config: app.ctx.config,
     ctx: app.agent.ctx,
     loadTheme: (name: string) => app.ctx.loadTheme(name),
     log: app.ctx,

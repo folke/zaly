@@ -12,8 +12,10 @@ import { AgentStopKind } from '@zaly/agent';
 import { AnyPrompt } from '@zaly/agent';
 import { AnyTool } from '@zaly/agent';
 import { Collection } from '@zaly/shared/collection';
+import { ConfigManager } from '@zaly/config';
 import { Content } from '@zaly/ai';
 import { Emitter } from '@zaly/shared';
+import { JsonObject } from '@zaly/shared/json';
 import { KeyBinding } from '@zaly/tui';
 import { ListenerCtx } from '@zaly/shared';
 import { LogApi } from '@zaly/shared/logger';
@@ -38,6 +40,7 @@ import { Prompt } from '@zaly/agent';
 import { PromptCollection } from '@zaly/agent';
 import { ReasoningEffort } from '@zaly/ai';
 import { Renderer } from '@zaly/tui';
+import { ResolvedConfig } from '@zaly/config';
 import { SearchProvider } from '@zaly/agent';
 import { SendMode } from '@zaly/agent';
 import { Session } from '@zaly/agent/session';
@@ -122,6 +125,8 @@ export class Plugin {
     // (undocumented)
     cleanup(fn: () => MaybePromise): void;
     // (undocumented)
+    get config(): ConfigManager;
+    // (undocumented)
     get ctx(): AgentContext;
     // (undocumented)
     dispose(): Promise<void>;
@@ -148,6 +153,7 @@ export class PluginApi {
     constructor(plugin: Plugin);
     // (undocumented)
     get agent(): AgentApi;
+    get config(): ResolvedConfig;
     // (undocumented)
     get events(): EventsApi;
     // (undocumented)
@@ -164,6 +170,8 @@ export class PluginApi {
     // (undocumented)
     get signal(): AbortSignal;
     // (undocumented)
+    get state(): StateApi;
+    // (undocumented)
     get tools(): ToolsApi;
     // (undocumented)
     get ui(): UiApi;
@@ -174,6 +182,7 @@ export type PluginEvents = { [K in keyof typeof events]: PayloadOf<(typeof event
 
 // @public
 export type PluginHost = {
+    config: ConfigManager;
     ctx: AgentContext;
     logger: Logger;
     log: LogApi;
@@ -199,9 +208,26 @@ export type PluginLoadResult = {
 };
 
 // @public (undocumented)
+export type PluginState = JsonObject;
+
+// @public (undocumented)
+export type PluginStateScope = "user" | "project" | "session";
+
+// @public (undocumented)
 export class SearchApi {
     constructor(plugin: Plugin);
     register(name: string, backend: SearchProvider): void;
+}
+
+// @public (undocumented)
+export class StateApi {
+    constructor(plugin: Plugin);
+    get<T extends PluginState = PluginState>(opts?: {
+        scope?: PluginStateScope;
+    }): Partial<T>;
+    set<T extends PluginState = PluginState>(value: Partial<T> | ((prev: Partial<T>) => Partial<T>), opts?: {
+        scope?: PluginStateScope;
+    }): Promise<void>;
 }
 
 // @public (undocumented)
