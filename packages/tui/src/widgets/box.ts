@@ -1,4 +1,5 @@
 import type { RenderCtx } from "../core/ctx.ts"
+import type { Reactive } from "../core/reactive.ts"
 import type { State } from "../core/state.ts"
 import type { BorderSpec, TitleAlign } from "../layout/border.ts"
 import type { RowItem } from "../layout/flex.ts"
@@ -7,7 +8,7 @@ import type { TextContent } from "./text.ts"
 
 import { stringWidth } from "@zaly/shared/ansi"
 import { Node } from "../core/node.ts"
-import { unwrap, useActiveOwner, withOwner } from "../core/reactive.ts"
+import { unwrap } from "../core/reactive.ts"
 import { drawBorder, resolveBorder } from "../layout/border.ts"
 import { allocateRow, isFixedWidth, padRow, stackColumn, zipRow } from "../layout/flex.ts"
 import { clamp, resolveSize } from "../layout/size.ts"
@@ -56,42 +57,23 @@ export interface BoxStyle extends Style {
    * slot when a title is set.
    */
   borderTitleStyle?: AnyStyle
-  /** Create a box-owned separator per boundary. Wrapping rows omit it at line breaks. */
-  sep?: () => Node
+  /** Shared decoration mounted once and repeated between children, except at row breaks. */
+  sep?: Reactive<Node | undefined>
 }
 
 export class Box<T extends object = {}> extends Node<BoxStyle & T> {
-  #separators = new Set<Node>()
-  #owner = useActiveOwner()
-  #sepFactory?: () => Node
-
-  constructor(state: State<BoxStyle & T>, ...children: Node[]) {
-    super(state, ...children)
-    this.on("childremoved", ({ child }) => this.#separators.delete(child))
-  }
-
-  #checkSeps(size: number) {
-    const factory = this.state.sep
-    if (factory !== this.#sepFactory) {
-      this.#sepFactory = factory
-      for (const node of this.#separators) this.remove(node)
-    }
-    if (this.#separators.size >= size || !factory) return [...this.#separators]
-    const want = size - this.#separators.size
-    for (let i = 0; i < want; i++) {
-      const n = this.#owner ? withOwner(this.#owner, factory) : factory()
-      if (this.#separators.has(n)) throw new Error("Box sep factory returned the same node twice")
-      this.#separators.add(n)
-      this.add(n)
-    }
-    return [...this.#separators]
-  }
+  #sep?: Node
 
   #layoutNodes(): readonly Node[] {
-    const children = layoutNodes(this.children.filter((node) => !this.#separators.has(node)))
-    const seps = this.#checkSeps(Math.max(0, children.length - 1))
+    const children = layoutNodes(this.children.filter((node) => node !== this.#sep))
+    const sep = unwrap(this.state.sep)
+    if (sep !== this.#sep) {
+      if (this.#sep) this.remove(this.#sep)
+      this.#sep = sep
+    }
+    if (sep && sep.parent !== this) this.add(sep)
     return children.flatMap((node, i) => {
-      const separator = i > 0 ? seps.at(i - 1) : undefined
+      const separator = i > 0 ? this.#sep : undefined
       return separator?.visible && separator.layoutNodes.length > 0 ? [separator, node] : [node]
     })
   }
@@ -226,7 +208,7 @@ export class Box<T extends object = {}> extends Node<BoxStyle & T> {
       if (isRow) {
         widthAcc += l.width
         if (!wrap) minAcc += l.minWidth
-        else if (!this.#separators.has(k)) minAcc = Math.max(minAcc, l.minWidth)
+        else if (k !== this.#sep) minAcc = Math.max(minAcc, l.minWidth)
       } else {
         widthAcc = Math.max(widthAcc, l.width)
         minAcc = Math.max(minAcc, l.minWidth)
@@ -321,8 +303,8 @@ export class Box<T extends object = {}> extends Node<BoxStyle & T> {
     const lines: number[][] = [[]]
     let used = 0
     for (let i = 0; i < children.length; i++) {
-      if (this.#separators.has(children[i])) continue
-      const separator = i > 0 && this.#separators.has(children[i - 1]) ? i - 1 : undefined
+      if (this.#sep === children[i]) continue
+      const separator = i > 0 && this.#sep === children[i - 1] ? i - 1 : undefined
       let line = lines.at(-1)!
       const spacing = separator === undefined ? gap : gap * 2 + preferred[separator]
       if (wrap && line.length > 0 && used + spacing + preferred[i] > innerWidth) {
