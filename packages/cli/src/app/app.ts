@@ -52,15 +52,17 @@ export class App {
 
   private constructor(ctx: Context) {
     this.#ctx = ctx
-    this.#state = createStore<AppState>({
-      busy: true,
-      config: structuredClone(ctx.config.$),
-      cwd: ctx.config.paths.cwd,
-      loading: true,
-      scroll: { below: 0, offset: 0, total: 0 },
-      status: "loading",
-      step: 0,
-    })
+    this.#state = createStore<AppState>(
+      {
+        busy: true,
+        config: structuredClone(ctx.config.$),
+        cwd: ctx.config.paths.cwd,
+        loading: true,
+        scroll: { below: 0, offset: 0, total: 0 },
+        status: "loading",
+      },
+      { equals: { usage: false } }
+    )
   }
 
   notify: Notifier["notify"] = (msg, opts) => this.#notifier.notify(msg, opts)

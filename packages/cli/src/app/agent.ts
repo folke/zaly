@@ -106,7 +106,6 @@ export function attachState(agent: Agent, state: AppState): void {
   agent
     .on("step-end", () => {
       state.usage = agent.usage
-      state.step += 1
       // Tasks finished within a tool round don't emit task-done.
       updateTasks()
     })

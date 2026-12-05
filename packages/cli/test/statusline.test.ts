@@ -32,7 +32,6 @@ async function setup() {
     loading: false,
     scroll: { below: 0, offset: 0, total: 0 },
     status: "ready",
-    step: 0,
   })
   attachState(agent as unknown as Agent, state)
   const line = statusline(state)

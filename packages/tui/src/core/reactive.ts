@@ -629,14 +629,21 @@ export type SignalStore<T extends object> = T & {
   set: (patch: Partial<T> | ((current: T) => Partial<T>)) => void
 }
 
-export function createStore<T extends object>(initial: T): SignalStore<T> {
+export type SignalStoreOpts<T extends object> = {
+  equals?: Partial<{ [K in keyof T]: false | ((prev: T[K], next: T[K]) => boolean) }>
+}
+
+export function createStore<T extends object>(
+  initial: T,
+  opts: SignalStoreOpts<T> = {}
+): SignalStore<T> {
   const state = { ...initial }
   const sigs = {} as { [K in keyof T]?: Signal<T[K]> }
 
-  const ensure = <K extends keyof T>(key: K): Signal<T[K]> => (sigs[key] ??= signal(state[key]))
+  const ensure = <K extends keyof T>(key: K): Signal<T[K]> =>
+    (sigs[key] ??= signal(state[key], { equals: opts.equals?.[key] }))
 
   const setKey = <K extends keyof T>(key: K, value: T[K]): void => {
-    if (state[key] === value) return
     state[key] = value
     // Wrap in updater form so `signal.set`'s `typeof === "function"`
     // detection always picks the outer closure — necessary for storing

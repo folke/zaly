@@ -49,7 +49,6 @@ export type AppState = {
   config: ResolvedConfig
   cwd: string
   gitBranch?: string
-  step: number
   /** Whether the agent is currently processing a request. */
   busy: boolean
   /** True if the agent is busy, or the app is doing something like OAuth login. */
