@@ -7,6 +7,8 @@ import { Node } from "../core/node.ts"
 import { unwrap } from "../core/reactive.ts"
 import { calcLayout, formatText } from "../layout/text.ts"
 
+export type TextCtx = Pick<RenderCtx, "style" | "width">
+
 /**
  * Text content — three forms, resolved at render time:
  *
@@ -25,7 +27,7 @@ import { calcLayout, formatText } from "../layout/text.ts"
  * text(({ style }) => style.ok(`✓ ${count}`)) // ctx-aware
  * ```
  */
-export type TextContent = Reactive<string> | ((ctx: RenderCtx) => Reactive<string>)
+export type TextContent = Reactive<string> | ((ctx: TextCtx) => Reactive<string>)
 
 export interface TextStyle extends Style<false> {
   content: TextContent
@@ -47,9 +49,9 @@ export class Text extends Node<TextStyle> {
   }
 }
 
-export function textContent(content: TextContent, ctx: RenderCtx): string
-export function textContent(content: TextContent | undefined, ctx: RenderCtx): undefined
-export function textContent(content: TextContent | undefined, ctx: RenderCtx): string | undefined {
+export function textContent(content: TextContent, ctx: TextCtx): string
+export function textContent(content: TextContent | undefined, ctx: TextCtx): undefined
+export function textContent(content: TextContent | undefined, ctx: TextCtx): string | undefined {
   if (content === undefined) return
   const raw = unwrap(content)
   return unwrap(typeof raw === "string" ? raw : raw(ctx))

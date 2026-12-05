@@ -1,6 +1,5 @@
-import type { RenderCtx } from "../core/ctx.ts"
 import type { Node } from "../core/node.ts"
-import type { Text } from "./text.ts"
+import type { Text, TextCtx } from "./text.ts"
 
 import { createNode } from "../core/reactive.ts"
 import { text } from "./text.ts"
@@ -20,7 +19,7 @@ export type Props = Record<string, unknown>
 export type Widget<A extends unknown[] = never[], N extends Node = Node> = (...args: A) => N
 export type WidgetFactory<A extends unknown[] = never[]> = (
   ...args: A
-) => Node | ((ctx: RenderCtx) => string)
+) => Node | ((ctx: TextCtx) => string)
 
 /**
  * Declare a widget factory with its own ownership scope, disposed when the
@@ -41,7 +40,7 @@ export type WidgetFactory<A extends unknown[] = never[]> = (
  * ```
  */
 export function widget<A extends unknown[]>(
-  fn: (...args: A) => (ctx: RenderCtx) => string
+  fn: (...args: A) => (ctx: TextCtx) => string
 ): Widget<A, Text>
 export function widget<T extends Widget>(fn: T): T
 export function widget<T extends WidgetFactory>(fn: T): Widget<Parameters<T>>
