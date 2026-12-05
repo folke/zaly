@@ -52,7 +52,7 @@
     "jiti": "^2.7.0"
   },
   "peerDependencies": {
-    "typebox": "^1.4.7"
+    "typebox": "^1.4.8"
   },
   "engines": {
     "bun": ">=1.2",
