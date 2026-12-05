@@ -1,5 +1,46 @@
 # Changelog
 
+## [0.6.0](https://github.com/folke/zaly/compare/v0.5.0...v0.6.0) (2026-12-05)
+
+
+### 🚀 Enhancements
+
+* **agent:** add batched session scans and branch-aware queries ([3466d9e](https://github.com/folke/zaly/commit/3466d9e2e569c9050c373b6cf66d8bd38fb52da6))
+* **agent:** checkpoint branch state during compaction ([c5badfa](https://github.com/folke/zaly/commit/c5badfa8fcf51e52987eb1fee48ce512688af2c9))
+* **ai:** add message provenance and explicit UI visibility ([e4da62a](https://github.com/folke/zaly/commit/e4da62ad8f3752c46bc6e304e2ec8d8135106d3d))
+* **cli:** added config to AppState ([ae403d5](https://github.com/folke/zaly/commit/ae403d5810ff023d91699623690a4ec4e2cf7d65))
+* **cli:** dynamic footer (statusline) ([544df0e](https://github.com/folke/zaly/commit/544df0edaa66f6e5798425ef3fd865c302a783ed))
+* **composer:** !!cmd, now executes commands, but doesnt add to context ([1bd3028](https://github.com/folke/zaly/commit/1bd3028958ba57ab6d3ef5c17324277748c98bc4))
+* **plugin:** add shared custom event bus ([8cccd4b](https://github.com/folke/zaly/commit/8cccd4bc3538bd63dcd9e7a350836dfef2f919c9))
+* **plugin:** added ui.themes() ([7f8dda8](https://github.com/folke/zaly/commit/7f8dda828407266b86a589431e962f9bf0ad5e1c))
+* **plugin:** expose config snapshots and scoped persistent state ([4a740eb](https://github.com/folke/zaly/commit/4a740eb0de92fce898b8b9efab52934a4b0a396b))
+* **plugin:** expose host-controlled session APIs ([35e8ac2](https://github.com/folke/zaly/commit/35e8ac280bd40e9fcdcc545af3f9a873153096b2))
+* **plugin:** follow session events and scope subscriptions ([b58e351](https://github.com/folke/zaly/commit/b58e351938d9390249f3dd76f1131f63989e38f9))
+* **plugins:** added agent.reasoning ([e7db348](https://github.com/folke/zaly/commit/e7db3485fad809749090bd50adf535c35f3c3c29))
+* **plugin:** support kind-tagged custom messages ([8a2a74d](https://github.com/folke/zaly/commit/8a2a74d2bdb7db4f6d2f745a6d5f5070dd17587b))
+* **tui:** added each() ([51ce5a3](https://github.com/folke/zaly/commit/51ce5a391ec97817f527371553931520d598c7c2))
+* **tui:** box separator is now at most one node in the tree ([e9ea4da](https://github.com/folke/zaly/commit/e9ea4da144caedeaefd172dac6ccb9382a950e52))
+* **tui:** simple widget factory ([84f4c2e](https://github.com/folke/zaly/commit/84f4c2e36af0986a7e36bc0a7d103ddf8a534f3b))
+* **tui:** simplify conditional rendering DSL ([c006707](https://github.com/folke/zaly/commit/c006707a5122821eaf38ae236d128f427c7bfe4a))
+
+
+### 🩹 Fixes
+
+* **agent:** masker runs before plugins & pass correct tools, prompts ([7b93a27](https://github.com/folke/zaly/commit/7b93a27b6a15716ba21ab59ef978a0798cc440d9))
+* **models:** update models.dev catalog ([#98](https://github.com/folke/zaly/issues/98)) ([63fa7c2](https://github.com/folke/zaly/commit/63fa7c2f726c18c0ae74bd57a4eb961fc52c147a))
+* **shared:** run generic listeners after typed listeners ([f06594e](https://github.com/folke/zaly/commit/f06594e4c94a5e1acaf93ffb5eae9246ed85eedd))
+* **tui:** box flex wrap & separator factory ([be4cce9](https://github.com/folke/zaly/commit/be4cce92e0b4ab3af1fa91e3b762ab70ebb69053))
+
+
+### 💅 Refactors
+
+* **agent:** version session nodes independently ([bd2daa4](https://github.com/folke/zaly/commit/bd2daa4e024ed37934babf03007cb8c073aa0b54))
+
+
+### ✅ Tests
+
+* **plugin:** remove obsolete test ([60dafee](https://github.com/folke/zaly/commit/60dafeece1c7a34be5d0f5101867a983eaa219e8))
+
 ## [0.5.0](https://github.com/folke/zaly/compare/v0.4.0...v0.5.0) (2026-12-03)
 
 
