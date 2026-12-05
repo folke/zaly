@@ -35,6 +35,8 @@ const ANSI_NAMES = [
   "brightWhite",
 ] as const
 
+let system: Theme | undefined
+
 /** @internal Replace palette-name bases while retaining authored lightness adjustments. */
 export function internalizePalette(
   theme: Omit<Theme, "id">,
@@ -82,12 +84,17 @@ export function themeFromPalette(palette: TerminalPalette): Omit<Theme<false>, "
   return internalizePalette(theme, colors)
 }
 
+export function systemTheme(): Theme {
+  return (system ??= terminalTheme())
+}
+
+export function updateSystemTheme(snapshot: TerminalPaletteSnapshot): Theme {
+  return (system = terminalTheme(snapshot))
+}
+
 /** Choose the richest coherent strategy supported by this terminal snapshot. */
-export function systemTheme(
-  snapshot?: TerminalPaletteSnapshot,
-  reportedAppearance: Theme["appearance"] = "dark"
-): Theme {
-  let appearance = reportedAppearance
+export function terminalTheme(snapshot?: TerminalPaletteSnapshot): Theme {
+  let appearance = snapshot?.appearance ?? "dark"
   if (snapshot?.bg) appearance = isDark(snapshot.bg) ? "dark" : "light"
   const identity = {
     appearance,

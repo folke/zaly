@@ -3,7 +3,7 @@ import type { ModelOpts } from "@zaly/ai"
 import type { ConfigManager } from "@zaly/config"
 import type { PluginManager } from "@zaly/config/plugin"
 import type { LogEntry, LogLevel } from "@zaly/shared/logger"
-import type { Theme } from "@zaly/tui"
+import type { ThemeCollection } from "@zaly/tui/themes"
 import type { CliEvents, CliSlots, Flags } from "../types.ts"
 
 import { Emitter, toError } from "@zaly/shared"
@@ -138,15 +138,32 @@ export class CliContext extends BaseLogger {
     return this.#config
   }
 
-  theme() {
-    return this.#cache.need("theme", async () => this.loadTheme())
+  async theme() {
+    const themes = await this.themes()
+    return themes.active
+  }
+
+  themes(): Promise<ThemeCollection> {
+    return this.#cache.need("themes", async () => {
+      const { themeCollection } = await import("@zaly/tui/themes")
+      const ret = await themeCollection()
+      const refresh = async () => {
+        ret.paths = await this.config.resources.themes()
+        ret.active = await ret.load(this.$.ui.theme)
+      }
+      ret.on("active:before", (event) => {
+        if (this.$.ui.shiki !== "auto") event.next = { ...event.next, shiki: this.$.ui.shiki }
+      })
+      await refresh()
+      this.events.on("config", () => refresh())
+      return ret
+    })
   }
 
   tools() {
-    return this.#cache.need("tools", async () => {
-      const { toolCollection } = await import("@zaly/agent")
-      return await toolCollection()
-    })
+    return this.#cache.need("tools", () =>
+      import("@zaly/agent").then(({ toolCollection }) => toolCollection())
+    )
   }
 
   models() {
@@ -202,34 +219,6 @@ export class CliContext extends BaseLogger {
         logger: this.logger.child("auth"),
       })
     })
-  }
-
-  async loadTheme(name?: string): Promise<Theme> {
-    const { loadTheme } = await import("@zaly/tui/themes")
-    name ??= this.config.$.ui.theme
-    const paths = await this.config.resources.themes()
-    const path = paths.find((p) => p.endsWith(`${name}.json`))
-    const theme = await loadTheme(path ?? name)
-    const shiki = this.config.$.ui.shiki
-    return shiki === "auto" ? theme : { ...theme, shiki }
-  }
-
-  async themes(): Promise<Theme[]> {
-    const { themeRegistry, loadTheme } = await import("@zaly/tui/themes")
-    const custom = await this.config.resources.themes()
-
-    // All themes (including duplicates), sorted by highest to lowest precedence.
-    const all = await Promise.all([...custom, ...themeRegistry.keys()].map(loadTheme))
-
-    // Filter out duplicates, keeping the first (highest precedence) theme with a given ID.
-    const seen = new Set<string>()
-    const themes = all.filter((t) => {
-      if (seen.has(t.id)) return false
-      seen.add(t.id)
-      return true
-    })
-
-    return themes
   }
 
   async stop(): Promise<void> {

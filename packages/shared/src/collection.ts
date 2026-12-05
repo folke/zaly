@@ -9,6 +9,7 @@ export type Collection<A, L, R> = {
 
 export type CollectionEvents<A, R> = {
   active: { active: A; prev: A }
+  "active:before": { active: A; next: A }
   register: { value: R }
   unregister: { value: R }
 }
@@ -37,8 +38,13 @@ export abstract class BaseCollection<A, L, R>
 
   set active(next: A) {
     const prev = this.#active
-    this.#active = next
+    const event = { active: prev, next }
+
+    void this.emit("active:before", event)
+    next = event.next // allow listeners to modify the next value
+
     if (isDeepStrictEqual(prev, next)) return
+    this.#active = next
     void this.emit("active", { active: next, prev })
   }
 

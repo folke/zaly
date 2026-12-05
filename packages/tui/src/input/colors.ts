@@ -14,10 +14,7 @@ export class ColorsWatcher {
     readonly queries: TerminalQueries,
     readonly input: InputRouter,
     readonly write: (sequence: string) => void,
-    readonly update: (
-      snapshot: TerminalPaletteSnapshot,
-      appearance: "dark" | "light" | undefined
-    ) => void
+    readonly update: (snapshot: TerminalPaletteSnapshot) => void
   ) {
     input.on(
       "term-response",
@@ -63,12 +60,13 @@ export class ColorsWatcher {
         this.#pending = false
         const revision = this.#revision
         // oxlint-disable-next-line no-await-in-loop -- OSC replies are untagged; snapshots must not overlap.
-        const snapshot = await this.queries.palette({ signal: this.#ac.signal })
+        const colors = await this.queries.palette({ signal: this.#ac.signal })
+        const snapshot = { ...colors, appearance: this.#appearance }
         if (revision !== this.#revision) continue
-        const key = JSON.stringify([snapshot, this.#appearance])
+        const key = JSON.stringify(snapshot)
         if (key === this.#previous) continue
         this.#previous = key
-        this.update(snapshot, this.#appearance)
+        this.update(snapshot)
       }
     } finally {
       this.#running = false

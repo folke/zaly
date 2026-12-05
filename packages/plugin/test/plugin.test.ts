@@ -71,7 +71,6 @@ function host(): FakeHost {
       session: new Emitter(),
       status: { phase: "idle" },
     }),
-    loadTheme: vi.fn(async () => ({ name: "loaded" })),
     log: { info: vi.fn() } as never,
     logger: {
       child: vi.fn(() => ({ child: vi.fn(), error: vi.fn(), info: vi.fn() })),
@@ -115,6 +114,11 @@ function host(): FakeHost {
         return off
       }),
       theme: { name: "default" },
+    } as never,
+    themes: {
+      active: { name: "default" },
+      list: vi.fn(async () => [{ name: "loaded" }] as never),
+      load: vi.fn(async () => ({ name: "loaded" }) as never),
     } as never,
     tools: {
       active: ["read"],
@@ -328,7 +332,8 @@ describe("loadPlugin", () => {
     expect(result.plugin.api.agent.lastStop).toEqual({ reason: "done" })
     expect(result.plugin.api.ui.theme).toEqual({ name: "default" })
     result.plugin.api.ui.theme = { name: "custom" } as never
-    expect(h.renderer.theme).toEqual({ name: "custom" })
+    expect(h.themes.active).toEqual({ name: "custom" })
+    expect(h.renderer.theme).toEqual({ name: "default" })
 
     await result.plugin.dispose()
     expect(result.plugin.running).toBe(false)
@@ -926,7 +931,12 @@ describe("PluginApi", () => {
     expect(tool.name).toBe("test")
 
     await expect(api.ui.pick({ items: [{ text: "one" }] })).resolves.toEqual({ text: "one" })
+    const loadTheme = vi.spyOn(pluginHost.themes, "load")
+    const listThemes = vi.spyOn(pluginHost.themes, "list")
     await expect(api.ui.loadTheme("loaded")).resolves.toEqual({ name: "loaded" })
+    expect(loadTheme).toHaveBeenCalledWith("loaded")
+    await expect(api.ui.themes()).resolves.toEqual([{ name: "loaded" }])
+    expect(listThemes).toHaveBeenCalledOnce()
     expect(api.log).toBe(plugin.logger)
     expect(api.signal.aborted).toBe(false)
 

@@ -27,7 +27,6 @@ export async function loadPlugins(app: App): Promise<void> {
   const host: PluginHost = {
     config: ctx.config,
     ctx: ctx.agent.ctx,
-    loadTheme: (name: string) => ctx.loadTheme(name),
     log: ctx,
     logger: ctx.logger.child("plugin"),
     model: await ctx.models(),
@@ -37,7 +36,7 @@ export async function loadPlugins(app: App): Promise<void> {
     prompts: await ctx.prompts(),
     renderer: app.renderer,
     switchSession: (session, opts) => switchSession(session, app, opts),
-    themes: () => ctx.themes(),
+    themes: await ctx.themes(),
     tools: await ctx.tools(),
   }
 

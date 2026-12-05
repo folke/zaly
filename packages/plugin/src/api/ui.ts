@@ -46,21 +46,21 @@ export class UiApi {
   }
 
   get theme(): Theme {
-    return this.#renderer.theme
+    return this.#host.themes.active
   }
 
   set theme(t: Theme) {
-    this.#renderer.theme = t
+    this.#host.themes.active = t
   }
 
   async themes(): Promise<Theme[]> {
     this.#plugin.assertLoaded()
-    return this.#host.themes()
+    return this.#host.themes.list()
   }
 
-  async loadTheme(name: string): Promise<Theme> {
+  async loadTheme(id: string): Promise<Theme> {
     this.#plugin.assertLoaded()
-    return this.#host.loadTheme(name)
+    return this.#host.themes.load(id)
   }
 
   async registerTheme(name: string, theme: Partial<Theme> | ThemeLoader) {

@@ -10,7 +10,7 @@ import type { Session } from "@zaly/agent/session"
 import type { AuthManager, Model, ModelCollection, ReasoningEffort } from "@zaly/ai"
 import type { ConfigManager, ResolvedConfig } from "@zaly/config"
 import type { Simplify } from "@zaly/shared"
-import type { Theme } from "@zaly/tui"
+import type { ThemeCollection } from "@zaly/tui/themes"
 import type { CamelCase } from "scule"
 import type { mainCommand } from "./cli.ts"
 import type { CliReporter } from "./core/reporter.ts"
@@ -51,7 +51,7 @@ export type AppState = {
 }
 
 export type CliSlots = {
-  theme: Theme
+  themes: ThemeCollection
   console: CliReporter
   session: Session
   dotenv: string[]

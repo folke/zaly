@@ -186,6 +186,9 @@ export class App {
       import("./composer.ts"),
     ])
     const mode = this.ctx.flags.mode ?? this.$.ui.mode
+
+    const themes = await this.#ctx.themes()
+
     this.#renderer = await createRenderer({
       altScreen: mode === "fullscreen",
       defaultStyle: { bg: "bg", fg: "fg" },
@@ -202,9 +205,13 @@ export class App {
           return n
         },
       },
-      shiki: this.$.ui.shiki,
-      theme: await this.#ctx.theme(),
+      theme: themes.active,
       transparent: this.$.ui.transparent,
+    })
+
+    themes.on("active", ({ active }) => (this.#renderer.theme = active))
+    this.#renderer.on("system-theme", ({ theme }) => {
+      if (themes.active.id === theme.id) themes.active = theme
     })
 
     this.#renderer.selection.on("selection", async ({ text }) => {
@@ -356,8 +363,8 @@ export class App {
 
   async reload(): Promise<void> {
     await this.#ctx.loadConfig(true)
-    this.#renderer.transparent = this.$.ui.transparent
     this.#ctx.config.resources.refresh()
+    this.#renderer.transparent = this.$.ui.transparent
     this.#agent?.ctx.invalidate("permissions")
     await this.loadResources()
     this.#notifier.notify("Plugins & resources **reloaded**.")

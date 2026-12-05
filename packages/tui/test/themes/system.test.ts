@@ -3,7 +3,7 @@ import type { TerminalPaletteSnapshot } from "../../src/input/queries.ts"
 import { describe, expect, test } from "vitest"
 import { openStyle } from "../../src/style/style.ts"
 import { loadTheme, themeRegistry } from "../../src/themes/registry.ts"
-import { systemTheme } from "../../src/themes/system.ts"
+import { terminalTheme } from "../../src/themes/system.ts"
 
 const snapshot: TerminalPaletteSnapshot = {
   ansi: Array.from({ length: 16 }, (_, i) => `#${i.toString(16).repeat(6)}` as const),
@@ -18,7 +18,7 @@ describe("automatic system theme", () => {
   })
 
   test("prefers the complete captured palette", () => {
-    const theme = systemTheme(snapshot)
+    const theme = terminalTheme(snapshot)
     expect(theme.id).toBe("system")
     expect(openStyle({ fg: "primary" }, theme)).toBe(openStyle({ fg: "#444444" }))
     expect(theme.bg).toBe(snapshot.bg)
@@ -26,7 +26,7 @@ describe("automatic system theme", () => {
   })
 
   test("uses background-aware live ANSI when even one palette entry is absent", () => {
-    const theme = systemTheme({
+    const theme = terminalTheme({
       ...snapshot,
       ansi: [...snapshot.ansi.slice(0, 15), undefined],
       bg: "#ffffff",
@@ -38,12 +38,12 @@ describe("automatic system theme", () => {
   })
 
   test("background alone is sufficient for surfaces", () => {
-    const theme = systemTheme({ ansi: [], bg: "#eeeeee" })
+    const theme = terminalTheme({ ansi: [], bg: "#eeeeee" })
     expect(theme).toMatchObject({ bg: "#eeeeee", fg: "inherit", appearance: "light" })
   })
 
   test("without a background uses ANSI, not fabricated RGB colors", () => {
-    const theme = systemTheme({ ...snapshot, bg: undefined }, "light")
+    const theme = terminalTheme({ ...snapshot, bg: undefined, appearance: "light" })
     expect(theme).toMatchObject({
       bg: "inherit",
       fg: "inherit",
@@ -54,6 +54,6 @@ describe("automatic system theme", () => {
   })
 
   test("classifies the actual background over a conflicting appearance report", () => {
-    expect(systemTheme(snapshot, "light").appearance).toBe("dark")
+    expect(terminalTheme({ ...snapshot, appearance: "light" }).appearance).toBe("dark")
   })
 })

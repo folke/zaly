@@ -96,7 +96,7 @@ describe("renderer system theme lifecycle", () => {
     expect(terminal.stdout.all).toContain("\x1b[?2031l")
   })
 
-  test("reapplying the system fallback preserves detected colors without querying again", async () => {
+  test("reloading the system theme preserves detected colors without querying again", async () => {
     const terminal = io()
     const r = await createRenderer({
       ...terminal,
@@ -109,11 +109,13 @@ describe("renderer system theme lifecycle", () => {
       await flush()
       const detected = r.theme
       const queries = palette.mock.calls.length
-      r.theme = await loadTheme("system")
-      expect(r.theme).toBe(detected)
+      const reloaded = await loadTheme("system")
+      expect(reloaded).toEqual(detected)
+      r.theme = reloaded
+      expect(r.theme).toBe(reloaded)
       expect(r.theme.bg).toBe("#181818")
       await flush()
-      expect(r.theme).toBe(detected)
+      expect(r.theme).toBe(reloaded)
       expect(palette).toHaveBeenCalledTimes(queries)
     } finally {
       r.stop()
@@ -137,7 +139,8 @@ describe("renderer system theme lifecycle", () => {
       for (let i = 0; i < 3; i++) {
         r.theme = defaultTheme
         r.theme = fallback
-        expect(r.theme).toBe(detected)
+        expect(r.theme).toBe(fallback)
+        expect(r.theme).toEqual(detected)
       }
       await flush()
       expect(palette).toHaveBeenCalledTimes(queries)
@@ -202,14 +205,13 @@ describe("renderer system theme lifecycle", () => {
   })
 
   test.each(["github-dark", "github-light"] as const)(
-    "preserves %s highlighting across palette updates and theme switches",
+    "preserves supplied %s highlighting across palette updates and applies replacement themes as-is",
     async (shiki) => {
       const terminal = io()
       const r = await createRenderer({
         ...terminal,
         hookSignals: false,
-        shiki,
-        theme: await loadTheme("system"),
+        theme: { ...(await loadTheme("system")), shiki },
       })
       r.start()
       try {
@@ -222,7 +224,7 @@ describe("renderer system theme lifecycle", () => {
         expect(r.theme.appearance).toBe("light")
         expect(r.theme.shiki).toBe(shiki)
         r.theme = defaultTheme
-        expect(r.theme.shiki).toBe(shiki)
+        expect(r.theme).toBe(defaultTheme)
       } finally {
         r.stop()
       }
@@ -260,10 +262,15 @@ describe("renderer system theme lifecycle", () => {
           finish = resolve
         })
     )
+    const initial = r.theme
+    const changed = vi.fn()
+    r.on("system-theme", changed)
     r.start()
     r.stop()
     finish({ ansi: [], bg: "#ffffff" })
     await flush()
-    expect(r.theme.bg).toBe("inherit")
+    expect(r.theme).toBe(initial)
+    expect(await loadTheme("system")).toEqual(initial)
+    expect(changed).not.toHaveBeenCalled()
   })
 })

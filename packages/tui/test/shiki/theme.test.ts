@@ -7,9 +7,9 @@ import { shikiTheme } from "../../src/shiki/theme.ts"
 import { openAnsi } from "../../src/style/ansi.ts"
 import { resolveAnsiStyle } from "../../src/style/style.ts"
 import { defaultTheme, loadTheme } from "../../src/themes/registry.ts"
-import { systemTheme } from "../../src/themes/system.ts"
+import { terminalTheme } from "../../src/themes/system.ts"
 
-const system = systemTheme()
+const system = terminalTheme()
 
 describe("highlighting selection", () => {
   test("auto preserves a theme's bundled counterpart", () => {

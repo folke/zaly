@@ -2,6 +2,7 @@ import type { CustomTheme } from "./default.ts"
 import type { Theme } from "./types.ts"
 
 import { withError } from "@zaly/shared"
+import { BaseCollection } from "@zaly/shared/collection"
 import { createRegistry } from "@zaly/shared/registry"
 import { readFileSync } from "node:fs"
 import { basename } from "pathe"
@@ -10,7 +11,6 @@ import { isHexColor } from "../style/color.ts"
 import { isDark } from "../style/oklch.ts"
 import { builtin } from "./builtin.ts"
 import { defaultsDark, defaultsLight } from "./default.ts"
-import { systemTheme } from "./system.ts"
 
 /** Built-in JSON themes plus the runtime terminal palette. */
 export type BuiltinTheme = keyof typeof builtin | "system"
@@ -26,25 +26,24 @@ const DEFAULT_THEME: BuiltinTheme = "tokyonight-moon"
  */
 export const themeRegistry = createRegistry<ThemeLoader>("theme").from({
   ...builtin,
-  system: async () => systemTheme(),
+  system: () => import("./system.ts").then((m) => m.systemTheme()),
 })
 
 /**
  * Load a theme by name or path.
  */
-export async function loadTheme(name?: string): Promise<Theme>
-export async function loadTheme(opts: { name?: string; path?: string }): Promise<Theme>
-export async function loadTheme(o?: string | { name?: string; path?: string }): Promise<Theme> {
+export async function loadTheme(id?: string): Promise<Theme>
+export async function loadTheme(opts: { id?: string; path?: string }): Promise<Theme>
+export async function loadTheme(o?: string | { id?: string; path?: string }): Promise<Theme> {
   o ??= DEFAULT_THEME
-  const opts = typeof o === "string" ? { name: o } : o
+  const opts = typeof o === "string" ? { id: o } : o
 
-  if (opts.name?.endsWith(".json")) return loadTheme({ path: opts.name })
+  if (opts.id?.endsWith(".json")) return loadTheme({ path: opts.id })
   if (opts.path) return loadThemeFile(opts.path)
-  if (opts.name) {
-    if (opts.name === DEFAULT_THEME) return defaultTheme
-    if (themeRegistry.has(opts.name))
-      return resolveTheme(await themeRegistry.load(opts.name), opts.name)
-    throw new Error(`Theme "${opts.name}" not found.`)
+  if (opts.id) {
+    if (opts.id === DEFAULT_THEME) return defaultTheme
+    if (themeRegistry.has(opts.id)) return resolveTheme(await themeRegistry.load(opts.id), opts.id)
+    throw new Error(`Theme "${opts.id}" not found.`)
   }
 
   return defaultTheme
@@ -60,7 +59,7 @@ function resolveTheme(theme: (CustomTheme | Theme) & { $schema?: string }, id: s
   let appearance: "dark" | "light" | undefined = rest.appearance
   if (!appearance && rest.bg && isHexColor(rest.bg)) appearance = isDark(rest.bg) ? "dark" : "light"
   appearance ??= "dark"
-  return { ...(appearance === "dark" ? defaultsDark : defaultsLight), name: id, ...rest }
+  return { ...(appearance === "dark" ? defaultsDark : defaultsLight), name: id, ...rest, id }
 }
 
 /**
@@ -80,3 +79,42 @@ async function loadThemeFile(path: string): Promise<Theme> {
 
 /** TokyoNight Moon — the default. Sourced from `assets/themes/tokyonight-moon.json`. */
 export const defaultTheme = resolveTheme(moonJson as CustomTheme, "tokyonight-moon")
+
+export class ThemeCollection extends BaseCollection<Theme, Promise<Theme[]>, Theme> {
+  constructor(public paths: string[] = []) {
+    super(defaultTheme)
+  }
+
+  async list(): Promise<Theme[]> {
+    // Last registered theme wins for registered, so we reverse the order to get highest precedence first.
+    // Other themes, sorted by highest to lowest precedence.
+    const ret: Theme[] = []
+    const seen = new Set<string>()
+    const other = await Promise.all([...this.paths, ...themeRegistry.keys()].map(loadTheme))
+
+    // Filter out duplicates, keeping the first (highest precedence) theme with a given ID.
+    for (const t of [...this.registered.toReversed(), ...other]) {
+      if (seen.has(t.id)) continue
+      ret.push(t)
+      seen.add(t.id)
+    }
+
+    return ret
+  }
+
+  /** Load a theme by ID:
+   * 1. Check the registered themes for a match.
+   * 2. Check the configured theme paths for a match.
+   * 3. Load the theme from the built-in registry.
+   */
+  async load(id: string): Promise<Theme> {
+    const last = this.registered.findLast((t) => t.id === id)
+    if (last) return last
+    const path = this.paths.find((p) => p.endsWith(`/${id}.json`))
+    return await loadTheme(path ?? id)
+  }
+}
+
+export async function themeCollection(paths?: string[]): Promise<ThemeCollection> {
+  return new ThemeCollection(paths)
+}

@@ -1,4 +1,5 @@
 import type { HexColor } from "../style/types.ts"
+import type { Theme } from "../themes/types.ts"
 import type { TerminalResponseEvent } from "./decoder.ts"
 import type { InputRouter } from "./router.ts"
 
@@ -147,7 +148,8 @@ export class TerminalQueries {
   }
 }
 
-export interface TerminalPaletteSnapshot {
+export type TerminalPaletteSnapshot = {
+  appearance?: Theme["appearance"]
   ansi: (HexColor | undefined)[]
   bg?: HexColor
   fg?: HexColor

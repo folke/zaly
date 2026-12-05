@@ -3,7 +3,6 @@ import type { Node } from "../core/node.ts"
 import type { Owner, Reactive } from "../core/reactive.ts"
 import type { ActionDef } from "../input/actions.ts"
 import type { TuiReporterOpts } from "../services/logger.ts"
-import type { ShikiSelection } from "../shiki/types.ts"
 import type { Style } from "../style/types.ts"
 import type { Theme } from "../themes/types.ts"
 import type { RenderFrame } from "./frame.ts"
@@ -37,7 +36,7 @@ import { RESET } from "../style/ansi.ts"
 import { styleBuilder as buildStyle } from "../style/builder.ts"
 import { openStyle } from "../style/style.ts"
 import { defaultTheme } from "../themes/registry.ts"
-import { systemTheme } from "../themes/system.ts"
+import { updateSystemTheme } from "../themes/system.ts"
 import { Frame } from "./frame.ts"
 import { OverlaySurface } from "./overlay.ts"
 import { SelectionLayer } from "./selection.ts"
@@ -50,8 +49,6 @@ export interface RendererOptions {
   stdout?: TerminalWriter
   images?: Reactive<boolean>
   theme?: Theme
-  /** Syntax highlighting selection, independent of the UI theme. */
-  shiki?: ShikiSelection
   transparent?: Reactive<boolean>
   /** Base colors for painted rows and cleared cells, resolved against the theme. */
   defaultStyle?: Pick<Style, "fg" | "bg">
@@ -79,6 +76,7 @@ export type RenderEvents = {
   start: {}
   stop: {}
   dirty: {}
+  "system-theme": { theme: Theme }
 }
 
 export type SurfaceType = "stream" | "ui" | "overlay"
@@ -136,9 +134,7 @@ export class Renderer extends Emitter<RenderEvents> {
     this.logger.child("unhandledRejection").error("Unhandled Rejection:", reason)
   }
 
-  #theme = signal<Theme | undefined>(undefined)
-  readonly #shiki: ShikiSelection
-  #systemTheme: Theme | undefined
+  #theme = signal<Theme>(defaultTheme)
   readonly #transparent = signal<Reactive<boolean>>(false)
 
   /** Root Owner — every surface's function-shape `add` / `append` runs
@@ -195,9 +191,7 @@ export class Renderer extends Emitter<RenderEvents> {
     })
     this.frame = new Frame(this.terminal)
 
-    this.#shiki = opts.shiki ?? "auto"
-    if (opts.theme || this.#shiki !== "auto")
-      this.#theme.set(this.#withShiki(opts.theme ?? defaultTheme))
+    if (opts.theme) this.#theme.set(opts.theme)
     this.#transparent.set(() => opts.transparent ?? false)
 
     this.ui = new UI(this)
@@ -223,7 +217,7 @@ export class Renderer extends Emitter<RenderEvents> {
         images: memo(() => unwrap(opts.images) ?? true),
         queries: this.queries,
         style: memo(() => buildStyle(this.theme)),
-        theme: memo(() => this.theme),
+        theme: this.#theme.get,
       })
       effect(() => {
         const theme = this.theme
@@ -354,7 +348,7 @@ export class Renderer extends Emitter<RenderEvents> {
    *  Nodes that compare cache against `ctx.version` need the version
    *  bump that already happens elsewhere on theme-driven invalidation. */
   set theme(theme: Theme) {
-    this.#theme.set(this.#withShiki(theme.id === "system" ? (this.#systemTheme ?? theme) : theme))
+    this.#theme.set(theme)
     this.#syncSystemTheme()
     this.#ctxVersion++
     this.stream.invalidate()
@@ -365,11 +359,7 @@ export class Renderer extends Emitter<RenderEvents> {
 
   /** Get the current theme. (tracked) */
   get theme(): Theme {
-    return this.#theme.get() ?? defaultTheme
-  }
-
-  #withShiki(theme: Theme): Theme {
-    return this.#shiki === "auto" ? theme : { ...theme, shiki: this.#shiki }
+    return this.#theme.get()
   }
 
   #syncSystemTheme() {
@@ -379,14 +369,17 @@ export class Renderer extends Emitter<RenderEvents> {
       return
     }
     // Once requested, keep the palette current even while previewing another theme.
-    if (peek(this.#theme.get)?.id !== "system") return
+    if (peek(this.#theme.get).id !== "system") return
     this.#colorsWatcher ??= new ColorsWatcher(
       this.queries,
       this.input,
       (sequence) => this.terminal.write(sequence),
-      (snapshot, appearance) => {
-        this.#systemTheme = systemTheme(snapshot, appearance)
-        if (peek(this.#theme.get)?.id === "system") this.theme = this.#systemTheme
+      (snapshot) => {
+        const theme = updateSystemTheme(snapshot)
+        const current = peek(this.#theme.get)
+        if (current.id === "system")
+          this.theme = current.shiki === "auto" ? theme : { ...theme, shiki: current.shiki }
+        void this.emit("system-theme", { theme })
       }
     )
   }

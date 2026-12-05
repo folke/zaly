@@ -19,7 +19,7 @@ function setup() {
     writes.push(sequence)
   }
   const queries = new TerminalQueries(input, { write })
-  const palette = vi.spyOn(queries, "palette").mockResolvedValue(snapshot)
+  const palette = vi.spyOn(queries, "palette").mockResolvedValue(Object.freeze({ ...snapshot }))
   const update = vi.fn()
   const watcher = new ColorsWatcher(queries, input, write, update)
   return { input, palette, update, watcher, writes }
@@ -42,7 +42,7 @@ describe("terminal colors updates", () => {
       expect(writes).toContain("\x1b[?2031h")
       expect(writes).toContain("\x1b[?996n")
       expect(update).toHaveBeenCalledTimes(1)
-      expect(update).toHaveBeenCalledWith(snapshot, undefined)
+      expect(update).toHaveBeenCalledWith({ ...snapshot, appearance: undefined })
     } finally {
       watcher.stop()
     }
@@ -58,11 +58,13 @@ describe("terminal colors updates", () => {
       palette.mockResolvedValue({ ...snapshot, bg: "#222222" })
       appearance(input, 1)
       await flush()
-      expect(update.mock.calls.at(-1)).toEqual([{ ...snapshot, bg: "#222222" }, "dark"])
+      expect(update.mock.calls.at(-1)).toEqual([{ ...snapshot, appearance: "dark", bg: "#222222" }])
       palette.mockResolvedValue({ ...snapshot, bg: "#ffffff" })
       appearance(input, 2)
       await flush()
-      expect(update.mock.calls.at(-1)).toEqual([{ ...snapshot, bg: "#ffffff" }, "light"])
+      expect(update.mock.calls.at(-1)).toEqual([
+        { ...snapshot, appearance: "light", bg: "#ffffff" },
+      ])
     } finally {
       watcher.stop()
     }
@@ -74,10 +76,12 @@ describe("terminal colors updates", () => {
       await flush()
       appearance(input, 1)
       await flush()
+      const dark = update.mock.calls.at(-1)?.[0]
       appearance(input, 2)
       await flush()
       expect(update).toHaveBeenCalledTimes(3)
-      expect(update.mock.calls.at(-1)).toEqual([snapshot, "light"])
+      expect(update.mock.calls.at(-1)).toEqual([{ ...snapshot, appearance: "light" }])
+      expect(dark).toEqual({ ...snapshot, appearance: "dark" })
     } finally {
       watcher.stop()
     }
@@ -135,7 +139,9 @@ describe("terminal colors updates", () => {
       await flush()
       expect(palette).toHaveBeenCalledTimes(3)
       expect(update).toHaveBeenCalledTimes(2)
-      expect(update.mock.calls.at(-1)).toEqual([{ ...snapshot, bg: "#ffffff" }, "light"])
+      expect(update.mock.calls.at(-1)).toEqual([
+        { ...snapshot, appearance: "light", bg: "#ffffff" },
+      ])
     } finally {
       watcher.stop()
     }
