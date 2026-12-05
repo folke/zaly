@@ -3,7 +3,7 @@ import type { TerminalPaletteSnapshot } from "../../src/input/queries.ts"
 import { describe, expect, test } from "vitest"
 import { openStyle } from "../../src/style/style.ts"
 import { loadTheme, themeRegistry } from "../../src/themes/registry.ts"
-import { terminalTheme } from "../../src/themes/system.ts"
+import { systemTheme, terminalTheme } from "../../src/themes/system.ts"
 
 const snapshot: TerminalPaletteSnapshot = {
   ansi: Array.from({ length: 16 }, (_, i) => `#${i.toString(16).repeat(6)}` as const),
@@ -14,7 +14,11 @@ const snapshot: TerminalPaletteSnapshot = {
 describe("automatic system theme", () => {
   test("is listed and loads without terminal access", async () => {
     expect(themeRegistry.has("system")).toBe(true)
-    expect(await loadTheme("system")).toMatchObject({ id: "system", bg: "inherit", fg: "inherit" })
+    expect(await loadTheme("system")).toEqual(systemTheme())
+  })
+
+  test("without a terminal snapshot uses the ANSI fallback", () => {
+    expect(terminalTheme()).toMatchObject({ id: "system", bg: "inherit", fg: "inherit" })
   })
 
   test("prefers the complete captured palette", () => {
