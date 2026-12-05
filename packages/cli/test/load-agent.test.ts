@@ -1,5 +1,4 @@
 import type { State } from "@zaly/config"
-import type { CliArgs } from "../src/cli.ts"
 
 import { JsonFile } from "@zaly/shared/json"
 import { mkdtempSync, rmSync } from "node:fs"
@@ -8,10 +7,10 @@ import { join } from "pathe"
 import { expect, test, vi } from "vitest"
 import { mockModel } from "../../agent/test/helpers.ts"
 import { loadAgent } from "../src/app/agent.ts"
-import { CliContext } from "../src/ctx.ts"
+import { CliContext } from "../src/core/ctx.ts"
 
 async function withContext(run: (ctx: CliContext) => Promise<void>) {
-  const ctx = new CliContext({ _: [] } as unknown as CliArgs)
+  const ctx = new CliContext()
   try {
     await ctx.loadConfig()
     await run(ctx)

@@ -9,9 +9,9 @@ import { resolve } from "pathe"
 import { expect, test } from "vitest"
 import { FilesComposer } from "../src/app/composer/files.ts"
 import { MessageComposer } from "../src/app/composer/message.ts"
-import { assistantMessage } from "../src/widgets/assistant.ts"
-import { ToolView } from "../src/widgets/tool.ts"
-import { toolRenderer } from "../src/widgets/tools/registry.ts"
+import { assistantMessage } from "../src/app/widgets/assistant.ts"
+import { ToolView } from "../src/app/widgets/tool.ts"
+import { toolRenderer } from "../src/app/widgets/tools/registry.ts"
 
 const project = resolve("project")
 

@@ -5,9 +5,9 @@ import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx } from "@zaly/tui"
 import { show } from "@zaly/tui/widgets/show"
 import { expect, test } from "vitest"
-import { ToolView } from "../src/widgets/tool.ts"
-import { defaultRenderer } from "../src/widgets/tools/default.ts"
-import { toolRenderer } from "../src/widgets/tools/registry.ts"
+import { ToolView } from "../src/app/widgets/tool.ts"
+import { defaultRenderer } from "../src/app/widgets/tools/default.ts"
+import { toolRenderer } from "../src/app/widgets/tools/registry.ts"
 
 const url = "https://example.com/docs"
 function completed(

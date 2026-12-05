@@ -1,7 +1,7 @@
 import type { Message } from "@zaly/ai"
 import type { Accessor, Reactive } from "@zaly/tui"
 import type { Box } from "@zaly/tui/widgets/box"
-import type { Composer } from "../app/composer.ts"
+import type { Composer } from "../composer.ts"
 
 import { justText } from "@zaly/ai"
 import { createAsync, createRef, RenderContext, unwrap, useContext } from "@zaly/tui"

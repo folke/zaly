@@ -1,7 +1,7 @@
 import type { Accessor, Actions, Ref } from "@zaly/tui"
 import type { Input } from "@zaly/tui/widgets/input"
-import type { App } from "../app/app.ts"
-import type { Composer } from "../app/composer.ts"
+import type { App } from "../app.ts"
+import type { Composer } from "../composer.ts"
 
 import { memo, toAccessor } from "@zaly/tui"
 import { autocomplete } from "@zaly/tui/widgets/autocomplete"

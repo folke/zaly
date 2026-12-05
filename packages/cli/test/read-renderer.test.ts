@@ -5,8 +5,8 @@ import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx } from "@zaly/tui"
 import { join } from "pathe"
 import { expect, test } from "vitest"
-import { toolCall, ToolView } from "../src/widgets/tool.ts"
-import { toolRenderer } from "../src/widgets/tools/registry.ts"
+import { toolCall, ToolView } from "../src/app/widgets/tool.ts"
+import { toolRenderer } from "../src/app/widgets/tools/registry.ts"
 
 function call(params: Partial<ParamsOf<ReadTool>>, result?: ToolResult<ReadToolMeta>) {
   const args = { path: "file.ts", ...params }

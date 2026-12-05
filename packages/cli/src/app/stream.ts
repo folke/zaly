@@ -3,11 +3,11 @@ import type { Setter } from "@zaly/tui"
 import type { App } from "./app.ts"
 
 import { signal, toAccessor } from "@zaly/tui"
-import { assistantMessage } from "../widgets/assistant.ts"
-import { compactionMarker } from "../widgets/compaction.ts"
-import { reasoningMessage } from "../widgets/reasoning.ts"
-import { toolCall, ToolView } from "../widgets/tool.ts"
 import { messageWidgets } from "./message.ts"
+import { assistantMessage } from "./widgets/assistant.ts"
+import { compactionMarker } from "./widgets/compaction.ts"
+import { reasoningMessage } from "./widgets/reasoning.ts"
+import { toolCall, ToolView } from "./widgets/tool.ts"
 
 type StreamingWidget =
   | {

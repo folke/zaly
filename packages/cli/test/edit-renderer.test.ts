@@ -10,8 +10,8 @@ import {
   SuspenseContext,
 } from "@zaly/tui"
 import { expect, test } from "vitest"
-import { ToolView } from "../src/widgets/tool.ts"
-import { editRenderer } from "../src/widgets/tools/edit.ts"
+import { ToolView } from "../src/app/widgets/tool.ts"
+import { editRenderer } from "../src/app/widgets/tools/edit.ts"
 
 test("edit renderer handles pending results, patches, and legacy content snapshots reactively", async () =>
   createRoot(async () => {

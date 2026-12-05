@@ -1,17 +1,21 @@
 import type { ArgsDef } from "citty"
-import type { CliArgs } from "../src/cli.ts"
+import type { CliArgsRaw } from "../src/types.ts"
 
 import { parseArgs } from "citty"
 import { describe, expect, test } from "vitest"
 import { Cli, mainCommand } from "../src/cli.ts"
-import { CliContext } from "../src/ctx.ts"
 
 async function resolveConfig(args: string[]) {
-  const cli = new Cli()
-  const cmd = mainCommand(cli)
+  const cmd = mainCommand()
   const argsDef = (await (typeof cmd.args === "function" ? cmd.args() : cmd.args)) as ArgsDef
   const parsed = parseArgs(args, argsDef)
-  return new CliContext(parsed as unknown as CliArgs).flags
+  const cli = new Cli()
+  try {
+    await cli.setup(parsed as unknown as CliArgsRaw)
+    return cli.ctx.flags
+  } finally {
+    await cli.ctx.stop()
+  }
 }
 
 describe("resolveConfig", () => {

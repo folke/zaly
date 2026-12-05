@@ -1,59 +1,37 @@
-import type { Agent, PromptCollection, ToolCollection } from "@zaly/agent"
-import type { Session } from "@zaly/agent/session"
-import type { AuthManager, ModelCollection, ModelOpts, ReasoningEffort } from "@zaly/ai"
+import type { Agent } from "@zaly/agent"
+import type { ModelOpts } from "@zaly/ai"
 import type { ConfigManager } from "@zaly/config"
 import type { PluginManager } from "@zaly/config/plugin"
 import type { LogEntry, LogLevel } from "@zaly/shared/logger"
 import type { Theme } from "@zaly/tui"
-import type { CliArgs } from "./cli.ts"
-import type { CliReporter } from "./reporter.ts"
-import type { Flags } from "./types.ts"
+import type { CliEvents, CliSlots, Flags } from "../types.ts"
 
-import { toError } from "@zaly/shared"
+import { Emitter, toError } from "@zaly/shared"
 import { LazyCache } from "@zaly/shared/cache"
 import { isHeadless } from "@zaly/shared/env"
 import { BaseLogger, installLogger, Logger } from "@zaly/shared/logger"
 import { dotenv, zalyPaths } from "@zaly/shared/paths"
 import { join } from "pathe"
 
-type Slots = {
-  theme: Theme
-  console: CliReporter
-  session: Session
-  dotenv: string[]
-  tools: ToolCollection
-  models: ModelCollection
-  prompts: PromptCollection
-  auth: AuthManager
-}
-export const REASONING_EFFORTS = [
-  "off",
-  "minimal",
-  "low",
-  "medium",
-  "high",
-  "xhigh",
-  "max",
-] as const satisfies ReasoningEffort[]
-
 const systemEnv: NodeJS.ProcessEnv = { ...process.env }
 
 export class CliContext extends BaseLogger {
-  #flags?: Flags
   #logger: Logger
-  #cache = new LazyCache<Slots>()
+  #cache = new LazyCache<CliSlots>()
   #flush: (() => Promise<void>)[] = []
   #dispose: (() => Promise<void> | void)[] = []
   #config?: ConfigManager
   #startupLogs: LogEntry[] = []
   #agent?: Agent
   systemEnv = systemEnv
+  events = new Emitter<CliEvents>()
 
-  constructor(public args: CliArgs) {
+  constructor(public flags: Flags = {}) {
     super()
-    this.#logger = new Logger({ name: "cli" }, { level: args.debug ? "debug" : "info" })
+    this.#logger = new Logger({ name: "cli" }, { level: flags.debug ? "debug" : "info" })
     this.#dispose.push(installLogger(this.#logger))
     this.#logger.attach("cli", (entry) => {
+      if (this.#logger.sinks.has("tui")) return
       this.#startupLogs.push(entry)
       void this.#reporter().then((c) => c.$log(entry))
     })
@@ -70,9 +48,9 @@ export class CliContext extends BaseLogger {
   get headless(): boolean {
     return (
       isHeadless ||
-      this.args.prompt !== undefined ||
-      this.args.format !== undefined ||
-      !!this.args.json
+      this.flags.prompt !== undefined ||
+      this.flags.format !== undefined ||
+      !!this.flags.json
     )
   }
 
@@ -100,7 +78,7 @@ export class CliContext extends BaseLogger {
   async session() {
     if (this.#agent) return this.#agent.session
     return this.#cache.need("session", async () => {
-      const { bootstrapSession } = await import("./app/session.ts")
+      const { bootstrapSession } = await import("../app/session.ts")
       return await bootstrapSession(this.flags)
     })
   }
@@ -119,21 +97,7 @@ export class CliContext extends BaseLogger {
     await Promise.all(this.#flush.map((fn) => fn()))
   }
 
-  get flags(): Flags {
-    if (this.#flags) return this.#flags
-    const tools = this.args.tools
-      ?.split(",")
-      .map((s) => s.trim())
-      .filter(Boolean)
-    this.#flags = {
-      ...this.args,
-      format: this.args.json ? "json" : this.args.format,
-      tools: tools?.length ? tools : undefined,
-    }
-    return this.#flags
-  }
-
-  reset(key: keyof Slots): void {
+  reset(key: keyof CliSlots): void {
     this.#cache.forget(key)
   }
 
@@ -156,7 +120,7 @@ export class CliContext extends BaseLogger {
     if (this.#config && !reload) return this.#config
     await this.dotenv()
     const { loadConfig } = await import("@zaly/config")
-    return (this.#config = await loadConfig({
+    this.#config = await loadConfig({
       disabled: (["commands", "plugins", "skills", "themes"] as const).filter(
         (t) => this.flags[t] === false
       ),
@@ -169,7 +133,9 @@ export class CliContext extends BaseLogger {
           theme: this.flags.theme,
         },
       },
-    }))
+    })
+    await this.events.emit("config", { config: this.#config })
+    return this.#config
   }
 
   theme() {

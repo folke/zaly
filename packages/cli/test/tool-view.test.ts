@@ -4,8 +4,8 @@ import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx, createRoot, memo, signal } from "@zaly/tui"
 import { show } from "@zaly/tui/widgets/show"
 import { afterEach, expect, test, vi } from "vitest"
-import { ToolView } from "../src/widgets/tool.ts"
-import { genericRenderer } from "../src/widgets/tools/default.ts"
+import { ToolView } from "../src/app/widgets/tool.ts"
+import { genericRenderer } from "../src/app/widgets/tools/default.ts"
 
 const ai = await import("@zaly/ai")
 const views: ToolView[] = []
@@ -96,7 +96,7 @@ test("a scheduled throttled repair does no work after close", async () => {
 })
 
 test("widget owner disposal closes the associated view", async () => {
-  const { toolCall } = await import("../src/widgets/tool.ts")
+  const { toolCall } = await import("../src/app/widgets/tool.ts")
   let tool: ToolView | undefined
   let dispose: () => void = () => {}
   createRoot((cleanup) => {

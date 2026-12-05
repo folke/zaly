@@ -5,7 +5,7 @@ import type { ToolView } from "../tool.ts"
 
 import { formatDuration } from "@zaly/shared"
 import { createRegistry } from "@zaly/shared/registry"
-import { formatTasks } from "../../app/tasks.ts"
+import { formatTasks } from "../../tasks.ts"
 import { bashRenderer } from "./bash.ts"
 import { defaultRenderer, genericRenderer } from "./default.ts"
 import { editRenderer } from "./edit.ts"

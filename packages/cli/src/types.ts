@@ -1,49 +1,32 @@
-import type { AgentStatus, PermissionPresetName, TaskInfo, TokenUsage } from "@zaly/agent"
-import type { Model, ReasoningEffort } from "@zaly/ai"
-import type { ResolvedConfig } from "@zaly/config"
+import type {
+  AgentStatus,
+  PermissionPresetName,
+  PromptCollection,
+  TaskInfo,
+  TokenUsage,
+  ToolCollection,
+} from "@zaly/agent"
+import type { Session } from "@zaly/agent/session"
+import type { AuthManager, Model, ModelCollection, ReasoningEffort } from "@zaly/ai"
+import type { ConfigManager, ResolvedConfig } from "@zaly/config"
+import type { Simplify } from "@zaly/shared"
+import type { Theme } from "@zaly/tui"
 import type { CamelCase } from "scule"
+import type { mainCommand } from "./cli.ts"
+import type { CliReporter } from "./core/reporter.ts"
 
-type CmdRawArgs<C> = C extends (...args: any) => { setup?: (ctx: infer Ctx) => any }
-  ? Ctx extends { args: infer A }
-    ? A
-    : never
-  : never
-
-export type CmdArgs<C> = {
-  [
-    K in keyof CmdRawArgs<C> as string extends K
-      ? never // drop index signature
-      : K extends `no-${string}`
-        ? never // drop negations
-        : K extends "_"
-          ? K // keep positional bucket as-is
-          : K extends `${string}${infer Rest}` // drop single-char keys (aliases)
-            ? Rest extends ""
-              ? never
-              : CamelCase<K & string>
-            : never
-  ]: CmdRawArgs<C>[K]
+export type CliEvents = {
+  config: { config: ConfigManager }
 }
 
-export interface Flags {
-  debug?: boolean
-  model?: string
-  mode?: "fullscreen" | "scrollback"
-  prompt?: string
-  json?: boolean
-  format?: string
-  tools?: string[]
-  reasoning?: ReasoningEffort
-  permission?: PermissionPresetName
-  theme?: string
-  yolo?: boolean
-  session?: string
-  skills?: boolean
-  themes?: boolean
-  commands?: boolean
-  plugins?: boolean
-  new?: boolean
-}
+export type CliArgs = CmdArgs<typeof mainCommand>
+export type CliArgsRaw = CmdRawArgs<typeof mainCommand>
+
+export type Flags = Simplify<
+  Partial<Omit<CliArgs, "tools">> & {
+    tools?: string[]
+  }
+>
 
 export type AppState = {
   config: ResolvedConfig
@@ -66,3 +49,55 @@ export type AppState = {
   /** The current scroll position of the render stream */
   scroll: { offset: number; total: number; below: number }
 }
+
+export type CliSlots = {
+  theme: Theme
+  console: CliReporter
+  session: Session
+  dotenv: string[]
+  tools: ToolCollection
+  models: ModelCollection
+  prompts: PromptCollection
+  auth: AuthManager
+}
+
+export type CmdRawArgs<C> = C extends (...args: any) => { setup?: (ctx: infer Ctx) => any }
+  ? Ctx extends { args: infer A }
+    ? A
+    : never
+  : never
+
+export type CmdArgs<C> = {
+  [
+    K in keyof CmdRawArgs<C> as string extends K
+      ? never // drop index signature
+      : K extends `no-${infer Rest}`
+        ? Rest extends ""
+          ? never
+          : CamelCase<Rest & string> // drop `no-` prefix
+        : K extends "_"
+          ? K // keep positional bucket as-is
+          : K extends `${string}${infer Rest}` // drop single-char keys (aliases)
+            ? Rest extends ""
+              ? never
+              : CamelCase<K & string>
+            : never
+  ]: CmdRawArgs<C>[K]
+}
+
+export const REASONING_EFFORTS: ReasoningEffort[] = [
+  "off",
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+]
+
+export const PERMISSION_PRESETS: PermissionPresetName[] = [
+  "strict",
+  "readonly",
+  "permissive",
+  "yolo",
+]

@@ -5,8 +5,8 @@ import { createCtx } from "@zaly/tui"
 import { show } from "@zaly/tui/widgets/show"
 import { expect, test } from "vitest"
 import { mockMountCtx } from "../../tui/test/renderer/mock.ts"
-import { ToolView } from "../src/widgets/tool.ts"
-import { toolRenderer } from "../src/widgets/tools/registry.ts"
+import { ToolView } from "../src/app/widgets/tool.ts"
+import { toolRenderer } from "../src/app/widgets/tools/registry.ts"
 
 const png: ImagePart = {
   mime: "image/png",

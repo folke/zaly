@@ -5,7 +5,7 @@ import type { App } from "./app.ts"
 import { cleanText } from "@zaly/shared/text"
 import { text } from "@zaly/tui/widgets/text"
 import { dirname, isAbsolute, relative } from "pathe"
-import { bubble } from "../widgets/bubble.ts"
+import { bubble } from "./widgets/bubble.ts"
 
 export async function allow(req: PermissionRequest, app: App): Promise<boolean> {
   const items: (Option & { value: boolean | Suggestion })[] = []

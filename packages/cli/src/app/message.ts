@@ -5,10 +5,10 @@ import type { App } from "./app.ts"
 import { uuidv7 } from "@zaly/agent"
 import { toParts } from "@zaly/ai"
 import { signal } from "@zaly/tui"
-import { assistantMessage } from "../widgets/assistant.ts"
-import { reasoningMessage } from "../widgets/reasoning.ts"
-import { toolCall, ToolView } from "../widgets/tool.ts"
-import { userMessage } from "../widgets/user.ts"
+import { assistantMessage } from "./widgets/assistant.ts"
+import { reasoningMessage } from "./widgets/reasoning.ts"
+import { toolCall, ToolView } from "./widgets/tool.ts"
+import { userMessage } from "./widgets/user.ts"
 
 export type MessageWidgets = {
   id: string

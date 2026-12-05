@@ -1,35 +1,36 @@
 // oxlint-disable sort-keys
 
-import type { PermissionPresetName } from "@zaly/agent"
-import type { Config } from "@zaly/config"
-import type { CmdArgs } from "./types.ts"
+import type { CliArgsRaw } from "./types.ts"
 
 import { defineCommand } from "citty"
-import { CliContext, REASONING_EFFORTS } from "./ctx.ts"
-
-export type CliArgs = CmdArgs<typeof mainCommand>
+import { CliContext } from "./core/ctx.ts"
+import { PERMISSION_PRESETS, REASONING_EFFORTS } from "./types.ts"
 
 /**
- * `Cli` carries parsed args + lazily-resolved config between citty's
- * `setup` hook and the lazy-loaded subcommand modules. Subcommands grab
- * `cli.config` when they run; bare invocation falls through to the TUI.
+ * `Cli` normalizes parsed args and shares a lazily-created runtime context
+ * between citty's hooks and lazy-loaded command modules.
  */
 export class Cli {
-  #args?: CliArgs
   #ctx?: CliContext
   #errors = new Set<unknown>()
 
-  set args(args: CliArgs) {
-    this.#args = args
-  }
-
-  get args(): CliArgs {
-    if (!this.#args) throw new Error("CLI args not set")
-    return this.#args
+  async setup(args: CliArgsRaw) {
+    if (this.#ctx) throw new Error("Cli.setup() called more than once")
+    const tools = args.tools
+      ?.split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+    const flags = {
+      ...args,
+      format: args.json ? "json" : args.format,
+      tools: tools?.length ? tools : undefined,
+    }
+    this.#ctx = new CliContext(flags)
+    await this.run(() => this.ctx.loadConfig())
   }
 
   get ctx(): CliContext {
-    this.#ctx ??= new CliContext(this.args)
+    if (!this.#ctx) throw new Error("Cli.setup() must be called before ctx is accessed")
     return this.#ctx
   }
 
@@ -38,6 +39,7 @@ export class Cli {
       return await fn()
     } catch (error) {
       try {
+        this.ctx.logger.detach("tui")
         this.ctx.logger.error("Error:", error)
         this.#errors.add(error) // track errors that have been logged
       } catch {}
@@ -53,50 +55,9 @@ export class Cli {
       e(...msg)
     }
   }
-
-  async printConfig(): Promise<void> {
-    const config = await this.ctx.loadConfig()
-    const settings: Config = {
-      ...config.$,
-      plugins: config.resources.list({ plugin: true }).map((p) => p.plugin.uri),
-    }
-    const resources = {
-      plugins: await config.resources.plugins(),
-      themes: await config.resources.themes(),
-      commands: await config.resources.commands(),
-      skills: await config.resources.skills(),
-    }
-    const [{ settingsReviverIssues }, { codeToAnsi, shikiTheme }] = await Promise.all([
-      import("@zaly/config"),
-      import("@zaly/tui"),
-    ])
-    const issues = settingsReviverIssues(settings)
-    for (const issue of issues) {
-      console.warn(`- **${issue.path}**: ${issue.msg}`)
-    }
-    const env = await this.ctx.dotenv()
-    if (settings.bash?.env) {
-      settings.bash = {
-        env: Object.fromEntries(Object.keys(settings.bash.env).map((key) => [key, "[redacted]"])),
-      }
-    }
-    const json = JSON.stringify({ config: settings, env, resources }, undefined, 2)
-    const theme = await this.ctx.theme()
-    const str = await codeToAnsi(json, "json", { theme: shikiTheme(theme) })
-    this.ctx.log(str.trim())
-  }
-
-  async listThemes(): Promise<void> {
-    const { themeRegistry } = await import("@zaly/tui/themes")
-    const md = ["# Available themes"]
-    for (const name of themeRegistry.keys().toSorted()) {
-      md.push(`- **${name}**`)
-    }
-    this.ctx.log(md.join("\n"))
-  }
 }
 
-export function mainCommand(cli: Cli) {
+export function mainCommand(cli = new Cli()) {
   return defineCommand({
     meta: {
       name: "zaly",
@@ -119,7 +80,6 @@ export function mainCommand(cli: Cli) {
       },
       debug: {
         type: "boolean",
-        alias: ["d"],
         description: "Enable debug logging",
       },
       model: {
@@ -172,10 +132,6 @@ export function mainCommand(cli: Cli) {
         type: "string",
         description: "Theme name (bundled) or path to a theme file",
       },
-      "list-themes": {
-        type: "boolean",
-        description: "List bundled themes and exit",
-      },
       yolo: {
         type: "boolean",
         alias: ["y"],
@@ -183,7 +139,7 @@ export function mainCommand(cli: Cli) {
       },
       permission: {
         type: "enum",
-        options: ["strict", "readonly", "permissive", "yolo"] as PermissionPresetName[],
+        options: [...PERMISSION_PRESETS],
         description:
           "Permission preset (strict=ask for file access, readonly=allow reads anywhere, permissive=allow reads anywhere and workspace writes, yolo=allow all file access). Overrides `yolo` if both are present.",
       },
@@ -197,31 +153,32 @@ export function mainCommand(cli: Cli) {
         description: "Terminal mode",
       },
     },
-    setup: async ({ args }) => {
-      cli.args = args as unknown as CliArgs
-      await cli.run(() => cli.ctx.loadConfig())
-    },
+
+    setup: ({ args }) => cli.setup(args),
+
     // Lazy subcommand loading — each module is only imported when its
     // command name appears on the cli. The factory pattern lets us hand
     // each subcommand the shared `cli` so it can read `cli.config`.
     subCommands: {
       models: () => import("./commands/models.ts").then((m) => m.modelsCommand(cli)),
     },
+
     // Citty fires `run` AFTER a subcommand returns, so guard against the
     // TUI launching on top of `zaly models`, `zaly session list`, …
     // `args._.length > 0` means a non-flag positional was present, i.e.
     // a subcommand consumed the invocation.
     async run({ args }) {
       if (args._.length > 0) return
-      if (cli.args.printConfig) return await cli.printConfig()
-      if (cli.args.listThemes) return await cli.listThemes()
-      if (cli.ctx.headless) {
-        const { run } = await import("./commands/headless.ts")
-        return await cli.run(() => run(cli.ctx))
-      }
-      const { run } = await import("./commands/tui.ts")
-      await cli.run(() => run(cli))
+
+      if (cli.ctx.flags.printConfig)
+        return await import("./commands/config.ts").then(({ run }) => cli.run(() => run(cli.ctx)))
+
+      if (cli.ctx.headless)
+        return await import("./commands/headless.ts").then(({ run }) => cli.run(() => run(cli.ctx)))
+
+      await import("./commands/tui.ts").then(({ run }) => cli.run(() => run(cli.ctx)))
     },
+
     async cleanup() {
       await cli.stop()
     },

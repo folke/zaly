@@ -108,7 +108,6 @@ export async function referencePages(): Promise<Record<string, string>> {
     ...defaultActions,
     ...appActions({ app: { renderer: { terminal: { mouse: true } } } as App }),
   }
-  const cli = new Cli()
   const commands: string[] = []
   for (const [id, action] of Object.entries(actions).toSorted(([a], [b]) => a.localeCompare(b))) {
     if (!action.cmd || action.hidden) continue
@@ -127,8 +126,8 @@ export async function referencePages(): Promise<Record<string, string>> {
   }
   const flags: string[] = []
   for (const [name, command] of [
-    ["zaly", mainCommand(cli)],
-    ["zaly models", modelsCommand(cli)],
+    ["zaly", mainCommand()],
+    ["zaly models", modelsCommand(new Cli())],
   ] as const) {
     flags.push(`## ${name}`, "", "| Argument | Type | Description |", "| --- | --- | --- |")
     for (const [key, arg] of Object.entries(command.args ?? {}) as [string, ArgDef][]) {

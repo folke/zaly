@@ -1,5 +1,5 @@
 import type { Readable } from "node:stream"
-import type { CliContext } from "../ctx.ts"
+import type { CliContext } from "../core/ctx.ts"
 
 import { Skills } from "@zaly/agent"
 import { justText } from "@zaly/ai"

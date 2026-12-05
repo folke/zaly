@@ -147,7 +147,7 @@ export function appActions({ app }: { app: App }) {
       cmd: "help",
       desc: "Show or hide the keyboard shortcut help overlay.",
       fn: async () => {
-        const { help } = await import("../widgets/help.ts")
+        const { help } = await import("./widgets/help.ts")
         app.ctx.info(help(app.actions))
       },
     },

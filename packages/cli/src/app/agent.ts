@@ -1,5 +1,5 @@
 import type { Agent, AgentOptions } from "@zaly/agent"
-import type { CliContext } from "../ctx.ts"
+import type { CliContext } from "../core/ctx.ts"
 import type { AppState } from "../types.ts"
 
 import { createAgentSession } from "@zaly/agent"
@@ -22,7 +22,13 @@ export async function loadAgent(ctx: CliContext, opts?: AgentOptions): Promise<{
     bash: settings.system.bash,
     compaction: () => ctx.$.compaction,
     cwd: ctx.config.paths.cwd,
-    env: () => ({ ...ctx.systemEnv, ...ctx.$.bash.env }),
+    env: () => ({
+      ...ctx.systemEnv,
+      ...ctx.$.bash.env,
+      AGENT: "1",
+      AI_AGENT: "zaly",
+      ZALY: "1",
+    }),
     heartbeatMs: 30_000,
     loadModel: async (id) => {
       const m = await ctx.loadModel(id, { notify: true })

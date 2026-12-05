@@ -3,8 +3,7 @@ import type { ConfigManager } from "@zaly/config"
 import type { Plugin } from "@zaly/plugin"
 import type { ActionDef, Actions, Node, Renderer, SignalStore } from "@zaly/tui"
 import type { Input } from "@zaly/tui/widgets/input"
-import type { Cli } from "../cli.ts"
-import type { CliContext } from "../ctx.ts"
+import type { CliContext } from "../core/ctx.ts"
 import type { AppState } from "../types.ts"
 import type { Composer } from "./composer.ts"
 
@@ -12,9 +11,9 @@ import { createRef, createRenderer, createStore, effect, memo, signal, toAccesso
 import { Notifier } from "@zaly/tui/services/notifier"
 import { Picker } from "@zaly/tui/services/picker"
 import { Prompt } from "@zaly/tui/services/prompt"
-import { appUi, autocompleteOverlay } from "../widgets/ui.ts"
 import { attachState, loadAgent } from "./agent.ts"
 import { watchGitBranch } from "./git.ts"
+import { appUi, autocompleteOverlay } from "./widgets/ui.ts"
 
 /**
  * App = the long-lived glue between Agent and Renderer. Startup is
@@ -63,6 +62,7 @@ export class App {
       },
       { equals: { usage: false } }
     )
+    this.ctx.events.on("config", ({ config }) => (this.#state.config = structuredClone(config.$)))
   }
 
   notify: Notifier["notify"] = (msg, opts) => this.#notifier.notify(msg, opts)
@@ -118,8 +118,8 @@ export class App {
     return !this.#loading && this.#agent !== undefined
   }
 
-  static async start(cli: Cli): Promise<App> {
-    const app = new App(cli.ctx)
+  static async start(ctx: CliContext): Promise<App> {
+    const app = new App(ctx)
     await app.#initRenderer()
     process.on("SIGINT", () => app.exit(130))
     process.on("SIGTERM", () => app.exit(143))
@@ -223,7 +223,7 @@ export class App {
 
     await this.#ctx.flush()
     this.#ctx.notify = this.notify
-    this.#ctx.logger.detach("cli")
+    // this.#ctx.logger.detach("cli")
 
     this.#composer = createComposer(this)
     this.#renderer.ui.add(() => appUi({ app: this, composer: this.#composer }))
@@ -356,7 +356,6 @@ export class App {
 
   async reload(): Promise<void> {
     await this.#ctx.loadConfig(true)
-    this.#state.config = structuredClone(this.#ctx.config.$)
     this.#renderer.transparent = this.$.ui.transparent
     this.#ctx.config.resources.refresh()
     this.#agent?.ctx.invalidate("permissions")

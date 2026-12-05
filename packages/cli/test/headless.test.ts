@@ -1,6 +1,5 @@
 import type { Model, StreamEvent } from "@zaly/ai"
 import type { ArgsDef } from "citty"
-import type { CliArgs } from "../src/cli.ts"
 
 import { toError } from "@zaly/shared"
 import { stripAnsi } from "@zaly/shared/ansi"
@@ -16,10 +15,10 @@ import { expect, test, vi } from "vitest"
 import { mockModel } from "../../agent/test/helpers.ts"
 import { Cli, mainCommand } from "../src/cli.ts"
 import { readPrompt } from "../src/commands/headless.ts"
-import { CliContext } from "../src/ctx.ts"
+import { CliContext } from "../src/core/ctx.ts"
 
 test("slow stdin warns once without dropping input that arrives afterward", async () => {
-  const ctx = new CliContext({ _: [], prompt: "Summarize" } as unknown as CliArgs)
+  const ctx = new CliContext({ prompt: "Summarize" })
   const stdin = new PassThrough()
   const warned = Promise.withResolvers<void>()
   const warn = vi.spyOn(ctx, "warn").mockImplementation(() => warned.resolve())
@@ -36,7 +35,7 @@ test("slow stdin warns once without dropping input that arrives afterward", asyn
 })
 
 test("stdin that starts promptly is read to EOF without a warning", async () => {
-  const ctx = new CliContext({ _: [], prompt: "Summarize" } as unknown as CliArgs)
+  const ctx = new CliContext({ prompt: "Summarize" })
   const stdin = new PassThrough()
   const warn = vi.spyOn(ctx, "warn").mockImplementation(() => {})
   try {
@@ -56,7 +55,7 @@ async function runPrompt(model: Model, flags: string[] = []) {
   const cli = new Cli()
   const cmd = mainCommand(cli)
   const rawArgs = ["-p", "Test prompt", "--model", "mock/x", "--tools", "write", ...flags]
-  cli.args = parseArgs(rawArgs, cmd.args as ArgsDef) as unknown as CliArgs
+  await cli.setup(parseArgs(rawArgs, cmd.args as ArgsDef))
   const ctx = cli.ctx
   // Don't consume the test runner's stdin.
   const stdin = vi
@@ -76,11 +75,11 @@ async function runPrompt(model: Model, flags: string[] = []) {
       ctx.logger.info("Loading test model")
       return model
     })
-    // Flush explicitly rather than installing Cli.stop's global console wrapper.
-    const error = await runCommand({ ...cmd, cleanup: undefined }, { rawArgs }).then(
-      () => undefined,
-      toError
-    )
+    // Setup already ran before installing mocks; flush explicitly instead of running Cli.stop.
+    const error = await runCommand(
+      { ...cmd, setup: undefined, cleanup: undefined },
+      { rawArgs }
+    ).then(() => undefined, toError)
     await ctx.flush()
     expect(session).not.toHaveBeenCalled()
     expect(ctx.agent.session.path).toBeUndefined()
