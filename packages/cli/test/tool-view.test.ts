@@ -118,8 +118,14 @@ test("generic results render metadata without exposing Markdown fences", async (
     ],
   }
   const ctx = await createCtx({ width: 80 })
-  const plainRows = await show(() => genericRenderer().result(tool)).render(ctx)
-  const mdRows = await show(() => genericRenderer({ lang: "markdown" }).result(tool)).render(ctx)
+  const plainRows = await show({
+    children: () => genericRenderer().result(tool),
+    when: true,
+  }).render(ctx)
+  const mdRows = await show({
+    children: () => genericRenderer({ lang: "markdown" }).result(tool),
+    when: true,
+  }).render(ctx)
   const plain = stripAnsi(plainRows.join("\n"))
   const md = stripAnsi(mdRows.join("\n"))
   expect(plain).toContain("<example>ready</example>")

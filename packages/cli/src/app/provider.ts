@@ -133,16 +133,19 @@ function authOverlay(props: AuthProps) {
       y: 0.5,
     },
     box({ padding: [0, 1] }, markdown(props.details, { cwd: props.cwd })),
-    show({ when: memo(() => props.prompt() !== undefined) }, () => [
-      divider(),
-      box(
-        { flexDirection: "row", gap: 1, style: "ui" },
-        text(({ style }) => style.primary("❯"), { width: 1 }),
-        input({ placeholder: props.prompt })
-          .focus()
-          .on("submit", (ev) => props.onSubmit?.(ev.value))
-      ),
-    ])
+    show({
+      children: () => [
+        divider(),
+        box(
+          { flexDirection: "row", gap: 1, style: "ui" },
+          text(({ style }) => style.primary("❯"), { width: 1 }),
+          input({ placeholder: props.prompt })
+            .focus()
+            .on("submit", (ev) => props.onSubmit?.(ev.value))
+        ),
+      ],
+      when: memo(() => props.prompt() !== undefined),
+    })
   ).focus()
   return ret
 }

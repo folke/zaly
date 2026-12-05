@@ -43,18 +43,16 @@ export const bubble = widget((props: BubbleProps, ...children: readonly Node[]) 
     { padding: [1, 0, 0, 0], width: "fill", ...props.box },
     box(
       { flexDirection: "row", padding: [tvpad, 0, tvpad, 1], style: b().highlight, width: "fill" },
-      show(
-        {
-          use: () =>
-            spinner({
-              color: memo(() => b().style),
-              frames: "circle",
-              running: spin,
-            }),
-          when: spin,
-        },
-        () => text(({ style }) => style.add(b().style)(b().icon))
-      ),
+      show({
+        children: () =>
+          spinner({
+            color: memo(() => b().style),
+            frames: "circle",
+            running: spin,
+          }),
+        fallback: () => text(({ style }) => style.add(b().style)(b().icon)),
+        when: spin,
+      }),
       box(
         { flexDirection: "column", padding: [0, 1], style: props.style, width: "fill" },
         ...children

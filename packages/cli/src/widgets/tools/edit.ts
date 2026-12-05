@@ -17,22 +17,27 @@ export const editRenderer: ToolRenderer<EditTool> = {
       return p ? prettyPath(p) : "unknown path"
     })
     const original = toAccessor(() => props.result?.meta?.original ?? "")
+    const patch = toAccessor(() => props.result?.meta?.patch ?? "")
+    const modified = toAccessor(() => props.result?.meta?.content ?? "")
     return show(
       {
-        use: () =>
+        children: () =>
           diff({
             original,
-            patch: toAccessor(() => props.result?.meta?.patch ?? ""),
+            patch,
             path,
           }),
         when: toAccessor(() => props.result?.meta?.patch !== undefined),
       },
-      () =>
-        diff({
-          modified: toAccessor(() => props.result?.meta?.content ?? ""),
-          original,
-          path,
-        })
+      {
+        children: () =>
+          diff({
+            modified,
+            original,
+            path,
+          }),
+        when: toAccessor(() => props.result?.meta?.content !== undefined),
+      }
     )
   },
 }

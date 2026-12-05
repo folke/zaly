@@ -24,9 +24,10 @@ async function render(
     result: { content, meta },
   })
   const ctx = await createCtx({ width })
-  const rows = await show(() =>
-    toolRenderer<SessionSearchTool>("session_search").result(view)
-  ).render(ctx)
+  const rows = await show({
+    children: () => toolRenderer<SessionSearchTool>("session_search").result(view),
+    when: true,
+  }).render(ctx)
   view.close()
   return rows.map((line) => stripAnsi(line).trimEnd())
 }

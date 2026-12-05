@@ -45,29 +45,38 @@ export const fetchRenderer: ToolRenderer<FetchTool> = {
         : ""
     })
 
-    return show({ when: result }, () => {
-      const format = meta()?.format
-      const lang = format === "plain" ? undefined : format
-      return [
-        show({ when: link }, () => markdown(link, { cwd: props.cwd })),
-        show({ when: error }, () =>
-          log({ content: () => error() ?? "", cwd: props.cwd, level: "error" })
-        ),
-        show({ when: warning }, () =>
-          log({ content: () => warning() ?? "", cwd: props.cwd, level: "warn" })
-        ),
-        show({ when: content }, () =>
-          code({
-            code: content,
-            lang,
-            limit: PREVIEW_LINE_LIMIT,
-            more: (_more, msg) => `${msg} fetched`,
-            wrap: "word",
-          })
-        ),
-        toolImages(() => result()?.content),
-        show({ when: saved }, () => text(saved, { style: "quiet", wrap: "char" })),
-      ]
-    })
+    return [
+      show(
+        { guard: result },
+        { children: () => markdown(link, { cwd: props.cwd }), when: link },
+        {
+          children: () => log({ content: () => error() ?? "", cwd: props.cwd, level: "error" }),
+          when: error,
+        },
+        {
+          children: () => log({ content: () => warning() ?? "", cwd: props.cwd, level: "warn" }),
+          when: warning,
+        },
+        {
+          children: () =>
+            code({
+              code: content,
+              lang: memo(() => {
+                const format = meta()?.format
+                return format === "plain" ? undefined : format
+              }),
+              limit: PREVIEW_LINE_LIMIT,
+              more: (_more, msg) => `${msg} fetched`,
+              wrap: "word",
+            }),
+          when: content,
+        },
+        {
+          children: () => text(saved, { style: "quiet", wrap: "char" }),
+          when: saved,
+        }
+      ),
+      toolImages(() => result()?.content),
+    ]
   },
 }

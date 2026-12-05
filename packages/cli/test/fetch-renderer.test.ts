@@ -40,7 +40,7 @@ function view(result?: ToolResult<FetchToolMeta>) {
 }
 function node(result?: ToolResult<FetchToolMeta>) {
   const state = view(result)
-  return show(() => toolRenderer<FetchTool>("fetch").result(state))
+  return show({ children: () => toolRenderer<FetchTool>("fetch").result(state), when: true })
 }
 async function renderRaw(result: ToolResult<FetchToolMeta>) {
   const ctx = await createCtx({ width: 100 })
@@ -119,7 +119,10 @@ test.each([
 
 test("a pending fetch reacts to its result and legacy text still renders without sidecar metadata", async () => {
   const state = view()
-  const rendered = show(() => toolRenderer<FetchTool>("fetch").result(state))
+  const rendered = show({
+    children: () => toolRenderer<FetchTool>("fetch").result(state),
+    when: true,
+  })
   const ctx = await createCtx({ width: 100 })
   let rows = await rendered.render(ctx)
   expect(stripAnsi(rows.join("\n")).trim()).toBe("")

@@ -96,7 +96,10 @@ export const bashRenderer: ToolRenderer<BashTool> = {
           style: "muted",
         })
       ),
-      show({ when: violations }, () => log({ content: violations, level: "error" })),
+      show({
+        children: () => log({ content: violations, level: "error" }),
+        when: violations,
+      }),
     ]
   },
 }

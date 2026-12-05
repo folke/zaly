@@ -19,7 +19,7 @@ export const code: (props: State<CodeState>) => Box<{}>;
 // @public (undocumented)
 export interface CodeState {
     code: Reactive<string>;
-    lang?: string;
+    lang?: Reactive<string | undefined>;
     // (undocumented)
     limit?: Reactive<number | undefined>;
     // (undocumented)

@@ -57,13 +57,13 @@ export const readRenderer: ToolRenderer<ReadTool> = {
 
     const unchanged = memo(() => props.result?.meta?.unchanged === true)
     const title = memo(() => (props.result?.isError === true ? `${path()}  (error)` : path()))
-    const content = memo(() => justText(props.result?.content ?? ""))
+    const content = memo(() => (unchanged() ? "" : justText(props.result?.content ?? "")))
     const numberOffset = memo(() => props.result?.meta?.offset ?? props.params.offset)
 
     return [
       show(
         {
-          use: () =>
+          children: () =>
             log({
               content: "file unchanged since last read",
               level: "warn",
@@ -72,7 +72,7 @@ export const readRenderer: ToolRenderer<ReadTool> = {
           when: unchanged,
         },
         {
-          use: () =>
+          children: () =>
             code({
               code: content,
               limit: PREVIEW_LINE_LIMIT,

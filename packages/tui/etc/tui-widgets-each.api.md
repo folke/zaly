@@ -14,12 +14,20 @@ import { Simplify } from '@zaly/shared';
 import { TryResult } from '@zaly/shared/logger';
 
 // @public (undocumented)
+export class Each<T extends readonly unknown[], N extends Node, E extends EachProps<T, N> = EachProps<T, N>> extends Node<E> {
+    constructor(state: E);
+    // (undocumented)
+    layoutChildren(): readonly Node[];
+    protected _render(ctx: RenderCtx): Promise<string[]>;
+}
+
+// @public (undocumented)
 export function each<T extends readonly unknown[], N extends Node>(props: EachProps<T, N>): Each<T, N>;
 
 // @public (undocumented)
 export type EachProps<T extends readonly unknown[], N extends Node> = {
     items: Reactive<T>;
-    child: (item: T[number], idx: Accessor<number>) => N;
+    children: (item: T[number], idx: Accessor<number>) => N | N[];
     key?: (item: T[number]) => unknown;
 };
 

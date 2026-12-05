@@ -161,13 +161,11 @@ export const log = widget((state: State<LogState>, ...children: Node[]) => {
     }),
     box(
       { flexDirection: "column", flexGrow: 1, gap: 1 },
-      show(
-        {
-          use: () => markdown(state.content, { ...style, cwd: state.cwd }),
-          when: useMarkdown,
-        },
-        () => text(state.content, style)
-      ),
+      show({
+        children: () => markdown(state.content, { ...style, cwd: state.cwd }),
+        fallback: () => text(state.content, style),
+        when: useMarkdown,
+      }),
       ...children
     )
   )

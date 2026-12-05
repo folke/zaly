@@ -30,7 +30,7 @@ test("skill links use the skill file's directory and follow reactive path change
     cwd: project,
     result: loadedSkill(first),
   })
-  const node = show(() => toolRenderer<SkillTool>("skill").result(view))
+  const node = show({ children: () => toolRenderer<SkillTool>("skill").result(view), when: true })
   const ctx = await createCtx({ width: 100 })
   const rows = await node.render(ctx)
   expect(rows.join("\n")).toContain(fileUrl("skills/first/docs/reference.md"))
@@ -47,7 +47,7 @@ test("skill links without a path fall back to the calling project", async () => 
     cwd: project,
     result: loadedSkill(),
   })
-  const node = show(() => toolRenderer<SkillTool>("skill").result(view))
+  const node = show({ children: () => toolRenderer<SkillTool>("skill").result(view), when: true })
   const rows = await node.render(await createCtx({ width: 100 }))
   expect(rows.join("\n")).toContain(fileUrl("docs/reference.md", project))
 })

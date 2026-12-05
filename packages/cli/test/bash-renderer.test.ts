@@ -21,7 +21,9 @@ test.each([false, true])(
     })
     const result = toolRenderer<BashTool>("bash").result(view)
     expect(result).toHaveLength(2)
-    const rows = await show(() => result).render(await createCtx({ width: 100 }))
+    const rows = await show({ children: () => result, when: true }).render(
+      await createCtx({ width: 100 })
+    )
     const output = stripAnsi(rows.join("\n"))
     const warning = possibleViolations ? "Possible sandbox violation:" : "Sandbox violation:"
     expect(output.split("Read-only file system")[1]).toContain(`${warning} deny openat`)

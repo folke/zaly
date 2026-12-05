@@ -80,6 +80,30 @@ test.each([
   expect(stripAnsi(rows.join("\n")).trimEnd()).toBe('read("file.ts")')
 })
 
+test("unchanged read results show a warning instead of a duplicate code preview", async () => {
+  const view = new ToolView<ReadTool>({
+    cwd: process.cwd(),
+    call: { id: "read", name: "read", type: "tool-call", params: { path: "file.ts" } },
+    result: completed({ unchanged: true }),
+  })
+  const node = toolCall(view)
+  const ctx = await createCtx({ width: 100 })
+  try {
+    const unchangedRows = await node.render(ctx)
+    const unchanged = stripAnsi(unchangedRows.join("\n"))
+    expect(unchanged).toContain("file unchanged since last read")
+    expect(unchanged).not.toContain("read content")
+    view.result = completed()
+    const changedRows = await node.render(ctx)
+    const changed = stripAnsi(changedRows.join("\n"))
+    expect(changed).toContain("read content")
+    expect(changed).not.toContain("file unchanged since last read")
+  } finally {
+    node.unmount()
+    view.close()
+  }
+})
+
 test("failed reads omit requested ranges", async () => {
   const ctx = await createCtx({ width: 100 })
   const rows = await call({ offset: 8, limit: 23 }, { content: "not found", isError: true }).render(

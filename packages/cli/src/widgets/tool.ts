@@ -128,17 +128,20 @@ export const toolCall = widget((view: Readonly<ToolView>) => {
     return view.result.isError ? "tool_error" : "tool_success"
   })
   const isError = memo(() => view.result?.isError ?? false)
-  const showResult = memo(() => !view.collapsed && view.result !== undefined)
+  const showResult = memo(() => !view.collapsed && view.result !== undefined && !isError())
 
   return bubble(
     { pending: memo(() => view.pending), type: status },
     box(
       { flexDirection: "column" },
       renderer.call(view),
-      show({ when: memo(() => view.desc) }, () => text(({ style }) => style.dim(view.desc))),
       show(
         {
-          use: () =>
+          children: () => text(({ style }) => style.dim(view.desc)),
+          when: memo(() => view.desc),
+        },
+        {
+          children: () =>
             log({
               content: memo(() => view.result?.error?.message ?? "Unknown error"),
               cwd: view.cwd,
@@ -146,7 +149,7 @@ export const toolCall = widget((view: Readonly<ToolView>) => {
             }),
           when: isError,
         },
-        { use: () => renderer.result(view), when: showResult }
+        { children: () => renderer.result(view), when: showResult }
       )
     )
   )

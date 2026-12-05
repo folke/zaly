@@ -14,32 +14,32 @@ import { Simplify } from '@zaly/shared';
 import { TryResult } from '@zaly/shared/logger';
 
 // @public
-export class Show extends Node {
-    constructor(spec: ShowSpec);
-    // (undocumented)
-    layoutChildren(): readonly Node[];
-    protected _render(ctx: RenderCtx): Promise<string[]>;
-}
-
-// @public
-export function show(...spec: ShowSpec): Show;
+export const show: (...spec: ShowSpec) => Each<ShowChildren[], Node<object, {}>, EachProps<ShowChildren[], Node<object, {}>>>;
 
 // @public (undocumented)
 export type ShowBranch = {
     when: Reactive<unknown>;
-    use: ShowChildren;
-};
+} & ({
+    children: ShowChildren;
+    fallback: ShowChildren;
+} | {
+    children: ShowChildren;
+    fallback?: never;
+} | {
+    children?: never;
+    fallback: ShowChildren;
+});
 
 // @public (undocumented)
 export type ShowChildren = () => Node | Node[];
 
 // @public (undocumented)
-export type ShowGate = {
-    when: Reactive<unknown>;
+export type ShowGuard = {
+    guard: Reactive<unknown>;
 };
 
 // @public (undocumented)
-export type ShowSpec = (ShowGate | ShowBranch)[] | [...(ShowGate | ShowBranch)[], ShowChildren];
+export type ShowSpec = (ShowGuard | ShowBranch)[];
 
 // (No @packageDocumentation comment for this package)
 

@@ -24,17 +24,17 @@ export const skillRenderer: ToolRenderer<SkillTool> = {
       return path ? dirname(resolve(props.cwd, path)) : props.cwd
     })
     return show(
-      { when: memo(() => props.result) },
+      { guard: memo(() => props.result) },
       {
-        use: () =>
+        children: () =>
           log({
             content: "file unchanged since last read",
             level: "warn",
             visible: unchanged,
           }),
+        fallback: () => markdown(desc, { cwd, style: "muted" }),
         when: unchanged,
-      },
-      () => markdown(desc, { cwd, style: "muted" })
+      }
     )
   },
 }

@@ -47,6 +47,17 @@ test("edit renderer handles pending results, patches, and legacy content snapsho
       })
       expect(await output()).toContain("before")
       expect(await output()).toContain("after")
+      const patchNode = nodes[0].children[0]
+      setMeta({
+        kind: "edit",
+        path: "file.txt",
+        mtime: 0,
+        original: "second before\n",
+        patch: "--- original\n+++ modified\n@@ -1 +1 @@\n-second before\n+second after\n",
+      })
+      expect(nodes[0].children[0]).toBe(patchNode)
+      expect(await output()).toContain("second before")
+      expect(await output()).toContain("second after")
       setMeta({
         kind: "edit",
         path: "file.txt",
@@ -56,6 +67,17 @@ test("edit renderer handles pending results, patches, and legacy content snapsho
       })
       expect(await output()).toContain("legacy before")
       expect(await output()).toContain("legacy after")
+      const legacyNode = nodes[0].children[0]
+      setMeta({
+        kind: "edit",
+        path: "file.txt",
+        mtime: 0,
+        original: "delete this content\n",
+        content: "",
+      })
+      expect(nodes[0].children[0]).toBe(legacyNode)
+      expect(await output()).toContain("delete this content")
+      expect(await output()).not.toContain("legacy after")
       setMeta({
         kind: "edit",
         path: "file.txt",

@@ -23,7 +23,7 @@ function preview(name: "read" | "fetch") {
     call: { id: name, name, params, type: "tool-call" },
     cwd: process.cwd(),
   })
-  return { node: show(() => toolRenderer(name).result(view)), view }
+  return { node: show({ children: () => toolRenderer(name).result(view), when: true }), view }
 }
 
 test.each(["read", "fetch"] as const)(

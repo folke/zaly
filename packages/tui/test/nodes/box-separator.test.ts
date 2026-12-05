@@ -152,7 +152,7 @@ describe("Box — shared separator", () => {
   test("conditional separator fragments disappear without leaving gaps", async () => {
     const [visible, setVisible] = signal(false)
     const node = box(
-      { flexDirection: "row", gap: 1, sep: show({ when: visible }, () => dot()) },
+      { flexDirection: "row", gap: 1, sep: show({ children: () => dot(), when: visible }) },
       text("a"),
       text("b")
     )

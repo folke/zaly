@@ -66,44 +66,45 @@ export const sessionSearchRenderer: ToolRenderer<SessionSearchTool> = {
         .filter(Boolean)
         .join(" · ")
     })
-    return show(
-      {
-        use: () =>
-          log({
-            content: memo(() => noResults() ?? ""),
-            level: "warn",
-          }),
-        when: noResults,
-      },
-      () =>
+    return show({
+      children: () =>
+        log({
+          content: memo(() => noResults() ?? ""),
+          level: "warn",
+        }),
+      fallback: () =>
         box(
           { padding: [0, 1], style: "code", width: "fit" },
           show(
             {
-              use: () =>
+              children: () =>
                 markdown(
                   memo(() => result() ?? ""),
                   { cwd: view.cwd, limit: PREVIEW_LINE_LIMIT }
                 ),
+              fallback: () =>
+                text({
+                  content: (ctx) =>
+                    memo(() => {
+                      const content = view.result?.content
+                      if (!content) return "…"
+                      return formatLines(justText(content), {
+                        limit: PREVIEW_LINE_LIMIT,
+                        style: ctx.style.muted,
+                      }).join("\n")
+                    }),
+                  style: "muted",
+                  wrap: "word",
+                }),
               when: result,
             },
-            () =>
-              text({
-                content: (ctx) =>
-                  memo(() => {
-                    const content = view.result?.content
-                    if (!content) return "…"
-                    return formatLines(justText(content), {
-                      limit: PREVIEW_LINE_LIMIT,
-                      style: ctx.style.muted,
-                    }).join("\n")
-                  }),
-                style: "muted",
-                wrap: "word",
-              })
-          ),
-          show({ when: summary }, () => text(summary, { style: "muted" }))
-        )
-    )
+            {
+              children: () => text(summary, { style: "muted" }),
+              when: summary,
+            }
+          )
+        ),
+      when: noResults,
+    })
   },
 }

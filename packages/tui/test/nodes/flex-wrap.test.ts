@@ -69,7 +69,7 @@ describe("Box — flexWrap", () => {
       { flexDirection: "row", flexWrap: "wrap", gap: 1 },
       text("aaa"),
       text("hidden", { visible: false }),
-      show({ when: visible }, () => text("bbb")),
+      show({ children: () => text("bbb"), when: visible }),
       text("ccc")
     )
     const renderCtx = ctx(7)
