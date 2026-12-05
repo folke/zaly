@@ -11,7 +11,7 @@ import { divider } from "@zaly/tui/widgets/divider"
 import { overlay } from "@zaly/tui/widgets/overlay"
 import { text } from "@zaly/tui/widgets/text"
 import { resolve } from "pathe"
-import { statusline } from "./statusline.ts"
+import { footer } from "./footer.ts"
 
 /**
  * Sticky footer tree: statusline, autocomplete popup, composer prompt.
@@ -30,7 +30,7 @@ export const appUi = ({ app, composer }: { app: App; composer: Composer }) =>
         composer.ui.focus()
       ),
       divider(),
-      statusline(app.state)
+      footer(app.state)
     )
   )
 
