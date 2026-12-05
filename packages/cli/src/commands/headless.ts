@@ -1,13 +1,13 @@
 import type { Readable } from "node:stream"
-import type { Context } from "../context.ts"
+import type { CliContext } from "../ctx.ts"
 
 import { Skills } from "@zaly/agent"
 import { justText } from "@zaly/ai"
 import { hasColors } from "@zaly/shared/env"
 import { loadAgent } from "../app/agent.ts"
 
-async function readPrompt(
-  ctx: Context,
+export async function readPrompt(
+  ctx: CliContext,
   stdin: Readable & { isTTY?: boolean } = process.stdin,
   warningMs = 3000
 ): Promise<string> {
@@ -36,7 +36,7 @@ async function readPrompt(
     .join("\n\n")
 }
 
-export async function run(ctx: Context): Promise<void> {
+export async function run(ctx: CliContext): Promise<void> {
   const prompt = await readPrompt(ctx)
   if (!prompt.trim())
     throw new Error(

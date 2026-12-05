@@ -22,22 +22,23 @@ export async function disposePlugins(app: App, plugins = app.plugins.splice(0)):
 export async function loadPlugins(app: App): Promise<void> {
   await disposePlugins(app)
   if (app.isExiting()) return
+  const ctx = app.ctx
 
   const host: PluginHost = {
-    config: app.ctx.config,
-    ctx: app.agent.ctx,
-    loadTheme: (name: string) => app.ctx.loadTheme(name),
-    log: app.ctx,
-    logger: app.ctx.logger.child("plugin"),
-    model: await app.ctx.models(),
+    config: ctx.config,
+    ctx: ctx.agent.ctx,
+    loadTheme: (name: string) => ctx.loadTheme(name),
+    log: ctx,
+    logger: ctx.logger.child("plugin"),
+    model: await ctx.models(),
     notify: app.notify,
     pick: app.pick,
     prompt: (msg: string) => app.prompt.open(msg),
-    prompts: await app.ctx.prompts(),
+    prompts: await ctx.prompts(),
     renderer: app.renderer,
     switchSession: (session, opts) => switchSession(session, app, opts),
-    themes: () => app.ctx.themes(),
-    tools: await app.ctx.tools(),
+    themes: () => ctx.themes(),
+    tools: await ctx.tools(),
   }
 
   const paths = await app.config.resources.plugins()

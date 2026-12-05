@@ -13,7 +13,7 @@ import { fitAnsi, stringWidth } from "@zaly/shared/ansi"
 import { propGet } from "@zaly/shared/prop"
 import { inspect } from "@zaly/tui"
 import { isDeepStrictEqual as is } from "node:util"
-import { REASONING_EFFORTS } from "../context.ts"
+import { REASONING_EFFORTS } from "../ctx.ts"
 
 type ConfigProp<T = unknown> = PropPath<Config, T>
 type ConfigValue<T extends ConfigProp> = PropValue<Config, T>

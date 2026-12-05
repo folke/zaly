@@ -38,7 +38,7 @@ export const REASONING_EFFORTS = [
 
 const systemEnv: NodeJS.ProcessEnv = { ...process.env }
 
-export class Context extends BaseLogger {
+export class CliContext extends BaseLogger {
   #flags?: Flags
   #logger: Logger
   #cache = new LazyCache<Slots>()

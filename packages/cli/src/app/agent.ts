@@ -1,5 +1,5 @@
 import type { Agent, AgentOptions } from "@zaly/agent"
-import type { Context } from "../context.ts"
+import type { CliContext } from "../ctx.ts"
 import type { AppState } from "../types.ts"
 
 import { createAgentSession } from "@zaly/agent"
@@ -11,7 +11,7 @@ import { createAgentSession } from "@zaly/agent"
  * model id is resolved against the session here (not in `resolveConfig`)
  * because the session has to be loaded async first.
  */
-export async function loadAgent(ctx: Context, opts?: AgentOptions): Promise<{ agent: Agent }> {
+export async function loadAgent(ctx: CliContext, opts?: AgentOptions): Promise<{ agent: Agent }> {
   const { createAgent } = await import("@zaly/agent")
   const session = opts?.session ? await createAgentSession(opts.session) : await ctx.session()
   const settings = ctx.config.$

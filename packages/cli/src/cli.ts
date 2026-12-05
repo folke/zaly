@@ -5,7 +5,7 @@ import type { Config } from "@zaly/config"
 import type { CmdArgs } from "./types.ts"
 
 import { defineCommand } from "citty"
-import { Context, REASONING_EFFORTS } from "./context.ts"
+import { CliContext, REASONING_EFFORTS } from "./ctx.ts"
 
 export type CliArgs = CmdArgs<typeof mainCommand>
 
@@ -16,7 +16,7 @@ export type CliArgs = CmdArgs<typeof mainCommand>
  */
 export class Cli {
   #args?: CliArgs
-  #ctx?: Context
+  #ctx?: CliContext
   #errors = new Set<unknown>()
 
   set args(args: CliArgs) {
@@ -28,8 +28,8 @@ export class Cli {
     return this.#args
   }
 
-  get ctx(): Context {
-    this.#ctx ??= new Context(this.args)
+  get ctx(): CliContext {
+    this.#ctx ??= new CliContext(this.args)
     return this.#ctx
   }
 

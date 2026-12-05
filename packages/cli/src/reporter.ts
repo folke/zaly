@@ -1,6 +1,6 @@
 import type { LogEntry } from "@zaly/shared/logger"
 import type { Node, RenderCtx } from "@zaly/tui"
-import type { Context } from "./context.ts"
+import type { CliContext } from "./ctx.ts"
 
 import { TuiReporter } from "@zaly/tui/services/logger"
 
@@ -10,11 +10,11 @@ import { TuiReporter } from "@zaly/tui/services/logger"
  * `cli.config` when they run; bare invocation falls through to the TUI.
  */
 export class CliReporter extends TuiReporter {
-  #ctx: Context
+  #ctx: CliContext
   #renderCtx?: RenderCtx
   #queue: Promise<unknown> = Promise.resolve()
 
-  constructor(ctx: Context) {
+  constructor(ctx: CliContext) {
     super({ styles: { log: { style: "text" } } })
     this.#ctx = ctx
     this.attach({

@@ -9,21 +9,22 @@ import { parseArgs, runCommand } from "citty"
 import { existsSync } from "node:fs"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { PassThrough } from "node:stream"
+import { PassThrough, Readable } from "node:stream"
 import { setTimeout as delay } from "node:timers/promises"
 import { join } from "pathe"
 import { expect, test, vi } from "vitest"
 import { mockModel } from "../../agent/test/helpers.ts"
 import { Cli, mainCommand } from "../src/cli.ts"
-import { Context } from "../src/context.ts"
+import { readPrompt } from "../src/commands/headless.ts"
+import { CliContext } from "../src/ctx.ts"
 
 test("slow stdin warns once without dropping input that arrives afterward", async () => {
-  const ctx = new Context({ _: [], prompt: "Summarize" } as unknown as CliArgs)
+  const ctx = new CliContext({ _: [], prompt: "Summarize" } as unknown as CliArgs)
   const stdin = new PassThrough()
   const warned = Promise.withResolvers<void>()
   const warn = vi.spyOn(ctx, "warn").mockImplementation(() => warned.resolve())
   try {
-    const prompt = ctx.prompt(stdin, 10)
+    const prompt = readPrompt(ctx, stdin, 10)
     await warned.promise
     stdin.end("important context\n")
     expect(await prompt).toBe("Summarize\n\nimportant context")
@@ -35,12 +36,12 @@ test("slow stdin warns once without dropping input that arrives afterward", asyn
 })
 
 test("stdin that starts promptly is read to EOF without a warning", async () => {
-  const ctx = new Context({ _: [], prompt: "Summarize" } as unknown as CliArgs)
+  const ctx = new CliContext({ _: [], prompt: "Summarize" } as unknown as CliArgs)
   const stdin = new PassThrough()
   const warn = vi.spyOn(ctx, "warn").mockImplementation(() => {})
   try {
     stdin.write("first\n")
-    const prompt = ctx.prompt(stdin, 30)
+    const prompt = readPrompt(ctx, stdin, 30)
     await delay(60)
     stdin.end("last\n")
     expect(await prompt).toBe("Summarize\n\nfirst\nlast")
@@ -58,7 +59,9 @@ async function runPrompt(model: Model, flags: string[] = []) {
   cli.args = parseArgs(rawArgs, cmd.args as ArgsDef) as unknown as CliArgs
   const ctx = cli.ctx
   // Don't consume the test runner's stdin.
-  vi.spyOn(ctx, "prompt").mockImplementation(async () => ctx.flags.prompt ?? "")
+  const stdin = vi
+    .spyOn(process.stdin, Symbol.asyncIterator)
+    .mockImplementation(() => Readable.from([])[Symbol.asyncIterator]())
   const session = vi.spyOn(ctx, "session")
   const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true)
   const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true)
@@ -90,6 +93,7 @@ async function runPrompt(model: Model, flags: string[] = []) {
       stdout: stdout.mock.calls.map(([chunk]) => String(chunk)).join(""),
     }
   } finally {
+    stdin.mockRestore()
     stderr.mockRestore()
     stdout.mockRestore()
     await ctx.stop()

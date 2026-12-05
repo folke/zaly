@@ -4,7 +4,7 @@ import type { Plugin } from "@zaly/plugin"
 import type { ActionDef, Actions, Node, Renderer, SignalStore } from "@zaly/tui"
 import type { Input } from "@zaly/tui/widgets/input"
 import type { Cli } from "../cli.ts"
-import type { Context } from "../context.ts"
+import type { CliContext } from "../ctx.ts"
 import type { AppState } from "../types.ts"
 import type { Composer } from "./composer.ts"
 
@@ -28,7 +28,7 @@ import { watchGitBranch } from "./git.ts"
  * completes, so typing during load is fine but Enter is a no-op.
  */
 export class App {
-  #ctx: Context
+  #ctx: CliContext
   #renderer!: Renderer
   #input!: Input
   plugins: Plugin[] = []
@@ -50,7 +50,7 @@ export class App {
   #state: SignalStore<AppState>
   #working = signal(0)
 
-  private constructor(ctx: Context) {
+  private constructor(ctx: CliContext) {
     this.#ctx = ctx
     this.#state = createStore<AppState>(
       {
@@ -109,7 +109,7 @@ export class App {
     return this.#renderer.actions
   }
 
-  get ctx(): Context {
+  get ctx(): CliContext {
     return this.#ctx
   }
 

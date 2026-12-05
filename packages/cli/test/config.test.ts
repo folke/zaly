@@ -4,14 +4,14 @@ import type { CliArgs } from "../src/cli.ts"
 import { parseArgs } from "citty"
 import { describe, expect, test } from "vitest"
 import { Cli, mainCommand } from "../src/cli.ts"
-import { Context } from "../src/context.ts"
+import { CliContext } from "../src/ctx.ts"
 
 async function resolveConfig(args: string[]) {
   const cli = new Cli()
   const cmd = mainCommand(cli)
   const argsDef = (await (typeof cmd.args === "function" ? cmd.args() : cmd.args)) as ArgsDef
   const parsed = parseArgs(args, argsDef)
-  return new Context(parsed as unknown as CliArgs).flags
+  return new CliContext(parsed as unknown as CliArgs).flags
 }
 
 describe("resolveConfig", () => {
