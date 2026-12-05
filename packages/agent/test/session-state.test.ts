@@ -137,7 +137,9 @@ describe("Session state", () => {
           .filter((node) => node.kind === "review")
           .map((node) => node.uuid)
       ).toEqual([trailing, inTail, baseline])
-      expect(states(await session.nodes({ scope: "full" })).map((node) => node.uuid)).toEqual(before)
+      expect(states(await session.nodes({ scope: "full" })).map((node) => node.uuid)).toEqual(
+        before
+      )
       expect(session.root?.uuid).toBe(id)
       expect(session.messages.map((message) => message.content)).toEqual([
         "summary",
