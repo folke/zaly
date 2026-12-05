@@ -28,13 +28,16 @@ export function text(content: TextContent, style?: Omit<State<TextStyle>, "conte
 export function text(style: State<TextStyle>): Text;
 
 // @public
-export type TextContent = Reactive<string> | ((ctx: RenderCtx) => Reactive<string>);
+export type TextContent = Reactive<string> | ((ctx: TextCtx) => Reactive<string>);
 
 // @public (undocumented)
-export function textContent(content: TextContent, ctx: RenderCtx): string;
+export function textContent(content: TextContent, ctx: TextCtx): string;
 
 // @public (undocumented)
-export function textContent(content: TextContent | undefined, ctx: RenderCtx): undefined;
+export function textContent(content: TextContent | undefined, ctx: TextCtx): undefined;
+
+// @public (undocumented)
+export type TextCtx = Pick<RenderCtx, "style" | "width">;
 
 // @public (undocumented)
 export interface TextStyle extends Style<false> {

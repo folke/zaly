@@ -20,7 +20,7 @@ export type Props = Record<string, unknown>;
 export type Widget<A extends unknown[] = never[], N extends Node = Node> = (...args: A) => N;
 
 // @public
-export function widget<A extends unknown[]>(fn: (...args: A) => (ctx: RenderCtx) => string): Widget<A, Text>;
+export function widget<A extends unknown[]>(fn: (...args: A) => (ctx: TextCtx) => string): Widget<A, Text>;
 
 // @public (undocumented)
 export function widget<T extends Widget>(fn: T): T;
@@ -29,7 +29,7 @@ export function widget<T extends Widget>(fn: T): T;
 export function widget<T extends WidgetFactory>(fn: T): Widget<Parameters<T>>;
 
 // @public (undocumented)
-export type WidgetFactory<A extends unknown[] = never[]> = (...args: A) => Node | ((ctx: RenderCtx) => string);
+export type WidgetFactory<A extends unknown[] = never[]> = (...args: A) => Node | ((ctx: TextCtx) => string);
 
 // (No @packageDocumentation comment for this package)
 

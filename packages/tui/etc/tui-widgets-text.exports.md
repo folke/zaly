@@ -1,4 +1,4 @@
-# @zaly/tui/widgets/text (5)
+# @zaly/tui/widgets/text (6)
 
 ## Classes (1)
 
@@ -9,7 +9,8 @@
 - text
 - textContent
 
-## Types (2)
+## Types (3)
 
 - TextContent
+- TextCtx
 - TextStyle

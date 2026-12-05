@@ -33,6 +33,10 @@ export type CollectionEvents<A, R> = {
         active: A;
         prev: A;
     };
+    "active:before": {
+        active: A;
+        next: A;
+    };
     register: {
         value: R;
     };

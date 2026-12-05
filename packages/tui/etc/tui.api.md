@@ -248,7 +248,7 @@ export function createRenderer(opts?: RendererOptions): Promise<Renderer>;
 export function createRoot<T>(fn: (dispose: () => void) => T): T;
 
 // @public (undocumented)
-export function createStore<T extends object>(initial: T): SignalStore<T>;
+export function createStore<T extends object>(initial: T, opts?: SignalStoreOpts<T>): SignalStore<T>;
 
 // @internal
 export function createSuspenseBoundary(parent?: SuspenseBoundary): SuspenseBoundary;
@@ -456,7 +456,6 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
     clear(): this;
     get ctx(): MountCtx | undefined;
     focus(): this;
-    // (undocumented)
     getLayout(ctx: RenderCtx): Promise<Layout | undefined>;
     // (undocumented)
     hide(): this;
@@ -706,7 +705,6 @@ export interface RendererOptions {
     mouse?: boolean;
     // (undocumented)
     reporter?: TuiReporterOpts;
-    shiki?: ShikiSelection;
     // (undocumented)
     stdin?: TerminalReader;
     // (undocumented)
@@ -722,6 +720,9 @@ export type RenderEvents = {
     start: {};
     stop: {};
     dirty: {};
+    "system-theme": {
+        theme: Theme;
+    };
 };
 
 // @public (undocumented)
@@ -852,6 +853,11 @@ export function signal<T>(initial: T, opts?: {
 // @public
 export type SignalStore<T extends object> = T & {
     set: (patch: Partial<T> | ((current: T) => Partial<T>)) => void;
+};
+
+// @public (undocumented)
+export type SignalStoreOpts<T extends object> = {
+    equals?: Partial<{ [K in keyof T]: false | ((prev: T[K], next: T[K]) => boolean); }>;
 };
 
 // @public
@@ -985,18 +991,14 @@ export class Terminal {
 }
 
 // @public (undocumented)
-export interface TerminalPaletteSnapshot {
-    // (undocumented)
+export type TerminalPaletteSnapshot = {
+    appearance?: Theme["appearance"];
     ansi: (HexColor | undefined)[];
-    // (undocumented)
     bg?: HexColor;
-    // (undocumented)
     fg?: HexColor;
-    // (undocumented)
     selectionBg?: HexColor;
-    // (undocumented)
     selectionFg?: HexColor;
-}
+};
 
 // @public (undocumented)
 export class TerminalQueries {

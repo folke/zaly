@@ -4,6 +4,7 @@
 
 ```ts
 
+import { BaseCollection } from '@zaly/shared/collection';
 import { BundledTheme } from 'shiki/types';
 import { Registry } from '@zaly/shared/registry';
 import { Simplify } from '@zaly/shared';
@@ -14,17 +15,35 @@ export type AnyTheme = BuiltinTheme | (string & {});
 // @public
 export type BuiltinTheme = keyof typeof builtin | "system";
 
+// @public (undocumented)
+export type CustomTheme = Partial<Pick<Theme<false>, keyof typeof defaultsDark>> & Omit<Theme<false>, keyof typeof defaultsDark> & {
+    $schema?: string;
+};
+
 // @public
 export const defaultTheme: Theme;
 
 // @public
-export function loadTheme(name?: string): Promise<Theme>;
+export function loadTheme(id?: string): Promise<Theme>;
 
 // @public (undocumented)
 export function loadTheme(opts: {
-    name?: string;
+    id?: string;
     path?: string;
 }): Promise<Theme>;
+
+// @public (undocumented)
+export class ThemeCollection extends BaseCollection<Theme, Promise<Theme[]>, CustomTheme> {
+    constructor(paths?: string[]);
+    // (undocumented)
+    list(): Promise<Theme[]>;
+    load(id: string): Promise<Theme>;
+    // (undocumented)
+    paths: string[];
+}
+
+// @public (undocumented)
+export function themeCollection(paths?: string[]): Promise<ThemeCollection>;
 
 // @public (undocumented)
 export type ThemeLoader = () => Promise<CustomTheme | Theme>;
@@ -81,7 +100,7 @@ readonly vesper: () => Promise<CustomTheme>;
 readonly "vitesse-black": () => Promise<CustomTheme>;
 readonly "vitesse-dark": () => Promise<CustomTheme>;
 readonly "vitesse-light": () => Promise<CustomTheme>;
-readonly system: () => Promise<Theme>;
+readonly system: () => Promise<Theme | CustomTheme>;
 }>;
 
 // (No @packageDocumentation comment for this package)

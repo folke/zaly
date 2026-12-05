@@ -15,6 +15,7 @@ import { Collection } from '@zaly/shared/collection';
 import { ConfigManager } from '@zaly/config';
 import { Content } from '@zaly/ai';
 import { CustomEntry } from '@zaly/agent/session';
+import { CustomTheme } from '@zaly/tui/themes';
 import { defineAction } from '@zaly/tui';
 import { defineTool } from '@zaly/ai';
 import { Emitter } from '@zaly/shared';
@@ -54,7 +55,7 @@ import { Static } from 'typebox/type';
 import { StaticOf } from '@zaly/ai';
 import { StepKind } from '@zaly/agent';
 import { Theme } from '@zaly/tui';
-import { ThemeLoader } from '@zaly/tui/themes';
+import { ThemeCollection } from '@zaly/tui/themes';
 import { TObject } from 'typebox/type';
 import { TokenCount } from '@zaly/ai';
 import { Tool } from '@zaly/ai';
@@ -111,11 +112,8 @@ export type Listener<T extends ApiEventType> = (event: ApiEvent<T>, ctx: PluginA
 export function loadPlugin(path: string, host: PluginHost): Promise<PluginLoadResult>;
 
 // @public (undocumented)
-export class ModelApi implements Collection<Model | undefined, Promise<ModelSpec[]>, ModelProvider> {
+export class ModelsApi {
     constructor(plugin: Plugin);
-    // (undocumented)
-    get active(): Model | undefined;
-    set active(model: Model | undefined);
     // (undocumented)
     list(opts?: ModelFilter): Promise<ModelSpec[]>;
     // (undocumented)
@@ -129,9 +127,7 @@ export class Plugin {
     protected constructor(path: string, host: PluginHost);
     // (undocumented)
     get api(): PluginApi;
-    // (undocumented)
     assertActive(): void;
-    // (undocumented)
     assertLoaded(): void;
     // (undocumented)
     cleanup(fn: () => MaybePromise): void;
@@ -172,7 +168,7 @@ export class PluginApi {
     // (undocumented)
     get log(): Logger<LogMeta<    {}>>;
     // (undocumented)
-    get model(): ModelApi;
+    get models(): ModelsApi;
     onDispose(fn: () => MaybePromise): void;
     // (undocumented)
     get prompts(): PromptsApi;
@@ -208,11 +204,10 @@ export type PluginHost = {
     pick: Picker["pick"];
     notify: Notifier["notify"];
     prompt: (msg: string) => Promise<string | undefined>;
-    loadTheme: (name: string) => Promise<Theme>;
-    themes: () => Promise<Theme[]>;
     tools: ToolCollection;
     model: ModelCollection;
     prompts: PromptCollection;
+    themes: ThemeCollection;
 };
 
 // @public (undocumented)
@@ -277,7 +272,29 @@ export class StateApi {
 }
 
 // @public (undocumented)
+export class ThemesApi {
+    constructor(plugin: Plugin);
+    // (undocumented)
+    list(): Promise<Theme[]>;
+    // (undocumented)
+    load(id: string): Promise<Theme>;
+    // (undocumented)
+    register(theme: CustomTheme): void;
+}
+
+// @public (undocumented)
 export function toLoader<T extends () => any>(value: T | Awaited<ReturnType<T>>): T;
+
+// @public (undocumented)
+export class ToolsApi {
+    constructor(plugin: Plugin);
+    // (undocumented)
+    list(): AnyTool[];
+    // (undocumented)
+    load(tools?: AnyTool[]): Promise<Tool[]>;
+    // (undocumented)
+    register<Params extends TObject, Result extends TSchema = TSchema, Meta extends object = object>(def: ToolDef<Params, Result, Meta>): Tool<Static<Params>, StaticOf<Result>, Meta>;
+}
 
 // @public (undocumented)
 export class UiApi {
@@ -285,20 +302,16 @@ export class UiApi {
     // (undocumented)
     bind(binding: KeyBinding): () => void;
     // (undocumented)
-    loadTheme(name: string): Promise<Theme>;
-    // (undocumented)
     notify(msg: string, opts?: NotifProps): Overlay;
     // (undocumented)
     pick<T extends Option = Option>(opts: PickOpts<T>): Promise<T | undefined>;
     // (undocumented)
     registerActions(...action: Action[]): () => void;
     // (undocumented)
-    registerTheme(name: string, theme: Partial<Theme> | ThemeLoader): Promise<void>;
-    // (undocumented)
     get theme(): Theme;
-    set theme(t: Theme);
+    set theme(theme: Theme);
     // (undocumented)
-    themes(): Promise<Theme[]>;
+    get themes(): ThemesApi;
 }
 
 // (No @packageDocumentation comment for this package)

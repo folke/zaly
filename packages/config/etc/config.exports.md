@@ -1,4 +1,4 @@
-# @zaly/config (25)
+# @zaly/config (26)
 
 ## Classes (2)
 
@@ -24,12 +24,13 @@
 - ResourcePack
 - ResourceProvider
 
-## Types (13)
+## Types (14)
 
 - Config
 - ConfigInput
 - ConfigManagerOpts
 - ConfigScope
+- FooterConfig
 - PluginPack
 - ResolvedConfig
 - ResourceFilter

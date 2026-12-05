@@ -1,16 +1,22 @@
-# @zaly/tui/themes (6)
+# @zaly/tui/themes (9)
 
-## Functions (1)
+## Classes (1)
+
+- ThemeCollection
+
+## Functions (2)
 
 - loadTheme
+- themeCollection
 
 ## Constants (2)
 
 - defaultTheme
 - themeRegistry
 
-## Types (3)
+## Types (4)
 
 - AnyTheme
 - BuiltinTheme
+- CustomTheme
 - ThemeLoader
