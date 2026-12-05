@@ -21,6 +21,11 @@ export type ResourceFilter = {
   configHash?: string
 }
 
+export type FooterConfig = {
+  left?: (string | string[])[]
+  right?: (string | string[])[]
+}
+
 export type ResolvedConfig = {
   /** External editor command for Ctrl+G. Set in user config; defaults to $EDITOR, then $VISUAL. */
   editor?: string
@@ -53,6 +58,7 @@ export type ResolvedConfig = {
     transparent: boolean
     /** Maximum number of visible rows in the session tree. */
     treeHeight: number
+    footer?: FooterConfig
   }
   skills: {
     /** Allow skills to be used by the agent. Defaults to true. */

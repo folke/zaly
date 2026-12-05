@@ -37,6 +37,44 @@
       ],
       "type": "string"
     },
+    "FooterConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "left": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        "right": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            ]
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
     "PathRules": {
       "additionalProperties": false,
       "properties": {
@@ -438,6 +476,9 @@
         },
         "copyOnSelect": {
           "type": "boolean"
+        },
+        "footer": {
+          "$ref": "#/definitions/FooterConfig"
         },
         "images": {
           "description": "Render images, if supported by the terminal",

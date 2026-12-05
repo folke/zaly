@@ -1,6 +1,7 @@
 import type { Agent, AgentContextEvents, AgentEvents, TaskInfo, TasksEvents } from "@zaly/agent"
 import type { AppState } from "../src/types.ts"
 
+import { defaultSettings } from "@zaly/config"
 import { Emitter } from "@zaly/shared"
 import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx, createStore } from "@zaly/tui"
@@ -26,6 +27,7 @@ async function setup() {
   })
   const state = createStore<AppState>({
     busy: false,
+    config: structuredClone(defaultSettings),
     cwd: process.cwd(),
     loading: false,
     scroll: { below: 0, offset: 0, total: 0 },

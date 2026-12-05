@@ -151,6 +151,12 @@ export const defaultSettings: {
 };
 
 // @public (undocumented)
+export type FooterConfig = {
+    left?: (string | string[])[];
+    right?: (string | string[])[];
+};
+
+// @public (undocumented)
 export function loadConfig(opts: ConfigManagerOpts): Promise<ConfigManager>;
 
 // @public
@@ -180,6 +186,7 @@ export type ResolvedConfig = {
         sessionTree: ("assistant" | "reasoning" | "tools" | "system")[];
         transparent: boolean;
         treeHeight: number;
+        footer?: FooterConfig;
     };
     skills: {
         enabled: boolean;
