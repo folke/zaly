@@ -16,6 +16,7 @@ import { defaultsDark, defaultsLight } from "./default.ts"
 export type BuiltinTheme = keyof typeof builtin | "system"
 export type AnyTheme = BuiltinTheme | (string & {})
 export type ThemeLoader = () => Promise<CustomTheme | Theme>
+export type { CustomTheme } from "./default.ts"
 
 const DEFAULT_THEME: BuiltinTheme = "tokyonight-moon"
 
@@ -80,7 +81,7 @@ async function loadThemeFile(path: string): Promise<Theme> {
 /** TokyoNight Moon — the default. Sourced from `assets/themes/tokyonight-moon.json`. */
 export const defaultTheme = resolveTheme(moonJson as CustomTheme, "tokyonight-moon")
 
-export class ThemeCollection extends BaseCollection<Theme, Promise<Theme[]>, Theme> {
+export class ThemeCollection extends BaseCollection<Theme, Promise<Theme[]>, CustomTheme> {
   constructor(public paths: string[] = []) {
     super(defaultTheme)
   }
@@ -92,8 +93,9 @@ export class ThemeCollection extends BaseCollection<Theme, Promise<Theme[]>, The
     const seen = new Set<string>()
     const other = await Promise.all([...this.paths, ...themeRegistry.keys()].map(loadTheme))
 
+    const registered = this.registered.toReversed().map((t) => resolveTheme(t, t.id))
     // Filter out duplicates, keeping the first (highest precedence) theme with a given ID.
-    for (const t of [...this.registered.toReversed(), ...other]) {
+    for (const t of [...registered, ...other]) {
       if (seen.has(t.id)) continue
       ret.push(t)
       seen.add(t.id)
@@ -109,7 +111,7 @@ export class ThemeCollection extends BaseCollection<Theme, Promise<Theme[]>, The
    */
   async load(id: string): Promise<Theme> {
     const last = this.registered.findLast((t) => t.id === id)
-    if (last) return last
+    if (last) return resolveTheme(last, last.id)
     const path = this.paths.find((p) => p.endsWith(`/${id}.json`))
     return await loadTheme(path ?? id)
   }

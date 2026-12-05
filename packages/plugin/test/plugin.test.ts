@@ -119,6 +119,11 @@ function host(): FakeHost {
       active: { name: "default" },
       list: vi.fn(async () => [{ name: "loaded" }] as never),
       load: vi.fn(async () => ({ name: "loaded" }) as never),
+      register: vi.fn(() => {
+        const off = vi.fn()
+        cleanup.push(off)
+        return off
+      }),
     } as never,
     tools: {
       active: ["read"],
@@ -901,12 +906,13 @@ describe("PluginApi", () => {
   test("model, prompt, tool, and ui APIs delegate and register cleanup", async () => {
     const { api, plugin, pluginHost } = await loadApi()
 
-    expect(api.model.active).toBeUndefined()
-    api.model.active = { id: "active/model" } as never
+    expect(api.agent.model).toBeUndefined()
+    api.agent.model = { id: "active/model" } as never
+    expect(api.agent.model).toEqual({ id: "active/model" })
     expect(pluginHost.model.active).toEqual({ id: "active/model" })
-    await expect(api.model.list({})).resolves.toEqual([{ id: "mock/model" }])
-    await expect(api.model.load({ id: "loaded/model" })).resolves.toEqual({ id: "loaded/model" })
-    api.model.register({ id: "provider", name: "Provider", models: [] } as never)
+    await expect(api.models.list({})).resolves.toEqual([{ id: "mock/model" }])
+    await expect(api.models.load({ id: "loaded/model" })).resolves.toEqual({ id: "loaded/model" })
+    api.models.register({ id: "provider", name: "Provider", models: [] } as never)
 
     expect(api.prompts.active).toEqual(["base"])
     api.prompts.active = ["custom"]
@@ -917,8 +923,9 @@ describe("PluginApi", () => {
     expect(api.prompts.list()).toEqual([{ name: "base", text: "prompt" }])
     api.prompts.register({ name: "p", text: "prompt" })
 
-    expect(api.tools.active).toEqual(["read"])
-    api.tools.active = ["bash"] as never
+    expect(api.agent.tools).toEqual(["read"])
+    api.agent.tools = ["bash"] as never
+    expect(api.agent.tools).toEqual(["bash"])
     expect(pluginHost.tools.active).toEqual(["bash"])
     await expect(api.tools.load(["bash"] as never)).resolves.toEqual([])
     expect(api.tools.list()).toEqual(["read"])
@@ -933,10 +940,11 @@ describe("PluginApi", () => {
     await expect(api.ui.pick({ items: [{ text: "one" }] })).resolves.toEqual({ text: "one" })
     const loadTheme = vi.spyOn(pluginHost.themes, "load")
     const listThemes = vi.spyOn(pluginHost.themes, "list")
-    await expect(api.ui.loadTheme("loaded")).resolves.toEqual({ name: "loaded" })
+    await expect(api.ui.themes.load("loaded")).resolves.toEqual({ name: "loaded" })
     expect(loadTheme).toHaveBeenCalledWith("loaded")
-    await expect(api.ui.themes()).resolves.toEqual([{ name: "loaded" }])
+    await expect(api.ui.themes.list()).resolves.toEqual([{ name: "loaded" }])
     expect(listThemes).toHaveBeenCalledOnce()
+    api.ui.themes.register({ ...defaultTheme, id: "plugin-theme" } as never)
     expect(api.log).toBe(plugin.logger)
     expect(api.signal.aborted).toBe(false)
 

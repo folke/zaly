@@ -4,7 +4,7 @@ import type { Plugin } from "../plugin.ts"
 
 import { AgentApi } from "./agent.ts"
 import { EventsApi } from "./events.ts"
-import { ModelApi } from "./model.ts"
+import { ModelsApi } from "./models.ts"
 import { PromptsApi } from "./prompts.ts"
 import { SearchApi } from "./search.ts"
 import { SessionApi } from "./session.ts"
@@ -16,7 +16,7 @@ export class PluginApi {
   #plugin: Plugin
   #events?: EventsApi
   #agent?: AgentApi
-  #model?: ModelApi
+  #models?: ModelsApi
   #tools?: ToolsApi
   #prompts?: PromptsApi
   #search?: SearchApi
@@ -59,9 +59,9 @@ export class PluginApi {
     return (this.#agent ??= new AgentApi(this.#plugin))
   }
 
-  get model() {
+  get models() {
     this.#plugin.assertLoaded()
-    return (this.#model ??= new ModelApi(this.#plugin))
+    return (this.#models ??= new ModelsApi(this.#plugin))
   }
 
   get ui() {

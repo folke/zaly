@@ -78,7 +78,7 @@ function toModel(model: LMStudioModel): ModelInfo {
 
 export default async function LMStudioPlugin(api: PluginApi) {
   // oxlint-disable-next-line sort-keys
-  api.model.register({
+  api.models.register({
     id: "lm-studio-local",
     name: "LMStudio (local)",
     api: "openai",

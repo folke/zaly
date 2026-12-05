@@ -1,15 +1,15 @@
 import type { Action, KeyBinding, Renderer, Theme } from "@zaly/tui"
 import type { NotifProps } from "@zaly/tui/services/notifier"
 import type { PickOpts } from "@zaly/tui/services/picker"
-import type { ThemeLoader } from "@zaly/tui/themes"
 import type { Overlay } from "@zaly/tui/widgets/overlay"
 import type { Option } from "@zaly/tui/widgets/select"
 import type { Plugin } from "../plugin.ts"
 
-import { toLoader } from "../plugin.ts"
+import { ThemesApi } from "./themes.ts"
 
 export class UiApi {
   #plugin: Plugin
+  #themesApi?: ThemesApi
 
   constructor(plugin: Plugin) {
     this.#plugin = plugin
@@ -21,6 +21,20 @@ export class UiApi {
 
   get #renderer(): Renderer {
     return this.#host.renderer
+  }
+
+  get themes(): ThemesApi {
+    return (this.#themesApi ??= new ThemesApi(this.#plugin))
+  }
+
+  get theme(): Theme {
+    this.#plugin.assertLoaded()
+    return this.#plugin.host.themes.active
+  }
+
+  set theme(theme: Theme) {
+    this.#plugin.assertActive()
+    this.#plugin.host.themes.active = theme
   }
 
   async pick<T extends Option = Option>(opts: PickOpts<T>): Promise<T | undefined> {
@@ -43,30 +57,5 @@ export class UiApi {
     const off = this.#renderer.actions.register(action)
     this.#plugin.cleanup(off)
     return off
-  }
-
-  get theme(): Theme {
-    return this.#host.themes.active
-  }
-
-  set theme(t: Theme) {
-    this.#host.themes.active = t
-  }
-
-  async themes(): Promise<Theme[]> {
-    this.#plugin.assertLoaded()
-    return this.#host.themes.list()
-  }
-
-  async loadTheme(id: string): Promise<Theme> {
-    this.#plugin.assertLoaded()
-    return this.#host.themes.load(id)
-  }
-
-  async registerTheme(name: string, theme: Partial<Theme> | ThemeLoader) {
-    this.#plugin.assertActive()
-    const { themeRegistry } = await import("@zaly/tui/themes")
-    this.#plugin.assertActive()
-    this.#plugin.cleanup(themeRegistry.register(name, toLoader(theme)))
   }
 }

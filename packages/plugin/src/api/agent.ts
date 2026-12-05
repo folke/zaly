@@ -1,5 +1,5 @@
-import type { AgentStatus, AgentStop, SendMode } from "@zaly/agent"
-import type { Content, Message, ReasoningEffort, TokenCount } from "@zaly/ai"
+import type { AgentStatus, AgentStop, AnyTool, SendMode } from "@zaly/agent"
+import type { Content, Message, Model, ReasoningEffort, TokenCount } from "@zaly/ai"
 import type { Plugin } from "../plugin.ts"
 
 /** Plugin-only shorthand for a kind-tagged system message. */
@@ -38,6 +38,14 @@ export class AgentApi {
     return this.#ctx.agent.messages
   }
 
+  get model(): Model | undefined {
+    return this.#plugin.host.model.active
+  }
+
+  set model(model: Model | undefined) {
+    this.#plugin.host.model.active = model
+  }
+
   get usage(): TokenCount {
     return this.#ctx.agent.usage
   }
@@ -64,6 +72,14 @@ export class AgentApi {
 
   set reasoning(r: ReasoningEffort) {
     this.#ctx.reasoning = r
+  }
+
+  get tools(): AnyTool[] {
+    return this.#plugin.host.tools.active
+  }
+
+  set tools(tools: AnyTool[]) {
+    this.#plugin.host.tools.active = tools
   }
 
   send(

@@ -24,7 +24,7 @@ const reasoningModel = {
 assert.deepEqual(reasoningLevels(reasoningModel), ["low", "medium", "high"])
 assert.equal(resolveReasoning(reasoningModel, "off"), "low")
 
-const { loadTheme, themeRegistry } = await import("@zaly/tui/themes")
+const { loadTheme, themeRegistry, ThemeCollection } = await import("@zaly/tui/themes")
 for (const id of themeRegistry.keys()) {
   const theme = await loadTheme(id)
   assert.equal(theme.id, id, `Packed theme failed to load: ${id}`)
@@ -222,7 +222,7 @@ try {
       import { Check } from 'typebox/value'
       import { value } from './helper.ts'
       export default async (api: any) => {
-        await api.ui.registerTheme('packed-plugin-probe', {})
+        api.ui.themes.register({ id: 'packed-plugin-probe', fg: '#ffffff', bg: '#000000' })
         api.agent.send([
           { kind: 'build-report', content: 'passed', meta: { data: { passed: ${version} } } } satisfies CustomMessage,
           { role: 'user', kind: 'explicit-user', content: 'user input' },
@@ -230,7 +230,7 @@ try {
         api.agent.notify('probe', {
           version: ${version}, value, signal, effect, themeRegistry, input,
           toolRegistry, runTool, Emitter, loadPlugin, Type, Check,
-          registered: themeRegistry.has('packed-plugin-probe'),
+          registered: (await api.ui.themes.list()).some(theme => theme.id === 'packed-plugin-probe'),
         })
       }
     `
@@ -238,8 +238,10 @@ try {
       let captured
       let sent
       const facadeSession = await Session.load({ defaults: { workspace: process.cwd() } })
+      const themes = new ThemeCollection()
       const result = await loadPlugin(path, {
         config,
+        themes,
         logger: new Logger(),
         ctx: {
           session: facadeSession,
@@ -310,7 +312,7 @@ try {
           assert.equal(captured[name], expected, `Plugin has a separate instance of ${name}`)
         }
         assert(captured.registered, "Plugin cannot see the host's theme registration")
-        assert(themeRegistry.has("packed-plugin-probe"))
+        assert(themes.registered.some((theme) => theme.id === "packed-plugin-probe"))
         const hostSignal = signal(0)
         const pluginSignal = captured.signal(0)
         const hostValues = []
@@ -334,7 +336,7 @@ try {
         await result.plugin.dispose()
         await facadeSession.close()
       }
-      assert(!themeRegistry.has("packed-plugin-probe"), "Plugin theme cleanup did not reach host")
+      assert.equal(themes.registered.length, 0, "Plugin theme cleanup did not reach host")
     }
   }
 

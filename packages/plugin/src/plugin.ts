@@ -52,10 +52,12 @@ class Plugin {
     return p.name === "index" ? basename(p.dir) : p.name
   }
 
+  /** Throws if the plugin is not loaded. */
   assertLoaded() {
     if (!this.running) throw new Error(`Plugin ${this.#path} is not loaded`)
   }
 
+  /** Throws if the plugin is not loaded or is exiting. */
   assertActive(): void {
     this.assertLoaded()
     if (this.#exiting) throw new Error(`Plugin ${this.#path} is exiting`)

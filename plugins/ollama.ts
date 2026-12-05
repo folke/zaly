@@ -110,7 +110,7 @@ function date(value: Date | string): string {
 
 export default async function OllamaPlugin(api: PluginApi) {
   // oxlint-disable-next-line sort-keys
-  api.model.register({
+  api.models.register({
     id: "ollama-local",
     name: "Ollama (local)",
     api: "openai",
