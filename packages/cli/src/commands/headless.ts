@@ -1,3 +1,4 @@
+import type { Readable } from "node:stream"
 import type { Context } from "../context.ts"
 
 import { Skills } from "@zaly/agent"
@@ -5,8 +6,38 @@ import { justText } from "@zaly/ai"
 import { hasColors } from "@zaly/shared/env"
 import { loadAgent } from "../app/agent.ts"
 
+async function readPrompt(
+  ctx: Context,
+  stdin: Readable & { isTTY?: boolean } = process.stdin,
+  warningMs = 3000
+): Promise<string> {
+  const ret: string[] = []
+
+  if (ctx.flags.prompt) ret.push(ctx.flags.prompt)
+
+  if (!stdin.isTTY) {
+    const { text } = await import("node:stream/consumers")
+    const timer = setTimeout(() => ctx.warn("No input from stdin yet; still waiting."), warningMs)
+    async function* chunks() {
+      for await (const chunk of stdin) {
+        clearTimeout(timer)
+        yield chunk
+      }
+    }
+    try {
+      ret.push(await text(chunks()))
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+  return ret
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .join("\n\n")
+}
+
 export async function run(ctx: Context): Promise<void> {
-  const prompt = await ctx.prompt()
+  const prompt = await readPrompt(ctx)
   if (!prompt.trim())
     throw new Error(
       "No prompt provided for non-interactive mode.\nPipe input or pass `--prompt <text>`"

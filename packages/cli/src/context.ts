@@ -1,11 +1,10 @@
 import type { Agent, PromptCollection, ToolCollection } from "@zaly/agent"
 import type { Session } from "@zaly/agent/session"
-import type { AuthManager, ModelCollection, ModelOpts } from "@zaly/ai"
+import type { AuthManager, ModelCollection, ModelOpts, ReasoningEffort } from "@zaly/ai"
 import type { ConfigManager } from "@zaly/config"
 import type { PluginManager } from "@zaly/config/plugin"
 import type { LogEntry, LogLevel } from "@zaly/shared/logger"
 import type { Theme } from "@zaly/tui"
-import type { Readable } from "node:stream"
 import type { CliArgs } from "./cli.ts"
 import type { CliReporter } from "./reporter.ts"
 import type { Flags } from "./types.ts"
@@ -35,7 +34,7 @@ export const REASONING_EFFORTS = [
   "high",
   "xhigh",
   "max",
-] as const
+] as const satisfies ReasoningEffort[]
 
 const systemEnv: NodeJS.ProcessEnv = { ...process.env }
 
@@ -281,37 +280,5 @@ export class Context extends BaseLogger {
       git: system?.git ?? defaultSettings.system.git,
       npm: system?.npm ?? defaultSettings.system.npm,
     })
-  }
-
-  async prompt(
-    stdin: Readable & { isTTY?: boolean } = process.stdin,
-    warningMs = 3000
-  ): Promise<string> {
-    const ret: string[] = []
-
-    if (this.flags.prompt) ret.push(this.flags.prompt)
-
-    if (!stdin.isTTY) {
-      const { text } = await import("node:stream/consumers")
-      const timer = setTimeout(
-        () => this.warn("No input from stdin yet; still waiting."),
-        warningMs
-      )
-      async function* chunks() {
-        for await (const chunk of stdin) {
-          clearTimeout(timer)
-          yield chunk
-        }
-      }
-      try {
-        ret.push(await text(chunks()))
-      } finally {
-        clearTimeout(timer)
-      }
-    }
-    return ret
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .join("\n\n")
   }
 }
