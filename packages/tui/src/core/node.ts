@@ -34,7 +34,7 @@ export type BaseEvents = {
  * Concrete subclasses implement the protected `_render(ctx)` hook; the public
  * `render` is the caching wrapper around it.
  *
- * State is a `createStore` proxy: reads inside `_render` track per-field;
+ * State is a `createStore` proxy: reads inside `_render` or `layout` track per-field;
  * mutating a read field invalidates this node. Three write forms:
  *
  *   - `n.state.field = value`               (direct assignment)
@@ -49,6 +49,7 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
   E
 > {
   #cache?: { version: number; widths: Map<number, string[]> }
+  #layoutCache?: { version: number; widths: Map<number, Layout | undefined> }
   #parent?: Node
   #rendering: Promise<string[]> | undefined
   /** Bumped on every `invalidate()`. Captured at the start of a render
@@ -185,9 +186,24 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
     return this
   }
 
+  /** Cache intrinsic sizing independently of painted rows. Measurement tracks
+   *  this node's dependencies even when called from a parent's layout pass. */
   async getLayout(ctx: RenderCtx): Promise<Layout | undefined> {
     if (!this.layout) return
-    return this.layout(ctx)
+    return this.with(async () => {
+      const widths =
+        this.#layoutCache?.version === ctx.version ? this.#layoutCache.widths : undefined
+      if (widths?.has(ctx.width)) return widths.get(ctx.width)
+      const stamp = this.#invalidations
+      const layout = await this.layout!(ctx)
+      if (this.#invalidations === stamp) {
+        const cache = widths ?? new Map<number, Layout | undefined>()
+        if (cache.size === 2 && !cache.has(ctx.width)) cache.delete(cache.keys().next().value!)
+        cache.set(ctx.width, layout)
+        this.#layoutCache = { version: ctx.version, widths: cache }
+      }
+      return layout
+    })
   }
 
   get layoutNodes(): readonly Node[] {
@@ -213,6 +229,7 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
 
   invalidate(): this {
     this.#cache = undefined
+    this.#layoutCache = undefined
     // Suppress only when this invalidate originates from *inside this
     // node's own render call stack* — e.g. Markdown mutating its child
     // Text inside its own `_render`. The active render observes the
