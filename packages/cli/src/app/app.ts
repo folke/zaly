@@ -1,7 +1,7 @@
 import type { Agent } from "@zaly/agent"
 import type { ConfigManager } from "@zaly/config"
 import type { Plugin } from "@zaly/plugin"
-import type { ActionDef, Actions, Node, Renderer } from "@zaly/tui"
+import type { ActionDef, Actions, Node, Renderer, SignalStore } from "@zaly/tui"
 import type { Input } from "@zaly/tui/widgets/input"
 import type { Cli } from "../cli.ts"
 import type { Context } from "../context.ts"
@@ -47,18 +47,20 @@ export class App {
   // so that the user can see them (will be at the bottom of the stream)
   #stickyLogs: Node[] = []
 
-  #state = createStore<AppState>({
-    busy: true,
-    cwd: process.cwd(),
-    loading: true,
-    scroll: { below: 0, offset: 0, total: 0 },
-    status: "loading",
-    step: 0,
-  })
+  #state: SignalStore<AppState>
   #working = signal(0)
 
   private constructor(ctx: Context) {
     this.#ctx = ctx
+    this.#state = createStore<AppState>({
+      busy: true,
+      config: structuredClone(ctx.config.$),
+      cwd: ctx.config.paths.cwd,
+      loading: true,
+      scroll: { below: 0, offset: 0, total: 0 },
+      status: "loading",
+      step: 0,
+    })
   }
 
   notify: Notifier["notify"] = (msg, opts) => this.#notifier.notify(msg, opts)
@@ -352,6 +354,7 @@ export class App {
 
   async reload(): Promise<void> {
     await this.#ctx.loadConfig(true)
+    this.#state.config = structuredClone(this.#ctx.config.$)
     this.#renderer.transparent = this.$.ui.transparent
     this.#ctx.config.resources.refresh()
     this.#agent?.ctx.invalidate("permissions")

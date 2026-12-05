@@ -1,5 +1,6 @@
 import type { AgentStatus, PermissionPresetName, TaskInfo, TokenUsage } from "@zaly/agent"
 import type { Model, ReasoningEffort } from "@zaly/ai"
+import type { ResolvedConfig } from "@zaly/config"
 import type { CamelCase } from "scule"
 
 type CmdRawArgs<C> = C extends (...args: any) => { setup?: (ctx: infer Ctx) => any }
@@ -45,6 +46,7 @@ export interface Flags {
 }
 
 export type AppState = {
+  config: ResolvedConfig
   cwd: string
   gitBranch?: string
   step: number
