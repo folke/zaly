@@ -396,6 +396,18 @@ Tools whose result body should be hidden in the UI.
 
 **Default:** `true`
 
+## `ui.footer`
+
+**Type:** `object`
+
+## `ui.footer.left`
+
+**Type:** `Array<string | Array<string>>`
+
+## `ui.footer.right`
+
+**Type:** `Array<string | Array<string>>`
+
 ## `ui.images`
 
 **Type:** `boolean`
