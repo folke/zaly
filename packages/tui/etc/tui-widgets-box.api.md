@@ -15,7 +15,6 @@ import { TryResult } from '@zaly/shared/logger';
 
 // @public (undocumented)
 export class Box<T extends object = {}> extends Node<BoxStyle & T> {
-    constructor(state: State<BoxStyle & T>, ...children: Node[]);
     layout(ctx: RenderCtx): Promise<{
         minWidth: number;
         width: number;
@@ -45,7 +44,7 @@ export interface BoxStyle extends Style {
     // (undocumented)
     padding?: Padding;
     rowGap?: number;
-    sep?: () => Node;
+    sep?: Reactive<Node | undefined>;
     verticalAlign?: "top" | "bottom";
 }
 
