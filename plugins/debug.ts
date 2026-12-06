@@ -45,8 +45,7 @@ export default async function DebugPlugin(api: PluginApi) {
 
         if (args?.summary || !any) {
           const summary = api.agent.messages.find(
-            (m): m is Message<"system"> =>
-              m.role === "system" && m.meta?.kind === "compaction-summary"
+            (m): m is Message<"system"> => m.role === "system" && m.kind === "compaction-summary"
           )
           if (summary) {
             console.info("## Compaction Summary")
