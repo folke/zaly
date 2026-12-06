@@ -1,6 +1,6 @@
 import type { FooterConfig } from "@zaly/config"
 import type { ThemeKey } from "@zaly/tui"
-import type { WidgetFactory } from "@zaly/tui/widgets/widget"
+import type { Widget } from "@zaly/tui/widgets/widget"
 import type { AppState } from "../../types.ts"
 
 import { formatNumber as fmt, prettyPath } from "@zaly/shared"
@@ -11,7 +11,7 @@ import { spinner } from "@zaly/tui/widgets/spinner"
 import { text } from "@zaly/tui/widgets/text"
 import { widget } from "@zaly/tui/widgets/widget"
 
-type FooterWidget = WidgetFactory<[props: AppState]>
+type FooterWidget = Widget<[props: AppState]>
 
 const widgets = {
   branch: (props) =>
@@ -33,7 +33,7 @@ const widgets = {
       },
       { visible: memo(() => (props.usage?.contextSize ?? 0) > 0) }
     ),
-  cwd: (props) => (ctx) => ctx.style.success(prettyPath(props.cwd, "~")),
+  cwd: (props) => text((ctx) => ctx.style.success(prettyPath(props.cwd, "~"))),
   empty: () => text(() => "", { visible: false }),
   model: (props) =>
     text((ctx) => (props.model ? ctx.style.success(props.model.id) : ctx.style.error("no model")), {
@@ -83,7 +83,7 @@ const widgets = {
       },
       { visible: memo(() => (props.usage?.contextSize ?? 0) > 0) }
     ),
-  zaly: () => (ctx) => ctx.style.primary.bold("zaly"),
+  zaly: () => text((ctx) => ctx.style.primary.bold("zaly")),
 } as const satisfies Record<string, FooterWidget>
 
 type FooterWidgetType = keyof typeof widgets

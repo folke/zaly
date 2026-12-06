@@ -1,5 +1,4 @@
 import type { Node } from "../src/core/node.ts"
-import type { WidgetFactory } from "../src/widgets/widget.ts"
 
 import { describe, expect, test, vi } from "vitest"
 import { createCtx } from "../src/core/ctx.ts"
@@ -63,16 +62,16 @@ describe("box()", () => {
 })
 
 describe("widget()", () => {
-  test("render-only factories return reactive Text nodes without rebuilding", async () => {
+  test("node factories return reactive Text nodes without rebuilding", async () => {
     const [status, setStatus] = signal("idle")
     const constructed = vi.fn()
     const rendered = vi.fn()
     const factory = widget((prefix: string) => {
       constructed()
-      return ({ style }) => {
+      return text(({ style }) => {
         rendered()
         return style.dim(`${prefix}: ${status()}`)
-      }
+      })
     })
     const node: Text = factory("status")
     const renderCtx = ctx(30)
@@ -95,10 +94,8 @@ describe("widget()", () => {
     expect(numberNode.value).toBe(42)
   })
 
-  test("union factories normalize either result to a Node", () => {
-    const factory = widget<WidgetFactory<[boolean]>>((rich) =>
-      rich ? box({}, text("rich")) : () => "simple"
-    )
+  test("node factories support different node types", () => {
+    const factory = widget((rich: boolean) => (rich ? box({}, text("rich")) : text("simple")))
     const rich: Node = factory(true)
     const simple: Node = factory(false)
     expect(rich).toBeInstanceOf(Box)
@@ -109,7 +106,7 @@ describe("widget()", () => {
     const cleanup = vi.fn()
     const factory = widget(() => {
       onCleanup(cleanup)
-      return rich ? box({}) : () => "simple"
+      return rich ? box({}) : text("simple")
     })
     const first = factory()
     const second = factory()
