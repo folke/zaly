@@ -17,7 +17,7 @@ import { widget } from "@zaly/tui/widgets/widget"
 
 type FooterWidget = WidgetFactory<FooterProps> & { desc?: string }
 type FooterItem = { id: string; widget: (props: AppState) => Node }
-type ResolvedFooter = { left: FooterItem[]; right: FooterItem[]; sep: FooterItem }
+type ResolvedFooter = { left: FooterItem[]; right: FooterItem[]; sep: CustomWidget<"footer"> }
 type FooterRevs = Map<string, { widget: FooterWidget; rev: number }>
 
 const builtin = {
@@ -220,7 +220,7 @@ function resolveFooter(
   return {
     left: items(left),
     right: items(right),
-    sep: items([["sep"]])[0],
+    sep: all.get("sep")!,
   }
 }
 
@@ -246,13 +246,16 @@ export const footer = widget((props: AppState, widgets: WidgetCollection) => {
   })
   const left = memo(() => resolved().left)
   const right = memo(() => resolved().right)
+
+  const sepFactory = memo(() => resolved().sep)
+
   const boxStyle = (): BoxStyle =>
     ({
       flexDirection: "row",
       flexWrap: "wrap",
       gap: 1,
       rowGap: 0,
-      sep: memo(() => resolved().sep.widget(props)),
+      sep: memo(() => widget(sepFactory())(props)),
     }) as const
   return box(
     { flexDirection: "row", gap: 0, width: "fill" },

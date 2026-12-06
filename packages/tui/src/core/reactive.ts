@@ -146,6 +146,7 @@ export type Signal<T> = readonly [get: Accessor<T>, set: Setter<T>] & {
   readonly get: Accessor<T>
   readonly set: Setter<T>
 }
+export type SignalEquals<T> = false | ((prev: T, next: T) => boolean)
 
 /** A read-only reactive source. Branded so `isAccessor` can detect it
  *  without false positives on arbitrary callables. */
@@ -444,10 +445,7 @@ const nodeCtx = new WeakMap<Node, TrackingCtx>()
  * the notify. Wrap mutable values you want to "publish" in a fresh
  * object/array, or use a counter signal to force fan-out.
  */
-export function signal<T>(
-  initial: T,
-  opts: { equals?: false | ((prev: T, next: T) => boolean) } = {}
-): Signal<T> {
+export function signal<T>(initial: T, opts: { equals?: SignalEquals<T> } = {}): Signal<T> {
   let value = initial
   const subs = new Set<() => void>()
   const equals = opts.equals === false ? () => false : (opts.equals ?? ((a, b) => a === b))
@@ -630,7 +628,7 @@ export type SignalStore<T extends object> = T & {
 }
 
 export type SignalStoreOpts<T extends object> = {
-  equals?: Partial<{ [K in keyof T]: false | ((prev: T[K], next: T[K]) => boolean) }>
+  equals?: Partial<{ [K in keyof T]: SignalEquals<T[K]> }>
 }
 
 export function createStore<T extends object>(

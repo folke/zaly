@@ -847,8 +847,11 @@ export type Signal<T> = readonly [get: Accessor<T>, set: Setter<T>] & {
 
 // @public
 export function signal<T>(initial: T, opts?: {
-    equals?: false | ((prev: T, next: T) => boolean);
+    equals?: SignalEquals<T>;
 }): Signal<T>;
+
+// @public (undocumented)
+export type SignalEquals<T> = false | ((prev: T, next: T) => boolean);
 
 // @public
 export type SignalStore<T extends object> = T & {
@@ -857,7 +860,7 @@ export type SignalStore<T extends object> = T & {
 
 // @public (undocumented)
 export type SignalStoreOpts<T extends object> = {
-    equals?: Partial<{ [K in keyof T]: false | ((prev: T[K], next: T[K]) => boolean); }>;
+    equals?: Partial<{ [K in keyof T]: SignalEquals<T[K]>; }>;
 };
 
 // @public

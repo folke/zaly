@@ -89,7 +89,7 @@ describe("widget()", () => {
 
   test("render factories retain Text inference with visibility and disposal", async () => {
     const [visible, setVisible] = signal(false)
-    const dispose = vi.fn()
+    const dispose = vi.fn((_props: Readonly<{ value: string }>) => {})
     const render = vi.fn()
     const factory = widget({
       dispose,
@@ -109,6 +109,25 @@ describe("widget()", () => {
     expect(render).toHaveBeenCalledOnce()
     await node.emit("unmount")
     expect(dispose).toHaveBeenCalledOnce()
+    expect(dispose).toHaveBeenCalledWith({ value: "ready" })
+  })
+
+  test("render factory disposal runs once per instance with its own props", async () => {
+    const dispose = vi.fn((_props: Readonly<{ value: string }>) => {})
+    const factory = widget({
+      dispose,
+      render: (props: { value: string }) => props.value,
+    })
+    const first = factory({ value: "first" })
+    const second = factory({ value: "second" })
+    expect(dispose).not.toHaveBeenCalled()
+    await first.emit("unmount")
+    await first.emit("unmount")
+    expect(dispose).toHaveBeenCalledOnce()
+    expect(dispose).toHaveBeenLastCalledWith({ value: "first" })
+    await second.emit("unmount")
+    expect(dispose).toHaveBeenCalledTimes(2)
+    expect(dispose).toHaveBeenLastCalledWith({ value: "second" })
   })
 
   test("heterogeneous factory maps accept node and render forms", () => {

@@ -229,11 +229,11 @@ export async function pickSessionTree(
     text: name,
   }))
   await app.pick({
-    details: "Toggle tools to enable or disable them.",
+    details: "Toggle sections to show or hide them in the session tree.",
     items,
     maxHeight: app.$.ui.listHeight,
     multi: true,
-    title: "Pick Tools",
+    title: "Pick Session Tree Sections",
   })
   return items
     .filter((item) => item.enabled && item.name)

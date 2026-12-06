@@ -2,7 +2,7 @@ import type { Node } from "../core/node.ts"
 import type { Reactive } from "../core/reactive.ts"
 import type { Text, TextCtx } from "./text.ts"
 
-import { createNode, memo, unwrap } from "../core/reactive.ts"
+import { createNode, memo, onCleanup, unwrap } from "../core/reactive.ts"
 import { text } from "./text.ts"
 
 export type Props = Record<string, unknown>
@@ -28,7 +28,7 @@ export type WidgetFactory<P extends Props = {}, N extends Node = Node> =
       widget?: never
       render: (props: Readonly<P>, ctx: TextCtx) => string
       visible?: (props: Readonly<P>) => Reactive<boolean>
-      dispose?: () => void
+      dispose?: (props: Readonly<P>) => void
     }
   | Widget<[Readonly<P>], N>
 
@@ -41,7 +41,7 @@ export function widget<P extends Props>(factory: {
   widget?: never
   render: (props: Readonly<P>, ctx: TextCtx) => string
   visible?: (props: Readonly<P>) => Reactive<boolean>
-  dispose?: () => void
+  dispose?: (props: Readonly<P>) => void
 }): Widget<[Readonly<P>], Text>
 
 // A factory whose branch isn't known statically.
@@ -62,10 +62,12 @@ export function widget(input: Widget | WidgetFactory<never>): Widget {
   } else {
     const render = input.render
     const visible = input.visible
-    factory = (props: never) =>
-      text((ctx) => render(props, ctx), {
+    factory = (props: never) => {
+      if (input.dispose) onCleanup(() => input.dispose?.(props))
+      return text((ctx) => render(props, ctx), {
         visible: visible ? memo(() => unwrap(visible(props))) : undefined,
-      }).on("unmount", () => input.dispose?.())
+      })
+    }
   }
 
   return (...args: never[]) => createNode(() => factory(...args))

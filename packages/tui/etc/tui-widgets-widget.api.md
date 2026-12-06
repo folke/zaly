@@ -30,7 +30,7 @@ export function widget<P extends Props>(factory: {
     widget?: never;
     render: (props: Readonly<P>, ctx: TextCtx) => string;
     visible?: (props: Readonly<P>) => Reactive<boolean>;
-    dispose?: () => void;
+    dispose?: (props: Readonly<P>) => void;
 }): Widget<[Readonly<P>], Text>;
 
 // @public (undocumented)
@@ -47,7 +47,7 @@ export type WidgetFactory<P extends Props = {}, N extends Node = Node> = {
     widget?: never;
     render: (props: Readonly<P>, ctx: TextCtx) => string;
     visible?: (props: Readonly<P>) => Reactive<boolean>;
-    dispose?: () => void;
+    dispose?: (props: Readonly<P>) => void;
 } | Widget<[Readonly<P>], N>;
 
 // (No @packageDocumentation comment for this package)
