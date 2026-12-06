@@ -54,15 +54,18 @@ export class App {
     this.#state = createStore<AppState>(
       {
         busy: true,
-        config: structuredClone(ctx.config.$),
         cwd: ctx.config.paths.cwd,
+        footer: structuredClone(ctx.config.$.ui.footer),
         loading: true,
         scroll: { below: 0, offset: 0, total: 0 },
         status: "loading",
       },
       { equals: { usage: false } }
     )
-    this.ctx.events.on("config", ({ config }) => (this.#state.config = structuredClone(config.$)))
+    this.ctx.events.on(
+      "config",
+      ({ config }) => (this.#state.footer = structuredClone(config.$.ui.footer))
+    )
   }
 
   notify: Notifier["notify"] = (msg, opts) => this.#notifier.notify(msg, opts)

@@ -127,7 +127,6 @@ export class EventsApi {
 
 // @public (undocumented)
 export type FooterProps = {
-    config: ResolvedConfig;
     cwd: string;
     gitBranch?: string;
     busy: boolean;

@@ -35,7 +35,7 @@ async function setup() {
   })
   const state = createStore<AppState>({
     busy: false,
-    config: structuredClone(defaultSettings),
+    footer: structuredClone(defaultSettings.ui.footer),
     cwd: process.cwd(),
     loading: false,
     scroll: { below: 0, offset: 0, total: 0 },
@@ -69,9 +69,7 @@ test.each([
   ["* * *", ""],
 ])("footer group %j resolves wildcard boundaries without empty groups", async (spec, expected) => {
   const { output, state } = await setup()
-  const config = structuredClone(state.config)
-  config.ui.footer = { left: [spec], right: [] }
-  state.config = config
+  state.footer = { left: [spec], right: [] }
   const rendered = await output()
   expect(rendered.trim()).toBe(expected)
 })
@@ -130,16 +128,7 @@ test("task count stays separate from streaming status and clears at the end of a
 
 test("wildcards add plugin widgets in order, excluding explicit names on either side", async () => {
   const { output, state, widgets } = await setup()
-  state.config = {
-    ...state.config,
-    ui: {
-      ...state.config.ui,
-      footer: {
-        left: ["zaly * *"],
-        right: ["second"],
-      },
-    },
-  }
+  state.footer = { left: ["zaly * *"], right: ["second"] }
   widgets.register({ type: "footer", kind: "first", render: () => "FIRST" })
   widgets.register({ type: "footer", kind: "second", render: () => "SECOND" })
   widgets.register({ type: "footer", kind: "third", render: () => "THIRD" })
@@ -190,6 +179,18 @@ test("a registered builtin override is not duplicated by the wildcard", async ()
   expect(await output()).not.toContain("CUSTOM-BRAND")
 })
 
+test("separator overrides decorate groups without becoming wildcard items", async () => {
+  const { output, state, widgets } = await setup()
+  state.footer = { left: ["zaly", "*"], right: [] }
+  widgets.register({ kind: "probe", type: "footer", render: () => "PLUGIN" })
+  const remove = widgets.register({ kind: "sep", type: "footer", render: () => "|" })
+  const overridden = await output()
+  expect(overridden.trim()).toBe("zaly | PLUGIN")
+  remove()
+  const restored = await output()
+  expect(restored.trim()).toBe("zaly · PLUGIN")
+})
+
 test("unrelated registrations do not resolve the footer and unmount removes its subscription", async () => {
   const { line, output, widgets } = await setup()
   const list = vi.spyOn(widgets, "list")
@@ -197,7 +198,7 @@ test("unrelated registrations do not resolve the footer and unmount removes its 
   widgets.register({ type: "message", kind: "probe", render: () => "message" })
   expect(list).not.toHaveBeenCalled()
   widgets.register({ type: "footer", kind: "probe", render: () => "footer" })
-  expect(list).toHaveBeenCalledOnce()
+  expect(list).toHaveBeenCalledWith("footer")
   line.unmount()
   list.mockClear()
   widgets.register({ type: "footer", kind: "after-unmount", render: () => "unused" })

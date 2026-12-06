@@ -10,7 +10,6 @@ import { Message } from '@zaly/ai';
 import { Model } from '@zaly/ai';
 import { Props } from '@zaly/tui/widgets/widget';
 import { ReasoningEffort } from '@zaly/ai';
-import { ResolvedConfig } from '@zaly/config';
 import { SessionNode } from '@zaly/agent/session';
 import { TaskInfo } from '@zaly/agent';
 import { TokenUsage } from '@zaly/agent';

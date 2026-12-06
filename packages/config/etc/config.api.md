@@ -100,6 +100,10 @@ export const defaultSettings: {
     ui: {
         collapsedTools: "read"[];
         copyOnSelect: true;
+        footer: {
+            left: string[];
+            right: string[];
+        };
         images: true;
         listHeight: number;
         mode: "fullscreen";
@@ -152,8 +156,8 @@ export const defaultSettings: {
 
 // @public (undocumented)
 export type FooterConfig = {
-    left?: string[];
-    right?: string[];
+    left: string[];
+    right: string[];
 };
 
 // @public (undocumented)
@@ -186,7 +190,7 @@ export type ResolvedConfig = {
         sessionTree: ("assistant" | "reasoning" | "tools" | "system")[];
         transparent: boolean;
         treeHeight: number;
-        footer?: FooterConfig;
+        footer: FooterConfig;
     };
     skills: {
         enabled: boolean;

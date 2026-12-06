@@ -4,16 +4,17 @@ import type { PropPath, PropValue } from "@zaly/shared/prop"
 import type { RenderCtx } from "@zaly/tui"
 import type { ToggleItem } from "@zaly/tui/services/picker"
 import type { PickerItem } from "@zaly/tui/widgets/picker"
-import type { OptionRenderCtx } from "@zaly/tui/widgets/select"
+import type { OptionRenderCtx, Select } from "@zaly/tui/widgets/select"
 import type { App } from "./app.ts"
 
 import { searchRegistry, toolRegistry } from "@zaly/agent"
 import { defaultSettings } from "@zaly/config"
 import { fitAnsi, stringWidth } from "@zaly/shared/ansi"
 import { propGet } from "@zaly/shared/prop"
-import { inspect } from "@zaly/tui"
+import { createRef, inspect, signal, unwrap } from "@zaly/tui"
 import { isDeepStrictEqual as is } from "node:util"
 import { REASONING_EFFORTS } from "../types.ts"
+import { getFooterWidgets } from "./widgets/footer.ts"
 
 type ConfigProp<T = unknown> = PropPath<Config, T>
 type ConfigValue<T extends ConfigProp> = PropValue<Config, T>
@@ -81,6 +82,102 @@ function renderer() {
     const valueStr = fitAnsi(value, valueWidth)
     return `${labelStr}    ${valueStr}    ${item.desc ? s.muted(item.desc) : ""}`
   }
+}
+
+function normalizeFooterGroup(group: string): string {
+  return group.trim().split(/\s+/).filter(Boolean).join(" ")
+}
+
+async function pickFooter(side: "left" | "right", spec: string[], app: App): Promise<string[]> {
+  const all = getFooterWidgets(await app.ctx.widgets())
+  const used = new Set(spec.map(normalizeFooterGroup).filter(Boolean))
+  const defaults = defaultSettings.ui.footer
+  const available = [...all.keys()].filter((name) => name !== "sep")
+  const candidates = new Set([...used, ...defaults.left, ...defaults.right, ...available, "*"])
+  const items: ToggleItem[] = [...candidates].map((group) => {
+    const names = group.split(" ")
+    const unknown = names.filter((name) => name !== "*" && !all.has(name))
+    let desc = all.get(group)?.desc ?? group
+    if (group === "*") desc = "All other registered footer widgets"
+    else if (names.length > 1) desc = "Widget group; moves and toggles as a unit"
+    if (unknown.length)
+      desc = `Unknown footer widgets: ${unknown.join(", ")}. Is their plugin loaded?`
+    return { desc, enabled: used.has(group), name: group, text: group }
+  })
+
+  const [ordered, setOrdered] = signal(items)
+  const selected = () => ordered().flatMap((item) => (item.enabled && item.name ? [item.name] : []))
+  const preview = () => {
+    app.state.footer = { ...app.state.footer, [side]: selected() }
+  }
+  let moved: ToggleItem | undefined
+  const ref = createRef<Select<ToggleItem>>(undefined, {
+    onSet: (select) => {
+      select.on("changed", () => {
+        if (!moved) return
+        const results = unwrap(select.state.items)
+        const current = ordered()
+        if (results.length !== current.length || results.some((item, i) => item !== current[i]))
+          return
+        const target = moved
+        moved = undefined
+        select.active = results.indexOf(target)
+      })
+    },
+  })
+  const move = (select: Select<ToggleItem>, delta: number) => {
+    const active = select.item
+    if (!active) return
+    const next = [...ordered()]
+    const index = next.indexOf(active)
+    const target = index + delta
+    if (index === -1 || target < 0 || target >= next.length) return
+    next.splice(index, 1)
+    next.splice(target, 0, active)
+    moved = active
+    setOrdered(next)
+    preview()
+  }
+
+  await app.pick({
+    actions: {
+      "footer.down": {
+        desc: "Move widget down",
+        fn: ({ node: select }) => move(select, 1),
+        keys: ["ctrl-down", "ctrl-j"],
+        priority: 10,
+      },
+      "footer.toggle": {
+        desc: "Toggle widget or group",
+        fn: ({ node: select }) => {
+          const active = select.item
+          if (!active) return
+          active.enabled = !active.enabled
+          select.invalidate()
+          preview()
+        },
+        keys: ["tab", "enter"],
+        priority: 10,
+      },
+      "footer.up": {
+        desc: "Move widget up",
+        fn: ({ node: select }) => move(select, -1),
+        keys: ["ctrl-up", "ctrl-k"],
+        priority: 10,
+      },
+    },
+    details:
+      "Toggle widgets with Tab/Enter; reorder with Ctrl-↑/↓ or Ctrl-K/J. Groups move and toggle together.",
+    filter: false,
+    items: ordered,
+    maxHeight: app.$.ui.listHeight,
+    multi: { action: false },
+    ref,
+    sort: false,
+    title: "Pick Footer Widgets",
+    whichKey: true,
+  })
+  return selected()
 }
 
 export async function pickTools(tools: string[] | undefined, app: App): Promise<string[]> {
@@ -261,6 +358,22 @@ export async function editConfig(app: App, opts: { scope?: "user" | "project" } 
         const { pickTheme } = await import("./themes.ts")
         const theme = await pickTheme(app)
         if (theme) this.value = theme
+      },
+    }),
+    option({
+      desc: "Widgets to show in the left side of the footer",
+      name: "Footer Left",
+      prop: ["ui", "footer", "left"],
+      async toggle() {
+        this.value = await pickFooter("left", this.value ?? defaultSettings.ui.footer.left, app)
+      },
+    }),
+    option({
+      desc: "Widgets to show in the right side of the footer",
+      name: "Footer Right",
+      prop: ["ui", "footer", "right"],
+      async toggle() {
+        this.value = await pickFooter("right", this.value ?? defaultSettings.ui.footer.right, app)
       },
     }),
     option({
@@ -468,6 +581,10 @@ export async function editConfig(app: App, opts: { scope?: "user" | "project" } 
           const active = select.item
           if (!active) return
           active.value = active.default
+          const [section, key, side] = active.prop
+          if (section === "ui" && key === "footer" && (side === "left" || side === "right")) {
+            app.state.footer = { ...app.state.footer, [side]: defaultSettings.ui.footer[side] }
+          }
           select.invalidate()
         },
         keys: ["ctrl-x"],

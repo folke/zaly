@@ -15,7 +15,7 @@ import type {
   ToolCallPart,
   ToolResult,
 } from "@zaly/ai"
-import type { ConfigManager, ResolvedConfig } from "@zaly/config"
+import type { ConfigManager } from "@zaly/config"
 import type { LogApi, Logger } from "@zaly/shared/logger"
 import type { Renderer } from "@zaly/tui"
 import type { Notifier } from "@zaly/tui/services/notifier"
@@ -45,7 +45,11 @@ export type PluginHost = {
   widgets: WidgetCollection
 }
 
-type BaseWidget<T extends string, P extends Props> = { kind: string; type: T } & WidgetFactory<P>
+type BaseWidget<T extends string, P extends Props> = {
+  kind: string
+  type: T
+  desc?: string
+} & WidgetFactory<P>
 
 export type CustomWidgets =
   | BaseWidget<"message", { message: Message }>
@@ -62,7 +66,6 @@ export type CustomWidget<T extends CustomWidgetType = CustomWidgetType> = Extrac
 >
 
 export type FooterProps = {
-  config: ResolvedConfig
   cwd: string
   gitBranch?: string
   /** Whether the agent is currently processing a request. */

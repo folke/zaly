@@ -8,7 +8,7 @@ import type {
 } from "@zaly/agent"
 import type { Session } from "@zaly/agent/session"
 import type { AuthManager, Model, ModelCollection, ReasoningEffort } from "@zaly/ai"
-import type { ConfigManager, ResolvedConfig } from "@zaly/config"
+import type { ConfigManager, FooterConfig } from "@zaly/config"
 import type { WidgetCollection } from "@zaly/plugin/widgets"
 import type { Simplify } from "@zaly/shared"
 import type { ThemeCollection } from "@zaly/tui/themes"
@@ -30,7 +30,7 @@ export type Flags = Simplify<
 >
 
 export type AppState = {
-  config: ResolvedConfig
+  footer: FooterConfig
   cwd: string
   gitBranch?: string
   /** Whether the agent is currently processing a request. */

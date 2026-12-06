@@ -37,24 +37,6 @@
       ],
       "type": "string"
     },
-    "FooterConfig": {
-      "additionalProperties": false,
-      "properties": {
-        "left": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "right": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        }
-      },
-      "type": "object"
-    },
     "PathRules": {
       "additionalProperties": false,
       "properties": {
@@ -232,6 +214,25 @@
         "vitesse-light"
       ],
       "type": "string"
+    },
+    "Simplify<DeepPartial<FooterConfig>>": {
+      "additionalProperties": false,
+      "description": "Simplify a type by flattening its properties.",
+      "properties": {
+        "left": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "right": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
     }
   },
   "properties": {
@@ -458,7 +459,7 @@
           "type": "boolean"
         },
         "footer": {
-          "$ref": "#/definitions/FooterConfig"
+          "$ref": "#/definitions/Simplify%3CDeepPartial%3CFooterConfig%3E%3E"
         },
         "images": {
           "description": "Render images, if supported by the terminal",

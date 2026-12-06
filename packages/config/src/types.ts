@@ -22,8 +22,8 @@ export type ResourceFilter = {
 }
 
 export type FooterConfig = {
-  left?: string[]
-  right?: string[]
+  left: string[]
+  right: string[]
 }
 
 export type ResolvedConfig = {
@@ -58,7 +58,7 @@ export type ResolvedConfig = {
     transparent: boolean
     /** Maximum number of visible rows in the session tree. */
     treeHeight: number
-    footer?: FooterConfig
+    footer: FooterConfig
   }
   skills: {
     /** Allow skills to be used by the agent. Defaults to true. */
