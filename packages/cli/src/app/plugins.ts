@@ -103,6 +103,7 @@ export async function installMissing(app: App): Promise<boolean> {
     return true
   }, "packs")
   if (!ok) app.notify("Failed to install plugins.", { level: "error", timeout: 10_000 })
+  app.config.resources.refresh()
   installing = false
   return true
 }
