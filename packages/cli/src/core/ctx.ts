@@ -166,6 +166,12 @@ export class CliContext extends BaseLogger {
     )
   }
 
+  widgets() {
+    return this.#cache.need("widgets", () =>
+      import("@zaly/plugin/widgets").then(({ WidgetCollection }) => new WidgetCollection())
+    )
+  }
+
   models() {
     return this.#cache.need("models", async () => {
       const auth = await this.auth()

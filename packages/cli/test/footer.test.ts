@@ -2,10 +2,13 @@ import type { Agent, AgentContextEvents, AgentEvents, TaskInfo, TasksEvents } fr
 import type { AppState } from "../src/types.ts"
 
 import { defaultSettings } from "@zaly/config"
+import { WidgetCollection } from "@zaly/plugin/widgets"
 import { Emitter } from "@zaly/shared"
 import { stripAnsi } from "@zaly/shared/ansi"
-import { createCtx, createStore } from "@zaly/tui"
-import { expect, test } from "vitest"
+import { createCtx, createStore, onCleanup } from "@zaly/tui"
+import { text } from "@zaly/tui/widgets/text"
+import { afterEach, expect, test, vi } from "vitest"
+import { mockMountCtx } from "../../tui/test/renderer/mock.ts"
 import { attachState } from "../src/app/agent.ts"
 import { footer } from "../src/app/widgets/footer.ts"
 
@@ -17,6 +20,11 @@ const task = {
   status: "running",
   type: "bash",
 } satisfies TaskInfo
+
+const cleanups: (() => void)[] = []
+afterEach(() => {
+  for (const cleanup of cleanups.splice(0)) cleanup()
+})
 
 async function setup() {
   let running: readonly TaskInfo[] = [task]
@@ -34,10 +42,15 @@ async function setup() {
     status: "ready",
   })
   attachState(agent as unknown as Agent, state)
-  const line = footer(state)
+  const widgets = new WidgetCollection()
+  const line = footer(state, widgets)
+  line.mount(mockMountCtx("ui"))
+  cleanups.push(() => line.unmount())
   const ctx = await createCtx({ width: 120 })
   return {
     agent,
+    line,
+    widgets,
     output: async () => {
       const rows = await line.render(ctx)
       return stripAnsi(rows.join("\n"))
@@ -47,6 +60,21 @@ async function setup() {
     tasks,
   }
 }
+
+test.each([
+  ["zaly tasks", "zaly 1 task"],
+  ["zaly * tasks", "zaly · 1 task"],
+  ["zaly * * tasks", "zaly · 1 task"],
+  ["* * zaly * tasks * *", "zaly · 1 task"],
+  ["* * *", ""],
+])("footer group %j resolves wildcard boundaries without empty groups", async (spec, expected) => {
+  const { output, state } = await setup()
+  const config = structuredClone(state.config)
+  config.ui.footer = { left: [spec], right: [] }
+  state.config = config
+  const rendered = await output()
+  expect(rendered.trim()).toBe(expected)
+})
 
 test("branch updates are reactive and disappear when unavailable", async () => {
   const { output, state } = await setup()
@@ -98,4 +126,80 @@ test("task count stays separate from streaming status and clears at the end of a
   await agent.emit("step-end", { outcome: "tool-calls", step: 1 })
   expect(await output()).toContain("streaming")
   expect(await output()).not.toContain("task")
+})
+
+test("wildcards add plugin widgets in order, excluding explicit names on either side", async () => {
+  const { output, state, widgets } = await setup()
+  state.config = {
+    ...state.config,
+    ui: {
+      ...state.config.ui,
+      footer: {
+        left: ["zaly * *"],
+        right: ["second"],
+      },
+    },
+  }
+  widgets.register({ type: "footer", kind: "first", render: () => "FIRST" })
+  widgets.register({ type: "footer", kind: "second", render: () => "SECOND" })
+  widgets.register({ type: "footer", kind: "third", render: () => "THIRD" })
+  const rendered = await output()
+  expect(rendered).toContain("zaly · FIRST · THIRD")
+  expect(rendered.match(/SECOND/g)).toHaveLength(1)
+  expect(rendered.indexOf("SECOND")).toBeGreaterThan(rendered.indexOf("THIRD"))
+})
+
+test("overrides replace only their group and disposal restores the previous factory", async () => {
+  const { output, widgets } = await setup()
+  const stable = vi.fn(() => text("STABLE"))
+  const cleaned = vi.fn()
+  const original = vi.fn(() => {
+    onCleanup(cleaned)
+    return text("ORIGINAL")
+  })
+  widgets.register({ type: "footer", kind: "stable", widget: stable })
+  const removeOriginal = widgets.register({ type: "footer", kind: "probe", widget: original })
+  expect(await output()).toContain("STABLE · ORIGINAL")
+  const removeOverride = widgets.register({
+    type: "footer",
+    kind: "probe",
+    render: () => "OVERRIDE",
+  })
+  expect(await output()).toContain("STABLE · OVERRIDE")
+  expect(await output()).not.toContain("ORIGINAL")
+  expect(cleaned).toHaveBeenCalledOnce()
+  expect(stable).toHaveBeenCalledOnce()
+  removeOverride()
+  expect(await output()).toContain("STABLE · ORIGINAL")
+  expect(original).toHaveBeenCalledTimes(2)
+  removeOverride()
+  expect(original).toHaveBeenCalledTimes(2)
+  removeOriginal()
+  expect(await output()).not.toContain("ORIGINAL")
+  expect(cleaned).toHaveBeenCalledTimes(2)
+  expect(stable).toHaveBeenCalledOnce()
+})
+
+test("a registered builtin override is not duplicated by the wildcard", async () => {
+  const { output, widgets } = await setup()
+  const remove = widgets.register({ type: "footer", kind: "zaly", render: () => "CUSTOM-BRAND" })
+  const rendered = await output()
+  expect(rendered.match(/CUSTOM-BRAND/g)).toHaveLength(1)
+  remove()
+  expect(await output()).toContain("zaly")
+  expect(await output()).not.toContain("CUSTOM-BRAND")
+})
+
+test("unrelated registrations do not resolve the footer and unmount removes its subscription", async () => {
+  const { line, output, widgets } = await setup()
+  const list = vi.spyOn(widgets, "list")
+  await output()
+  widgets.register({ type: "message", kind: "probe", render: () => "message" })
+  expect(list).not.toHaveBeenCalled()
+  widgets.register({ type: "footer", kind: "probe", render: () => "footer" })
+  expect(list).toHaveBeenCalledOnce()
+  line.unmount()
+  list.mockClear()
+  widgets.register({ type: "footer", kind: "after-unmount", render: () => "unused" })
+  expect(list).not.toHaveBeenCalled()
 })

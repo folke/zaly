@@ -19,17 +19,36 @@ export type Props = Record<string, unknown>;
 // @public
 export type Widget<A extends unknown[] = never[], N extends Node = Node> = (...args: A) => N;
 
-// @public
-export function widget<A extends unknown[]>(fn: (...args: A) => (ctx: TextCtx) => string): Widget<A, Text>;
+// @public (undocumented)
+export function widget<T extends Widget>(factory: T | {
+    widget: T;
+    render?: never;
+}): T;
 
 // @public (undocumented)
-export function widget<T extends Widget>(fn: T): T;
+export function widget<P extends Props>(factory: {
+    widget?: never;
+    render: (props: Readonly<P>, ctx: TextCtx) => string;
+    visible?: (props: Readonly<P>) => Reactive<boolean>;
+    dispose?: () => void;
+}): Widget<[Readonly<P>], Text>;
 
 // @public (undocumented)
-export function widget<T extends WidgetFactory>(fn: T): Widget<Parameters<T>>;
+export function widget<P extends Props, N extends Node>(factory: WidgetFactory<P, N>): Widget<[Readonly<P>], N | Text>;
 
 // @public (undocumented)
-export type WidgetFactory<A extends unknown[] = never[]> = (...args: A) => Node | ((ctx: TextCtx) => string);
+export function widget<P extends Props>(factory: WidgetFactory<P>): Widget<[Readonly<P>]>;
+
+// @public (undocumented)
+export type WidgetFactory<P extends Props = {}, N extends Node = Node> = {
+    widget: Widget<[Readonly<P>], N>;
+    render?: never;
+} | {
+    widget?: never;
+    render: (props: Readonly<P>, ctx: TextCtx) => string;
+    visible?: (props: Readonly<P>) => Reactive<boolean>;
+    dispose?: () => void;
+} | Widget<[Readonly<P>], N>;
 
 // (No @packageDocumentation comment for this package)
 

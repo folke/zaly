@@ -233,7 +233,8 @@ export class App {
     // this.#ctx.logger.detach("cli")
 
     this.#composer = createComposer(this)
-    this.#renderer.ui.add(() => appUi({ app: this, composer: this.#composer }))
+    const widgets = await this.#ctx.widgets()
+    this.#renderer.ui.add(() => appUi({ app: this, composer: this.#composer, widgets }))
     this.#input = this.#composer.input
 
     this.#picker = new Picker(this.#renderer.overlay, this.#input)

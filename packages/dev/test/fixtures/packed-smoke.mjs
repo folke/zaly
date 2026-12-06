@@ -24,6 +24,7 @@ const reasoningModel = {
 assert.deepEqual(reasoningLevels(reasoningModel), ["low", "medium", "high"])
 assert.equal(resolveReasoning(reasoningModel, "off"), "low")
 
+const { WidgetCollection } = await import("@zaly/plugin/widgets")
 const { loadTheme, themeRegistry, ThemeCollection } = await import("@zaly/tui/themes")
 for (const id of themeRegistry.keys()) {
   const theme = await loadTheme(id)
@@ -217,19 +218,21 @@ try {
       import { runTool } from '@zaly/ai'
       import { Emitter } from '@zaly/shared'
       import { loadPlugin } from '@zaly/plugin'
+      import { WidgetCollection } from '@zaly/plugin/widgets'
       import type { CustomMessage } from '@zaly/plugin'
       import { Type } from 'typebox'
       import { Check } from 'typebox/value'
       import { value } from './helper.ts'
       export default async (api: any) => {
         api.ui.themes.register({ id: 'packed-plugin-probe', fg: '#ffffff', bg: '#000000' })
+        api.ui.registerWidget({ type: 'footer', kind: 'packed-widget', render: () => 'widget-${version}' })
         api.agent.send([
           { kind: 'build-report', content: 'passed', meta: { data: { passed: ${version} } } } satisfies CustomMessage,
           { role: 'user', kind: 'explicit-user', content: 'user input' },
         ], { run: false })
         api.agent.notify('probe', {
           version: ${version}, value, signal, effect, themeRegistry, input,
-          toolRegistry, runTool, Emitter, loadPlugin, Type, Check,
+          toolRegistry, runTool, Emitter, loadPlugin, WidgetCollection, Type, Check,
           registered: (await api.ui.themes.list()).some(theme => theme.id === 'packed-plugin-probe'),
         })
       }
@@ -239,9 +242,11 @@ try {
       let sent
       const facadeSession = await Session.load({ defaults: { workspace: process.cwd() } })
       const themes = new ThemeCollection()
+      const widgets = new WidgetCollection()
       const result = await loadPlugin(path, {
         config,
         themes,
+        widgets,
         logger: new Logger(),
         ctx: {
           session: facadeSession,
@@ -306,11 +311,15 @@ try {
           runTool,
           Emitter,
           loadPlugin,
+          WidgetCollection,
           Type,
           Check,
         })) {
           assert.equal(captured[name], expected, `Plugin has a separate instance of ${name}`)
         }
+        const registeredWidget = widgets.get("footer", "packed-widget")
+        assert(registeredWidget, "Plugin widget registration did not reach host")
+        assert.equal(registeredWidget.render({}, {}), `widget-${version}`)
         assert(captured.registered, "Plugin cannot see the host's theme registration")
         assert(themes.registered.some((theme) => theme.id === "packed-plugin-probe"))
         const hostSignal = signal(0)
@@ -337,6 +346,7 @@ try {
         await facadeSession.close()
       }
       assert.equal(themes.registered.length, 0, "Plugin theme cleanup did not reach host")
+      assert.deepEqual(widgets.list(), [], "Plugin widget cleanup did not reach host")
     }
   }
 

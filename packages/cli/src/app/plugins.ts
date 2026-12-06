@@ -38,6 +38,7 @@ export async function loadPlugins(app: App): Promise<void> {
     switchSession: (session, opts) => switchSession(session, app, opts),
     themes: await ctx.themes(),
     tools: await ctx.tools(),
+    widgets: await ctx.widgets(),
   }
 
   const paths = await app.config.resources.plugins()

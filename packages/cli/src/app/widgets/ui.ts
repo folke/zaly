@@ -1,3 +1,4 @@
+import type { WidgetCollection } from "@zaly/plugin/widgets"
 import type { Accessor, Actions, Ref } from "@zaly/tui"
 import type { Input } from "@zaly/tui/widgets/input"
 import type { App } from "../app.ts"
@@ -18,7 +19,15 @@ import { footer } from "./footer.ts"
  * Returned `input` is the composer node so `app.ts` can wire its
  * `submit` / `attach` handlers.
  */
-export const appUi = ({ app, composer }: { app: App; composer: Composer }) =>
+export const appUi = ({
+  app,
+  composer,
+  widgets,
+}: {
+  app: App
+  composer: Composer
+  widgets: WidgetCollection
+}) =>
   box(
     { padding: [1, 0, 0, 0] },
     box(
@@ -30,7 +39,7 @@ export const appUi = ({ app, composer }: { app: App; composer: Composer }) =>
         composer.ui.focus()
       ),
       divider(),
-      footer(app.state)
+      footer(app.state, widgets)
     )
   )
 

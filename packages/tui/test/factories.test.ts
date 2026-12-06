@@ -1,4 +1,5 @@
 import type { Node } from "../src/core/node.ts"
+import type { WidgetFactory } from "../src/widgets/widget.ts"
 
 import { describe, expect, test, vi } from "vitest"
 import { createCtx } from "../src/core/ctx.ts"
@@ -84,6 +85,45 @@ describe("widget()", () => {
     expect(busy[0]).toContain("status: busy")
     expect(constructed).toHaveBeenCalledOnce()
     expect(rendered).toHaveBeenCalledTimes(2)
+  })
+
+  test("render factories retain Text inference with visibility and disposal", async () => {
+    const [visible, setVisible] = signal(false)
+    const dispose = vi.fn()
+    const render = vi.fn()
+    const factory = widget({
+      dispose,
+      render: (props: { value: string }, textCtx) => {
+        render()
+        return textCtx.style.bold(props.value)
+      },
+      visible: (props) => visible() && props.value.length > 0,
+    })
+    const node: Text = factory({ value: "ready" })
+    const renderCtx = ctx(20)
+    expect(await node.render(renderCtx)).toEqual([])
+    expect(render).not.toHaveBeenCalled()
+    setVisible(true)
+    const rows = await node.render(renderCtx)
+    expect(rows[0]).toContain("ready")
+    expect(render).toHaveBeenCalledOnce()
+    await node.emit("unmount")
+    expect(dispose).toHaveBeenCalledOnce()
+  })
+
+  test("heterogeneous factory maps accept node and render forms", () => {
+    const factories = {
+      plain: (props) => text(props.value),
+      composite: { widget: (props) => box({}, text(props.value)) },
+      shorthand: {
+        render: (props, textCtx) => textCtx.style.bold(props.value),
+        visible: (props) => props.value.length > 0,
+      },
+    } satisfies Record<string, WidgetFactory<{ value: string }>>
+    const create = (kind: keyof typeof factories) => widget(factories[kind])({ value: "hello" })
+    expect(create("plain")).toBeInstanceOf(Text)
+    expect(create("composite")).toBeInstanceOf(Box)
+    expect(create("shorthand")).toBeInstanceOf(Text)
   })
 
   test("node factories preserve concrete and generic return types", () => {

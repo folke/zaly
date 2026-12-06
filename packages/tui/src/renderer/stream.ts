@@ -404,9 +404,11 @@ export class Stream extends Surface<StreamEvents> {
     const maxTop = Math.max(1, historyLength - liveHeight + 1)
     if (this.#scrollTop > maxTop) this.#scrollTop = 0
 
-    // Bottom-anchored slice of (post-commit) addressable: the rows
-    // that actually paint in the scroll region.
-    let newVisible = liveRows.slice(-liveHeight)
+    const rows = [...this.#scrollback, ...liveRows]
+    // Fullscreen can backfill from retained history when reflow or a taller
+    // viewport leaves room. Normal-screen mode must not repeat committed rows
+    // that already exist in the terminal's physical scrollback.
+    let newVisible = (this.terminal.altScreen ? rows : liveRows).slice(-liveHeight)
     const historyChanged = this.#historyLength !== historyLength
 
     let deleteImages: (() => string) | undefined
@@ -438,7 +440,7 @@ export class Stream extends Surface<StreamEvents> {
       bottom: liveHeight,
       deleteVirtualPlacements: deleteImages,
       historyLength,
-      rows: [...this.#scrollback, ...liveRows],
+      rows,
       scrollTop: this.#scrollTop === 0 ? maxTop : this.#scrollTop,
       top: liveHeight - newVisible.length + 1,
       virtual: this.#scrollTop > 0,

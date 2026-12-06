@@ -1,19 +1,30 @@
 import type { FooterConfig } from "@zaly/config"
-import type { ThemeKey } from "@zaly/tui"
-import type { Widget } from "@zaly/tui/widgets/widget"
+import type { FooterProps } from "@zaly/plugin"
+import type { WidgetCollection } from "@zaly/plugin/widgets"
+import type { Node, ThemeKey } from "@zaly/tui"
+import type { WidgetFactory } from "@zaly/tui/widgets/widget"
 import type { AppState } from "../../types.ts"
 
 import { formatNumber as fmt, prettyPath } from "@zaly/shared"
-import { memo } from "@zaly/tui"
+import { memo, onCleanup, signal } from "@zaly/tui"
 import { box } from "@zaly/tui/widgets/box"
 import { each } from "@zaly/tui/widgets/each"
+import { show } from "@zaly/tui/widgets/show"
 import { spinner } from "@zaly/tui/widgets/spinner"
 import { text } from "@zaly/tui/widgets/text"
 import { widget } from "@zaly/tui/widgets/widget"
 
-type FooterWidget = Widget<[props: AppState]>
+type FooterWidget = WidgetFactory<FooterProps>
+type FooterItem = { id: string; widget: (props: AppState) => Node }
+type ResolvedFooter = { left: FooterItem[]; right: FooterItem[] }
+type FooterRevs = Map<string, { widget: FooterWidget; rev: number }>
 
-const widgets = {
+const defaults = {
+  left: ["spinner zaly", "status", "scroll", "tasks", "cwd branch", "context", "usage", "*"],
+  right: ["model reasoning"],
+} as const satisfies FooterConfig
+
+const builtin = {
   branch: (props) =>
     text((ctx) => ctx.style.muted(`(${props.gitBranch})`), {
       visible: memo(() => !!props.gitBranch),
@@ -86,14 +97,8 @@ const widgets = {
   zaly: () => text((ctx) => ctx.style.primary.bold("zaly")),
 } as const satisfies Record<string, FooterWidget>
 
-type FooterWidgetType = keyof typeof widgets
-
-const footerWidget = (props: AppState, type: FooterWidgetType) => widget(widgets[type])(props)
-
-function createWidgets(props: AppState, spec: string | readonly string[]) {
-  spec = Array.isArray(spec) ? spec : [spec]
-  spec = spec.filter((w) => w in widgets) as FooterWidgetType[]
-  const nodes = spec.map((w) => footerWidget(props, w as FooterWidgetType))
+function createWidgets(props: AppState, spec: readonly FooterWidget[]) {
+  const nodes = spec.map((w) => widget(w)(props))
   return nodes.length === 1
     ? nodes[0]
     : box(
@@ -107,10 +112,66 @@ function createWidgets(props: AppState, spec: string | readonly string[]) {
       )
 }
 
-const defaults = {
-  left: [["spinner", "zaly"], "status", "scroll", "tasks", ["cwd", "branch"], "context", "usage"],
-  right: [["model", "reasoning"]],
-} as const satisfies FooterConfig
+function resolveFooter(
+  config: FooterConfig,
+  widgets: WidgetCollection,
+  revs: FooterRevs
+): ResolvedFooter {
+  const registered = Object.fromEntries(widgets.list("footer").map((w) => [w.kind, w]))
+
+  const all = new Map<string, FooterWidget>([
+    ...Object.entries(builtin),
+    ...Object.entries(registered),
+  ])
+
+  // Update widget versions
+  for (const [name, w] of all.entries()) {
+    const rev = revs.get(name)?.rev ?? 0
+    if (w !== revs.get(name)?.widget) revs.set(name, { rev: rev + 1, widget: w })
+  }
+
+  const parse = (spec: string[]) =>
+    spec
+      .map((s) => s.split(/\s+/).filter((w) => w === "*" || all.has(w)))
+      .filter((g) => g.length > 0)
+
+  const left = parse(config.left ?? defaults.left)
+  const right = parse(config.right ?? defaults.right)
+
+  const used = new Set([...left.flat(), ...right.flat()])
+  const extra = new Set(Object.keys(registered)).difference(used)
+
+  const items = (spec: string[][]): FooterItem[] => {
+    const groups: string[][] = []
+
+    // Resolve any `*` groups in the spec to the extra registered widgets
+    for (const group of spec) {
+      let pending: string[] = []
+      for (const name of group) {
+        if (name !== "*") {
+          pending.push(name)
+          continue
+        }
+        if (pending.length) groups.push(pending)
+        pending = []
+        groups.push(...[...extra].map((w) => [w]))
+        extra.clear()
+      }
+      if (pending.length) groups.push(pending)
+    }
+
+    // Map to FooterItem objects with unique IDs and widget factories
+    return groups.map((group) => ({
+      id: JSON.stringify(group.map((name) => [name, revs.get(name)?.rev ?? 0])),
+      widget: (props) =>
+        createWidgets(
+          props,
+          group.map((w) => all.get(w)!)
+        ),
+    }))
+  }
+  return { left: items(left), right: items(right) }
+}
 
 /**
  * Single-line status: spinner · zaly · model · status · ctx · usage.
@@ -118,37 +179,57 @@ const defaults = {
  * auto-subscribe at render time — change a signal, only this line
  * re-renders. Usage section is suppressed before the first step.
  */
-export const footer = widget((props: AppState) =>
-  box(
+export const footer = widget((props: AppState, widgets: WidgetCollection) => {
+  const revs: FooterRevs = new Map()
+
+  const [gen, setGen] = signal(0)
+  const ac = new AbortController()
+  widgets.on("changed", (ev) => ev.widget.type === "footer" && setGen((g) => g + 1), {
+    signal: ac.signal,
+  })
+  onCleanup(() => ac.abort())
+
+  const resolved = memo(() => {
+    gen() // track generation
+    return resolveFooter(props.config.ui.footer ?? {}, widgets, revs)
+  })
+  const left = memo(() => resolved().left)
+  const right = memo(() => resolved().right)
+  const boxStyle = () =>
+    ({
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 1,
+      rowGap: 0,
+      sep: createWidgets(props, [builtin.sep]),
+    }) as const
+  return box(
     { flexDirection: "row", gap: 0, width: "fill" },
-    box(
+    show(
       {
-        flexDirection: "row",
-        flexGrow: 1,
-        flexWrap: "wrap",
-        gap: 1,
-        rowGap: 0,
-        sep: footerWidget(props, "sep"),
+        children: () =>
+          box(
+            { ...boxStyle(), flexGrow: 1 },
+            each({
+              children: (item) => item.widget(props),
+              items: left,
+              key: (item) => item.id,
+            })
+          ),
+        when: memo(() => left().length > 0),
       },
-      each({
-        children: (item) => createWidgets(props, item),
-        items: memo(() => props.config.ui.footer?.left ?? defaults.left),
-      })
-    ),
-    box(
       {
-        flexDirection: "row",
-        flexShrink: 1,
-        flexWrap: "wrap",
-        gap: 1,
-        padding: [0, 0, 0, 1],
-        rowGap: 0,
-        sep: footerWidget(props, "sep"),
-      },
-      each({
-        children: (item) => createWidgets(props, item),
-        items: memo(() => props.config.ui.footer?.right ?? defaults.right),
-      })
+        children: () =>
+          box(
+            { ...boxStyle(), flexShrink: 1, padding: [0, 0, 0, 1] },
+            each({
+              children: (item) => item.widget(props),
+              items: right,
+              key: (item) => item.id,
+            })
+          ),
+        when: memo(() => right().length > 0),
+      }
     )
   )
-)
+})

@@ -42,33 +42,13 @@
       "properties": {
         "left": {
           "items": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              }
-            ]
+            "type": "string"
           },
           "type": "array"
         },
         "right": {
           "items": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              }
-            ]
+            "type": "string"
           },
           "type": "array"
         }

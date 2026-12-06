@@ -16,8 +16,6 @@ import { ConfigManager } from '@zaly/config';
 import { Content } from '@zaly/ai';
 import { CustomEntry } from '@zaly/agent/session';
 import { CustomTheme } from '@zaly/tui/themes';
-import { defineAction } from '@zaly/tui';
-import { defineTool } from '@zaly/ai';
 import { Emitter } from '@zaly/shared';
 import { JsonObject } from '@zaly/shared/json';
 import { KeyBinding } from '@zaly/tui';
@@ -42,6 +40,7 @@ import { Picker } from '@zaly/tui/services/picker';
 import { PickOpts } from '@zaly/tui/services/picker';
 import { Prompt } from '@zaly/agent';
 import { PromptCollection } from '@zaly/agent';
+import { Props } from '@zaly/tui/widgets/widget';
 import { ReasoningEffort } from '@zaly/ai';
 import { Renderer } from '@zaly/tui';
 import { ResolvedConfig } from '@zaly/config';
@@ -54,14 +53,19 @@ import { SessionNode } from '@zaly/agent/session';
 import { Static } from 'typebox/type';
 import { StaticOf } from '@zaly/ai';
 import { StepKind } from '@zaly/agent';
+import { TaskInfo } from '@zaly/agent';
 import { Theme } from '@zaly/tui';
 import { ThemeCollection } from '@zaly/tui/themes';
 import { TObject } from 'typebox/type';
 import { TokenCount } from '@zaly/ai';
+import { TokenUsage } from '@zaly/agent';
 import { Tool } from '@zaly/ai';
+import { ToolCallPart } from '@zaly/ai';
 import { ToolCollection } from '@zaly/agent';
 import { ToolDef } from '@zaly/ai';
+import { ToolResult } from '@zaly/ai';
 import { TSchema } from 'typebox/type';
+import { WidgetFactory } from '@zaly/tui/widgets/widget';
 
 // @public (undocumented)
 export type AbortableEventType = { [K in BuiltinEventType]: (typeof events)[K] extends {
@@ -82,9 +86,25 @@ export type CustomMessage = Omit<Message<"system">, "role" | "kind"> & {
     kind: string;
 };
 
-export { defineAction }
+// @public (undocumented)
+export type CustomWidget<T extends CustomWidgetType = CustomWidgetType> = Extract<CustomWidgets, {
+    type: T;
+}>;
 
-export { defineTool }
+// @public (undocumented)
+export type CustomWidgets = BaseWidget<"message", {
+    message: Message;
+}> | BaseWidget<"tool", {
+    toolCallPart: ToolCallPart;
+    toolResult: ToolResult;
+}> | BaseWidget<"footer", FooterProps> | BaseWidget<"session:custom", {
+    sessionNode: SessionNode<"custom">;
+}> | BaseWidget<"session:state", {
+    sessionNode: SessionNode<"state">;
+}>;
+
+// @public (undocumented)
+export type CustomWidgetType = CustomWidgets["type"];
 
 // @public (undocumented)
 export type Events = Emitter<PluginEvents>;
@@ -104,6 +124,25 @@ export class EventsApi {
     // (undocumented)
     once<K extends ApiEventType>(type: K, fn: Listener<K>, opts?: ListenerOpts): this;
 }
+
+// @public (undocumented)
+export type FooterProps = {
+    config: ResolvedConfig;
+    cwd: string;
+    gitBranch?: string;
+    busy: boolean;
+    loading: boolean;
+    model?: Model;
+    status: AgentStatus | "error" | "loading" | "ready";
+    tasks?: readonly TaskInfo[];
+    usage?: TokenUsage;
+    reasoning?: ReasoningEffort;
+    scroll: {
+        offset: number;
+        total: number;
+        below: number;
+    };
+};
 
 // @public (undocumented)
 export type Listener<T extends ApiEventType> = (event: ApiEvent<T>, ctx: PluginApi) => void | Promise<void>;
@@ -208,6 +247,7 @@ export type PluginHost = {
     model: ModelCollection;
     prompts: PromptCollection;
     themes: ThemeCollection;
+    widgets: WidgetCollection;
 };
 
 // @public (undocumented)
@@ -307,6 +347,8 @@ export class UiApi {
     pick<T extends Option = Option>(opts: PickOpts<T>): Promise<T | undefined>;
     // (undocumented)
     registerActions(...action: Action[]): () => void;
+    // (undocumented)
+    registerWidget(widget: CustomWidget): () => void;
     // (undocumented)
     get theme(): Theme;
     set theme(theme: Theme);

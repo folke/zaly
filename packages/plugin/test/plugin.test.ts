@@ -1,5 +1,5 @@
 import type { AgentContextEvents, AgentEvents } from "@zaly/agent"
-import type { PluginHost } from "../src/types.ts"
+import type { CustomWidget, PluginHost } from "../src/types.ts"
 
 import { createAgent, searchRegistry } from "@zaly/agent"
 import { Session } from "@zaly/agent/session"
@@ -16,6 +16,7 @@ import { afterEach, describe, expect, test, vi } from "vitest"
 import { mockModel } from "../../agent/test/helpers.ts"
 import { getPluginLoader } from "../src/loader.ts"
 import { loadPlugin, toLoader } from "../src/plugin.ts"
+import { WidgetCollection } from "../src/widgets.ts"
 
 const staticLoader = () => "value"
 
@@ -53,6 +54,7 @@ function host(): FakeHost {
     $agentNotify: agentNotify,
     $cleanup: cleanup,
     $notify: notify,
+    widgets: new WidgetCollection(),
     ctx: Object.assign(new Emitter(), {
       agent: Object.assign(new Emitter(), {
         compact: vi.fn(async () => {}),
@@ -950,6 +952,20 @@ describe("PluginApi", () => {
 
     await plugin.dispose()
     expect(pluginHost.$cleanup.every((fn) => fn.mock.calls.length === 1)).toBe(true)
+  })
+
+  test("widget registration delegates to the host and is cleaned up on unload", async () => {
+    const { api, plugin, pluginHost } = await loadApi()
+    const value = { type: "footer", kind: "probe", render: () => "probe" } satisfies CustomWidget
+    const remove = api.ui.registerWidget(value)
+    expect(pluginHost.widgets.get("footer", "probe")).toBe(value)
+    remove()
+    remove()
+    expect(pluginHost.widgets.list()).toEqual([])
+    api.ui.registerWidget(value)
+    await plugin.dispose()
+    expect(pluginHost.widgets.list()).toEqual([])
+    expect(() => api.ui.registerWidget(value)).toThrow("not loaded")
   })
 
   test("search API registers a backend and removes it on unload", async () => {

@@ -60,6 +60,7 @@ async function loadGhostty(): Promise<Ghostty> {
 }
 
 export interface HarnessOpts {
+  altScreen?: boolean
   defaultStyle?: RendererOptions["defaultStyle"]
   theme?: RendererOptions["theme"]
   transparent?: RendererOptions["transparent"]
@@ -149,6 +150,7 @@ export async function makeHarness(opts: HarnessOpts = {}): Promise<Harness> {
   }
 
   const renderer = new Renderer({
+    altScreen: opts.altScreen,
     defaultStyle: opts.defaultStyle,
     theme: opts.theme,
     transparent: opts.transparent,

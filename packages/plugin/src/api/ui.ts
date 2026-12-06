@@ -4,6 +4,7 @@ import type { PickOpts } from "@zaly/tui/services/picker"
 import type { Overlay } from "@zaly/tui/widgets/overlay"
 import type { Option } from "@zaly/tui/widgets/select"
 import type { Plugin } from "../plugin.ts"
+import type { CustomWidget } from "../types.ts"
 
 import { ThemesApi } from "./themes.ts"
 
@@ -55,6 +56,13 @@ export class UiApi {
   registerActions(...action: Action[]): () => void {
     this.#plugin.assertActive()
     const off = this.#renderer.actions.register(action)
+    this.#plugin.cleanup(off)
+    return off
+  }
+
+  registerWidget(widget: CustomWidget): () => void {
+    this.#plugin.assertActive()
+    const off = this.#host.widgets.register(widget)
     this.#plugin.cleanup(off)
     return off
   }

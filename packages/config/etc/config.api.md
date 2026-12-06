@@ -152,8 +152,8 @@ export const defaultSettings: {
 
 // @public (undocumented)
 export type FooterConfig = {
-    left?: (string | string[])[];
-    right?: (string | string[])[];
+    left?: string[];
+    right?: string[];
 };
 
 // @public (undocumented)

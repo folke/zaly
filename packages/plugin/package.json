@@ -27,11 +27,16 @@
       "bun": "./src/index.ts",
       "default": "./dist/index.mjs"
     },
+    "./widgets": {
+      "bun": "./src/widgets.ts",
+      "default": "./dist/widgets.mjs"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
     "exports": {
       ".": "./dist/index.mjs",
+      "./widgets": "./dist/widgets.mjs",
       "./package.json": "./package.json"
     },
     "access": "public"

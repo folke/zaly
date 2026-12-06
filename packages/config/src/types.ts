@@ -22,8 +22,8 @@ export type ResourceFilter = {
 }
 
 export type FooterConfig = {
-  left?: (string | string[])[]
-  right?: (string | string[])[]
+  left?: string[]
+  right?: string[]
 }
 
 export type ResolvedConfig = {
