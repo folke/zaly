@@ -5,7 +5,7 @@ import type { Spawn } from "@zaly/shared/process"
 import { defineTool } from "@zaly/ai"
 import { normPath, randomHash } from "@zaly/shared"
 import { bash, bufferedTailStream, TextStream } from "@zaly/shared/process"
-import { cleanTextTui } from "@zaly/shared/text"
+import { cleanTextTui, countNewlines } from "@zaly/shared/text"
 import { tmpdir } from "node:os"
 import { join } from "pathe"
 import { Type } from "typebox"
@@ -182,7 +182,7 @@ interface SnapshotOpts {
    *  bufferedTailStream into tailing mode so subsequent chunks land on
    *  disk too. Idempotent. */
   logPath: () => string
-  cursor: { combined: number }
+  cursor: { combined: number; truncated?: boolean; newlines?: number }
   maxLines: number
 }
 
@@ -196,9 +196,18 @@ function snapshot({
   cursor,
   maxLines,
 }: SnapshotOpts): ToolResult & { running: boolean } {
+  if (!cursor.truncated) {
+    const full = cleanTextTui(proc.stdout)
+    cursor.truncated = truncate(full, { maxLines, strategy: "head+tail" }).truncated
+  }
   // Slice incremental combined output since the cursor and advance.
   let text = proc.stdout.slice(cursor.combined)
   cursor.combined += text.length // cursor is over bytes, not cleaned text
+
+  cursor.newlines = countNewlines(text) + (cursor.newlines ?? 0)
+
+  const totalLines =
+    cursor.newlines + (proc.stdout.length > 0 && !proc.stdout.endsWith("\n") ? 1 : 0)
 
   // clean text, but keep styles. Styles are stripped in the provider
   // content transform pipelines
@@ -215,11 +224,11 @@ function snapshot({
   }
 
   const summary = truncate(text, { maxLines, strategy: "head+tail" })
-  if (summary.truncated) {
+  if (cursor.truncated) {
     const log = logPath()
     meta.truncated = {
       fullOutputPath: log,
-      totalLines: summary.origLines,
+      totalLines,
     }
   }
 

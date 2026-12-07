@@ -413,6 +413,23 @@ describe("process streams", () => {
     }
   })
 
+  test("bufferedTailStream flushes when tailing starts after finish", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "zaly-buffered-tail-"))
+    const file = join(dir, "out.log")
+    try {
+      const { startTailing, stream } = bufferedTailStream(new TextStream())
+      stream.add(Buffer.from("before"))
+      stream.add(Buffer.from(" finish"))
+      stream.finish()
+      startTailing(file)
+      await stream.close?.()
+      expect(stream.result).toBe("before finish")
+      expect(readFileSync(file, "utf8")).toBe("before finish")
+    } finally {
+      rmSync(dir, { force: true, recursive: true })
+    }
+  })
+
   test("transformStream lazily transforms and caches matching inner result", () => {
     const inner = new TextStream()
     const transform = vi.fn((text: string) => text.length)

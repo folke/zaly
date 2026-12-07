@@ -214,15 +214,16 @@ export function bufferedTailStream<T>(stream: Stream<T>): {
   let buffer: Buffer[] | undefined = []
   let closePromise: Promise<void> | undefined
 
+  const finish = () => {
+    if (writer) closePromise = new Promise<void>((r) => writer!.end(() => r()))
+  }
   const proxy = new ProxyStream<T>(stream, {
     add: (chunk) => {
       if (writer) writer.write(chunk)
       else buffer?.push(chunk)
     },
     close: async () => closePromise,
-    finish: () => {
-      if (writer) closePromise = new Promise<void>((r) => writer!.end(() => r()))
-    },
+    finish,
   })
 
   return {
@@ -235,6 +236,7 @@ export function bufferedTailStream<T>(stream: Stream<T>): {
         for (const chunk of buffer) writer.write(chunk)
         buffer = undefined // release the replay buffer
       }
+      if (proxy.done) finish()
     },
     stream: proxy,
   }
