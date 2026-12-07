@@ -12,11 +12,12 @@ import type { LogLevel } from "@zaly/shared/logger"
 import type { Plugin } from "../plugin.ts"
 import type { PluginApi } from "./api.ts"
 
-import { Emitter } from "@zaly/shared"
+import { Emitter, toError } from "@zaly/shared"
 
 type WrappedEvent<M extends EventMap, E extends EventType<M>> = {
   event?: (data: EventOf<M, E>) => object
   abortable?: boolean
+  abortOnError?: boolean
   desc?: string
   mutable?: boolean
   notify?: LogLevel | false
@@ -35,6 +36,7 @@ type EventDefinition<P extends object> = {
   type: string
   event: (data: object) => P
   abortable: boolean
+  abortOnError: boolean
   desc?: string
   mutable: boolean
   notify: LogLevel | false
@@ -44,6 +46,7 @@ function eventSource<M extends EventMap>(source: Source) {
   return <E extends EventType<M>, const O extends WrappedEvent<M, E> = {}>(type: E, options?: O) =>
     ({
       ...options,
+      abortOnError: options?.abortOnError ?? false,
       abortable: options?.abortable ?? false,
       event: (data: object) =>
         (options?.event ? options.event(data as EventOf<M, E>) : data) as Payload<M, E, O>,
@@ -79,6 +82,12 @@ const events = {
   "session:switch": contextEvent("switch-session", {
     abortable: true,
     desc: "Switch session",
+    mutable: true,
+  }),
+  "tool:call": agentEvent("tool-call", {
+    abortOnError: true,
+    abortable: true,
+    desc: "Tool call",
     mutable: true,
   }),
 }
@@ -233,7 +242,7 @@ export class EventsApi {
     if (!wrapped) this.#wrapped.set(type, (wrapped = new WeakMap()))
     const existing = wrapped.get(fn)
     if (existing) return existing
-    const ret: WrappedListener<K> = (data, _, ctx) => {
+    const ret: WrappedListener<K> = async (data, _, ctx) => {
       const eventType = type === ANY ? data.type : type
       const definition = definitionFor(eventType)
       const controls = definition.abortable
@@ -241,6 +250,7 @@ export class EventsApi {
             abort: (reason?: string) => {
               const source = this.#sources.get(data)
               if (!source || source.signal.aborted || ctx.signal.aborted) return
+              Reflect.set(data, "reason", reason)
               source.abort(reason)
               ctx.abort(reason)
               if (definition.notify !== false) {
@@ -280,7 +290,14 @@ export class EventsApi {
         ],
         set: (target, key, value) => writable(key) && Reflect.set(target, key, value),
       }) as ApiEvent<K>
-      return fn(event, this.#plugin.api)
+      try {
+        await fn(event, this.#plugin.api)
+      } catch (error) {
+        if (definition.abortOnError && "abort" in controls) {
+          controls.abort?.(`Event hook failed: ${toError(error).message}`)
+        }
+        throw error
+      }
     }
     wrapped.set(fn, ret)
     return ret

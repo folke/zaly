@@ -349,6 +349,16 @@ export class Tasks extends Emitter<TasksEvents> {
     const parallel = calls.every((c) => tools.find((t) => t.name === c.name)?.parallel ?? false)
 
     for (const call of calls) {
+      if (call.aborted !== undefined && call.aborted !== false) {
+        const result = toErrorResult(
+          new AiError({
+            code: "TOOL_CALL_ABORTED",
+            message: typeof call.aborted === "string" ? call.aborted : "Tool call aborted",
+          })
+        )
+        tasks.push(this.#startSyncResult(call, result, round))
+        continue
+      }
       const tool = tools.find((t) => t.name === call.name)
       if (!tool) {
         tasks.push(this.#startSyncResult(call, unknownToolResult(call.name), round))

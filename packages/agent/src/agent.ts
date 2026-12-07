@@ -23,6 +23,7 @@ import type { AgentOptions, ContextPressure, SendMode, StepResult, TurnResult } 
 
 import { AiError, isContextOverflow, runTool } from "@zaly/ai"
 import { Emitter, toValue, toError } from "@zaly/shared"
+import { isDeepStrictEqual } from "node:util"
 import { fetchDestination, validNetworkDestination } from "./permissions/hosts.ts"
 import { StopPolicy } from "./stop.ts"
 import { Tasks, taskCompletionMessage, taskInfoPart } from "./tasks.ts"
@@ -638,6 +639,27 @@ export class Agent extends Emitter<AgentEvents> {
       try {
         call.params = (await tool.validator.cleanParams(call.params)) ?? call.params
       } catch {}
+
+      let params: unknown
+      try {
+        params = await tool.validator.validateParams(structuredClone(call.params))
+      } catch {
+        // Invalid model arguments follow the normal tool validation/error path.
+        continue
+      }
+      const originalParams = structuredClone(call.params)
+      const baseline = structuredClone(params)
+      const event: AgentEvents["tool-call"] = { id: call.id, name: call.name, params }
+      if (!(await this.emitSerial("tool-call", event))) call.aborted = event.reason ?? true
+      try {
+        params = await tool.validator.validateParams(event.params)
+        if (!isDeepStrictEqual(baseline, params)) {
+          call.originalParams = originalParams
+          call.params = (await tool.validator.cleanParams(params)) ?? params
+        }
+      } catch (error) {
+        call.aborted ??= `Invalid tool-call hook arguments: ${toError(error).message}`
+      }
     }
     return calls
   }
@@ -700,7 +722,6 @@ export class Agent extends Emitter<AgentEvents> {
   async #runTools(calls: ToolCallPart[]) {
     this.#setStatus("running-tools")
     void this.emit("tool-calls", { calls })
-    for (const call of calls) void this.emit("tool-call", { call })
 
     const emitted = new Set<string>()
     // The whole batch — including streamable promotion, parallel chains,

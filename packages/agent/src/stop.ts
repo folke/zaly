@@ -111,8 +111,8 @@ export class StopPolicy {
         this.#steps++
         break
       }
-      case "tool-call": {
-        this.#calls.push(event.call)
+      case "tool-calls": {
+        this.#calls.push(...event.calls)
         break
       }
       case "tool-result": {

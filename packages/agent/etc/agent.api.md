@@ -202,7 +202,10 @@ export type AgentEvents = {
         event: StreamEvent;
     };
     "tool-call": {
-        call: ToolCallPart;
+        readonly id: string;
+        readonly name: string;
+        params: unknown;
+        reason?: string;
     };
     "tool-calls": {
         calls: ToolCallPart[];

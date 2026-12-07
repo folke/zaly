@@ -95,6 +95,10 @@ export interface ToolCallPart<N extends string = string, A = unknown> extends Wi
   id: string
   name: N
   params: A
+  /** Pre-hook cleaned arguments, present only when a hook changed the effective params. */
+  originalParams?: unknown
+  /** Blocks execution. A string records the reason, including an empty string. */
+  aborted?: boolean | string
 }
 
 export type ErrorCode = Uppercase<string>

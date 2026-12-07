@@ -1070,10 +1070,12 @@ export interface Tool<Params = unknown, Result = unknown, Meta extends object = 
 
 // @public
 export interface ToolCallPart<N extends string = string, A = unknown> extends WirePart {
+    aborted?: boolean | string;
     // (undocumented)
     id: string;
     // (undocumented)
     name: N;
+    originalParams?: unknown;
     // (undocumented)
     params: A;
     // (undocumented)

@@ -42,7 +42,13 @@ export type AgentEvents = {
   start: {}
   dispose: {}
   "stream-event": { event: StreamEvent }
-  "tool-call": { call: ToolCallPart }
+  /** Awaited before persistence. Params are validated/defaulted; mutations are revalidated. */
+  "tool-call": {
+    readonly id: string
+    readonly name: string
+    params: unknown
+    reason?: string
+  }
   "tool-calls": { calls: ToolCallPart[] }
   "tool-result": { call: ToolCallPart; result: ToolResult }
   "step-start": { step: number }

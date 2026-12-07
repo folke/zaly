@@ -3,6 +3,7 @@ import type { CustomWidget, PluginHost } from "../src/types.ts"
 
 import { createAgent, searchRegistry } from "@zaly/agent"
 import { Session } from "@zaly/agent/session"
+import { defineTool } from "@zaly/ai"
 import { Emitter } from "@zaly/shared"
 import { effect, signal } from "@zaly/tui"
 import { defaultTheme, themeRegistry } from "@zaly/tui/themes"
@@ -1107,6 +1108,106 @@ describe("PluginApi", () => {
       await agent.dispose()
     }
   })
+
+  test.each(["mutate", "abort", "throw", "invalid", "unchanged"] as const)(
+    "tool-call hooks support %s before persistence and execution",
+    async (mode) => {
+      const execute = vi.fn((args) => args)
+      const preflight = vi.fn()
+      const tool = defineTool({
+        name: "search",
+        params: Type.Object({
+          query: Type.String(),
+          limit: Type.Optional(Type.Integer({ default: 10 })),
+        }),
+        preflight,
+        call: execute,
+      })
+      const agent = await createAgent({
+        model: mockModel([
+          [
+            { type: "tool-call", id: "c1", name: "search", params: { query: "x" } },
+            { type: "finish", finishReason: "tool-calls", usage: { input: 1, output: 1 } },
+          ],
+          [
+            { type: "text-delta", delta: "done" },
+            { type: "finish", finishReason: "stop", usage: { input: 1, output: 1 } },
+          ],
+        ]),
+        notify: false,
+        tools: [tool],
+      })
+      const h = host()
+      h.agent = agent
+      const result = await loadPlugin(moduleFile("export default () => {}"), h)
+      if (!result.ok) throw result.error
+      const seen: string[] = []
+      result.plugin.api.events.on("tool:call", async (event) => {
+        expect(event.params).toEqual({ query: "x", limit: 10 })
+        expect(event.id).toBe("c1")
+        expect(event.name).toBe("search")
+        expect(() => {
+          // @ts-expect-error Event metadata is always readonly.
+          event.type = "agent:context"
+        }).toThrow(TypeError)
+        expect(() => Object.defineProperty(event, "abort", { value: () => {} })).toThrow(TypeError)
+        expect(Reflect.deleteProperty(event, "signal")).toBe(false)
+        await Promise.resolve()
+        seen.push("hook")
+        if (mode === "mutate") event.params = { query: "changed", limit: "5" }
+        if (mode === "invalid") event.params = { limit: "bad" }
+        if (mode === "abort") event.abort("blocked")
+        if (mode === "throw") throw new Error("policy failed")
+        if (mode === "unchanged") event.params = { query: "x", limit: 10 }
+      })
+      result.plugin.api.events.onAny((event) => {
+        if (event.type === "tool:call") seen.push("wildcard")
+      })
+      agent.session.on("node", ({ node }) => {
+        if (
+          node.type !== "message" ||
+          node.message.role !== "assistant" ||
+          typeof node.message.content === "string"
+        )
+          return
+        const call = node.message.content.find((part) => part.type === "tool-call")
+        if (!call) return
+        seen.push("persist")
+        if (mode === "mutate") {
+          expect(call.params).toEqual({ query: "changed", limit: 5 })
+          expect(call.originalParams).toEqual({ query: "x" })
+        } else {
+          expect(call.params).toEqual({ query: "x" })
+          expect(call.originalParams).toBeUndefined()
+        }
+        if (mode === "abort") expect(call.aborted).toBe("blocked")
+        if (mode === "throw") expect(call.aborted).toContain("policy failed")
+        if (mode === "invalid") expect(call.aborted).toContain("Invalid tool-call hook arguments")
+      })
+      try {
+        agent.send({ role: "user", content: "go" })
+        await agent.waitIdle()
+        expect(seen).toEqual(
+          mode === "abort" || mode === "throw"
+            ? ["hook", "persist"]
+            : ["hook", "wildcard", "persist"]
+        )
+        if (mode === "mutate" || mode === "unchanged") {
+          expect(execute).toHaveBeenCalledOnce()
+          expect(preflight).toHaveBeenCalledOnce()
+          expect(execute.mock.calls[0]?.[0]).toEqual(
+            mode === "mutate" ? { query: "changed", limit: 5 } : { query: "x", limit: 10 }
+          )
+        } else {
+          expect(execute).not.toHaveBeenCalled()
+          expect(preflight).not.toHaveBeenCalled()
+        }
+      } finally {
+        await result.plugin.dispose()
+        await agent.dispose()
+      }
+    }
+  )
 
   test("a real session switch awaits and honors a plugin abort before any state changes", async () => {
     const loadModel = vi.fn(async () => mockModel([]))

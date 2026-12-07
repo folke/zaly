@@ -457,7 +457,7 @@ describe("Agent — emitted events", () => {
       ]),
       tools: [Add],
     })
-    agent.on("tool-call", (e) => calls.push(e.call.name))
+    agent.on("tool-call", (e) => calls.push(e.name))
     agent.on("tool-result", (e) => {
       const c = e.result.content
       const text =
@@ -468,6 +468,95 @@ describe("Agent — emitted events", () => {
     expect(calls).toEqual(["add"])
     expect(results).toEqual(["5"])
   })
+
+  test("tool-call hooks see defaults and persist changed params before execution", async () => {
+    const order: string[] = []
+    const tool = defineTool({
+      name: "search",
+      params: Type.Object({
+        query: Type.String(),
+        limit: Type.Optional(Type.Integer({ default: 10 })),
+      }),
+      preflight: ({ limit }) => {
+        order.push(`preflight:${limit}`)
+      },
+      call: (args) => {
+        order.push(`call:${args.limit}`)
+        return args
+      },
+    })
+    const agent = await loadAgent({
+      messages: [{ content: "go", role: "user" }],
+      model: mockModel([
+        [
+          { params: { query: "x" }, id: "c1", name: "search", type: "tool-call" },
+          { finishReason: "tool-calls", type: "finish", usage: { input: 1, output: 1 } },
+        ],
+        okStop(),
+      ]),
+      tools: [tool],
+    })
+    agent.on("tool-call", async (event) => {
+      expect(event.params).toEqual({ query: "x", limit: 10 })
+      await Promise.resolve()
+      const params = event.params as { limit: number }
+      params.limit = 5
+      order.push("hook")
+    })
+    agent.session.on("node", ({ node }) => {
+      if (node.type !== "message" || typeof node.message.content === "string") return
+      const call = node.message.content.find((p) => p.type === "tool-call")
+      if (!call) return
+      expect(call.params).toEqual({ query: "x", limit: 5 })
+      expect(call.originalParams).toEqual({ query: "x" })
+      order.push("persist")
+    })
+    await agent.run()
+    expect(order).toEqual(["hook", "persist", "preflight:5", "call:5"])
+  })
+
+  test.each([undefined, "", "blocked"])(
+    "tool-call abort persists and skips execution (%j)",
+    async (reason) => {
+      let ran = false
+      const agent = await loadAgent({
+        messages: [{ content: "go", role: "user" }],
+        model: mockModel([
+          [
+            { params: { a: 2, b: 3 }, id: "c1", name: "add", type: "tool-call" },
+            { finishReason: "tool-calls", type: "finish", usage: { input: 1, output: 1 } },
+          ],
+          okStop(),
+        ]),
+        tools: [
+          {
+            ...Add,
+            call: async () => {
+              ran = true
+              return 5
+            },
+          },
+        ],
+      })
+      agent.on("tool-call", (event, _, ctx) => {
+        event.reason = reason
+        ctx.abort(reason)
+      })
+      const later = () => {
+        throw new Error("must not run after abort")
+      }
+      agent.on("tool-call", later)
+      await agent.run()
+      const call = agent.messages
+        .flatMap((m) => (m.role === "assistant" && typeof m.content !== "string" ? m.content : []))
+        .find((p) => p.type === "tool-call")
+      expect(call?.type === "tool-call" && call.aborted).toBe(reason ?? true)
+      expect(call?.type === "tool-call" && call.originalParams).toBeUndefined()
+      expect(ran).toBe(false)
+      const result = agent.messages.flatMap((m) => (m.role === "tool" ? m.content : [])).at(0)
+      expect(result?.error?.code).toBe("TOOL_CALL_ABORTED")
+    }
+  )
 
   test("session emits a node event for the assistant reply committed by the agent", async () => {
     // session-start + initialMessages fire synchronously inside the Agent
