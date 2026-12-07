@@ -3,7 +3,10 @@
 ## Local plugins
 
 Place a plugin in `.zaly/plugins/hello.ts` (project) or the user configuration's
-`plugins/` directory. A minimal plugin exports a function:
+`plugins/` directory. Zaly discovers `.ts`, `.js`, `.mts`, and `.mjs` files, as
+well as `index` files with those extensions in immediate subdirectories. Use
+`.mts` or `.mjs` to explicitly mark a standalone plugin as ESM, so Node doesn't
+need to detect its module type. A minimal plugin exports a function:
 
 ```ts
 import type { PluginApi } from "@zaly/plugin"
