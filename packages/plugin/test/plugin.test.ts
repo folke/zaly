@@ -148,8 +148,8 @@ describe("toLoader", () => {
 })
 
 describe("getPluginLoader", () => {
-  // Native require bypasses Vitest's Node shims for Bun source exports.
-  // Node identity and reload behavior are tested in the packed-install smoke test.
+  // Vitest's Node module runner bypasses native resolution hooks.
+  // Both runtimes are covered in isolated processes by loader.test.ts.
   const testNative = test.skipIf(!process.versions.bun)
 
   test("loads default function exports", async () => {
@@ -255,7 +255,7 @@ describe("getPluginLoader", () => {
     }
   )
 
-  test("shares host TypeBox roots and subpaths instead of plugin-local copies", async () => {
+  testNative("shares host TypeBox roots and subpaths instead of plugin-local copies", async () => {
     const path = moduleFile(
       `
       import { Type } from 'typebox'
@@ -281,7 +281,7 @@ describe("getPluginLoader", () => {
     expect(capture).toHaveBeenCalledWith(Type, Check)
   })
 
-  test.each(["@zaly/unknown", "@zaly/cli", "@zaly/tuii"])(
+  testNative.each(["@zaly/unknown", "@zaly/cli", "@zaly/tuii"])(
     "rejects unsupported host package %s even when available locally",
     async (id) => {
       const path = moduleFile(`import '${id}'; export default () => {}`, "plugin.ts")
@@ -295,7 +295,7 @@ describe("getPluginLoader", () => {
     }
   )
 
-  test("adds context and preserves the cause for invalid host subpaths", async () => {
+  testNative("adds context and preserves the cause for invalid host subpaths", async () => {
     const id = "@zaly/shared/missing-plugin-export"
     const path = moduleFile(`import '${id}'; export default () => {}`, "plugin.ts")
     const failure = await getPluginLoader(path).catch((error: unknown) => error)
