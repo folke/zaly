@@ -5,6 +5,7 @@
 ```ts
 
 import { AgentStatus } from '@zaly/agent';
+import { AnyStyle } from '@zaly/tui';
 import { Emitter } from '@zaly/shared';
 import { Message } from '@zaly/ai';
 import { Model } from '@zaly/ai';

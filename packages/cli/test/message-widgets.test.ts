@@ -159,8 +159,8 @@ test.each(["custom", "state"] as const)(
       ts: 1,
       data: { value: "snapshot" },
     }
-    const render = vi.fn((props: { sessionNode: SessionNode<"custom" | "state"> }) =>
-      String(props.sessionNode.data.value)
+    const render = vi.fn((props: { node: SessionNode<"custom" | "state"> }) =>
+      String(props.node.data.value)
     )
     app.widgets.register({ type: `session:${type}`, kind: "notice", render })
     const entry = sessionNodeWidgets(record, app, { pending: true })!
@@ -168,12 +168,35 @@ test.each(["custom", "state"] as const)(
     const ctx = await createCtx({ width: 40 })
     const rows = await node.render(ctx)
     expect(stripAnsi(rows.join("\n")).trim()).toMatch(/^\S+ snapshot$/)
-    expect(render.mock.calls[0][0].sessionNode).toBe(record)
+    expect(render.mock.calls[0][0].node).toBe(record)
     expect(node.state.sticky).toBe(true)
     entry.setPending?.(false)
     expect(node.state.sticky).toBe(false)
     const settled = await node.render(ctx)
-    expect(stripAnsi(settled.join("\n")).trim()).toBe("❯ snapshot")
+    expect(stripAnsi(settled.join("\n")).trim()).toBe("● snapshot")
+    node.unmount()
+  }
+)
+
+test.each(["custom", "state"] as const)(
+  "session %s bubble resolvers receive the node prop",
+  async (type) => {
+    const record: SessionNode<typeof type> = {
+      type,
+      kind: "notice",
+      uuid: "record",
+      ts: 1,
+      data: { icon: "!" },
+    }
+    const bubble = vi.fn((props: { node: SessionNode<"custom" | "state"> }) => ({
+      icon: String(props.node.data.icon),
+    }))
+    app.widgets.register({ type: `session:${type}`, kind: "notice", bubble, render: () => "body" })
+    const entry = sessionNodeWidgets(record, app)!
+    const node = entry.widgets[0]().mount(mockMountCtx())
+    const rows = await node.render(await createCtx({ width: 40 }))
+    expect(stripAnsi(rows.join("\n")).trim()).toBe("! body")
+    expect(bubble.mock.calls[0][0].node).toBe(record)
     node.unmount()
   }
 )

@@ -143,8 +143,7 @@ test.each(["custom", "state"] as const)(
     view.widgets.register({
       type: `session:${type}`,
       kind: "notice",
-      render: (props: { sessionNode: SessionNode<"custom" | "state"> }) =>
-        String(props.sessionNode.data.label),
+      render: (props: { node: SessionNode<"custom" | "state"> }) => String(props.node.data.label),
     })
     await view.event({ type: "text-delta", delta: "before" })
     const record: SessionNode<typeof type> = {

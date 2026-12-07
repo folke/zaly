@@ -5,11 +5,13 @@
 ```ts
 
 import { Action } from '@zaly/tui';
+import { Agent } from '@zaly/agent';
 import { AgentContext } from '@zaly/agent';
 import { AgentStatus } from '@zaly/agent';
 import { AgentStop } from '@zaly/agent';
 import { AgentStopKind } from '@zaly/agent';
 import { AnyPrompt } from '@zaly/agent';
+import { AnyStyle } from '@zaly/tui';
 import { AnyTool } from '@zaly/agent';
 import { Collection } from '@zaly/shared/collection';
 import { ConfigManager } from '@zaly/config';
@@ -32,7 +34,6 @@ import { ModelFilter } from '@zaly/ai';
 import { ModelOpts } from '@zaly/ai';
 import { ModelProvider } from '@zaly/ai';
 import { ModelSpec } from '@zaly/ai';
-import { Notifier } from '@zaly/tui/services/notifier';
 import { NotifProps } from '@zaly/tui/services/notifier';
 import { Option } from '@zaly/tui/widgets/select';
 import { Overlay } from '@zaly/tui/widgets/overlay';
@@ -41,6 +42,7 @@ import { PickOpts } from '@zaly/tui/services/picker';
 import { Prompt } from '@zaly/agent';
 import { PromptCollection } from '@zaly/agent';
 import { Props } from '@zaly/tui/widgets/widget';
+import { Reactive } from '@zaly/tui';
 import { ReasoningEffort } from '@zaly/ai';
 import { Renderer } from '@zaly/tui';
 import { ResolvedConfig } from '@zaly/config';
@@ -80,6 +82,13 @@ export type ApiEvent<T extends ApiEventType = ApiEventType> = T extends ApiEvent
 // @public (undocumented)
 export type ApiEventType = keyof PluginEvents;
 
+// @public (undocumented)
+export type BubbleStyle = "assistant" | "default" | "user" | "info" | "error" | "success" | "warn" | {
+    icon?: string;
+    color?: AnyStyle;
+    highlight?: boolean;
+};
+
 // @public
 export type CustomMessage = Omit<Message<"system">, "role" | "kind"> & {
     role?: never;
@@ -92,16 +101,16 @@ export type CustomWidget<T extends CustomWidgetType = CustomWidgetType> = Extrac
 }>;
 
 // @public (undocumented)
-export type CustomWidgets = BaseWidget<"message", {
-    message: Message;
+export type CustomWidgets = StreamWidget<"message", {
+    readonly message: Message;
+}> | StreamWidget<"session:custom", {
+    readonly node: SessionNode<"custom">;
+}> | StreamWidget<"session:state", {
+    readonly node: SessionNode<"state">;
 }> | BaseWidget<"tool", {
     toolCallPart: ToolCallPart;
     toolResult: ToolResult;
-}> | BaseWidget<"footer", FooterProps> | BaseWidget<"session:custom", {
-    sessionNode: SessionNode<"custom">;
-}> | BaseWidget<"session:state", {
-    sessionNode: SessionNode<"state">;
-}>;
+}> | BaseWidget<"footer", FooterProps>;
 
 // @public (undocumented)
 export type CustomWidgetType = CustomWidgets["type"];
@@ -231,16 +240,16 @@ export type PluginEvents = { [K in BuiltinEventType]: PayloadOf<(typeof events)[
 
 // @public
 export type PluginHost = {
+    agent: Agent;
     config: ConfigManager;
     switchSession: (session: Session, opts?: {
         head?: string;
     }) => Promise<boolean>;
-    ctx: AgentContext;
     logger: Logger;
     log: LogApi;
-    renderer: Renderer;
+    renderer?: Renderer;
     pick: Picker["pick"];
-    notify: Notifier["notify"];
+    notify: (msg: Reactive<string>, opts?: NotifProps) => Overlay | void;
     prompt: (msg: string) => Promise<string | undefined>;
     tools: ToolCollection;
     model: ModelCollection;
@@ -311,6 +320,11 @@ export class StateApi {
 }
 
 // @public (undocumented)
+export type StreamWidget<T extends string = string, P extends Props = any> = BaseWidget<T, P> & {
+    bubble?: BubbleStyle | ((props: P) => BubbleStyle | undefined);
+};
+
+// @public (undocumented)
 export class ThemesApi {
     constructor(plugin: Plugin);
     // (undocumented)
@@ -341,7 +355,7 @@ export class UiApi {
     // (undocumented)
     bind(binding: KeyBinding): () => void;
     // (undocumented)
-    notify(msg: string, opts?: NotifProps): Overlay;
+    notify(msg: string, opts?: NotifProps): Overlay | void;
     // (undocumented)
     pick<T extends Option = Option>(opts: PickOpts<T>): Promise<T | undefined>;
     // (undocumented)

@@ -46,12 +46,15 @@ export type PluginHost = {
   widgets: WidgetCollection
 }
 
-type BaseWidget<T extends string, P extends Props, B extends boolean = false> = {
+type BaseWidget<T extends string, P extends Props> = {
   kind: string
   type: T
   desc?: string
-} & (B extends true ? { bubble?: BubbleStyle | ((props: P) => BubbleStyle | undefined) } : {}) &
-  WidgetFactory<P>
+} & WidgetFactory<P>
+
+export type StreamWidget<T extends string = string, P extends Props = any> = BaseWidget<T, P> & {
+  bubble?: BubbleStyle | ((props: P) => BubbleStyle | undefined)
+}
 
 export type BubbleStyle =
   | "assistant"
@@ -68,11 +71,11 @@ export type BubbleStyle =
     }
 
 export type CustomWidgets =
-  | BaseWidget<"message", { readonly message: Message }, true>
+  | StreamWidget<"message", { readonly message: Message }>
+  | StreamWidget<"session:custom", { readonly node: SessionNode<"custom"> }>
+  | StreamWidget<"session:state", { readonly node: SessionNode<"state"> }>
   | BaseWidget<"tool", { toolCallPart: ToolCallPart; toolResult: ToolResult }>
   | BaseWidget<"footer", FooterProps>
-  | BaseWidget<"session:custom", { readonly sessionNode: SessionNode<"custom"> }, true>
-  | BaseWidget<"session:state", { readonly sessionNode: SessionNode<"state"> }, true>
 
 export type CustomWidgetType = CustomWidgets["type"]
 

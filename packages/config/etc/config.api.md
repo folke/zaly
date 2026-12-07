@@ -6,6 +6,7 @@
 
 import { AnyTool } from '@zaly/agent';
 import { DeepPartial } from '@zaly/shared';
+import { Emitter } from '@zaly/shared';
 import { EnvPaths } from '@zaly/shared/paths';
 import { JsonFile } from '@zaly/shared/json';
 import { JsonObject } from '@zaly/shared/json';
@@ -26,8 +27,19 @@ export type Config = Simplify<DeepPartial<ResolvedConfig> & {
 }>;
 
 // @public (undocumented)
+export type ConfigEvents = {
+    refresh: {
+        config: ResolvedConfig;
+    };
+    update: {
+        patch: ConfigPatch;
+        scope: "user" | "project";
+    };
+};
+
+// @public (undocumented)
 export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Config, Config> {
-    protected constructor(paths: EnvPaths, scope: T, logger: Logger, user?: ConfigFile<"user">);
+    constructor(paths: EnvPaths, scope: T, logger: Logger, user?: ConfigFile<"user">);
     // (undocumented)
     get approved(): boolean;
     // (undocumented)
@@ -41,7 +53,7 @@ export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Co
     // (undocumented)
     get scope(): T;
     // (undocumented)
-    update(patch: ConfigPatch): Promise<this>;
+    update(patch: ConfigPatch$1): Promise<this>;
 }
 
 // @public (undocumented)
@@ -50,7 +62,7 @@ export type ConfigInput = Omit<Config, "keymap"> & {
 };
 
 // @public (undocumented)
-export class ConfigManager {
+export class ConfigManager extends Emitter<ConfigEvents> {
     // (undocumented)
     get $(): ResolvedConfig;
     constructor(opts: ConfigManagerOpts);

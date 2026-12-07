@@ -92,6 +92,7 @@ export class Logger<T extends LogMeta = LogMeta> extends BaseLogger {
 // @public (undocumented)
 export type LoggerOptions = {
     level?: LogLevel;
+    filter?: (entry: LogEntry<any>) => boolean | undefined;
 };
 
 // @public (undocumented)

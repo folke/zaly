@@ -16,6 +16,13 @@ import { TryResult } from '@zaly/shared/logger';
 // @public (undocumented)
 export type Props = Record<string, unknown>;
 
+// @public (undocumented)
+export type PropsOf<T> = T extends {
+    widget: infer W;
+} ? PropsOf<W> : T extends {
+    render: infer R;
+} ? PropsOf<R> : T extends ((props: infer P, ...args: never[]) => unknown) ? P : never;
+
 // @public
 export type Widget<A extends unknown[] = never[], N extends Node = Node> = (...args: A) => N;
 

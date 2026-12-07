@@ -46,7 +46,7 @@ The host handles pending/sticky state; renderers do not subscribe to token delta
 
 Use `type: "session:custom"` or `type: "session:state"` to render records written
 through `zaly.session.addCustom()` or `zaly.session.setState()`. These renderers
-match the record's `kind` and receive `{ sessionNode }`. State records render as
+match the record's `kind` and receive `{ node }`. State records render as
 individual timeline entries, not one continually replaced widget per kind.
 Unregistered record kinds stay hidden.
 

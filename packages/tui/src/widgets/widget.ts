@@ -32,6 +32,14 @@ export type WidgetFactory<P extends Props = {}, N extends Node = Node> =
     }
   | Widget<[Readonly<P>], N>
 
+export type PropsOf<T> = T extends { widget: infer W }
+  ? PropsOf<W>
+  : T extends { render: infer R }
+    ? PropsOf<R>
+    : T extends (props: infer P, ...args: never[]) => unknown
+      ? P
+      : never
+
 // Existing function form—including generic functions.
 // Object form producing a node: preserve its exact factory type.
 export function widget<T extends Widget>(factory: T | { widget: T; render?: never }): T
