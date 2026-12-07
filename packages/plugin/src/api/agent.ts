@@ -66,6 +66,12 @@ export class AgentApi {
     return this.#ctx.agent.lastStop
   }
 
+  /** Current agent cancellation signal, replaced for each model request and cleared
+   * when the run ends. Unlike `api.signal`, this is not the plugin lifetime. */
+  get signal(): AbortSignal | undefined {
+    return this.#ctx.agent.signal
+  }
+
   get reasoning(): ReasoningEffort {
     return this.#ctx.reasoning
   }
