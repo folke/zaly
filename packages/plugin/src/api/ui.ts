@@ -42,6 +42,10 @@ export class UiApi {
     return this.#host.pick(opts)
   }
 
+  async input(msg: string): Promise<string | undefined> {
+    return this.#host.input(msg)
+  }
+
   notify(msg: string, opts?: NotifProps): Overlay | void {
     return this.#host.notify(msg, { title: `Plugin ${this.#plugin.name}`, ...opts })
   }

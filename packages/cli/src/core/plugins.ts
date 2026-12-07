@@ -54,12 +54,12 @@ export class PluginManager {
         return ctx.agent
       },
       config: ctx.config,
+      input: ctx.input,
       log: ctx,
       logger: ctx.logger.child("plugin"),
       model: await ctx.models(),
       notify: ctx.notify,
       pick: ctx.pick,
-      prompt: ctx.prompt,
       prompts: await ctx.prompts(),
       renderer: ctx.renderer,
       switchSession: (session, opts) =>

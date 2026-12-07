@@ -193,7 +193,7 @@ export class App {
     this.#ctx.pick = this.#picker.pick.bind(this.#picker)
 
     this.#prompt = new Prompt(this.renderer.overlay, this.#composer.input)
-    this.#ctx.prompt = this.#prompt.open.bind(this.#prompt)
+    this.#ctx.input = this.#prompt.open.bind(this.#prompt)
 
     effect(() => {
       if (this.#prompt.isOpen()) this.#picker.suspend()

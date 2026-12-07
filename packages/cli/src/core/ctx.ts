@@ -113,7 +113,7 @@ export class CliContext extends BaseLogger {
     throw new Error("Picker not initialized yet")
   }
 
-  prompt: Prompter["open"] = () => {
+  input: Prompter["open"] = () => {
     throw new Error("Prompt not initialized yet")
   }
 

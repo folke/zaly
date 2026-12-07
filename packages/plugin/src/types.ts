@@ -38,7 +38,7 @@ export type PluginHost = {
   renderer?: Renderer
   pick: Picker["pick"]
   notify: (msg: Reactive<string>, opts?: NotifProps) => Overlay | void
-  prompt: (msg: string) => Promise<string | undefined>
+  input: (msg: string) => Promise<string | undefined>
   tools: ToolCollection
   model: ModelCollection
   prompts: PromptCollection
