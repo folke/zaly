@@ -14,6 +14,7 @@ import type {
   ToolCallPart,
   ToolContext,
   ToolResult,
+  ToolResultPart,
 } from "@zaly/ai"
 import type { AgentContext } from "./ctx.ts"
 import type { AgentEvents, AgentStatus, AgentStop, AgentStopKind } from "./events.ts"
@@ -723,33 +724,36 @@ export class Agent extends Emitter<AgentEvents> {
     this.#setStatus("running-tools")
     void this.emit("tool-calls", { calls })
 
-    const emitted = new Set<string>()
+    // A hook may still be pending when the task grace window expires. Reuse its
+    // promise so each result is notified once and fully transformed before commit.
+    const results = new Map<string, Promise<void>>()
+    const publish = (call: ToolCallPart, part: ToolResultPart) => {
+      if (results.has(call.id)) return
+      const pending = (async () => {
+        const event: AgentEvents["tool-result-before"] = { call, result: part }
+        await this.emitSerial("tool-result-before", event)
+        const result = event.result
+        Object.assign(part, {
+          content: result.content,
+          error: result.error,
+          isError: result.isError,
+          meta: result.meta,
+        })
+        void this.emit("tool-result", { call, result })
+      })()
+      results.set(call.id, pending)
+    }
     // The whole batch — including streamable promotion, parallel chains,
     // grace timing, and ownerRound suppression — lives in Tasks.run().
     // What lands back here is a 1:1 array of result parts ready to commit.
     // The skill tool (when active) is passed via `extraTools` so dispatch
     // can resolve `name: "skill"` calls without polluting `tasks.tools`.
     const resultParts = await this.#tasks.run(calls, await this.#toolContext(), {
-      onResult: (call, result) => {
-        emitted.add(call.id)
-        void this.emit("tool-result", { call, result })
-      },
+      onResult: publish,
     })
 
-    for (let i = 0; i < calls.length; i++) {
-      const call = calls[i]
-      const part = resultParts[i]
-      if (emitted.has(call.id)) continue
-      void this.emit("tool-result", {
-        call,
-        result: {
-          content: part.content,
-          error: part.error,
-          isError: part.isError ?? false,
-          meta: part.meta,
-        },
-      })
-    }
+    for (let i = 0; i < calls.length; i++) publish(calls[i], resultParts[i])
+    await Promise.all(results.values())
     const message: Message<"tool"> = { content: resultParts, role: "tool" }
     await this.session.add(message)
     return message

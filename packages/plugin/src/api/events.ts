@@ -90,6 +90,7 @@ const events = {
     desc: "Tool call",
     mutable: true,
   }),
+  "tool:result": agentEvent("tool-result-before", { mutable: true }),
 }
 
 type CustomEvents = { custom: { name: `custom:${string}`; data: unknown } }

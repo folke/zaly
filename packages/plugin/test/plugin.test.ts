@@ -1,4 +1,4 @@
-import type { AgentContextEvents, AgentEvents } from "@zaly/agent"
+import type { AgentContextEvents, AgentEvents, TaskMeta } from "@zaly/agent"
 import type { CustomWidget, PluginHost } from "../src/types.ts"
 
 import { createAgent, searchRegistry } from "@zaly/agent"
@@ -1204,6 +1204,104 @@ describe("PluginApi", () => {
         }
       } finally {
         await result.plugin.dispose()
+        await agent.dispose()
+      }
+    }
+  )
+
+  test.each(["mutate", "replace", "error", "blocked", "background"] as const)(
+    "tool-result hooks modify %s results before notification and persistence",
+    async (mode) => {
+      let finish!: () => void
+      const done = new Promise<void>((resolve) => {
+        finish = resolve
+      })
+      const tool = defineTool({
+        name: "output",
+        params: Type.Object({}),
+        call: () => {
+          if (mode === "error") throw new Error("failed")
+          if (mode === "background")
+            return {
+              abort: finish,
+              done,
+              poll: () => ({ content: "partial", isError: false, running: true }),
+            }
+          return "original"
+        },
+      })
+      const agent = await createAgent({
+        model: mockModel([
+          [
+            { type: "tool-call", id: "c1", name: "output", params: {} },
+            { type: "finish", finishReason: "tool-calls", usage: { input: 1, output: 1 } },
+          ],
+        ]),
+        notify: false,
+        tools: [tool],
+      })
+      agent.tasks.graceMs = 1
+      const h = host()
+      h.agent = agent
+      const loaded = await loadPlugin(moduleFile("export default () => {}"), h)
+      if (!loaded.ok) throw loaded.error
+      const order: string[] = []
+      if (mode === "blocked")
+        loaded.plugin.api.events.on("tool:call", (event) => event.abort("blocked"))
+      agent.on("tool-result-before", () => {
+        order.push("before")
+      })
+      loaded.plugin.api.events.on("tool:result", async (event) => {
+        expect(event.call.id).toBe("c1")
+        expect(event.call.name).toBe("output")
+        expect(event.call.params).toEqual({})
+        if (mode === "blocked") expect(event.call.aborted).toBe("blocked")
+        // @ts-expect-error Result hooks are not abortable.
+        expect(event.abort).toBeUndefined()
+        // @ts-expect-error Result hooks have no cancellation signal.
+        expect(event.signal).toBeUndefined()
+        if (mode === "error" || mode === "blocked") expect(event.result.isError).toBe(true)
+        if (mode === "background")
+          expect((event.result.meta as TaskMeta | undefined)?.task?.status).toBe("running")
+        await Promise.resolve()
+        if (mode === "mutate") {
+          event.result.content = "modified"
+          event.result.isError = false
+          event.result.meta = { changed: true }
+        } else {
+          event.result = { content: "modified", isError: false, meta: { changed: true } }
+        }
+        order.push("hook")
+      })
+      loaded.plugin.api.events.onAny((event) => {
+        if (event.type !== "tool:result") return
+        expect(event.result.content).toBe("modified")
+        order.push("wildcard")
+      })
+      agent.on("tool-result", ({ result }) => {
+        expect(result).toMatchObject({ content: "modified", isError: false, meta: { changed: true } })
+        order.push("notify")
+      })
+      agent.session.on("node", ({ node }) => {
+        if (node.type !== "message" || node.message.role !== "tool") return
+        const part = node.message.content[0]
+        expect(part).toMatchObject({
+          id: "c1",
+          name: "output",
+          content: "modified",
+          isError: false,
+          meta: { changed: true },
+        })
+        expect(part.error).toBeUndefined()
+        order.push("persist")
+      })
+      try {
+        agent.send({ role: "user", content: "go" }, { run: false })
+        await agent.step()
+        expect(order).toEqual(["before", "hook", "wildcard", "notify", "persist"])
+      } finally {
+        finish()
+        await loaded.plugin.dispose()
         await agent.dispose()
       }
     }

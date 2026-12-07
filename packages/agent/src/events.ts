@@ -50,6 +50,8 @@ export type AgentEvents = {
     reason?: string
   }
   "tool-calls": { calls: ToolCallPart[] }
+  /** Awaited before the renderer notification and persistence. Not abortable. */
+  "tool-result-before": { call: ToolCallPart; result: ToolResult }
   "tool-result": { call: ToolCallPart; result: ToolResult }
   "step-start": { step: number }
   "step-end": { step: number; outcome: StepKind }

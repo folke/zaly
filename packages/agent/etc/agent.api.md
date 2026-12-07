@@ -210,6 +210,10 @@ export type AgentEvents = {
     "tool-calls": {
         calls: ToolCallPart[];
     };
+    "tool-result-before": {
+        call: ToolCallPart;
+        result: ToolResult;
+    };
     "tool-result": {
         call: ToolCallPart;
         result: ToolResult;

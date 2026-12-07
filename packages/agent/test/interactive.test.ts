@@ -469,6 +469,45 @@ describe("Agent — emitted events", () => {
     expect(results).toEqual(["5"])
   })
 
+  test("a result hook crossing the task grace window is awaited and emitted once", async () => {
+    const entered = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    const order: string[] = []
+    const agent = await loadAgent({
+      messages: [{ content: "go", role: "user" }],
+      model: mockModel([
+        [
+          { params: { a: 2, b: 3 }, id: "c1", name: "add", type: "tool-call" },
+          { finishReason: "tool-calls", type: "finish", usage: { input: 1, output: 1 } },
+        ],
+      ]),
+      tools: [Add],
+    })
+    agent.tasks.graceMs = 1
+    agent.on("tool-result-before", async (event) => {
+      order.push("hook")
+      entered.resolve()
+      await release.promise
+      event.result = { content: "replaced", isError: false }
+    })
+    agent.on("tool-result", ({ result }) => {
+      expect(result.content).toBe("replaced")
+      order.push("notify")
+    })
+    agent.session.on("node", ({ node }) => {
+      if (node.type !== "message" || node.message.role !== "tool") return
+      expect(node.message.content[0]?.content).toBe("replaced")
+      order.push("persist")
+    })
+    const step = agent.step()
+    await entered.promise
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(order).toEqual(["hook"])
+    release.resolve()
+    await step
+    expect(order).toEqual(["hook", "notify", "persist"])
+  })
+
   test("tool-call hooks see defaults and persist changed params before execution", async () => {
     const order: string[] = []
     const tool = defineTool({
