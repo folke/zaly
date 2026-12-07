@@ -1,6 +1,6 @@
 import type { Globber } from "@zaly/shared/glob"
 import type { Stats } from "node:fs"
-import type { ConfigFile } from "../config.ts"
+import type { ConfigFile } from "../file.ts"
 import type { PluginRef } from "../plugin/uri.ts"
 import type { ConfigScope, ResourceFilter } from "../types.ts"
 

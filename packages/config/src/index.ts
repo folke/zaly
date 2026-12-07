@@ -1,5 +1,6 @@
 export type * from "./types.ts"
 export type { ReviverType, ReviverIssue } from "./reviver.ts"
+export { ConfigFile } from "./file.ts"
 export * from "./resource/index.ts"
 export * from "./config.ts"
 export { settingsReviverIssues } from "./reviver.ts"

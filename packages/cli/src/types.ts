@@ -8,7 +8,7 @@ import type {
 } from "@zaly/agent"
 import type { Session } from "@zaly/agent/session"
 import type { AuthManager, Model, ModelCollection, ReasoningEffort } from "@zaly/ai"
-import type { ConfigManager, FooterConfig } from "@zaly/config"
+import type { FooterConfig } from "@zaly/config"
 import type { WidgetCollection } from "@zaly/plugin/widgets"
 import type { Simplify } from "@zaly/shared"
 import type { ThemeCollection } from "@zaly/tui/themes"
@@ -17,7 +17,6 @@ import type { mainCommand } from "./cli.ts"
 import type { CliReporter } from "./core/reporter.ts"
 
 export type CliEvents = {
-  config: { config: ConfigManager }
   exit: { code: number }
 }
 

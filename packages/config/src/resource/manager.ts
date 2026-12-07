@@ -1,4 +1,5 @@
-import type { ConfigFile, ConfigManager, ConfigManagerOpts } from "../config.ts"
+import type { ConfigManager, ConfigManagerOpts } from "../config.ts"
+import type { ConfigFile } from "../file.ts"
 import type { ConfigScope } from "../types.ts"
 import type { PluginPack, ResourceType } from "./resource.ts"
 

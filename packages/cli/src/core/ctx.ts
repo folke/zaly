@@ -186,8 +186,8 @@ export class CliContext extends BaseLogger {
     return this.config.$
   }
 
-  async loadConfig(reload = false): Promise<ConfigManager> {
-    if (this.#config && !reload) return this.#config
+  async loadConfig(): Promise<ConfigManager> {
+    if (this.#config) return this.#config
     await this.dotenv()
     const { loadConfig } = await import("@zaly/config")
     this.#config = await loadConfig({
@@ -204,7 +204,6 @@ export class CliContext extends BaseLogger {
         },
       },
     })
-    await this.events.emit("config", { config: this.#config })
     return this.#config
   }
 
@@ -225,7 +224,7 @@ export class CliContext extends BaseLogger {
         if (this.$.ui.shiki !== "auto") event.next = { ...event.next, shiki: this.$.ui.shiki }
       })
       await refresh()
-      this.events.on("config", () => refresh())
+      this.config.on("refresh", () => refresh())
       return ret
     })
   }

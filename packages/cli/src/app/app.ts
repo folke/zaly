@@ -61,10 +61,7 @@ export class App {
       },
       { equals: { usage: false } }
     )
-    this.ctx.events.on(
-      "config",
-      ({ config }) => (this.#state.footer = structuredClone(config.$.ui.footer))
-    )
+    this.ctx.config.on("refresh", () => (this.#state.footer = structuredClone(ctx.$.ui.footer)))
   }
 
   notify: Notifier["notify"] = (msg, opts) => this.#notifier.notify(msg, opts)
@@ -368,8 +365,7 @@ export class App {
   }
 
   async reload(): Promise<void> {
-    await this.#ctx.loadConfig(true)
-    this.#ctx.config.resources.refresh()
+    await this.#ctx.config.refresh()
     this.#renderer.transparent = this.$.ui.transparent
     this.#agent?.ctx.invalidate("permissions")
     await this.loadResources()
