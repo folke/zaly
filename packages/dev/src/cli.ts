@@ -189,7 +189,7 @@ const main = defineCommand({
         pattern: {
           type: "positional",
           required: false,
-          description: "Bench filter, or import specifier with --graph",
+          description: "Bench filter, or module file/package specifier with --graph",
         },
         graph: {
           type: "boolean",
@@ -213,7 +213,10 @@ const main = defineCommand({
         const pkgs = await resolvePkgs()
         if (args.graph) {
           const target = args.pattern ?? (pkgs.length === 1 ? pkgs[0]!.name : undefined)
-          if (!target) throw new Error("Specify a module, e.g. bun z bench --graph @zaly/agent")
+          if (!target)
+            throw new Error(
+              "Specify a module, e.g. bun z bench --graph packages/plugin/src/plugin.ts"
+            )
           const pkg = pkgs.find(
             (candidate) => target === candidate.name || target.startsWith(`${candidate.name}/`)
           )

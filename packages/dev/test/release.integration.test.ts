@@ -16,6 +16,19 @@ for (const linker of ["hoisted", "isolated"] as const) {
 
     for (const runtime of ["node", "bun"]) {
       test.skipIf(!directory)(
+        `installed plugin loader works under ${runtime}`,
+        () => {
+          if (!app) throw new Error("Packed release test setup failed")
+          const output = execFileSync(runtime, ["loader.mjs"], {
+            cwd: app.cwd,
+            encoding: "utf8",
+            timeout: 60_000,
+          })
+          expect(output).toContain("host identity, compatibility, and reload passed")
+        },
+        70_000
+      )
+      test.skipIf(!directory)(
         `installed release works under ${runtime}`,
         () => {
           if (!app) throw new Error("Packed release test setup failed")

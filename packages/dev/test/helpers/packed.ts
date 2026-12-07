@@ -39,6 +39,10 @@ export async function installedRelease(
       fileURLToPath(new URL("../fixtures/packed-smoke.mjs", import.meta.url)),
       join(cwd, "smoke.mjs")
     )
+    copyFileSync(
+      fileURLToPath(new URL("../fixtures/packed-loader.mjs", import.meta.url)),
+      join(cwd, "loader.mjs")
+    )
     return { cwd, dispose }
   } catch (error) {
     dispose()

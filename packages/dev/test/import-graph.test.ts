@@ -1,9 +1,9 @@
 import type { ImportGraph } from "../src/import-graph.ts"
 
 import { execFile } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { promisify } from "node:util"
 import { afterEach, expect, test } from "vitest"
@@ -20,7 +20,11 @@ afterEach(() => {
 function fixture(files: Record<string, string>) {
   const dir = mkdtempSync(join(tmpdir(), "zaly-import-graph-test-"))
   dirs.push(dir)
-  for (const [name, source] of Object.entries(files)) writeFileSync(join(dir, name), source)
+  for (const [name, source] of Object.entries(files)) {
+    const path = join(dir, name)
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, source)
+  }
   return dir
 }
 
@@ -91,6 +95,62 @@ test("traces a cold graph with shared dependencies, cycles, and CommonJS without
   const dot = importGraphDot(graph)
   expect(dot).toContain("digraph imports")
   expect(dot).toContain('label="./shared.mjs"')
+})
+
+test.each(["bare", "relative", "absolute", "url"] as const)(
+  "traces TypeScript entry files from %s paths",
+  async (form) => {
+    const dir = fixture({
+      "src/entry #1.ts":
+        "import { value } from './dependency.ts'; export const result: number = value",
+      "src/dependency.ts": "export const value: number = 42",
+    })
+    const path = join(dir, "src/entry #1.ts")
+    const entry = {
+      bare: "src/entry #1.ts",
+      relative: "./src/entry #1.ts",
+      absolute: path,
+      url: pathToFileURL(path).href,
+    }[form]
+    const { graph, result } = await collect(dir, entry)
+    expect(result).toHaveProperty("stdout")
+    expect(graph.error).toBeUndefined()
+    expect(graph.specifier).toBe(entry)
+    expect(graph.edges).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          from: "<entry>",
+          specifier: entry,
+          to: pathToFileURL(path).href,
+        }),
+        expect.objectContaining({
+          from: pathToFileURL(path).href,
+          to: pathToFileURL(join(dir, "src/dependency.ts")).href,
+        }),
+      ])
+    )
+  }
+)
+
+test("preserves bare package resolution relative to the requested cwd", async () => {
+  const dir = fixture({
+    "node_modules/@fixture/graph/package.json": JSON.stringify({
+      name: "@fixture/graph",
+      type: "module",
+      exports: "./entry.mjs",
+    }),
+    "node_modules/@fixture/graph/entry.mjs": "export const value = 42",
+  })
+  const { graph, result } = await collect(dir, "@fixture/graph")
+  expect(result).toHaveProperty("stdout")
+  expect(graph.error).toBeUndefined()
+  expect(graph.edges).toContainEqual(
+    expect.objectContaining({
+      from: "<entry>",
+      specifier: "@fixture/graph",
+      to: pathToFileURL(join(dir, "node_modules/@fixture/graph/entry.mjs")).href,
+    })
+  )
 })
 
 test("preserves the partial graph and error when evaluation fails", async () => {

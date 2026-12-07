@@ -1,7 +1,9 @@
 import type { ImportGraph, ImportGraphEdge, ImportGraphModule } from "./import-graph.ts"
 
-import { writeFileSync } from "node:fs"
+import { statSync, writeFileSync } from "node:fs"
 import { registerHooks } from "node:module"
+// oxlint-disable-next-line no-restricted-imports -- Do not preload application dependencies before tracing.
+import { isAbsolute, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 
 const [specifier, output] = process.argv.slice(2)
@@ -9,6 +11,18 @@ if (!specifier || !output) throw new Error("Expected an import specifier and rep
 
 const root = pathToFileURL(`${process.cwd()}/.zaly-import-graph.mjs`).href
 const entry = "zaly:import-graph-entry"
+function entrySpecifier(target: string): string {
+  const path = resolve(target)
+  if (
+    isAbsolute(target) ||
+    target.startsWith("./") ||
+    target.startsWith("../") ||
+    statSync(path, { throwIfNoEntry: false })?.isFile()
+  )
+    return pathToFileURL(path).href
+  return target
+}
+
 const edges: ImportGraphEdge[] = []
 const modules = new Map<string, ImportGraphModule>()
 const hooks = registerHooks({
@@ -29,7 +43,7 @@ const hooks = registerHooks({
     const isEntry = id === entry
     const start = performance.now()
     const resolved = nextResolve(
-      isEntry ? specifier : id,
+      isEntry ? entrySpecifier(specifier) : id,
       isEntry ? { ...context, parentURL: root } : context
     )
     edges.push({
