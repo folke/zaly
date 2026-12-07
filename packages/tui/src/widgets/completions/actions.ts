@@ -48,7 +48,7 @@ export function actionsSource(opts: ActionsSourceOptions): CompletionSource<Acti
       for (const info of opts.actions.list()) {
         if (!filter(info.id, info)) continue
         const name = info.cmd ?? info.id
-        const score = match(name)
+        const score = Math.max(2 * match(name), info.desc ? match(info.desc) : 0)
         if (!score) continue
         out.push({ ...info, id: info.id, name, score, text: name })
       }

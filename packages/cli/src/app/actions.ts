@@ -248,7 +248,7 @@ export function appActions({ app }: { app: App }) {
         },
       },
       cmd: "config",
-      desc: "Edit the current workspace configuration.",
+      desc: "Open settings",
       fn: async ({ args }) => {
         const { editConfig } = await import("./config.ts")
         await editConfig(app, {
