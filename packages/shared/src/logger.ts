@@ -37,6 +37,7 @@ export function consoleSink<T extends LogMeta = LogMeta>(data: LogEntry<T>) {
 
 export type LoggerOptions = {
   level?: LogLevel
+  filter?: (entry: LogEntry<any>) => boolean | undefined
 }
 
 export const LOG_LEVELS = [
@@ -96,11 +97,13 @@ export class Logger<T extends LogMeta = LogMeta> extends BaseLogger {
   #level: LogLevel
   #meta: T
   #parent?: Logger<any>
+  #filter?: (entry: LogEntry<any>) => boolean | undefined
 
   constructor(meta: T = { name: "logger" } as T, opts: LoggerOptions = {}) {
     super()
     this.#meta = meta
     this.#level = opts.level ?? "log"
+    this.#filter = opts.filter
   }
 
   get sinks(): ReadonlyMap<string, LogSink> {
@@ -151,7 +154,7 @@ export class Logger<T extends LogMeta = LogMeta> extends BaseLogger {
         ...meta,
         name: `${this.#meta.name}:${meta.name}`,
       },
-      { level: this.#level, ...opts }
+      { filter: this.#filter, level: this.#level, ...opts }
     )
     child.#parent = this
     return child
@@ -161,6 +164,7 @@ export class Logger<T extends LogMeta = LogMeta> extends BaseLogger {
     const root = this.root
     if (!shouldLog(level, this.level)) return
     const entry: LogEntry = { level, meta: { ...this.#meta }, msg, ts: Date.now() }
+    if (this.#filter?.(entry) === false) return
     for (const sink of root.#sinks.values()) {
       if (typeof sink === "function") sink(entry)
       else sink.$log(entry)

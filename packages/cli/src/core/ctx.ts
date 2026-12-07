@@ -28,7 +28,20 @@ export class CliContext extends BaseLogger {
 
   constructor(public flags: Flags = {}) {
     super()
-    this.#logger = new Logger({ name: "cli" }, { level: flags.debug ? "debug" : "info" })
+    this.#logger = new Logger(
+      { name: "cli" },
+      {
+        filter: (entry) => {
+          if (
+            entry.msg.length === 1 &&
+            typeof entry.msg[0] === "string" &&
+            entry.msg[0].match(/^\(node:\d+\) \[MODULE_TYPELESS_PACKAGE_JSON\] Warning:/)
+          )
+            return false
+        },
+        level: flags.debug ? "debug" : "info",
+      }
+    )
     this.#dispose.push(installLogger(this.#logger))
     this.#logger.attach("cli", (entry) => {
       if (this.#logger.sinks.has("tui")) return
