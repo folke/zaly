@@ -56,7 +56,7 @@ async function renderSession(session: Session, collection = widgets()) {
     const output = await Promise.all(
       nodes.map(async (node) => {
         const rows = await node.render(ctx)
-        return stripAnsi(rows.join("\n"))
+        return stripAnsi(rows.join("\n")).trim()
       })
     )
     return { output, sticky, pending: nodes.some((node) => node.state.sticky) }
@@ -81,7 +81,7 @@ test("replay interleaves kind messages with custom records and each state change
     await session.add({ role: "assistant", kind: "plain", content: "second" })
     await session.setState("plain", { label: "state-two" })
     const result = await renderSession(session)
-    expect(result.output).toEqual(["first", "state-one", "custom", "second", "state-two"])
+    expect(result.output).toEqual(["❯ first", "❯ state-one", "❯ custom", "● second", "❯ state-two"])
     expect(result.sticky).toEqual([5, 0])
     expect(result.pending).toBe(false)
   } finally {
@@ -97,7 +97,7 @@ test("replay renders sessions with no model messages", async () => {
     await session.setState("plain", { label: "state-two" })
     expect(session.messages).toHaveLength(0)
     const result = await renderSession(session)
-    expect(result.output).toEqual(["state-one", "custom", "state-two"])
+    expect(result.output).toEqual(["❯ state-one", "❯ custom", "❯ state-two"])
   } finally {
     await session.close()
   }
@@ -111,7 +111,7 @@ test("replay limits visible timeline entries and retains a sticky tail for bare 
     const result = await renderSession(session)
     expect(result.output).toHaveLength(100)
     expect(new Set(result.output)).toEqual(
-      new Set(Array.from({ length: 100 }, (_, i) => `entry-${i + 25}`))
+      new Set(Array.from({ length: 100 }, (_, i) => `❯ entry-${i + 25}`))
     )
     expect(result.sticky).toEqual([20, 0])
     expect(result.pending).toBe(false)
@@ -128,7 +128,7 @@ test("replay excludes custom records on inactive branches", async () => {
     await session.checkout(base)
     await session.addCustom({ kind: "plain", data: { label: "active" } })
     const result = await renderSession(session)
-    expect(result.output).toEqual(["base", "active"])
+    expect(result.output).toEqual(["❯ base", "❯ active"])
   } finally {
     await session.close()
   }
@@ -147,7 +147,7 @@ test("replay projects compaction summaries before the tail and restores state ch
     await session.addCustom({ kind: "plain", data: { label: "after" } })
     await session.setState("plain", { label: "updated" })
     const result = await renderSession(session)
-    expect(result.output).toEqual(["summary", "baseline", "retained", "after", "updated"])
+    expect(result.output).toEqual(["● summary", "❯ baseline", "● retained", "❯ after", "❯ updated"])
   } finally {
     await session.close()
   }

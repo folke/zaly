@@ -8,6 +8,7 @@ import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx, createRender } from "@zaly/tui"
 import { text } from "@zaly/tui/widgets/text"
 import { afterEach, expect, test, vi } from "vitest"
+import { mockMountCtx } from "../../tui/test/renderer/mock.ts"
 import { messageWidgets, sessionNodeWidgets } from "../src/app/message.ts"
 
 const app = {
@@ -65,15 +66,18 @@ test.each([false, true, undefined])(
 test.each(["system", "user", "assistant", "tool"] as const)(
   "kind renderers replace the whole %s message before role fallback",
   async (role) => {
-    const render = vi.fn(({ message }: { message: Message }) => `custom:${message.role}`)
-    app.widgets.register({ type: "message", kind: "notice", render })
+    app.widgets.register({
+      type: "message",
+      kind: "notice",
+      render: ({ message }) => `custom:${message.role}`,
+    })
     const message = {
       role,
       kind: "notice",
       content: role === "tool" ? [] : "default body",
     } as Message
-    expect(await renderMessages([message])).toBe(`custom:${role}`)
-    expect(render).toHaveBeenCalledOnce()
+    const output = await renderMessages([message])
+    expect(output.trim()).toBe(`${role === "user" ? "❯" : "●"} custom:${role}`)
   }
 )
 
@@ -90,10 +94,10 @@ test.each(["function", "widget"] as const)(
     const node = entry.widgets[0]()
     const ctx = await createCtx({ width: 40 })
     const initial = await node.render(ctx)
-    expect(stripAnsi(initial.join("\n"))).toBe("initial")
+    expect(stripAnsi(initial.join("\n")).trim()).toBe("● initial")
     entry.setMessage?.({ role: "system", kind: "notice", content: "updated" })
     const updated = await node.render(ctx)
-    expect(stripAnsi(updated.join("\n"))).toBe("updated")
+    expect(stripAnsi(updated.join("\n")).trim()).toBe("● updated")
     expect(make).toHaveBeenCalledOnce()
     await node.emit("unmount")
   }
@@ -117,7 +121,7 @@ test("unknown kinds use the existing role fallback", async () => {
   ).toContain("fallback body")
 })
 
-test("custom message props update in place and the host releases pending bare nodes", async () => {
+test("custom message props update in place and the host releases pending widgets", async () => {
   const dispose = vi.fn((_props: { message: Message }) => {})
   app.widgets.register({
     type: "message",
@@ -130,17 +134,17 @@ test("custom message props update in place and the host releases pending bare no
     app,
     { pending: true }
   )
-  const node = entry.widgets[0]()
+  const node = entry.widgets[0]().mount(mockMountCtx())
   const ctx = await createCtx({ width: 40 })
   const queued = await node.render(ctx)
-  expect(stripAnsi(queued.join("\n"))).toBe("queued")
+  expect(stripAnsi(queued.join("\n")).trim()).toMatch(/^\S+ queued$/)
   expect(node.state.sticky).toBe(true)
   entry.setMessage?.({ id: "notice", role: "system", kind: "notice", content: "committed" })
-  const committed = await node.render(ctx)
-  expect(stripAnsi(committed.join("\n"))).toBe("committed")
   entry.setPending?.(false)
+  const committed = await node.render(ctx)
+  expect(stripAnsi(committed.join("\n")).trim()).toBe("● committed")
   expect(node.state.sticky).toBe(false)
-  await node.emit("unmount")
+  node.unmount()
   expect(dispose).toHaveBeenCalledOnce()
   expect(dispose.mock.calls[0][0].message.content).toBe("committed")
 })
@@ -160,15 +164,17 @@ test.each(["custom", "state"] as const)(
     )
     app.widgets.register({ type: `session:${type}`, kind: "notice", render })
     const entry = sessionNodeWidgets(record, app, { pending: true })!
-    const node = entry.widgets[0]()
+    const node = entry.widgets[0]().mount(mockMountCtx())
     const ctx = await createCtx({ width: 40 })
     const rows = await node.render(ctx)
-    expect(stripAnsi(rows.join("\n"))).toBe("snapshot")
+    expect(stripAnsi(rows.join("\n")).trim()).toMatch(/^\S+ snapshot$/)
     expect(render.mock.calls[0][0].sessionNode).toBe(record)
     expect(node.state.sticky).toBe(true)
     entry.setPending?.(false)
     expect(node.state.sticky).toBe(false)
-    await node.emit("unmount")
+    const settled = await node.render(ctx)
+    expect(stripAnsi(settled.join("\n")).trim()).toBe("❯ snapshot")
+    node.unmount()
   }
 )
 
