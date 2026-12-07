@@ -128,7 +128,7 @@ Action: `composer.history`
 
 ## /config
 
-Edit the current workspace configuration.
+Open settings
 
 Action: `config.edit`
 
