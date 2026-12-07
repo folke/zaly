@@ -1,4 +1,4 @@
-# @zaly/tui (126)
+# @zaly/tui (127)
 
 ## Classes (3)
 
@@ -70,7 +70,7 @@
 
 - isNode
 
-## Types (71)
+## Types (72)
 
 - Accessor
 - Action
@@ -128,6 +128,7 @@
 - ShikiWorkerMessage
 - ShikiWorkerRequest
 - Signal
+- SignalEquals
 - SignalStore
 - SignalStoreOpts
 - SpecialKeyName

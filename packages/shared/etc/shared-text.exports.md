@@ -1,10 +1,12 @@
-# @zaly/shared/text (9)
+# @zaly/shared/text (11)
 
-## Functions (7)
+## Functions (9)
 
 - cleanText
 - cleanTextAgent
 - cleanTextTui
+- countLines
+- countNewlines
 - detectEol
 - normalizeEol
 - stripAdversarial

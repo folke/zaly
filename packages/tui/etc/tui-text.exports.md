@@ -1,10 +1,9 @@
-# @zaly/tui/text (7)
+# @zaly/tui/text (6)
 
-## Functions (6)
+## Functions (5)
 
 - calcLayout
 - capitalize
-- countLines
 - expandTabs
 - formatLines
 - formatText

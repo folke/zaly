@@ -1,9 +1,7 @@
-# @zaly/plugin (26)
+# @zaly/plugin (30)
 
-## Functions (4)
+## Functions (2)
 
-- defineAction
-- defineTool
 - loadPlugin
 - toLoader
 
@@ -20,13 +18,18 @@
 - ToolsApi
 - UiApi
 
-## Types (12)
+## Types (18)
 
 - AbortableEventType
 - ApiEvent
 - ApiEventType
+- BubbleStyle
 - CustomMessage
+- CustomWidget
+- CustomWidgetType
+- CustomWidgets
 - Events
+- FooterProps
 - Listener
 - PluginEvents
 - PluginHost
@@ -34,3 +37,4 @@
 - PluginState
 - PluginStateScope
 - SessionTarget
+- StreamWidget

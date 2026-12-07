@@ -32,6 +32,23 @@ const CRLF_EXT_DEFAULT = new Set([".bat", ".cmd"]) // new-file default only
 
 export type EOL = "\n" | "\r\n"
 
+/** Count LF characters. Counts can be accumulated across chunks. */
+export function countNewlines(text: string): number {
+  let count = 0
+  let pos = text.indexOf("\n")
+  while (pos !== -1) {
+    count++
+    pos = text.indexOf("\n", pos + 1)
+  }
+  return count
+}
+
+/** Count file lines, including a non-empty trailing line.
+ * Empty text has zero lines; a trailing LF doesn't add an extra line. */
+export function countLines(text: string): number {
+  return countNewlines(text) + Number(text.length > 0 && !text.endsWith("\n"))
+}
+
 /** Strip adversarial Unicode codepoints — zero-widths, BOM, bidi
  *  controls, and tag characters. These are invisible or
  *  rendering-altering and are common vectors for prompt-injection /

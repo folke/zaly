@@ -12,6 +12,7 @@ import type { StyleBuilder } from "../style/builder.ts"
 import { hash, isPromiseLike } from "@zaly/shared"
 import { sliceAnsi, stringWidth, stripAnsi } from "@zaly/shared/ansi"
 import { fileDetect } from "@zaly/shared/detect"
+import { countNewlines } from "@zaly/shared/text"
 import { basename } from "pathe"
 import { Node } from "../core/node.ts"
 import { untrack, unwrap } from "../core/reactive.ts"
@@ -306,7 +307,7 @@ export class Input extends Node<InputState, InputEvents> {
     let suffix = ""
     if (att.type === "paste") {
       prefix = "Pasted text"
-      suffix = ` +${countLines(att.text)} lines`
+      suffix = ` +${countNewlines(att.text) + 1} lines`
     } else if (!["image", "pdf"].includes(att.type)) suffix = ` ${basename(att.path)}`
     const marker = `[${prefix} #${id}${suffix}]`
     this.#staged.push({ ...att, id, marker })
@@ -328,7 +329,7 @@ export class Input extends Node<InputState, InputEvents> {
     }
 
     if (
-      countLines(text) > (this.state.pasteMaxLines ?? PASTE_MAX_LINES) ||
+      countNewlines(text) + 1 > (this.state.pasteMaxLines ?? PASTE_MAX_LINES) ||
       stringWidth(text) > (this.state.pasteMaxChars ?? PASTE_MAX_CHARS)
     )
       return this.attach({ text, type: "paste" })
@@ -695,10 +696,4 @@ function lineEndPos(value: string, cursor: number): number {
   let i = cursor
   while (i < value.length && value[i] !== "\n") i++
   return i
-}
-
-function countLines(value: string): number {
-  let n = 1
-  for (const ch of value) if (ch === "\n") n++
-  return n
 }

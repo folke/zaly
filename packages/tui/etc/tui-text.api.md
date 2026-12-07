@@ -16,9 +16,6 @@ export function calcLayout(text: string, opts?: {
 export function capitalize(s: string): string;
 
 // @public (undocumented)
-export function countLines(text: string): number;
-
-// @public (undocumented)
 export function expandTabs(s: string, tabSize?: number): string;
 
 // @public (undocumented)

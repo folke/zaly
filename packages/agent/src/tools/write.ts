@@ -3,7 +3,7 @@ import type { FileMeta } from "./read.ts"
 
 import { AiError, defineTool } from "@zaly/ai"
 import { normPath, safeReadFile } from "@zaly/shared"
-import { detectEol, normalizeEol } from "@zaly/shared/text"
+import { countLines, detectEol, normalizeEol } from "@zaly/shared/text"
 import { mkdir, stat, writeFile } from "node:fs/promises"
 import { dirname } from "pathe"
 import { Type } from "typebox"
@@ -88,14 +88,3 @@ export const writeTool = defineTool({
     return { bytes, lines, ok: true, path }
   },
 })
-
-/** Count lines the way an editor would — non-empty trailing line counts;
- *  trailing newline doesn't add a phantom blank line. */
-function countLines(content: string): number {
-  if (content === "") return 0
-  let n = 1
-  for (const c of content) if (c === "\n") n++
-  // A trailing newline means the count is one too high (no real line follows).
-  if (content.endsWith("\n")) n--
-  return n
-}

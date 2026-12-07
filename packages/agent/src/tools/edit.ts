@@ -5,7 +5,7 @@ import type { FileMeta } from "./read.ts"
 
 import { AiError, defineTool } from "@zaly/ai"
 import { normPath } from "@zaly/shared"
-import { detectEol, normalizeEol } from "@zaly/shared/text"
+import { countLines, countNewlines, detectEol, normalizeEol } from "@zaly/shared/text"
 import { readFile, stat, writeFile } from "node:fs/promises"
 import { Type } from "typebox"
 
@@ -332,18 +332,6 @@ function rangeReport(
       ? { omittedRanges: merged.length - MAX_CHANGED_RANGES }
       : {}),
   }
-}
-
-/** Count lines the way an editor would — a trailing newline doesn't add a phantom blank line. */
-function countLines(content: string): number {
-  if (content === "") return 0
-  return countNewlines(content) + Number(!content.endsWith("\n"))
-}
-
-function countNewlines(content: string): number {
-  let count = 0
-  for (let i = content.indexOf("\n"); i !== -1; i = content.indexOf("\n", i + 1)) count++
-  return count
 }
 
 function preview(text: string): string {

@@ -1,11 +1,12 @@
-# @zaly/tui/widgets/widget (4)
+# @zaly/tui/widgets/widget (5)
 
 ## Functions (1)
 
 - widget
 
-## Types (3)
+## Types (4)
 
 - Props
+- PropsOf
 - Widget
 - WidgetFactory

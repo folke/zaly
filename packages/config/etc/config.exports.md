@@ -1,4 +1,4 @@
-# @zaly/config (26)
+# @zaly/config (27)
 
 ## Classes (2)
 
@@ -24,9 +24,10 @@
 - ResourcePack
 - ResourceProvider
 
-## Types (14)
+## Types (15)
 
 - Config
+- ConfigEvents
 - ConfigInput
 - ConfigManagerOpts
 - ConfigScope

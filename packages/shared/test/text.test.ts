@@ -4,6 +4,8 @@ import {
   cleanText,
   cleanTextAgent,
   cleanTextTui,
+  countLines,
+  countNewlines,
   detectEol,
   normalizeEol,
   stripAdversarial,
@@ -18,6 +20,34 @@ const ERASE_LINE = `${ESC}[K`
 const OSC_TITLE = `${ESC}]0;my title${ESC}\\`
 const OSC_HYPERLINK = `${ESC}]8;;https://example.com${ESC}\\link${ESC}]8;;${ESC}\\`
 const APC_KGP = `${ESC}_Ga=t,f=24;PAYLOAD${ESC}\\`
+
+describe("line counts", () => {
+  test.each([
+    ["", 0, 0],
+    ["hello", 0, 1],
+    ["hello\n", 1, 1],
+    ["\n", 1, 1],
+    ["\n\n", 2, 2],
+    ["hello\nworld", 1, 2],
+    ["hello\nworld\n", 2, 2],
+    ["hello\n\n", 2, 2],
+    ["hello\r\nworld\r\n", 2, 2],
+    ["hello\rworld", 0, 1],
+    ["👋\n世界", 1, 2],
+  ])("counts %j", (text, newlines, lines) => {
+    expect(countNewlines(text)).toBe(newlines)
+    expect(countLines(text)).toBe(lines)
+  })
+
+  test("newline counts accumulate across every chunk boundary", () => {
+    const text = "hello\r\nworld\nlast"
+    for (let i = 0; i <= text.length; i++) {
+      expect(countNewlines(text.slice(0, i)) + countNewlines(text.slice(i))).toBe(
+        countNewlines(text)
+      )
+    }
+  })
+})
 
 describe("stripAnsi", () => {
   test("strips SGR by default", () => {

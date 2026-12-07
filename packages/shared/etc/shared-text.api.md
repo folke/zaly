@@ -25,6 +25,12 @@ export type CleanTextOpts = {
 export const cleanTextTui: (s: string, opts?: CleanTextOpts) => string;
 
 // @public
+export function countLines(text: string): number;
+
+// @public
+export function countNewlines(text: string): number;
+
+// @public
 export function detectEol(input: string | {
     path: string;
     text?: string;

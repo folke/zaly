@@ -181,16 +181,6 @@ export function calcLayout(text: string, opts: { wrap?: WrapMode } = {}): Layout
   }
 }
 
-export function countLines(text: string): number {
-  let count = 0
-  let pos = text.indexOf("\n")
-  while (pos !== -1) {
-    count++
-    pos = text.indexOf("\n", pos + 1)
-  }
-  return count
-}
-
 export function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
