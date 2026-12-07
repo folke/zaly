@@ -223,7 +223,8 @@ describe("model catalog caching", () => {
       started.resolve()
       return refresh.promise
     })
-    const data = vi.spyOn(json, "$", "get").mockReturnValue({})
+    const data = vi.fn((): ModelsJson => ({}))
+    Object.defineProperty(json, "$", { configurable: true, get: data })
     const models = modelCollection({ json })
     const id = "openai-codex/gpt-6.2-sol"
     models.refresh()
