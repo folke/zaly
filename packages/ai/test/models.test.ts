@@ -1,7 +1,8 @@
 import type { AuthManager } from "../src/index.ts"
-import type { ModelInfo, ModelProvider, ModelSpec } from "../src/types.ts"
+import type { ModelInfo, ModelProvider, ModelSpec, ModelsJson } from "../src/types.ts"
 
-import { describe, expect, test } from "vitest"
+import { JsonFile } from "@zaly/shared/json"
+import { describe, expect, test, vi } from "vitest"
 import { getModel, loadCatalog, parseModelId, resolveModels, toModelSpec } from "../src/index.ts"
 import { modelCollection } from "../src/model.ts"
 import { ModelCatalog } from "../src/models/catalog.ts"
@@ -164,6 +165,80 @@ describe("builtinOverrides", () => {
     expect(cloned.map((m) => m.contextSize)).toEqual([500_000, 500_000, 272_000, 272_000])
     expect(openaiModels.find((m) => m.id === "gpt-6.1-sol")?.contextSize).toBe(128_000)
     expect(openaiModels.find((m) => m.id === "gpt-6-astra")?.contextSize).toBe(500_000)
+  })
+})
+
+describe("model catalog caching", () => {
+  test("built-in lookup skips dynamic providers; concurrent catalog consumers share a build", async () => {
+    const models = modelCollection()
+    const load = vi.fn(() => [customModel({ id: "local" })])
+    models.register({ id: "local", api: "mock", models: load })
+
+    expect(await models.get("openai-codex/gpt-6.2-sol")).toBeDefined()
+    expect(load).not.toHaveBeenCalled()
+
+    const pending = models.catalog()
+    expect(models.catalog()).toBe(pending)
+    const [catalog, listed, providers] = await Promise.all([
+      pending,
+      models.list(),
+      models.providers(),
+    ])
+    expect(listed.some((m) => m.id === "local/local")).toBe(true)
+    expect(providers.some((provider) => provider.id === "local")).toBe(true)
+    expect(models.catalog()).toBe(pending)
+    expect(catalog.get("local/local")).toBeDefined()
+    expect(load).toHaveBeenCalledOnce()
+  })
+
+  test("an invalidated catalog cannot replace a newer build", async () => {
+    const models = modelCollection()
+    const started = Promise.withResolvers<void>()
+    const first = Promise.withResolvers<ModelInfo[]>()
+    const load = vi.fn(() => [customModel({ id: "new" })] as ModelInfo[] | Promise<ModelInfo[]>)
+    load.mockImplementationOnce(() => {
+      started.resolve()
+      return first.promise
+    })
+    models.register({ id: "local", api: "mock", models: load })
+
+    const old = models.catalog()
+    await started.promise
+    models.refresh()
+    const current = models.catalog()
+    const newCatalog = await current
+    expect(newCatalog.get("local/new")).toBeDefined()
+    first.resolve([customModel({ id: "old" })])
+    const oldCatalog = await old
+    expect(oldCatalog.get("local/old")).toBeDefined()
+    expect(models.catalog()).toBe(current)
+    expect(load).toHaveBeenCalledTimes(2)
+  })
+
+  test("concurrent lookups both wait for a refreshed models.json before checking built-ins", async () => {
+    const json = new JsonFile<ModelsJson, ModelsJson>("models.json", { default: {} })
+    const started = Promise.withResolvers<void>()
+    const refresh = Promise.withResolvers<typeof json>()
+    const read = vi.spyOn(json, "refresh").mockImplementation(() => {
+      started.resolve()
+      return refresh.promise
+    })
+    const data = vi.spyOn(json, "$", "get").mockReturnValue({})
+    const models = modelCollection({ json })
+    const id = "openai-codex/gpt-6.2-sol"
+    models.refresh()
+    const first = models.get(id)
+    await started.promise
+    const second = models.get(id)
+    expect(data).not.toHaveBeenCalled()
+
+    data.mockReturnValue({
+      "openai-codex": { models: [customModel({ id: "gpt-6.2-sol", name: "Custom" })] },
+    })
+    refresh.resolve(json)
+    const results = await Promise.all([first, second])
+    expect(results.map((m) => m?.name)).toEqual(["Custom", "Custom"])
+    expect(read).toHaveBeenCalledOnce()
   })
 })
 
