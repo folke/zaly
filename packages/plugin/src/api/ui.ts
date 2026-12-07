@@ -1,4 +1,4 @@
-import type { Action, KeyBinding, Renderer, Theme } from "@zaly/tui"
+import type { Action, KeyBinding, Theme } from "@zaly/tui"
 import type { NotifProps } from "@zaly/tui/services/notifier"
 import type { PickOpts } from "@zaly/tui/services/picker"
 import type { Overlay } from "@zaly/tui/widgets/overlay"
@@ -18,11 +18,6 @@ export class UiApi {
 
   get #host() {
     return this.#plugin.host
-  }
-
-  get #renderer(): Renderer {
-    if (!this.#host.renderer) throw new Error("Renderer not available in headless mode")
-    return this.#host.renderer
   }
 
   get themes(): ThemesApi {
@@ -49,14 +44,16 @@ export class UiApi {
 
   bind(binding: KeyBinding): () => void {
     this.#plugin.assertActive()
-    const off = this.#renderer.bind(binding)
+    if (!this.#host.renderer) return () => {}
+    const off = this.#host.renderer.bind(binding)
     this.#plugin.cleanup(off)
     return off
   }
 
   registerActions(...action: Action[]): () => void {
     this.#plugin.assertActive()
-    const off = this.#renderer.actions.register(action)
+    if (!this.#host.renderer) return () => {}
+    const off = this.#host.renderer.actions.register(action)
     this.#plugin.cleanup(off)
     return off
   }

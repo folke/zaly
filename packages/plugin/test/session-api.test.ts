@@ -40,8 +40,8 @@ async function setup() {
     return true
   })
   const host = {
+    agent,
     config: { paths: { cwd: workspace } },
-    ctx: agent.ctx,
     logger: new Logger(),
     notify: vi.fn(),
     switchSession,

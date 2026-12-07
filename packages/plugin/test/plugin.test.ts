@@ -355,6 +355,20 @@ describe("loadPlugin", () => {
     expect(() => result.plugin.api).toThrow("is not loaded")
   })
 
+  test("action registration and key bindings return no-op disposers without a renderer", async () => {
+    const result = await loadPlugin(
+      moduleFile(`
+        export default function plugin(api) {
+          api.onDispose(api.ui.bind({ key: 'x', action: 'test' }))
+          api.onDispose(api.ui.registerActions({ name: 'test', perform() {} }))
+        }
+      `),
+      { ...host(), renderer: undefined }
+    )
+    if (!result.ok) throw result.error
+    await expect(result.plugin.dispose()).resolves.toBeUndefined()
+  })
+
   test("runs all cleanups LIFO and aborts even when cleanups fail", async () => {
     const result = await loadPlugin(moduleFile("export default function plugin() {}"), host())
     if (!result.ok) throw result.error
