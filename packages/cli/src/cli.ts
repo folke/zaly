@@ -4,6 +4,7 @@ import type { CliArgsRaw } from "./types.ts"
 
 import { defineCommand } from "citty"
 import { CliContext } from "./core/ctx.ts"
+import { createTimings } from "./core/timings.ts"
 import { PERMISSION_PRESETS, REASONING_EFFORTS } from "./types.ts"
 
 /**
@@ -25,7 +26,10 @@ export class Cli {
       format: args.json ? "json" : args.format,
       tools: tools?.length ? tools : undefined,
     }
-    this.#ctx = new CliContext(flags)
+    this.#ctx = new CliContext(flags, createTimings({ parallel: flags.debug !== true }))
+    process.on("warning", (warning) => {
+      this.#ctx?.warn(warning)
+    })
     await this.run(() => this.ctx.loadConfig())
   }
 

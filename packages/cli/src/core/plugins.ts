@@ -1,0 +1,94 @@
+import type { Plugin, PluginHost } from "@zaly/plugin"
+import type { CliContext } from "./ctx.ts"
+import type { Span } from "./timings.ts"
+
+import { loadPlugin } from "@zaly/plugin"
+import { prettyPath } from "@zaly/shared"
+
+export class PluginManager {
+  #ctx: CliContext
+  #plugins: Plugin[] = []
+  #loading = Promise.resolve()
+
+  constructor(ctx: CliContext) {
+    this.#ctx = ctx
+  }
+
+  get plugins(): readonly Plugin[] {
+    return this.#plugins
+  }
+
+  async dispose(plugins = [...this.#plugins]): Promise<void> {
+    this.#plugins = []
+    for (const plugin of plugins) {
+      try {
+        // oxlint-disable-next-line no-await-in-loop
+        await plugin.dispose()
+      } catch (error) {
+        this.#ctx.logger
+          .child("plugins")
+          .error(`Failed to dispose plugin \`${plugin.path}\`:`, error)
+      }
+    }
+  }
+
+  get loading(): Promise<void> {
+    return this.#loading
+  }
+
+  async load(span?: Span): Promise<void> {
+    const run = () => this.#load(span)
+    this.#loading = this.#loading.then(run, run)
+    await this.#loading
+  }
+
+  async #load(span?: Span): Promise<void> {
+    await this.dispose()
+
+    const ctx = this.#ctx
+    if (ctx.exiting) return
+    const t = span ?? ctx.timings
+
+    const host = await t.span("host", async (): Promise<PluginHost> => ({
+      get agent() {
+        return ctx.agent
+      },
+      config: ctx.config,
+      log: ctx,
+      logger: ctx.logger.child("plugin"),
+      model: await ctx.models(),
+      notify: ctx.notify,
+      pick: ctx.pick,
+      prompt: ctx.prompt,
+      prompts: await ctx.prompts(),
+      renderer: ctx.renderer,
+      switchSession: (session, opts) =>
+        import("../core/session.ts").then(({ switchSession }) => switchSession(session, ctx, opts)),
+      themes: await ctx.themes(),
+      tools: await ctx.tools(),
+      widgets: await ctx.widgets(),
+    }))
+
+    const paths = await t.span("resources", () => ctx.config.resources.plugins())
+    // oxlint-disable-next-line typescript/no-unnecessary-condition
+    if (ctx.exiting) return
+    const results = await t.span("load plugins", (tt) =>
+      ctx.timings.all(
+        paths.map((path) => () => tt.span(prettyPath(path), () => loadPlugin(path, host)))
+      )
+    )
+    // oxlint-disable-next-line typescript/no-unnecessary-condition
+    if (ctx.exiting) {
+      await this.dispose(results.flatMap((result) => (result.ok ? [result.plugin] : [])))
+      return
+    }
+    for (const result of results) {
+      if (result.ok) this.#plugins.push(result.plugin)
+      else
+        ctx.notify(`Failed to load plugin **${result.plugin.name}**:\n${result.error.message}`, {
+          level: "error",
+          title: `Plugin ${result.plugin.name}`,
+        })
+    }
+  }
+}

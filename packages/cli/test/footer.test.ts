@@ -9,8 +9,8 @@ import { createCtx, createStore, onCleanup } from "@zaly/tui"
 import { text } from "@zaly/tui/widgets/text"
 import { afterEach, expect, test, vi } from "vitest"
 import { mockMountCtx } from "../../tui/test/renderer/mock.ts"
-import { attachState } from "../src/app/agent.ts"
 import { footer } from "../src/app/widgets/footer.ts"
+import { agentState } from "../src/core/agent.ts"
 
 const task = {
   desc: "build",
@@ -41,7 +41,7 @@ async function setup() {
     scroll: { below: 0, offset: 0, total: 0 },
     status: "ready",
   })
-  attachState(agent as unknown as Agent, state)
+  agentState(agent as unknown as Agent, state)
   const widgets = new WidgetCollection()
   const line = footer(state, widgets)
   line.mount(mockMountCtx("ui"))

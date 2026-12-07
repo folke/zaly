@@ -1,64 +1,20 @@
 import type { ConfigScope } from "@zaly/config"
-import type { Plugin } from "@zaly/config/plugin"
-import type { PluginHost } from "@zaly/plugin"
+import type { Plugin, PluginManager } from "@zaly/config/plugin"
 import type { PickerItem } from "@zaly/tui/widgets/picker"
+import type { CliContext } from "../core/ctx.ts"
 import type { App } from "./app.ts"
 
-import { loadPlugin } from "@zaly/plugin"
 import { createProgressive, signal } from "@zaly/tui"
-import { switchSession } from "./session.ts"
 
-export async function disposePlugins(app: App, plugins = app.plugins.splice(0)): Promise<void> {
-  for (const plugin of plugins) {
-    try {
-      // oxlint-disable-next-line no-await-in-loop
-      await plugin.dispose()
-    } catch (error) {
-      app.ctx.logger.child("plugins").error(`Failed to dispose plugin \`${plugin.path}\`:`, error)
-    }
-  }
-}
-
-export async function loadPlugins(app: App): Promise<void> {
-  await disposePlugins(app)
-  if (app.isExiting()) return
-  const ctx = app.ctx
-
-  const host: PluginHost = {
-    config: ctx.config,
-    ctx: ctx.agent.ctx,
-    log: ctx,
-    logger: ctx.logger.child("plugin"),
-    model: await ctx.models(),
-    notify: app.notify,
-    pick: app.pick,
-    prompt: (msg: string) => app.prompt.open(msg),
-    prompts: await ctx.prompts(),
-    renderer: app.renderer,
-    switchSession: (session, opts) => switchSession(session, app, opts),
-    themes: await ctx.themes(),
-    tools: await ctx.tools(),
-    widgets: await ctx.widgets(),
-  }
-
-  const paths = await app.config.resources.plugins()
-  if (app.isExiting()) return
-  const results = await Promise.all(paths.map((path) => loadPlugin(path, host)))
-  if (app.isExiting()) {
-    await disposePlugins(
-      app,
-      results.flatMap((result) => (result.ok ? [result.plugin] : []))
-    )
-    return
-  }
-  for (const result of results) {
-    if (result.ok) app.plugins.push(result.plugin)
-    else
-      app.notify(`Failed to load plugin **${result.plugin.name}**:\n${result.error.message}`, {
-        level: "error",
-        title: `Plugin ${result.plugin.name}`,
-      })
-  }
+async function pluginManager(ctx: CliContext): Promise<PluginManager> {
+  const { defaultSettings } = await import("@zaly/config")
+  const { PluginManager } = await import("@zaly/config/plugin")
+  const system = ctx.config.user.$.system
+  const plugins = ctx.config.resources.list({ plugin: true }).map((p) => p.plugin)
+  return new PluginManager(plugins, {
+    git: system?.git ?? defaultSettings.system.git,
+    npm: system?.npm ?? defaultSettings.system.npm,
+  })
 }
 
 function pluginList(packs: Plugin[]): string {
@@ -66,7 +22,7 @@ function pluginList(packs: Plugin[]): string {
 }
 
 export async function updatePlugins(app: App, opts: { plugins?: Plugin[] } = {}): Promise<boolean> {
-  const packs = await app.ctx.packs()
+  const packs = await pluginManager(app.ctx)
   const updates = opts.plugins ?? (await packs.updates())
   if (updates.length === 0) {
     app.notify("All plugins are up to date.", { level: "success" })
@@ -93,7 +49,7 @@ export async function updatePlugins(app: App, opts: { plugins?: Plugin[] } = {})
 }
 
 export async function installMissing(app: App): Promise<boolean> {
-  const packs = await app.ctx.packs()
+  const packs = await pluginManager(app.ctx)
   const missing = await packs.missing()
   if (missing.length === 0) return false
   let installing = true
@@ -105,6 +61,7 @@ export async function installMissing(app: App): Promise<boolean> {
   }, "packs")
   if (!ok) app.notify("Failed to install plugins.", { level: "error", timeout: 10_000 })
   app.config.resources.refresh()
+  await app.ctx.plugins.load()
   installing = false
   return true
 }
@@ -149,7 +106,7 @@ export async function removePlugin(app: App, plugin: Plugin): Promise<boolean> {
 }
 
 export async function pluginUpdates(app: App, opts: { notify?: boolean } = {}): Promise<void> {
-  const packs = await app.ctx.packs()
+  const packs = await pluginManager(app.ctx)
   const updates = await packs.updates()
   if (updates.length === 0) {
     if (opts.notify) app.notify("All plugins are up to date.", { level: "success" })
@@ -166,7 +123,7 @@ export async function managePlugins(app: App, opts: { scope?: ConfigScope } = {}
   const items = createProgressive<PluginItem[]>(
     async (ctx) => {
       gen() // track generation
-      const manager = await app.ctx.packs()
+      const manager = await pluginManager(app.ctx)
       const all = await manager.packs()
       const ret: PluginItem[] = all.map((p) => ({
         plugin: p,

@@ -18,6 +18,7 @@ import type { CliReporter } from "./core/reporter.ts"
 
 export type CliEvents = {
   config: { config: ConfigManager }
+  exit: { code: number }
 }
 
 export type CliArgs = CmdArgs<typeof mainCommand>

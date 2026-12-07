@@ -21,6 +21,7 @@ export class UiApi {
   }
 
   get #renderer(): Renderer {
+    if (!this.#host.renderer) throw new Error("Renderer not available in headless mode")
     return this.#host.renderer
   }
 
@@ -42,7 +43,7 @@ export class UiApi {
     return this.#host.pick(opts)
   }
 
-  notify(msg: string, opts?: NotifProps): Overlay {
+  notify(msg: string, opts?: NotifProps): Overlay | void {
     return this.#host.notify(msg, { title: `Plugin ${this.#plugin.name}`, ...opts })
   }
 

@@ -1,5 +1,5 @@
 import type {
-  AgentContext,
+  Agent,
   AgentStatus,
   PromptCollection,
   TaskInfo,
@@ -17,10 +17,11 @@ import type {
 } from "@zaly/ai"
 import type { ConfigManager } from "@zaly/config"
 import type { LogApi, Logger } from "@zaly/shared/logger"
-import type { Renderer } from "@zaly/tui"
-import type { Notifier } from "@zaly/tui/services/notifier"
+import type { Reactive, Renderer } from "@zaly/tui"
+import type { NotifProps } from "@zaly/tui/services/notifier"
 import type { Picker } from "@zaly/tui/services/picker"
 import type { ThemeCollection } from "@zaly/tui/themes"
+import type { Overlay } from "@zaly/tui/widgets/overlay"
 import type { Props, WidgetFactory } from "@zaly/tui/widgets/widget"
 import type { WidgetCollection } from "./widgets.ts"
 
@@ -28,15 +29,15 @@ import type { WidgetCollection } from "./widgets.ts"
  *  Never exposed directly to plugin code.
  */
 export type PluginHost = {
+  agent: Agent
   config: ConfigManager
   /** Owns candidate cleanup, cancellable activation/checkout, and replay. */
   switchSession: (session: Session, opts?: { head?: string }) => Promise<boolean>
-  ctx: AgentContext
   logger: Logger
   log: LogApi
-  renderer: Renderer
+  renderer?: Renderer
   pick: Picker["pick"]
-  notify: Notifier["notify"]
+  notify: (msg: Reactive<string>, opts?: NotifProps) => Overlay | void
   prompt: (msg: string) => Promise<string | undefined>
   tools: ToolCollection
   model: ModelCollection

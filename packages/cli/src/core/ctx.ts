@@ -1,9 +1,13 @@
 import type { Agent } from "@zaly/agent"
 import type { ModelOpts } from "@zaly/ai"
 import type { ConfigManager } from "@zaly/config"
-import type { PluginManager } from "@zaly/config/plugin"
 import type { LogEntry, LogLevel } from "@zaly/shared/logger"
+import type { Reactive, Renderer } from "@zaly/tui"
+import type { NotifProps } from "@zaly/tui/services/notifier"
+import type { Picker } from "@zaly/tui/services/picker"
+import type { Prompt as Prompter } from "@zaly/tui/services/prompt"
 import type { ThemeCollection } from "@zaly/tui/themes"
+import type { Overlay } from "@zaly/tui/widgets/overlay"
 import type { CliEvents, CliSlots, Flags } from "../types.ts"
 
 import { Emitter, toError } from "@zaly/shared"
@@ -12,6 +16,8 @@ import { isHeadless } from "@zaly/shared/env"
 import { BaseLogger, installLogger, Logger } from "@zaly/shared/logger"
 import { dotenv, zalyPaths } from "@zaly/shared/paths"
 import { join } from "pathe"
+import { PluginManager } from "./plugins.ts"
+import { createTimings } from "./timings.ts"
 
 const systemEnv: NodeJS.ProcessEnv = { ...process.env }
 
@@ -25,8 +31,15 @@ export class CliContext extends BaseLogger {
   #agent?: Agent
   systemEnv = systemEnv
   events = new Emitter<CliEvents>()
+  renderer?: Renderer
+  readonly #exitPromise = Promise.withResolvers<void>()
+  #exiting = false
+  plugins = new PluginManager(this)
 
-  constructor(public flags: Flags = {}) {
+  constructor(
+    public flags: Flags = {},
+    public timings = createTimings()
+  ) {
     super()
     this.#logger = new Logger(
       { name: "cli" },
@@ -50,12 +63,56 @@ export class CliContext extends BaseLogger {
     })
   }
 
-  notify = (msg: string, opts: { level?: LogLevel; title?: string } = {}) => {
+  async waitExit(): Promise<unknown> {
+    return this.#exitPromise.promise
+  }
+
+  get exiting(): boolean {
+    return this.#exiting
+  }
+
+  exit(code = 0): void {
+    if (this.#exiting) return
+    this.#exiting = true
+    this.renderer?.stop()
+    void this.events.emit("exit", { code })
+    void this.#shutdown(code)
+  }
+
+  async #shutdown(code: number): Promise<void> {
+    // A stuck plugin or provider must not make quit hang indefinitely.
+    const deadline = setTimeout(() => process.exit(code), 8000)
+    try {
+      await this.plugins.loading.catch(() => {})
+      await this.plugins.dispose()
+      await this.#agent?.dispose()
+      await this.#agent?.session.close()
+    } catch (error) {
+      this.logger.error(error)
+    } finally {
+      clearTimeout(deadline)
+      if (code === 0) this.#exitPromise.resolve()
+      else this.#exitPromise.reject(new Error(`Exited with code ${code}`))
+      setImmediate(() => process.exit(code))
+    }
+  }
+
+  notify = (msg: Reactive<string>, opts: NotifProps = {}): Overlay | void => {
     const level: LogLevel = opts.level ?? "info"
     const ret: string[] = []
     if (opts.title) ret.push(`# ${opts.title}`)
+    // PERF: don't import unwrap(), so do it manually here
+    msg = typeof msg === "string" ? msg : msg()
     ret.push(msg)
     this.#logger[level](ret.join("\n"))
+  }
+
+  pick: Picker["pick"] = () => {
+    throw new Error("Picker not initialized yet")
+  }
+
+  prompt: Prompter["open"] = () => {
+    throw new Error("Prompt not initialized yet")
   }
 
   get headless(): boolean {
@@ -91,7 +148,7 @@ export class CliContext extends BaseLogger {
   async session() {
     if (this.#agent) return this.#agent.session
     return this.#cache.need("session", async () => {
-      const { bootstrapSession } = await import("../app/session.ts")
+      const { bootstrapSession } = await import("./session.ts")
       return await bootstrapSession(this.flags)
     })
   }
@@ -243,16 +300,5 @@ export class CliContext extends BaseLogger {
   async stop(): Promise<void> {
     await this.flush()
     await Promise.all(this.#dispose.map((fn) => Promise.resolve(fn())))
-  }
-
-  async packs(): Promise<PluginManager> {
-    const { defaultSettings } = await import("@zaly/config")
-    const { PluginManager } = await import("@zaly/config/plugin")
-    const system = this.config.user.$.system
-    const plugins = this.config.resources.list({ plugin: true }).map((p) => p.plugin)
-    return new PluginManager(plugins, {
-      git: system?.git ?? defaultSettings.system.git,
-      npm: system?.npm ?? defaultSettings.system.npm,
-    })
   }
 }

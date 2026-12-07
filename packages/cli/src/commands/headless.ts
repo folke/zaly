@@ -4,7 +4,7 @@ import type { CliContext } from "../core/ctx.ts"
 import { Skills } from "@zaly/agent"
 import { justText } from "@zaly/ai"
 import { hasColors } from "@zaly/shared/env"
-import { loadAgent } from "../app/agent.ts"
+import { loadAgent } from "../core/agent.ts"
 
 export async function readPrompt(
   ctx: CliContext,
@@ -47,6 +47,8 @@ export async function run(ctx: CliContext): Promise<void> {
     throw new Error(
       "Non-interactive mode starts a fresh session and cannot be used with --session."
     )
+
+  await ctx.plugins.load()
 
   const paths = ctx.$.skills.enabled ? await ctx.config.resources.skills() : []
   const skills = await Skills.load({ paths })

@@ -41,6 +41,7 @@ function moduleFile(source: string, name = "plugin.mjs") {
 }
 
 type FakeHost = PluginHost & {
+  renderer: NonNullable<PluginHost["renderer"]>
   $agentNotify: ReturnType<typeof vi.fn>
   $cleanup: ReturnType<typeof vi.fn>[]
   $notify: ReturnType<typeof vi.fn>
@@ -50,13 +51,13 @@ function host(): FakeHost {
   const cleanup: ReturnType<typeof vi.fn>[] = []
   const agentNotify = vi.fn()
   const notify = vi.fn((msg: string, opts: unknown) => ({ msg, opts }))
-  return {
+  const ret = {
     $agentNotify: agentNotify,
     $cleanup: cleanup,
     $notify: notify,
     widgets: new WidgetCollection(),
-    ctx: Object.assign(new Emitter(), {
-      agent: Object.assign(new Emitter(), {
+    agent: Object.assign(
+      Object.assign(new Emitter(), {
         compact: vi.fn(async () => {}),
         contextSize: 42,
         lastStop: { reason: "done" },
@@ -67,12 +68,16 @@ function host(): FakeHost {
         usage: { input: 1, output: 2 },
         waitIdle: vi.fn(async () => ({ phase: "idle" })),
       }),
-      cwd: "/repo",
-      model: { id: "mock/model" },
-      reasoning: "medium",
-      session: new Emitter(),
-      status: { phase: "idle" },
-    }),
+      {
+        ctx: Object.assign(new Emitter(), {
+          cwd: "/repo",
+          model: { id: "mock/model" },
+          reasoning: "medium",
+          session: new Emitter(),
+          status: { phase: "idle" },
+        }),
+      }
+    ),
     log: { info: vi.fn() } as never,
     logger: {
       child: vi.fn(() => ({ child: vi.fn(), error: vi.fn(), info: vi.fn() })),
@@ -138,6 +143,8 @@ function host(): FakeHost {
       }),
     } as never,
   } as unknown as FakeHost
+  Object.assign(ret.agent.ctx, { agent: ret.agent })
+  return ret
 }
 
 describe("toLoader", () => {
@@ -430,10 +437,10 @@ describe("PluginApi", () => {
   async function loadEventApi() {
     const ret = await loadApi()
     const h = ret.pluginHost
-    const agent = Object.assign(new Emitter<AgentEvents>(), h.ctx.agent)
-    const ctx = Object.assign(new Emitter<AgentContextEvents>(), h.ctx, { agent })
+    const agent = Object.assign(new Emitter<AgentEvents>(), h.agent)
+    const ctx = Object.assign(new Emitter<AgentContextEvents>(), h.agent.ctx, { agent })
     Reflect.deleteProperty(ctx, "on")
-    h.ctx = ctx as never
+    h.agent = Object.assign(agent, { ctx }) as unknown as PluginHost["agent"]
     return { ...ret, ctx }
   }
 
@@ -729,7 +736,7 @@ describe("PluginApi", () => {
     const release = Promise.withResolvers<void>()
     const order: string[] = []
     const tools = api.tools
-    Object.assign(pluginHost.ctx.agent, { on: vi.fn() })
+    Object.assign(pluginHost.agent.ctx.agent, { on: vi.fn() })
     const events = api.events
     api.onDispose(() => {
       order.push("first")
@@ -780,7 +787,7 @@ describe("PluginApi", () => {
 
   test("agent API normalizes sends and delegates control methods", async () => {
     const { api, pluginHost } = await loadApi()
-    const agent = pluginHost.ctx.agent as any
+    const agent = pluginHost.agent.ctx.agent as any
 
     api.agent.send("hello", { mode: "append", run: false })
     expect(agent.send).toHaveBeenLastCalledWith(
@@ -821,7 +828,7 @@ describe("PluginApi", () => {
 
   test("agent API defaults custom messages to system without moving the kind into metadata", async () => {
     const { api, pluginHost } = await loadApi()
-    const agent = pluginHost.ctx.agent as any
+    const agent = pluginHost.agent.ctx.agent as any
     const custom = Object.freeze({
       kind: "build-report",
       content: "42 tests passed",
@@ -839,7 +846,7 @@ describe("PluginApi", () => {
 
   test("agent API distinguishes mixed message arrays from content-part arrays", async () => {
     const { api, pluginHost } = await loadApi()
-    const agent = pluginHost.ctx.agent as any
+    const agent = pluginHost.agent.ctx.agent as any
     const custom = { kind: "report", content: [{ type: "text" as const, text: "report text" }] }
     const user = { role: "user" as const, kind: "user-report", content: "user text" }
     const assistant = {
@@ -882,7 +889,7 @@ describe("PluginApi", () => {
 
   test("agent sends preserve existing provenance and do not mutate caller-owned metadata", async () => {
     const { api, pluginHost } = await loadApi()
-    const agent = pluginHost.ctx.agent as any
+    const agent = pluginHost.agent.ctx.agent as any
     const authored = Object.freeze({
       role: "user" as const,
       content: "authored",
@@ -990,14 +997,16 @@ describe("PluginApi", () => {
 
   test("prompt rendering returns empty when no model is active", async () => {
     const { api, pluginHost } = await loadApi()
-    ;(pluginHost.ctx as any).model = undefined
+    ;(pluginHost.agent.ctx as any).model = undefined
     await expect(api.prompts.render()).resolves.toEqual([])
   })
 
   test("event declarations drive readonly notifications, transformations, and wildcard metadata", async () => {
     const h = host()
-    const source = Object.assign(new Emitter<AgentEvents>(), h.ctx.agent)
-    Object.assign(h.ctx, { agent: source })
+    const source = Object.assign(new Emitter<AgentEvents>(), h.agent)
+    h.agent = Object.assign(source, {
+      ctx: Object.assign(h.agent.ctx, { agent: source }),
+    }) as unknown as PluginHost["agent"]
     const result = await loadPlugin(moduleFile("export default () => {}"), h)
     if (!result.ok) throw result.error
     const api = result.plugin.api
@@ -1042,7 +1051,7 @@ describe("PluginApi", () => {
   test("internal context hooks run before typed plugin hooks and plugin wildcards", async () => {
     const agent = await createAgent({ model: mockModel([]), notify: false })
     const h = host()
-    h.ctx = agent.ctx
+    h.agent = agent
     const result = await loadPlugin(moduleFile("export default () => {}"), h)
     if (!result.ok) throw result.error
     const api = result.plugin.api
@@ -1091,7 +1100,7 @@ describe("PluginApi", () => {
     const previous = agent.session
     const next = await Session.load({ defaults: { modelId: "mock/other", reasoning: "high" } })
     const h = host()
-    h.ctx = agent.ctx
+    h.agent = agent
     const result = await loadPlugin(moduleFile("export default () => {}"), h)
     if (!result.ok) throw result.error
     const entered = Promise.withResolvers<void>()
@@ -1202,7 +1211,7 @@ describe("PluginApi", () => {
     const first = agent.session
     const second = await Session.load()
     const h = host()
-    h.ctx = agent.ctx
+    h.agent = agent
     const result = await loadPlugin(moduleFile("export default () => {}"), h)
     if (!result.ok) throw result.error
     const seen: string[] = []
@@ -1248,10 +1257,10 @@ describe("PluginApi", () => {
 
   test("events API forwards agent and context events and supports listener removal", async () => {
     const h = host()
-    const agent = Object.assign(new Emitter(), h.ctx.agent)
-    const { on: _on, ...ctxProps } = h.ctx as any
+    const agent = Object.assign(new Emitter(), h.agent)
+    const { on: _on, ...ctxProps } = h.agent.ctx as any
     const ctx = Object.assign(new Emitter(), ctxProps, { agent })
-    h.ctx = ctx as never
+    h.agent = Object.assign(agent, { ctx }) as unknown as PluginHost["agent"]
     const result = await loadPlugin(moduleFile("export default function plugin() {}"), h)
     expect(result.ok).toBe(true)
     if (!result.ok) throw result.error

@@ -1,6 +1,7 @@
 import type { Message } from "@zaly/ai"
 import type { Node } from "@zaly/tui"
 import type { App } from "../src/app/app.ts"
+import type { CliContext } from "../src/core/ctx.ts"
 
 import { MemoryStore, Session } from "@zaly/agent/session"
 import { stripAnsi } from "@zaly/shared/ansi"
@@ -11,7 +12,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "pathe"
 import { expect, test, vi } from "vitest"
 import { replay } from "../src/app/replay.ts"
-import { switchSession } from "../src/app/session.ts"
+import { switchSession } from "../src/core/session.ts"
 
 test("a cancelled session switch neither resets nor replays the stream and closes the candidate", async () => {
   const dir = await mkdtemp(join(tmpdir(), "zaly-cancel-session-"))
@@ -25,7 +26,7 @@ test("a cancelled session switch neither resets nor replays the stream and close
   const app = {
     agent: { ctx: { switchSession: selectSession } },
     renderer: { stream: { reset, append } },
-  } as unknown as App
+  } as unknown as CliContext
   try {
     await switchSession(
       {
@@ -56,7 +57,7 @@ test("cancelling checkout never closes the borrowed active session", async () =>
     const app = {
       agent: { session, ctx: { switchSession: select } },
       renderer: { stream: { reset } },
-    } as unknown as App
+    } as unknown as CliContext
     expect(await switchSession(session, app, { head: first })).toBe(false)
     expect(select).toHaveBeenCalledWith(session, { head: first })
     expect(reset).not.toHaveBeenCalled()
@@ -81,7 +82,7 @@ test("host switching cleans up an unadopted candidate when activation fails", as
       },
     },
     renderer: { stream: { reset } },
-  } as unknown as App
+  } as unknown as CliContext
   try {
     await expect(switchSession(candidate, app)).rejects.toThrow("activation failed")
     expect(reset).not.toHaveBeenCalled()
@@ -92,7 +93,7 @@ test("host switching cleans up an unadopted candidate when activation fails", as
   }
 })
 
-test("host switching replays the adopted session and closes a redirected candidate", async () => {
+test("core switching closes a redirected candidate without touching the renderer", async () => {
   const candidate = await Session.load()
   const adopted = await Session.load()
   await candidate.add({ role: "user", content: "must not replay" })
@@ -107,10 +108,10 @@ test("host switching replays the adopted session and closes a redirected candida
       }),
     },
   }
-  const app = { agent, renderer: { stream: { reset, append } } } as unknown as App
+  const app = { agent, renderer: { stream: { reset, append } } } as unknown as CliContext
   try {
     expect(await switchSession(candidate, app)).toBe(true)
-    expect(reset).toHaveBeenCalledOnce()
+    expect(reset).not.toHaveBeenCalled()
     expect(append).not.toHaveBeenCalled()
     await expect(candidate.add({ role: "user", content: "closed" })).rejects.toThrow("closed")
     await expect(adopted.add({ role: "user", content: "still open" })).resolves.toBeTypeOf("string")

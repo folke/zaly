@@ -1,6 +1,7 @@
 import type { Agent } from "@zaly/agent"
 import type { ConfigManager } from "@zaly/config"
 import type { Plugin } from "@zaly/plugin"
+import type { WidgetCollection } from "@zaly/plugin/widgets"
 import type { ActionDef, Actions, Node, Renderer, SignalStore } from "@zaly/tui"
 import type { Input } from "@zaly/tui/widgets/input"
 import type { CliContext } from "../core/ctx.ts"
@@ -11,7 +12,7 @@ import { createRef, createRenderer, createStore, effect, memo, signal, toAccesso
 import { Notifier } from "@zaly/tui/services/notifier"
 import { Picker } from "@zaly/tui/services/picker"
 import { Prompt } from "@zaly/tui/services/prompt"
-import { attachState, loadAgent } from "./agent.ts"
+import { agentState, loadAgent } from "../core/agent.ts"
 import { watchGitBranch } from "./git.ts"
 import { appUi, autocompleteOverlay } from "./widgets/ui.ts"
 
@@ -33,14 +34,12 @@ export class App {
   plugins: Plugin[] = []
 
   #agent?: Agent
-  readonly #exitPromise = Promise.withResolvers<void>()
-  #exiting = false
   readonly #gitController = new AbortController()
-  #pluginLoad?: Promise<void>
   #notifier!: Notifier
   #picker!: Picker
   #prompt!: Prompt
   #composer!: Composer
+  #widgets!: WidgetCollection
   #loading = true
   // Logs added during the loading phase are sticky until the agent is ready,
   // so that the user can see them (will be at the bottom of the stream)
@@ -108,6 +107,10 @@ export class App {
     return this.#composer
   }
 
+  get widgets(): WidgetCollection {
+    return this.#widgets
+  }
+
   get actions(): Actions {
     return this.#renderer.actions
   }
@@ -124,51 +127,16 @@ export class App {
   static async start(ctx: CliContext): Promise<App> {
     const app = new App(ctx)
     await app.#initRenderer()
-    process.on("SIGINT", () => app.exit(130))
-    process.on("SIGTERM", () => app.exit(143))
+    process.on("SIGINT", () => ctx.exit(130))
+    process.on("SIGTERM", () => ctx.exit(143))
     process.once("exit", () => app.#renderer.stop())
+    ctx.events.on("exit", () => app.#gitController.abort())
     void app.#initSessionAndAgent().catch((error) => app.#handleInitError(error))
     return app
   }
 
-  async waitExit(): Promise<unknown> {
-    return this.#exitPromise.promise
-  }
-
   isExiting(): boolean {
-    return this.#exiting
-  }
-
-  exit(code = 0): void {
-    if (this.#exiting) return
-    this.#exiting = true
-    this.#gitController.abort()
-    this.#renderer.stop()
-    void this.#shutdown(code)
-  }
-
-  async #shutdown(code: number): Promise<void> {
-    // A stuck plugin or provider must not make quit hang indefinitely.
-    const deadline = setTimeout(() => process.exit(code), 8000)
-    try {
-      const { disposePlugins } = await import("./plugins.ts")
-      const results = await Promise.allSettled([
-        disposePlugins(this),
-        this.#pluginLoad,
-        this.#agent?.dispose(),
-      ])
-      for (const result of results) {
-        if (result.status === "rejected") this.ctx.logger.error(result.reason)
-      }
-      await this.#agent?.session.close()
-    } catch (error) {
-      this.ctx.logger.error(error)
-    } finally {
-      clearTimeout(deadline)
-      if (code === 0) this.#exitPromise.resolve()
-      else this.#exitPromise.reject(new Error(`Exited with code ${code}`))
-      setImmediate(() => process.exit(code))
-    }
+    return this.#ctx.exiting
   }
 
   async yank(text: string) {
@@ -211,6 +179,7 @@ export class App {
       theme: themes.active,
       transparent: this.$.ui.transparent,
     })
+    this.#ctx.renderer = this.#renderer
 
     themes.on("active", ({ active }) => (this.#renderer.theme = active))
     this.#renderer.on("system-theme", ({ theme }) => {
@@ -236,12 +205,17 @@ export class App {
     // this.#ctx.logger.detach("cli")
 
     this.#composer = createComposer(this)
-    const widgets = await this.#ctx.widgets()
-    this.#renderer.ui.add(() => appUi({ app: this, composer: this.#composer, widgets }))
+    this.#widgets = await this.#ctx.widgets()
+    this.#renderer.ui.add(() =>
+      appUi({ app: this, composer: this.#composer, widgets: this.#widgets })
+    )
     this.#input = this.#composer.input
 
     this.#picker = new Picker(this.#renderer.overlay, this.#input)
+    this.#ctx.pick = this.#picker.pick.bind(this.#picker)
+
     this.#prompt = new Prompt(this.renderer.overlay, this.#input)
+    this.#ctx.prompt = this.#prompt.open.bind(this.#prompt)
 
     effect(() => {
       if (this.#prompt.isOpen()) this.#picker.suspend()
@@ -332,10 +306,31 @@ export class App {
    *  the agent (heavy). The user sees their conversation history
    *  before model resolution finishes. */
   async #initSessionAndAgent(): Promise<void> {
-    await Promise.all([
-      this.initAgent(),
-      import("./replay.ts").then(async ({ replay }) => replay(await this.ctx.session(), this)),
-    ])
+    await this.ctx.timings.span("startup", async (t) => {
+      if (!this.ctx.timings.parallel) {
+        const session = await t.span("session", () => this.ctx.session())
+        await t.span("plugins", () => this.ctx.plugins.load(t))
+        await t.span("agent", () => this.initAgent())
+        await t.span("replay", () =>
+          import("./replay.ts").then(({ replay }) => replay(session, this))
+        )
+        return
+      }
+
+      const session = t.span("session", () => this.ctx.session())
+      const plugins = t.span("plugins", (tt) => this.ctx.plugins.load(tt))
+
+      const agent = session.then(() => t.span("agent", () => this.initAgent()))
+
+      const history = Promise.all([session, plugins]).then(([s]) =>
+        t.span("replay", () => import("./replay.ts").then(({ replay }) => replay(s, this)))
+      )
+
+      await Promise.all([agent, history])
+    })
+
+    if (this.ctx.flags.debug) console.debug(this.ctx.timings.format())
+
     // Hand control to the status signal
     this.#loading = false
     this.#state.busy = false
@@ -356,7 +351,14 @@ export class App {
       return
     }
     this.#agent = agent
-    attachState(agent, this.#state)
+    agentState(agent, this.#state)
+
+    agent.ctx.on("session", async ({ session }) => {
+      const { replay } = await import("./replay.ts")
+      if (this.isExiting()) return
+      this.renderer.stream.reset()
+      await replay(session, this)
+    })
 
     await this.loadResources()
     if (this.isExiting()) return
@@ -371,18 +373,16 @@ export class App {
     this.#renderer.transparent = this.$.ui.transparent
     this.#agent?.ctx.invalidate("permissions")
     await this.loadResources()
+    await this.#ctx.plugins.load()
     this.#notifier.notify("Plugins & resources **reloaded**.")
   }
 
   async loadResources(): Promise<void> {
     if (this.isExiting()) return
-    const { pluginUpdates, installMissing, loadPlugins } = await import("./plugins.ts")
+    const { pluginUpdates, installMissing } = await import("./plugins.ts")
     const installed = await installMissing(this)
     if (this.isExiting()) return
     if (!installed) void pluginUpdates(this)
-
-    this.#pluginLoad = loadPlugins(this)
-    await this.#pluginLoad
     if (this.isExiting()) return
     await Promise.all([
       import("./skills.ts").then(({ loadSkills }) => loadSkills(this)),

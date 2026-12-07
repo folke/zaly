@@ -248,14 +248,16 @@ try {
         themes,
         widgets,
         logger: new Logger(),
-        ctx: {
-          session: facadeSession,
-          agent: {
-            send: (messages) => {
-              sent = messages
-            },
-            notify: (_name, data) => {
-              captured = data
+        agent: {
+          ctx: {
+            session: facadeSession,
+            agent: {
+              send: (messages) => {
+                sent = messages
+              },
+              notify: (_name, data) => {
+                captured = data
+              },
             },
           },
         },
@@ -383,6 +385,7 @@ try {
       }),
     }),
   }
+  eventHost.agent = { ctx: eventHost.ctx }
   const receiver = await loadPlugin(eventReceiverPath, eventHost)
   if (!receiver.ok) throw receiver.error
   try {
@@ -449,10 +452,12 @@ try {
   let publicModules
   const allExports = await loadPlugin(path, {
     logger: new Logger(),
-    ctx: {
-      agent: {
-        notify: (_name, modules) => {
-          publicModules = modules
+    agent: {
+      ctx: {
+        agent: {
+          notify: (_name, modules) => {
+            publicModules = modules
+          },
         },
       },
     },

@@ -94,7 +94,7 @@ class Plugin {
   }
 
   get ctx() {
-    return this.host.ctx
+    return this.host.agent.ctx
   }
 
   cleanup(fn: () => MaybePromise): void {

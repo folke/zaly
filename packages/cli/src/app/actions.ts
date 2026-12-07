@@ -99,7 +99,7 @@ export function appActions({ app }: { app: App }) {
       fn: (() => {
         let exit = false
         return () => {
-          if (exit) app.exit()
+          if (exit) app.ctx.exit()
           else {
             if (app.composer.value.length > 0) return (app.composer.value = "")
             if (app.prompt.isOpen()) return app.prompt.close()
@@ -260,7 +260,7 @@ export function appActions({ app }: { app: App }) {
     "global.quit": {
       cmd: "quit",
       desc: "Quit zaly.",
-      fn: () => app.exit(),
+      fn: () => app.ctx.exit(),
       keys: [],
     },
     "plugins.install": defineAction({
@@ -341,8 +341,8 @@ export function appActions({ app }: { app: App }) {
       cmd: "new",
       desc: "Start a new session in the current workspace.",
       fn: async () => {
-        const { newSession } = await import("./session.ts")
-        await newSession(app)
+        const { newSession } = await import("../core/session.ts")
+        await newSession(app.ctx)
       },
     },
     "session.resume": {

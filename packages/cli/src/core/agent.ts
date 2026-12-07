@@ -1,8 +1,6 @@
 import type { Agent, AgentOptions } from "@zaly/agent"
 import type { CliContext } from "../core/ctx.ts"
-import type { AppState } from "../types.ts"
-
-import { createAgentSession } from "@zaly/agent"
+import type { AgentState } from "./types.ts"
 
 /**
  * Build a fresh Agent from a resolved `Config` and a pre-loaded
@@ -12,7 +10,7 @@ import { createAgentSession } from "@zaly/agent"
  * because the session has to be loaded async first.
  */
 export async function loadAgent(ctx: CliContext, opts?: AgentOptions): Promise<{ agent: Agent }> {
-  const { createAgent } = await import("@zaly/agent")
+  const { createAgent, createAgentSession } = await import("@zaly/agent")
   const session = opts?.session ? await createAgentSession(opts.session) : await ctx.session()
   const settings = ctx.config.$
   const ss = session.settings
@@ -103,7 +101,7 @@ export async function loadAgent(ctx: CliContext, opts?: AgentOptions): Promise<{
  * (`paused`) uniformly. `usage` refreshes on `step-end` since
  * `agent.usage` reflects the last response by then.
  */
-export function attachState(agent: Agent, state: AppState): void {
+export function agentState(agent: Agent, state: AgentState): void {
   const updateTasks = () => (state.tasks = agent.tasks.running())
   agent.tasks
     .on("task-added", updateTasks)
@@ -137,4 +135,5 @@ export function attachState(agent: Agent, state: AppState): void {
   state.usage = agent.usage
   state.reasoning = agent.ctx.reasoning
   state.model = agent.ctx.model
+  state.cwd = agent.ctx.cwd
 }

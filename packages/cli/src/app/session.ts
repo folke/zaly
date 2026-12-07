@@ -3,46 +3,12 @@ import type { Message, TextPart, Usage } from "@zaly/ai"
 import type { AnyStyle, RenderCtx } from "@zaly/tui"
 import type { Option } from "@zaly/tui/widgets/select"
 import type { TreeItem } from "@zaly/tui/widgets/tree"
-import type { Flags } from "../types.ts"
 import type { App } from "./app.ts"
 
-import { loadSession, resumeSession, Session } from "@zaly/agent/session"
-import { formatNumber, normPath, prettyPath, safeStatAsync } from "@zaly/shared"
+import { Session } from "@zaly/agent/session"
+import { formatNumber, normPath, prettyPath } from "@zaly/shared"
+import { switchSession } from "../core/session.ts"
 import { toolParams } from "./widgets/params.ts"
-
-export async function bootstrapSession(flags: Flags): Promise<Session> {
-  const filter = flags.session ?? normPath()
-
-  if (flags.new) return await loadSession()
-
-  const s = flags.session ? await safeStatAsync(flags.session) : undefined
-
-  if (s?.isFile()) {
-    const path = flags.session!
-
-    if (isClaudePath(path)) {
-      const { loadClaudeSession } = await import("@zaly/agent/session/claude")
-      const loaded = await loadClaudeSession(path)
-      const session = await loadSession()
-      // oxlint-disable-next-line no-await-in-loop
-      for (const m of loaded.messages) await session.add(m)
-      return session
-    }
-
-    return await loadSession({ path })
-  }
-
-  const session = await resumeSession(filter)
-
-  if (!session && flags.session) throw new Error(`No session found for \`${flags.session}\``)
-
-  return session ?? (await loadSession())
-}
-
-function isClaudePath(p: string): boolean {
-  // `~/.claude/projects/<encoded>/<id>.jsonl` is Claude Code's layout.
-  return /(?:^|\/)\.claude\/projects\//.test(p)
-}
 
 type SessionItem = Option & { value: SessionInfo }
 
@@ -72,34 +38,7 @@ export async function pickSession(app: App) {
   })
   const ret = await app.pick({ items, sort: true })
   if (!ret) return
-  await switchSession(ret.value, app)
-}
-
-export async function switchSession(
-  target: SessionInfo | Session | undefined,
-  app: App,
-  opts: { head?: string } = {}
-): Promise<boolean> {
-  const { replay } = await import("./replay.ts")
-  const candidate = target instanceof Session ? target : await loadSession(target)
-  try {
-    if (!(await app.agent.ctx.switchSession(candidate, opts))) {
-      if (candidate !== app.agent.session) await candidate.close()
-      return false
-    }
-    const active = app.agent.session
-    if (active !== candidate) await candidate.close()
-    app.renderer.stream.reset()
-    await replay(active, app)
-    return true
-  } catch (error) {
-    if (candidate !== app.agent.session) await candidate.close()
-    throw error
-  }
-}
-
-export async function newSession(app: App) {
-  return await switchSession(undefined, app)
+  await switchSession(ret.value, app.ctx)
 }
 
 export type SessionTreeFilter = "assistant" | "reasoning" | "tools" | "system" | "fallback"
@@ -343,7 +282,7 @@ export async function sessionTree(app: App, opts: SessionTreeOpts = {}) {
   })
 
   if (!node?.node) return
-  await switchSession(session, app, { head: node.node.uuid })
+  await switchSession(session, app.ctx, { head: node.node.uuid })
 }
 
 function usageStats(usage: Usage): Record<string, number> {

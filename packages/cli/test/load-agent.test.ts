@@ -6,7 +6,7 @@ import { tmpdir } from "node:os"
 import { join } from "pathe"
 import { expect, test, vi } from "vitest"
 import { mockModel } from "../../agent/test/helpers.ts"
-import { loadAgent } from "../src/app/agent.ts"
+import { loadAgent } from "../src/core/agent.ts"
 import { CliContext } from "../src/core/ctx.ts"
 
 async function withContext(run: (ctx: CliContext) => Promise<void>) {
