@@ -10,7 +10,7 @@ import { bubble } from "./bubble.ts"
 export const assistantMessage = widget(
   (props: { content: Reactive<string>; cwd?: string; pending?: Accessor<boolean> }) =>
     bubble(
-      { pending: props.pending, type: "assistant" },
+      { pending: props.pending, style: "assistant" },
       markdown(props.content, { cwd: props.cwd })
     )
 )

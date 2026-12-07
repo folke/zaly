@@ -124,14 +124,14 @@ export const toolCall = widget((view: Readonly<ToolView>) => {
   onCleanup(() => view.close())
   const renderer = toolRenderer(view.name)
   const status = memo((): BubbleType => {
-    if (view.result === undefined) return "tool_pending"
-    return view.result.isError ? "tool_error" : "tool_success"
+    if (view.result === undefined) return "info"
+    return view.result.isError ? "error" : "success"
   })
   const isError = memo(() => view.result?.isError ?? false)
   const showResult = memo(() => !view.collapsed && view.result !== undefined && !isError())
 
   return bubble(
-    { pending: memo(() => view.pending), type: status },
+    { pending: memo(() => view.pending), style: status },
     box(
       { flexDirection: "column" },
       renderer.call(view),

@@ -42,7 +42,7 @@ export const userMessage = widget(
     )
 
     return bubble(
-      { childrenBox: children, pending: props.pending, type: "user" },
+      { childrenBox: children, pending: props.pending, style: "user" },
       isMd ? markdown(formatted, { cwd: props.cwd }) : text(formatted)
     )
   }

@@ -1,66 +1,74 @@
-import type { Accessor, AnyStyle, Node, Reactive, Ref, State } from "@zaly/tui"
-import type { Box, BoxStyle } from "@zaly/tui/widgets/box"
+import type { Accessor, AnyStyle, Node, Reactive, Ref } from "@zaly/tui"
+import type { Box } from "@zaly/tui/widgets/box"
 
-import { effect, memo, unwrap } from "@zaly/tui"
+import { createRef, effect, memo, unwrap } from "@zaly/tui"
 import { box } from "@zaly/tui/widgets/box"
 import { show } from "@zaly/tui/widgets/show"
 import { spinner } from "@zaly/tui/widgets/spinner"
 import { text } from "@zaly/tui/widgets/text"
 import { widget } from "@zaly/tui/widgets/widget"
 
-type Bubble = {
+export type BubbleStyle = {
   icon: string
-  style: AnyStyle
-  highlight?: AnyStyle
-  spinner?: boolean
+  color: AnyStyle
+  highlight?: boolean
 }
 
 const bubbles = {
-  assistant: { icon: "●", style: "fg" },
-  permission: { icon: "●", spinner: true, style: "warn" },
-  reasoning: { icon: "∴", style: "quiet" },
-  tool_error: { icon: "●", style: "error" },
-  tool_pending: { icon: "●", spinner: true, style: "info" },
-  tool_success: { icon: "●", style: "success" },
-  user: { highlight: "highlight", icon: "❯", style: "primary" },
-} as const satisfies Record<string, Bubble>
+  assistant: { color: "fg", icon: "●" },
+  default: { color: "fg", icon: "●" },
+  error: { color: "error", icon: "●" },
+  info: { color: "info", icon: "●" },
+  reasoning: { color: "quiet", icon: "∴" },
+  success: { color: "success", icon: "●" },
+  user: { color: "primary", highlight: true, icon: "❯" },
+  warn: { color: "warn", icon: "●" },
+} as const satisfies Record<string, BubbleStyle>
 
 export type BubbleType = keyof typeof bubbles
 
 export type BubbleProps = {
-  type: Reactive<BubbleType>
+  style?: Reactive<BubbleType | Partial<BubbleStyle> | undefined>
   pending?: Accessor<boolean>
-  style?: AnyStyle
   childrenBox?: Ref<Box>
-  box?: State<BoxStyle>
 }
 
 export const bubble = widget((props: BubbleProps, ...children: readonly Node[]) => {
-  const b = memo(() => bubbles[unwrap(props.type)] as Bubble)
-  const spin = memo(() => b().spinner ?? unwrap(props.pending) ?? false)
-  const tvpad = b().highlight ? 1 : 0
+  const b = memo((): BubbleStyle => {
+    const s = unwrap(props.style)
+    if (typeof s === "object") return { ...bubbles.default, ...s }
+    if (typeof s === "string") return bubbles[s]
+    return bubbles.default
+  })
+  const inner = createRef<Box>()
   const ret = box(
-    { padding: [1, 0, 0, 0], width: "fill", ...props.box },
+    { padding: [1, 0, 0, 0], width: "fill" },
     box(
-      { flexDirection: "row", padding: [tvpad, 0, tvpad, 1], style: b().highlight, width: "fill" },
+      {
+        flexDirection: "row",
+        padding: [0, 0, 0, 1],
+        width: "fill",
+      },
       show({
         children: () =>
           spinner({
-            color: memo(() => b().style),
+            color: memo(() => b().color),
             frames: "circle",
-            running: spin,
+            running: props.pending,
           }),
-        fallback: () => text(({ style }) => style.add(b().style)(b().icon)),
-        when: spin,
+        fallback: () => text(({ style }) => style.add(b().color)(b().icon)),
+        when: props.pending,
       }),
-      box(
-        { flexDirection: "column", padding: [0, 1], style: props.style, width: "fill" },
-        ...children
-      ).ref(props.childrenBox)
-    )
+      box({ flexDirection: "column", padding: [0, 1], width: "fill" }, ...children).ref(
+        props.childrenBox
+      )
+    ).ref(inner)
   )
   effect(() => {
     ret.state.sticky = unwrap(props.pending) ?? false
+    const highlight = b().highlight
+    inner().state.padding = highlight ? [1, 0, 1, 1] : [0, 0, 0, 1]
+    inner().state.style = highlight ? "highlight" : undefined
   })
   return ret
 })
