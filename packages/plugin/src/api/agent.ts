@@ -82,6 +82,10 @@ export class AgentApi {
     this.#plugin.host.tools.active = tools
   }
 
+  get queued(): number {
+    return this.#ctx.agent.queued
+  }
+
   send(
     content: Content | MessageInput | MessageInput[],
     opts: { mode?: SendMode; run?: boolean } = {}

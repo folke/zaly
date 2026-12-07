@@ -328,6 +328,14 @@ export class Agent extends Emitter<AgentEvents> {
     void this.emit("pending", { messages })
   }
 
+  get queued(): number {
+    return (
+      this.#injectQueue.length +
+      this.#appendQueue.reduce((sum, batch) => sum + batch.length, 0) +
+      (this.#notifyQueue.length ? 1 : 0)
+    )
+  }
+
   /** Queue messages and start/resume the loop when idle or paused.
    *  `inject` (default) delivers before the next model step without
    *  interrupting an active response or tool batch. `append` waits until
