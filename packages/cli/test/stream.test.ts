@@ -1,9 +1,11 @@
 import type { AgentContextEvents, AgentEvents } from "@zaly/agent"
-import type { SessionEvents } from "@zaly/agent/session"
-import type { StreamEvent, ToolCallPart } from "@zaly/ai"
+import type { SessionEvents, SessionNode } from "@zaly/agent/session"
+import type { Message, StreamEvent, ToolCallPart } from "@zaly/ai"
 import type { Node } from "@zaly/tui"
 import type { App } from "../src/app/app.ts"
 
+import { justText } from "@zaly/ai"
+import { WidgetCollection } from "@zaly/plugin/widgets"
 import { Emitter } from "@zaly/shared"
 import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx } from "@zaly/tui"
@@ -27,6 +29,7 @@ async function setup() {
   })
   const app = {
     agent,
+    widgets: new WidgetCollection(),
     $: { ui: { collapsedTools: [], reasoning: true } },
     renderer: {
       stream: {
@@ -46,6 +49,7 @@ async function setup() {
   }
   return {
     agent,
+    widgets: app.widgets,
     nodes,
     stream,
     event: (event: StreamEvent) => agent.emit("stream-event", { event }),
@@ -81,6 +85,147 @@ const call = (id = "call-0", path = "final.py"): ToolCallPart => ({
   id,
   name: "write",
   params: { path, content: "written content\n" },
+})
+
+test.each(["system", "user", "assistant"] as const)(
+  "pending custom %s messages settle in place with committed props",
+  async (role) => {
+    const view = await setup()
+    view.widgets.register({
+      type: "message",
+      kind: "notice",
+      render: (props) => justText(props.message.content),
+    })
+    const message: Message = { id: "notice", role, kind: "notice", content: "queued" }
+    await view.agent.emit("pending", { messages: [message] })
+    const node = view.nodes[0]
+    expect(await view.output()).toContain("queued")
+    expect(node.state.sticky).toBe(true)
+    await view.agent.session.emit("node", {
+      node: {
+        type: "message",
+        uuid: "notice",
+        ts: 1,
+        message: { id: "notice", role, kind: "notice", content: "committed" },
+      },
+    })
+    expect(view.nodes).toEqual([node])
+    expect(await view.output()).toContain("committed")
+    expect(await view.output()).not.toContain("queued")
+    expect(node.state.sticky).toBe(false)
+  }
+)
+
+test("committed kind messages without a preview append between text segments", async () => {
+  const view = await setup()
+  view.widgets.register({ type: "message", kind: "notice", render: () => "notice" })
+  await view.event({ type: "text-delta", delta: "before" })
+  await view.agent.session.emit("node", {
+    node: {
+      type: "message",
+      uuid: "notice",
+      ts: 1,
+      message: { role: "system", kind: "notice", content: "body" },
+    },
+  })
+  await view.event({ type: "text-delta", delta: "after" })
+  expect(view.nodes).toHaveLength(3)
+  const output = await view.output()
+  expect(output.indexOf("before")).toBeLessThan(output.indexOf("notice"))
+  expect(output.indexOf("notice")).toBeLessThan(output.indexOf("after"))
+  expect(view.nodes[0].state.sticky).toBe(false)
+})
+
+test.each(["custom", "state"] as const)(
+  "live session %s nodes render between text segments",
+  async (type) => {
+    const view = await setup()
+    view.widgets.register({
+      type: `session:${type}`,
+      kind: "notice",
+      render: (props: { sessionNode: SessionNode<"custom" | "state"> }) =>
+        String(props.sessionNode.data.label),
+    })
+    await view.event({ type: "text-delta", delta: "before" })
+    const record: SessionNode<typeof type> = {
+      type,
+      kind: "notice",
+      uuid: "notice",
+      ts: 1,
+      data: { label: "snapshot" },
+    }
+    await view.agent.session.emit("node", { node: record })
+    await view.event({ type: "text-delta", delta: "after" })
+    expect(view.nodes).toHaveLength(3)
+    const output = await view.output()
+    expect(output.indexOf("before")).toBeLessThan(output.indexOf("snapshot"))
+    expect(output.indexOf("snapshot")).toBeLessThan(output.indexOf("after"))
+  }
+)
+
+test("unregistered session records and hidden custom messages do not split a text segment", async () => {
+  const view = await setup()
+  const render = vi.fn(() => "hidden")
+  view.widgets.register({ type: "message", kind: "notice", render })
+  await view.event({ type: "text-delta", delta: "before" })
+  await view.agent.session.emit("node", {
+    node: { type: "state", kind: "unknown", uuid: "state", ts: 1, data: {} },
+  })
+  await view.agent.session.emit("node", {
+    node: { type: "custom", kind: "unknown", uuid: "custom", ts: 2, data: {} },
+  })
+  await view.agent.session.emit("node", {
+    node: {
+      type: "message",
+      uuid: "hidden",
+      ts: 3,
+      message: { role: "system", kind: "notice", content: "hidden", meta: { visible: false } },
+    },
+  })
+  await view.event({ type: "text-delta", delta: "after" })
+  expect(view.nodes).toHaveLength(1)
+  expect(await view.output()).toContain("beforeafter")
+  expect(render).not.toHaveBeenCalled()
+})
+
+test("committing ordinary assistant and tool messages does not duplicate live previews", async () => {
+  const view = await setup()
+  await view.event({ type: "text-delta", delta: "answer" })
+  await view.agent.session.emit("node", {
+    node: {
+      type: "message",
+      uuid: "assistant",
+      ts: 1,
+      message: { role: "assistant", content: "answer" },
+    },
+  })
+  await view.agent.emit("tool-calls", { calls: [call()] })
+  await view.agent.session.emit("node", {
+    node: {
+      type: "message",
+      uuid: "calls",
+      ts: 2,
+      message: { role: "assistant", content: [call()] },
+    },
+  })
+  await view.agent.emit("tool-result", {
+    call: call(),
+    result: { content: "ok", meta: { path: "final.py", original: "" } },
+  })
+  await view.agent.session.emit("node", {
+    node: {
+      type: "message",
+      uuid: "results",
+      ts: 3,
+      message: {
+        role: "tool",
+        content: [{ type: "tool-result", id: "call-0", name: "write", content: "ok" }],
+      },
+    },
+  })
+  expect(view.nodes).toHaveLength(2)
+  expect(await view.output()).toContain("answer")
+  expect(await view.output()).toContain("written content")
 })
 
 test("partial JSON shows a write destination before finalization and reuses its widget", async () => {

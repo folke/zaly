@@ -1,11 +1,15 @@
+import type { SessionNode } from "@zaly/agent/session"
 import type { Message, ToolResultPart } from "@zaly/ai"
-import type { Node, Setter } from "@zaly/tui"
+import type { BubbleStyle } from "@zaly/plugin"
+import type { Accessor, Node, Setter } from "@zaly/tui"
 import type { App } from "./app.ts"
 
 import { uuidv7 } from "@zaly/agent"
 import { toParts } from "@zaly/ai"
-import { signal } from "@zaly/tui"
+import { effect, memo, signal } from "@zaly/tui"
+import { widget } from "@zaly/tui/widgets/widget"
 import { assistantMessage } from "./widgets/assistant.ts"
+import { bubble } from "./widgets/bubble.ts"
 import { reasoningMessage } from "./widgets/reasoning.ts"
 import { toolCall, ToolView } from "./widgets/tool.ts"
 import { userMessage } from "./widgets/user.ts"
@@ -14,12 +18,19 @@ export type MessageWidgets = {
   id: string
   widgets: (() => Node)[]
   setPending?: Setter<boolean>
-  setMessage?: Setter<Message<"user">>
+  setMessage?: (message: Message) => void
 }
 
 export type MessageWidgetsOpts = {
   cwd?: string | ((message: Message) => string | undefined)
   pending?: boolean
+}
+
+function bubbleStyle<P>(props: P, style?: BubbleStyle | ((props: P) => BubbleStyle | undefined)) {
+  return memo(() => {
+    if (style) return typeof style === "function" ? style(props) : style
+    return "default"
+  })
 }
 
 export function messageWidgets(
@@ -44,11 +55,40 @@ export function messageWidgets(
     m.id ??= uuidv7()
     const cwd = typeof opts.cwd === "function" ? opts.cwd(m) : opts.cwd
     const [pending, setPending] = opts.pending ? signal(true) : []
-    if (m.role === "user") {
-      const [message, setMessage] = signal<Message<"user">>(m)
+    const custom = m.kind ? app.widgets.get("message", m.kind) : undefined
+    if (custom) {
+      const [message, setMessage] = signal(m)
+      const props = {
+        get message() {
+          return message()
+        },
+      }
       ret.push({
         id: m.id,
         setMessage,
+        setPending,
+        widgets: [
+          () =>
+            bubble(
+              {
+                pending,
+                style: bubbleStyle(
+                  props,
+                  custom.bubble ??
+                    (["assistant", "user"].includes(m.role) ? (m.role as BubbleStyle) : "default")
+                ),
+              },
+              widget(custom)(props)
+            ),
+        ],
+      })
+    } else if (m.role === "user") {
+      const [message, setMessage] = signal<Message<"user">>(m)
+      ret.push({
+        id: m.id,
+        setMessage: (next) => {
+          if (next.role === "user") setMessage(next)
+        },
         setPending,
         widgets: [
           () =>
@@ -91,3 +131,37 @@ export function messageWidgets(
   }
   return ret
 }
+
+/** Render immutable timeline records; unregistered kinds stay out of the transcript. */
+export function sessionNodeWidgets(
+  node: SessionNode<"custom" | "state">,
+  app: App,
+  opts: Pick<MessageWidgetsOpts, "pending"> = {}
+): MessageWidgets | undefined {
+  let create: (() => Node) | undefined
+  if (node.type === "custom") {
+    const custom = app.widgets.get("session:custom", node.kind)
+    if (custom) create = () => widget(custom)({ sessionNode: node })
+  } else {
+    const custom = app.widgets.get("session:state", node.kind)
+    if (custom) create = () => widget(custom)({ sessionNode: node })
+  }
+  if (!create) return
+  const [pending, setPending] = opts.pending ? signal(true) : []
+  const make = create
+  return {
+    id: node.uuid,
+    setPending,
+    widgets: [() => recordWidget(make, pending)],
+  }
+}
+
+// Sticky state belongs to the host, including when a plugin returns a bare Text node.
+const recordWidget = widget((create: () => Node, pending?: Accessor<boolean>) => {
+  const node = create()
+  if (pending)
+    effect(() => {
+      node.state.sticky = pending()
+    })
+  return bubble({ pending, style: "user" }, node)
+})

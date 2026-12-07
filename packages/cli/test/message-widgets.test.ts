@@ -1,12 +1,21 @@
+import type { SessionNode } from "@zaly/agent/session"
 import type { Message } from "@zaly/ai"
 import type { App } from "../src/app/app.ts"
 
+import { justText } from "@zaly/ai"
+import { WidgetCollection } from "@zaly/plugin/widgets"
 import { stripAnsi } from "@zaly/shared/ansi"
-import { createRender } from "@zaly/tui"
-import { expect, test } from "vitest"
-import { messageWidgets } from "../src/app/message.ts"
+import { createCtx, createRender } from "@zaly/tui"
+import { text } from "@zaly/tui/widgets/text"
+import { afterEach, expect, test, vi } from "vitest"
+import { messageWidgets, sessionNodeWidgets } from "../src/app/message.ts"
 
-const app = { $: { ui: { reasoning: false, collapsedTools: [] } } } as unknown as App
+const app = {
+  $: { ui: { reasoning: false, collapsedTools: [] } },
+  widgets: new WidgetCollection(),
+} as unknown as App
+
+afterEach(() => Object.assign(app, { widgets: new WidgetCollection() }))
 
 async function renderMessages(messages: Message[]) {
   const groups = messageWidgets(messages, app)
@@ -50,6 +59,116 @@ test.each([false, true, undefined])(
     expect(rendered).toContain("echo example")
     if (visible === false) expect(rendered).not.toContain("PRIVATE_TOOL_OUTPUT")
     else expect(rendered).toContain("PRIVATE_TOOL_OUTPUT")
+  }
+)
+
+test.each(["system", "user", "assistant", "tool"] as const)(
+  "kind renderers replace the whole %s message before role fallback",
+  async (role) => {
+    const render = vi.fn(({ message }: { message: Message }) => `custom:${message.role}`)
+    app.widgets.register({ type: "message", kind: "notice", render })
+    const message = {
+      role,
+      kind: "notice",
+      content: role === "tool" ? [] : "default body",
+    } as Message
+    expect(await renderMessages([message])).toBe(`custom:${role}`)
+    expect(render).toHaveBeenCalledOnce()
+  }
+)
+
+test.each(["function", "widget"] as const)(
+  "custom %s factories retain reactive message props without reconstruction",
+  async (form) => {
+    const make = vi.fn((props: { message: Message }) => text(() => justText(props.message.content)))
+    app.widgets.register(
+      form === "function"
+        ? Object.assign(make, { type: "message" as const, kind: "notice" })
+        : { type: "message", kind: "notice", widget: make }
+    )
+    const [entry] = messageWidgets([{ role: "system", kind: "notice", content: "initial" }], app)
+    const node = entry.widgets[0]()
+    const ctx = await createCtx({ width: 40 })
+    const initial = await node.render(ctx)
+    expect(stripAnsi(initial.join("\n"))).toBe("initial")
+    entry.setMessage?.({ role: "system", kind: "notice", content: "updated" })
+    const updated = await node.render(ctx)
+    expect(stripAnsi(updated.join("\n"))).toBe("updated")
+    expect(make).toHaveBeenCalledOnce()
+    await node.emit("unmount")
+  }
+)
+
+test("hidden kind messages never construct their renderer", () => {
+  const make = vi.fn(() => text("hidden"))
+  app.widgets.register({ type: "message", kind: "notice", widget: make })
+  expect(
+    messageWidgets(
+      [{ role: "system", kind: "notice", content: "hidden", meta: { visible: false } }],
+      app
+    )
+  ).toEqual([])
+  expect(make).not.toHaveBeenCalled()
+})
+
+test("unknown kinds use the existing role fallback", async () => {
+  expect(
+    await renderMessages([{ role: "assistant", kind: "unknown", content: "fallback body" }])
+  ).toContain("fallback body")
+})
+
+test("custom message props update in place and the host releases pending bare nodes", async () => {
+  const dispose = vi.fn((_props: { message: Message }) => {})
+  app.widgets.register({
+    type: "message",
+    kind: "notice",
+    render: (props) => justText(props.message.content),
+    dispose,
+  })
+  const [entry] = messageWidgets(
+    [{ id: "notice", role: "system", kind: "notice", content: "queued" }],
+    app,
+    { pending: true }
+  )
+  const node = entry.widgets[0]()
+  const ctx = await createCtx({ width: 40 })
+  const queued = await node.render(ctx)
+  expect(stripAnsi(queued.join("\n"))).toBe("queued")
+  expect(node.state.sticky).toBe(true)
+  entry.setMessage?.({ id: "notice", role: "system", kind: "notice", content: "committed" })
+  const committed = await node.render(ctx)
+  expect(stripAnsi(committed.join("\n"))).toBe("committed")
+  entry.setPending?.(false)
+  expect(node.state.sticky).toBe(false)
+  await node.emit("unmount")
+  expect(dispose).toHaveBeenCalledOnce()
+  expect(dispose.mock.calls[0][0].message.content).toBe("committed")
+})
+
+test.each(["custom", "state"] as const)(
+  "session %s renderers receive the original node and host pending state",
+  async (type) => {
+    const record: SessionNode<typeof type> = {
+      type,
+      kind: "notice",
+      uuid: "record",
+      ts: 1,
+      data: { value: "snapshot" },
+    }
+    const render = vi.fn((props: { sessionNode: SessionNode<"custom" | "state"> }) =>
+      String(props.sessionNode.data.value)
+    )
+    app.widgets.register({ type: `session:${type}`, kind: "notice", render })
+    const entry = sessionNodeWidgets(record, app, { pending: true })!
+    const node = entry.widgets[0]()
+    const ctx = await createCtx({ width: 40 })
+    const rows = await node.render(ctx)
+    expect(stripAnsi(rows.join("\n"))).toBe("snapshot")
+    expect(render.mock.calls[0][0].sessionNode).toBe(record)
+    expect(node.state.sticky).toBe(true)
+    entry.setPending?.(false)
+    expect(node.state.sticky).toBe(false)
+    await node.emit("unmount")
   }
 )
 

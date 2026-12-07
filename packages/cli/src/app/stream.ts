@@ -1,9 +1,10 @@
+import type { SessionNode } from "@zaly/agent/session"
 import type { Message, StreamEvent, ToolCallPart, ToolResult } from "@zaly/ai"
 import type { Setter } from "@zaly/tui"
 import type { App } from "./app.ts"
 
 import { signal, toAccessor } from "@zaly/tui"
-import { messageWidgets } from "./message.ts"
+import { messageWidgets, sessionNodeWidgets } from "./message.ts"
 import { assistantMessage } from "./widgets/assistant.ts"
 import { compactionMarker } from "./widgets/compaction.ts"
 import { reasoningMessage } from "./widgets/reasoning.ts"
@@ -18,7 +19,7 @@ type StreamingWidget =
   | {
       type: "message"
       setPending: Setter<boolean>
-      setMessage?: (m: Message<"user">) => void
+      setMessage?: (m: Message) => void
     }
 
 type ForType<T extends StreamingWidget["type"]> = Extract<StreamingWidget, { type: T }>
@@ -175,10 +176,26 @@ class AgentStream {
 
   onMessage(message: Message): void {
     const pending = message.id ? this.#pending.get(message.id) : undefined
-    if (!pending || !message.id) return
-    pending.setPending(false)
-    if (message.role === "user") pending.setMessage?.(message)
-    this.#pending.delete(message.id)
+    if (pending && message.id) {
+      pending.setMessage?.(message)
+      pending.setPending(false)
+      this.#pending.delete(message.id)
+      return
+    }
+    // Ordinary assistant/tool messages already have live previews.
+    if (!message.kind || !this.app.widgets.get("message", message.kind)) return
+    const entries = messageWidgets([message], this.app, { cwd: this.app.agent.ctx.cwd })
+    if (!entries.length) return
+    this.#flushActive()
+    for (const { widgets } of entries)
+      for (const create of widgets) this.app.renderer.stream.append(create)
+  }
+
+  onSessionNode(node: SessionNode<"custom" | "state">): void {
+    const entry = sessionNodeWidgets(node, this.app)
+    if (!entry) return
+    this.#flushActive()
+    for (const create of entry.widgets) this.app.renderer.stream.append(create)
   }
 
   attach(): this {
@@ -191,6 +208,7 @@ class AgentStream {
       "node",
       ({ node }) => {
         if (node.type === "message") this.onMessage(node.message)
+        else if (node.type === "custom" || node.type === "state") this.onSessionNode(node)
       },
       opts
     )

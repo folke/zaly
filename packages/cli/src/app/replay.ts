@@ -1,15 +1,17 @@
 import type { Session } from "@zaly/agent/session"
 import type { App } from "./app.ts"
+import type { MessageWidgets } from "./message.ts"
 
-import { messageWidgets } from "./message.ts"
+import { messageWidgets, sessionNodeWidgets } from "./message.ts"
 
 const REPLAY_LIMIT = 100
 const STICKY_TAIL = 20
 
 /** Replay the conversation history for the current session, up to a certain limit. */
 export async function replay(session: Session, app: App) {
+  const history = await session.nodes()
+  const records = history.toReversed()
   const messages = session.messages.filter((m) => m.meta?.visible !== false).slice(-REPLAY_LIMIT)
-  if (messages.length === 0) return
 
   // A resumed session may contain messages from several working directories.
   const directories = new Map(
@@ -22,19 +24,38 @@ export async function replay(session: Session, app: App) {
   )
 
   // Match tool calls to results before splitting; the boundary can fall between them.
-  const entries = messageWidgets(messages, app, {
-    cwd: (message) => directories.get(message.id) ?? session.settings.cwd ?? app.config.paths.cwd,
-    pending: true,
+  const rendered = new Map(
+    (messages.length
+      ? messageWidgets(messages, app, {
+          cwd: (message) =>
+            directories.get(message.id) ?? session.settings.cwd ?? app.config.paths.cwd,
+          pending: true,
+        })
+      : []
+    ).map((entry) => [entry.id, entry])
+  )
+  // Projected summaries precede the retained tail, unlike the physical compact record.
+  const entries: MessageWidgets[] = records.flatMap((node) => {
+    const entry = node.type === "compact" ? rendered.get(node.uuid) : undefined
+    return entry ? [entry] : []
   })
-  const tailIds = new Set(messages.slice(-STICKY_TAIL).map((m) => m.id))
-  const tail = entries.filter((m) => tailIds.has(m.id))
+  for (const node of records) {
+    if (node.type === "custom" || node.type === "state") {
+      const entry = sessionNodeWidgets(node, app, { pending: true })
+      if (entry) entries.push(entry)
+    } else if (node.type === "message") {
+      const entry = rendered.get(node.uuid)
+      if (entry) entries.push(entry)
+    }
+  }
+  const recent = entries.slice(-REPLAY_LIMIT)
+  if (!recent.length) return
+  const tail = recent.slice(-STICKY_TAIL)
   const tailWidgets = tail.flatMap(({ widgets }) => widgets)
-  const nodes = entries
-    .filter((m) => !tailIds.has(m.id))
-    .flatMap(({ widgets, setPending }) => {
-      setPending?.(false)
-      return widgets
-    })
+  const nodes = recent.slice(0, -STICKY_TAIL).flatMap(({ widgets, setPending }) => {
+    setPending?.(false)
+    return widgets
+  })
 
   // Render the tail first with sticky:true, so that the end state is visible immediately
   for (const node of tailWidgets) app.renderer.stream.append(node)

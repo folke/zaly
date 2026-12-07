@@ -17,7 +17,7 @@ import type {
 } from "@zaly/ai"
 import type { ConfigManager } from "@zaly/config"
 import type { LogApi, Logger } from "@zaly/shared/logger"
-import type { Reactive, Renderer } from "@zaly/tui"
+import type { AnyStyle, Reactive, Renderer } from "@zaly/tui"
 import type { NotifProps } from "@zaly/tui/services/notifier"
 import type { Picker } from "@zaly/tui/services/picker"
 import type { ThemeCollection } from "@zaly/tui/themes"
@@ -46,18 +46,33 @@ export type PluginHost = {
   widgets: WidgetCollection
 }
 
-type BaseWidget<T extends string, P extends Props> = {
+type BaseWidget<T extends string, P extends Props, B extends boolean = false> = {
   kind: string
   type: T
   desc?: string
-} & WidgetFactory<P>
+} & (B extends true ? { bubble?: BubbleStyle | ((props: P) => BubbleStyle | undefined) } : {}) &
+  WidgetFactory<P>
+
+export type BubbleStyle =
+  | "assistant"
+  | "default"
+  | "user"
+  | "info"
+  | "error"
+  | "success"
+  | "warn"
+  | {
+      icon?: string
+      color?: AnyStyle
+      highlight?: boolean
+    }
 
 export type CustomWidgets =
-  | BaseWidget<"message", { message: Message }>
+  | BaseWidget<"message", { readonly message: Message }, true>
   | BaseWidget<"tool", { toolCallPart: ToolCallPart; toolResult: ToolResult }>
   | BaseWidget<"footer", FooterProps>
-  | BaseWidget<"session:custom", { sessionNode: SessionNode<"custom"> }>
-  | BaseWidget<"session:state", { sessionNode: SessionNode<"state"> }>
+  | BaseWidget<"session:custom", { readonly sessionNode: SessionNode<"custom"> }, true>
+  | BaseWidget<"session:state", { readonly sessionNode: SessionNode<"state"> }, true>
 
 export type CustomWidgetType = CustomWidgets["type"]
 

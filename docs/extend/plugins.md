@@ -25,6 +25,35 @@ review their source/dependencies, and avoid logging secrets or entire contexts.
 For API details, follow the package links on the [Developer page](../developer.md)
 rather than treating this user guide as the full embedding reference.
 
+## Transcript widgets
+
+Register a renderer with `zaly.ui.registerWidget()`. Message renderers match
+`message.kind`, independently of the message's role:
+
+```ts
+zaly.ui.registerWidget({
+  type: "message",
+  kind: "notice",
+  render: ({ message }, { style }) =>
+    style.info(typeof message.content === "string" ? message.content : "Notice"),
+})
+```
+
+A matching renderer replaces the whole message's default presentation.
+`message.meta.visible: false` still hides it. Read `props.message` inside render
+callbacks to observe pending messages being replaced with their committed values.
+The host handles pending/sticky state; renderers do not subscribe to token deltas.
+
+Use `type: "session:custom"` or `type: "session:state"` to render records written
+through `zaly.session.addCustom()` or `zaly.session.setState()`. These renderers
+match the record's `kind` and receive `{ sessionNode }`. State records render as
+individual timeline entries, not one continually replaced widget per kind.
+Unregistered record kinds stay hidden.
+
+Live records and session replay use the same renderers. Replay currently uses
+renderers already registered when it starts; late plugin registration does not
+retroactively replace history.
+
 ## Search providers
 
 Register a provider with `zaly.search.register(name, provider)`. A `SearchProvider`

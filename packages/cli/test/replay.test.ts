@@ -4,6 +4,7 @@ import type { App } from "../src/app/app.ts"
 import type { CliContext } from "../src/core/ctx.ts"
 
 import { MemoryStore, Session } from "@zaly/agent/session"
+import { WidgetCollection } from "@zaly/plugin/widgets"
 import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx } from "@zaly/tui"
 import { fileUrl } from "@zaly/tui/ansi"
@@ -153,6 +154,7 @@ test.each([18, 19, 20])("replay preserves edit results with %i later messages", 
   const nodes: Node[] = []
   const app = {
     $: { ui: { reasoning: false, collapsedTools: [] } },
+    widgets: new WidgetCollection(),
     config: { paths: { cwd: process.cwd() } },
     renderer: {
       render: async () => {},
@@ -214,6 +216,7 @@ test("completed tail tools stay sticky and expanded until replay releases them",
   const ctx = await createCtx({ width: 100 })
   const app = {
     $: { ui: { reasoning: false, collapsedTools: [] } },
+    widgets: new WidgetCollection(),
     config: { paths: { cwd: process.cwd() } },
     renderer: {
       render: async () => {
@@ -263,6 +266,7 @@ test.each([false, true])(
     const nodes: Node[] = []
     const app = {
       $: { ui: { reasoning: false, collapsedTools: [] } },
+      widgets: new WidgetCollection(),
       config: { paths: { cwd: resolve("unrelated-project") } },
       renderer: {
         render: async () => {},
