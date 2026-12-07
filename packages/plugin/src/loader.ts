@@ -86,11 +86,21 @@ async function installNativeHooks(): Promise<boolean> {
       name: "zaly-plugin-host-modules",
       setup(build) {
         build.onResolve({ filter: /^(?:@zaly\/|typebox(?:\/|$))/ }, ({ path }) => {
-          // Host resolution and its synchronous dependency loads must bypass this bridge.
           if (!state.enabled || loadingHostModule) return
-          if (path === probe) state.resolved = true
-          else assertHostModule(path)
-          return { namespace: "zaly-host", path }
+          if (path === probe) {
+            state.resolved = true
+            return { namespace: "zaly-host", path }
+          }
+          assertHostModule(path)
+          // Native file resolution preserves require.resolve paths and export identity.
+          loadingHostModule = true
+          try {
+            return { path: fileURLToPath(import.meta.resolve(path)) }
+          } catch (error) {
+            throw new Error(`Could not load host module ${JSON.stringify(path)}.`, { cause: error })
+          } finally {
+            loadingHostModule = false
+          }
         })
         build.onLoad({ filter: /.*/, namespace: "zaly-host" }, ({ path }) => ({
           exports: path === probe ? {} : (hostModule(path) as Record<string, unknown>),
@@ -113,11 +123,16 @@ async function installNativeHooks(): Promise<boolean> {
         if (!isHostModule(id)) return nextResolve(id, context)
         assertHostModule(id)
         try {
+          const conditions = Array.from(context.conditions, (condition) =>
+            condition === "require" ? "import" : condition
+          )
+          // Node 22's CommonJS hooks require a Set, unlike the array in newer typings.
+          const hostConditions = Array.isArray(context.conditions)
+            ? conditions
+            : new Set(conditions)
           return nextResolve(id, {
             ...context,
-            conditions: context.conditions.map((condition) =>
-              condition === "require" ? "import" : condition
-            ),
+            conditions: hostConditions as unknown as typeof context.conditions,
             parentURL: import.meta.url,
           })
         } catch (error) {

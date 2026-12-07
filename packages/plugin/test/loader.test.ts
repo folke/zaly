@@ -237,6 +237,36 @@ test("Bun's host object-module bridge preserves native exports", async () => {
   )
 })
 
+test("Bun host hooks preserve filesystem paths for require.resolve", async () => {
+  await run(
+    "bun",
+    { "plugin.ts": "export default () => {}" },
+    `
+    const { createRequire } = await import('node:module')
+    const { statSync } = await import('node:fs')
+    const require = createRequire(import.meta.url)
+    await getPluginLoader(path)
+    assert.equal(statSync(require.resolve('typebox')).isFile(), true)
+    assert.equal(statSync(require.resolve('@zaly/plugin/package.json')).isFile(), true)
+  `
+  )
+})
+
+test("Node host hooks support CommonJS require conditions", async () => {
+  await run(
+    "node",
+    { "plugin.ts": "export default () => {}" },
+    `
+    const { createRequire } = await import('node:module')
+    const require = createRequire(import.meta.url)
+    await getPluginLoader(path)
+    assert.equal(require('@zaly/plugin/package.json').name, '@zaly/plugin')
+    const shared = await import('@zaly/shared')
+    assert.equal(require('@zaly/shared').normPath, shared.normPath)
+  `
+  )
+})
+
 test("Node native startup does not import Jiti, but reloading does", async () => {
   await run(
     "node",
