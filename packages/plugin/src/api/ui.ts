@@ -1,6 +1,7 @@
 import type { Action, KeyBinding, Theme } from "@zaly/tui"
 import type { NotifProps } from "@zaly/tui/services/notifier"
 import type { PickOpts } from "@zaly/tui/services/picker"
+import type { ConfirmProps, InputProps } from "@zaly/tui/services/prompt"
 import type { Overlay } from "@zaly/tui/widgets/overlay"
 import type { Option } from "@zaly/tui/widgets/select"
 import type { Plugin } from "../plugin.ts"
@@ -42,8 +43,12 @@ export class UiApi {
     return this.#host.pick(opts)
   }
 
-  async input(msg: string): Promise<string | undefined> {
-    return this.#host.input(msg)
+  async input(opts: string | InputProps): Promise<string | undefined> {
+    return this.#host.input(opts)
+  }
+
+  async confirm(opts: string | ConfirmProps): Promise<boolean | undefined> {
+    return this.#host.confirm(opts)
   }
 
   notify(msg: string, opts?: NotifProps): Overlay | void {

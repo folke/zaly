@@ -74,6 +74,8 @@ export class Agent extends Emitter<AgentEvents> {
     // (undocumented)
     prompt(): Promise<string[]>;
     // (undocumented)
+    get queued(): number;
+    // (undocumented)
     reset(): Promise<void>;
     run(): Promise<AgentStopKind>;
     scheduleWakeup(opts: {

@@ -96,6 +96,10 @@
       "bun": "./src/widgets/box.ts",
       "default": "./dist/widgets/box.mjs"
     },
+    "./widgets/button": {
+      "bun": "./src/widgets/button.ts",
+      "default": "./dist/widgets/button.mjs"
+    },
     "./widgets/code": {
       "bun": "./src/widgets/code.ts",
       "default": "./dist/widgets/code.mjs"
@@ -212,6 +216,7 @@
       "./themes": "./dist/themes.mjs",
       "./widgets/autocomplete": "./dist/widgets/autocomplete.mjs",
       "./widgets/box": "./dist/widgets/box.mjs",
+      "./widgets/button": "./dist/widgets/button.mjs",
       "./widgets/code": "./dist/widgets/code.mjs",
       "./widgets/completions": "./dist/widgets/completions/index.mjs",
       "./widgets/completions/actions": "./dist/widgets/completions/actions.mjs",

@@ -7,7 +7,6 @@
 import { ArgsOpts } from '@zaly/shared/args';
 import { ArgsResult } from '@zaly/shared/args';
 import { BundledTheme } from 'shiki/types';
-import { DetectedFile } from '@zaly/shared/detect';
 import { Emitter } from '@zaly/shared';
 import { Logger } from '@zaly/shared/logger';
 import { LogLevel } from '@zaly/shared/logger';
@@ -16,36 +15,27 @@ import { Simplify } from '@zaly/shared';
 import { TryResult } from '@zaly/shared/logger';
 
 // @public (undocumented)
+export type ConfirmProps = PromptProps & {
+    default?: boolean;
+    yes?: string;
+    no?: string;
+};
+
+// @public (undocumented)
+export type InputProps = PromptProps & {
+    placeholder?: Reactive<string>;
+    icon?: string;
+    default?: string;
+};
+
+// @public (undocumented)
 export class Prompt {
-    constructor(ui: OverlaySurface, input: Input);
+    constructor(surface: OverlaySurface);
     // (undocumented)
-    close(): void;
+    confirm(props: ConfirmProps | string): Promise<boolean | undefined>;
     // (undocumented)
-    get isOpen(): Accessor<boolean>;
-    // (undocumented)
-    open(msg: string | PromptOpts): Promise<string | undefined>;
+    input(props: InputProps | string): Promise<string | undefined>;
 }
-
-// @public (undocumented)
-export type PromptEvents = {
-    close: {};
-    submit: {
-        value: string;
-    };
-};
-
-// @public (undocumented)
-export type PromptOpts = {
-    title?: string;
-    details?: Widget | string;
-    clearInput?: boolean;
-    restoreInput?: boolean;
-};
-
-// @public (undocumented)
-export type ToggleItem = PickerItem & {
-    enabled?: boolean;
-};
 
 // (No @packageDocumentation comment for this package)
 

@@ -20,6 +20,7 @@ import type { LogApi, Logger } from "@zaly/shared/logger"
 import type { AnyStyle, Reactive, Renderer } from "@zaly/tui"
 import type { NotifProps } from "@zaly/tui/services/notifier"
 import type { Picker } from "@zaly/tui/services/picker"
+import type { Prompt } from "@zaly/tui/services/prompt"
 import type { ThemeCollection } from "@zaly/tui/themes"
 import type { Overlay } from "@zaly/tui/widgets/overlay"
 import type { Props, WidgetFactory } from "@zaly/tui/widgets/widget"
@@ -38,7 +39,8 @@ export type PluginHost = {
   renderer?: Renderer
   pick: Picker["pick"]
   notify: (msg: Reactive<string>, opts?: NotifProps) => Overlay | void
-  input: (msg: string) => Promise<string | undefined>
+  input: Prompt["input"]
+  confirm: Prompt["confirm"]
   tools: ToolCollection
   model: ModelCollection
   prompts: PromptCollection

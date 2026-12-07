@@ -15,10 +15,12 @@ import { AnyStyle } from '@zaly/tui';
 import { AnyTool } from '@zaly/agent';
 import { Collection } from '@zaly/shared/collection';
 import { ConfigManager } from '@zaly/config';
+import { ConfirmProps } from '@zaly/tui/services/prompt';
 import { Content } from '@zaly/ai';
 import { CustomEntry } from '@zaly/agent/session';
 import { CustomTheme } from '@zaly/tui/themes';
 import { Emitter } from '@zaly/shared';
+import { InputProps } from '@zaly/tui/services/prompt';
 import { JsonObject } from '@zaly/shared/json';
 import { KeyBinding } from '@zaly/tui';
 import { ListenerOpts } from '@zaly/shared';
@@ -39,7 +41,8 @@ import { Option } from '@zaly/tui/widgets/select';
 import { Overlay } from '@zaly/tui/widgets/overlay';
 import { Picker } from '@zaly/tui/services/picker';
 import { PickOpts } from '@zaly/tui/services/picker';
-import { Prompt } from '@zaly/agent';
+import { Prompt } from '@zaly/tui/services/prompt';
+import { Prompt as Prompt_2 } from '@zaly/agent';
 import { PromptCollection } from '@zaly/agent';
 import { Props } from '@zaly/tui/widgets/widget';
 import { Reactive } from '@zaly/tui';
@@ -250,7 +253,8 @@ export type PluginHost = {
     renderer?: Renderer;
     pick: Picker["pick"];
     notify: (msg: Reactive<string>, opts?: NotifProps) => Overlay | void;
-    prompt: (msg: string) => Promise<string | undefined>;
+    input: Prompt["input"];
+    confirm: Prompt["confirm"];
     tools: ToolCollection;
     model: ModelCollection;
     prompts: PromptCollection;
@@ -354,6 +358,10 @@ export class UiApi {
     constructor(plugin: Plugin);
     // (undocumented)
     bind(binding: KeyBinding): () => void;
+    // (undocumented)
+    confirm(opts: string | ConfirmProps): Promise<boolean | undefined>;
+    // (undocumented)
+    input(opts: string | InputProps): Promise<string | undefined>;
     // (undocumented)
     get interactive(): boolean;
     // (undocumented)

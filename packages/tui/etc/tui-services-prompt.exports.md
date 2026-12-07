@@ -1,11 +1,10 @@
-# @zaly/tui/services/prompt (4)
+# @zaly/tui/services/prompt (3)
 
 ## Classes (1)
 
 - Prompt
 
-## Types (3)
+## Types (2)
 
-- PromptEvents
-- PromptOpts
-- ToggleItem
+- ConfirmProps
+- InputProps

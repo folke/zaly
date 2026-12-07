@@ -800,6 +800,34 @@ describe("PluginApi", () => {
     }
   })
 
+  test("agent signal follows the current request without changing plugin lifetime", async () => {
+    const { api, plugin, pluginHost } = await loadApi()
+    let currentSignal: AbortSignal | undefined
+    Object.defineProperty(pluginHost.agent.ctx.agent, "signal", {
+      configurable: true,
+      get: () => currentSignal,
+    })
+    try {
+      expect(api.agent.signal).toBeUndefined()
+      const first = new AbortController()
+      currentSignal = first.signal
+      expect(api.agent.signal).toBe(first.signal)
+      first.abort("stopped")
+      expect(api.agent.signal?.aborted).toBe(true)
+      expect(api.agent.signal?.reason).toBe("stopped")
+      expect(api.signal.aborted).toBe(false)
+      const next = new AbortController()
+      currentSignal = next.signal
+      expect(api.agent.signal).toBe(next.signal)
+      expect(api.agent.signal?.aborted).toBe(false)
+      currentSignal = undefined
+      expect(api.agent.signal).toBeUndefined()
+      expect(api.signal.aborted).toBe(false)
+    } finally {
+      await plugin.dispose()
+    }
+  })
+
   test("agent API normalizes sends and delegates control methods", async () => {
     const { api, pluginHost } = await loadApi()
     const agent = pluginHost.agent.ctx.agent as any
@@ -1279,7 +1307,11 @@ describe("PluginApi", () => {
         order.push("wildcard")
       })
       agent.on("tool-result", ({ result }) => {
-        expect(result).toMatchObject({ content: "modified", isError: false, meta: { changed: true } })
+        expect(result).toMatchObject({
+          content: "modified",
+          isError: false,
+          meta: { changed: true },
+        })
         order.push("notify")
       })
       agent.session.on("node", ({ node }) => {

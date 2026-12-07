@@ -51,7 +51,7 @@ export interface BoxStyle extends Style {
    * via the active theme) or an inline `Style`. Defaults to the `"border"`
    * theme slot when a border is drawn.
    */
-  borderStyle?: AnyStyle
+  borderStyle?: Reactive<AnyStyle>
   /**
    * Style applied to the border title. Defaults to the `"borderTitle"` theme
    * slot when a title is set.
@@ -152,7 +152,7 @@ export class Box<T extends object = {}> extends Node<BoxStyle & T> {
 
     if (bchars) {
       rows = drawBorder(rows, bchars, {
-        borderStyle: ctx.style.add(style.borderStyle ?? "border"),
+        borderStyle: ctx.style.add(unwrap(style.borderStyle) ?? "border"),
         title: textContent(style.borderTitle, ctx),
         titleAlign: style.borderTitleAlign,
         titleStyle: ctx.style.add(style.borderTitleStyle ?? "borderTitle"),

@@ -30,7 +30,7 @@ export function box(style: State<BoxStyle>, ...children: Child[]): Box;
 export interface BoxStyle extends Style {
     // (undocumented)
     border?: BorderSpec;
-    borderStyle?: AnyStyle;
+    borderStyle?: Reactive<AnyStyle>;
     // (undocumented)
     borderTitle?: TextContent;
     borderTitleAlign?: TitleAlign;

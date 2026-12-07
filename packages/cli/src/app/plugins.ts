@@ -72,7 +72,7 @@ export async function installPlugins(
 ): Promise<boolean> {
   const uris = opts.plugins ?? []
   if (uris.length === 0) {
-    const uri = await app.prompt.open("Enter the plugin URI to install:")
+    const uri = await app.ctx.input("Enter the plugin URI to install:")
     if (!uri) return false
     uris.push(uri)
   }

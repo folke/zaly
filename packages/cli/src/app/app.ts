@@ -192,20 +192,16 @@ export class App {
     this.#picker = new Picker(this.#renderer.overlay, this.#composer.input)
     this.#ctx.pick = this.#picker.pick.bind(this.#picker)
 
-    this.#prompt = new Prompt(this.renderer.overlay, this.#composer.input)
-    this.#ctx.input = this.#prompt.open.bind(this.#prompt)
-
-    effect(() => {
-      if (this.#prompt.isOpen()) this.#picker.suspend()
-      else this.#picker.resume()
-    })
+    this.#prompt = new Prompt(this.renderer.overlay)
+    this.#ctx.input = this.#prompt.input.bind(this.#prompt)
+    this.#ctx.confirm = this.#prompt.confirm.bind(this.#prompt)
 
     this.#renderer.overlay.add(() =>
       autocompleteOverlay({
         actions: this.#renderer.actions,
         app: this,
         composer: this.#composer.input,
-        enabled: memo(() => !this.#picker.isOpen() && !this.#prompt.isOpen()),
+        enabled: memo(() => !this.#picker.isOpen()),
       })
     )
 

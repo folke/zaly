@@ -54,6 +54,7 @@ export class PluginManager {
         return ctx.agent
       },
       config: ctx.config,
+      confirm: ctx.confirm,
       input: ctx.input,
       log: ctx,
       logger: ctx.logger.child("plugin"),

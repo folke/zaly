@@ -102,7 +102,6 @@ export function appActions({ app }: { app: App }) {
           if (exit) app.ctx.exit()
           else {
             if (app.composer.value.length > 0) return (app.composer.value = "")
-            if (app.prompt.isOpen()) return app.prompt.close()
             if (app.picker.isOpen()) return app.picker.close()
             exit = true
             app.notify("Press `Ctrl-C` again to exit.", {
