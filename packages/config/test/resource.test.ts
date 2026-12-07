@@ -106,6 +106,17 @@ describe("ResourcePack", () => {
     ])
   })
 
+  test("discovers explicit ESM plugins as files and directory entry points", async () => {
+    const dir = tmp()
+    const entries = ["esm.mjs", "esm.mts", "js/index.mjs", "ts/index.mts"]
+    for (const entry of [...entries, "ts/helper.mts"]) touch(join(dir, "plugins", entry))
+    const pack = new ResourcePack(dir, config(dir, "user"), "user")
+    const plugins = await pack.plugins()
+    expect(plugins.toSorted()).toEqual(
+      entries.map((entry) => join(dir, "plugins", entry)).toSorted()
+    )
+  })
+
   test("applies filters, disabled resource types, plugin ids, and all() visibility", async () => {
     const root = tmp()
     const dir = join(root, "plugin")

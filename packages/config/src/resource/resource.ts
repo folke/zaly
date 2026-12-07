@@ -16,7 +16,7 @@ const types = new Set<string>(RESOURCE_TYPES)
 
 const globs = {
   commands: "*.md",
-  plugins: ["*.{ts,js}", "*/index.{ts,js}"],
+  plugins: ["*.{ts,js,mts,mjs}", "*/index.{ts,js,mts,mjs}"],
   skills: "**/SKILL.md",
   themes: "*.json",
 } as const satisfies Record<ResourceType, string | string[]>
