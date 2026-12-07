@@ -3,9 +3,11 @@ import type { Option } from "@zaly/tui/widgets/select"
 import type { App } from "./app.ts"
 
 import { cleanText } from "@zaly/shared/text"
+import { hyperlink } from "@zaly/tui/ansi"
+import { box } from "@zaly/tui/widgets/box"
+import { spinner } from "@zaly/tui/widgets/spinner"
 import { text } from "@zaly/tui/widgets/text"
 import { dirname, isAbsolute, relative } from "pathe"
-import { bubble } from "./widgets/bubble.ts"
 
 export async function allow(req: PermissionRequest, app: App): Promise<boolean> {
   const items: (Option & { value: boolean | Suggestion })[] = []
@@ -20,10 +22,11 @@ export async function allow(req: PermissionRequest, app: App): Promise<boolean> 
 
   const title = cleanText(req.ask)
   const details = () =>
-    bubble(
-      { box: { padding: [1, 0] }, type: "permission" },
-      text(cleanText(req.access.path)),
-      ...(req.desc ? [text(`Agent's reason: ${cleanText(req.desc)}`)] : [])
+    box(
+      { flexDirection: "row", gap: 1, padding: [1, 1], width: "fill" },
+      spinner({ color: "warn", frames: "circle" }),
+      text((ctx) => ctx.style.mdLink(hyperlink(req.access.path, req.access.path))),
+      ...(req.desc ? [text(cleanText(req.desc), { style: "muted" })] : [])
     )
 
   const ret = await app.pick<(typeof items)[number]>({ details, items, title })
