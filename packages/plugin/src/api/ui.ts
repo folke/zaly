@@ -16,6 +16,10 @@ export class UiApi {
     this.#plugin = plugin
   }
 
+  get interactive() {
+    return !!this.#host.renderer
+  }
+
   get #host() {
     return this.#plugin.host
   }

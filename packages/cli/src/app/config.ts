@@ -89,7 +89,7 @@ function normalizeFooterGroup(group: string): string {
 }
 
 async function pickFooter(side: "left" | "right", spec: string[], app: App): Promise<string[]> {
-  const all = getFooterWidgets(await app.ctx.widgets())
+  const all = getFooterWidgets(app.ctx.widgets)
   const used = new Set(spec.map(normalizeFooterGroup).filter(Boolean))
   const defaults = defaultSettings.ui.footer
   const available = [...all.keys()].filter((name) => name !== "sep")

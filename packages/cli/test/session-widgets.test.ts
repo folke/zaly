@@ -33,7 +33,7 @@ async function renderSession(session: Session, collection = widgets()) {
   const nodes: Node[] = []
   const sticky: number[] = []
   const app = {
-    widgets: collection,
+    ctx: { widgets: collection },
     $: { ui: { reasoning: false, collapsedTools: [] } },
     config: { paths: { cwd: process.cwd() } },
     renderer: {

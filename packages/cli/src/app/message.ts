@@ -49,7 +49,7 @@ export function messageWidgets(
     m.id ??= uuidv7()
     const cwd = typeof opts.cwd === "function" ? opts.cwd(m) : opts.cwd
     const [pending, setPending] = opts.pending ? signal(true) : []
-    const custom = m.kind ? app.widgets.get("message", m.kind) : undefined
+    const custom = m.kind ? app.ctx.widgets.get("message", m.kind) : undefined
     if (custom) {
       const [message, setMessage] = signal(m)
       const props = {
@@ -128,7 +128,7 @@ export function sessionNodeWidgets(
   app: App,
   opts: Pick<MessageWidgetsOpts, "pending"> = {}
 ): MessageWidgets | undefined {
-  const custom = app.widgets.get(
+  const custom = app.ctx.widgets.get(
     node.type === "custom" ? "session:custom" : "session:state",
     node.kind
   )

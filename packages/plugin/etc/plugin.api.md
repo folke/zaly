@@ -355,6 +355,8 @@ export class UiApi {
     // (undocumented)
     bind(binding: KeyBinding): () => void;
     // (undocumented)
+    get interactive(): boolean;
+    // (undocumented)
     notify(msg: string, opts?: NotifProps): Overlay | void;
     // (undocumented)
     pick<T extends Option = Option>(opts: PickOpts<T>): Promise<T | undefined>;

@@ -154,7 +154,7 @@ test.each([18, 19, 20])("replay preserves edit results with %i later messages", 
   const nodes: Node[] = []
   const app = {
     $: { ui: { reasoning: false, collapsedTools: [] } },
-    widgets: new WidgetCollection(),
+    ctx: { widgets: new WidgetCollection() },
     config: { paths: { cwd: process.cwd() } },
     renderer: {
       render: async () => {},
@@ -216,7 +216,7 @@ test("completed tail tools stay sticky and expanded until replay releases them",
   const ctx = await createCtx({ width: 100 })
   const app = {
     $: { ui: { reasoning: false, collapsedTools: [] } },
-    widgets: new WidgetCollection(),
+    ctx: { widgets: new WidgetCollection() },
     config: { paths: { cwd: process.cwd() } },
     renderer: {
       render: async () => {
@@ -266,7 +266,7 @@ test.each([false, true])(
     const nodes: Node[] = []
     const app = {
       $: { ui: { reasoning: false, collapsedTools: [] } },
-      widgets: new WidgetCollection(),
+      ctx: { widgets: new WidgetCollection() },
       config: { paths: { cwd: resolve("unrelated-project") } },
       renderer: {
         render: async () => {},

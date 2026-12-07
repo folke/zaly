@@ -13,10 +13,10 @@ import { messageWidgets, sessionNodeWidgets } from "../src/app/message.ts"
 
 const app = {
   $: { ui: { reasoning: false, collapsedTools: [] } },
-  widgets: new WidgetCollection(),
+  ctx: { widgets: new WidgetCollection() },
 } as unknown as App
 
-afterEach(() => Object.assign(app, { widgets: new WidgetCollection() }))
+afterEach(() => Object.assign(app.ctx, { widgets: new WidgetCollection() }))
 
 async function renderMessages(messages: Message[]) {
   const groups = messageWidgets(messages, app)
@@ -66,7 +66,7 @@ test.each([false, true, undefined])(
 test.each(["system", "user", "assistant", "tool"] as const)(
   "kind renderers replace the whole %s message before role fallback",
   async (role) => {
-    app.widgets.register({
+    app.ctx.widgets.register({
       type: "message",
       kind: "notice",
       render: ({ message }) => `custom:${message.role}`,
@@ -85,7 +85,7 @@ test.each(["function", "widget"] as const)(
   "custom %s factories retain reactive message props without reconstruction",
   async (form) => {
     const make = vi.fn((props: { message: Message }) => text(() => justText(props.message.content)))
-    app.widgets.register(
+    app.ctx.widgets.register(
       form === "function"
         ? Object.assign(make, { type: "message" as const, kind: "notice" })
         : { type: "message", kind: "notice", widget: make }
@@ -105,7 +105,7 @@ test.each(["function", "widget"] as const)(
 
 test("hidden kind messages never construct their renderer", () => {
   const make = vi.fn(() => text("hidden"))
-  app.widgets.register({ type: "message", kind: "notice", widget: make })
+  app.ctx.widgets.register({ type: "message", kind: "notice", widget: make })
   expect(
     messageWidgets(
       [{ role: "system", kind: "notice", content: "hidden", meta: { visible: false } }],
@@ -123,7 +123,7 @@ test("unknown kinds use the existing role fallback", async () => {
 
 test("custom message props update in place and the host releases pending widgets", async () => {
   const dispose = vi.fn((_props: { message: Message }) => {})
-  app.widgets.register({
+  app.ctx.widgets.register({
     type: "message",
     kind: "notice",
     render: (props) => justText(props.message.content),
@@ -162,7 +162,7 @@ test.each(["custom", "state"] as const)(
     const render = vi.fn((props: { node: SessionNode<"custom" | "state"> }) =>
       String(props.node.data.value)
     )
-    app.widgets.register({ type: `session:${type}`, kind: "notice", render })
+    app.ctx.widgets.register({ type: `session:${type}`, kind: "notice", render })
     const entry = sessionNodeWidgets(record, app, { pending: true })!
     const node = entry.widgets[0]().mount(mockMountCtx())
     const ctx = await createCtx({ width: 40 })
@@ -191,7 +191,12 @@ test.each(["custom", "state"] as const)(
     const bubble = vi.fn((props: { node: SessionNode<"custom" | "state"> }) => ({
       icon: String(props.node.data.icon),
     }))
-    app.widgets.register({ type: `session:${type}`, kind: "notice", bubble, render: () => "body" })
+    app.ctx.widgets.register({
+      type: `session:${type}`,
+      kind: "notice",
+      bubble,
+      render: () => "body",
+    })
     const entry = sessionNodeWidgets(record, app)!
     const node = entry.widgets[0]().mount(mockMountCtx())
     const rows = await node.render(await createCtx({ width: 40 }))

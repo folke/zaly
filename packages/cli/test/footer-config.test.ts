@@ -30,7 +30,7 @@ async function runEditor(
   const set = vi.fn()
   const app = {
     $: defaultSettings,
-    ctx: { widgets: async () => widgets },
+    ctx: { widgets },
     state,
     config: {
       user: {

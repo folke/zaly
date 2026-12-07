@@ -86,6 +86,8 @@ export async function loadAgent(ctx: CliContext, opts?: AgentOptions): Promise<{
     if (models.active !== agent.ctx.model) models.active = agent.ctx.model
   })
 
+  ctx.config.on("refresh", () => agent.ctx.invalidate("permissions"))
+
   await ctx.loadModel()
 
   return { agent }

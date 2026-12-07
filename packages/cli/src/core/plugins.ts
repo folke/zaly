@@ -66,7 +66,7 @@ export class PluginManager {
         import("../core/session.ts").then(({ switchSession }) => switchSession(session, ctx, opts)),
       themes: await ctx.themes(),
       tools: await ctx.tools(),
-      widgets: await ctx.widgets(),
+      widgets: ctx.widgets,
     }))
 
     const paths = await t.span("resources", () => ctx.config.resources.plugins())

@@ -1,19 +1,15 @@
 import type { Agent } from "@zaly/agent"
 import type { ConfigManager } from "@zaly/config"
-import type { Plugin } from "@zaly/plugin"
-import type { WidgetCollection } from "@zaly/plugin/widgets"
 import type { ActionDef, Actions, Node, Renderer, SignalStore } from "@zaly/tui"
-import type { Input } from "@zaly/tui/widgets/input"
 import type { CliContext } from "../core/ctx.ts"
 import type { AppState } from "../types.ts"
 import type { Composer } from "./composer.ts"
 
-import { createRef, createRenderer, createStore, effect, memo, signal, toAccessor } from "@zaly/tui"
+import { createRenderer, createStore, effect, memo, signal, toAccessor } from "@zaly/tui"
 import { Notifier } from "@zaly/tui/services/notifier"
 import { Picker } from "@zaly/tui/services/picker"
 import { Prompt } from "@zaly/tui/services/prompt"
 import { agentState, loadAgent } from "../core/agent.ts"
-import { watchGitBranch } from "./git.ts"
 import { appUi, autocompleteOverlay } from "./widgets/ui.ts"
 
 /**
@@ -30,21 +26,14 @@ import { appUi, autocompleteOverlay } from "./widgets/ui.ts"
 export class App {
   #ctx: CliContext
   #renderer!: Renderer
-  #input!: Input
-  plugins: Plugin[] = []
-
-  #agent?: Agent
-  readonly #gitController = new AbortController()
   #notifier!: Notifier
   #picker!: Picker
   #prompt!: Prompt
   #composer!: Composer
-  #widgets!: WidgetCollection
   #loading = true
   // Logs added during the loading phase are sticky until the agent is ready,
   // so that the user can see them (will be at the bottom of the stream)
   #stickyLogs: Node[] = []
-
   #state: SignalStore<AppState>
   #working = signal(0)
 
@@ -92,8 +81,7 @@ export class App {
   }
 
   get agent(): Agent {
-    if (!this.#agent) throw new Error("Agent not initialized")
-    return this.#agent
+    return this.#ctx.agent
   }
 
   get state(): AppState {
@@ -102,10 +90,6 @@ export class App {
 
   get composer(): Composer {
     return this.#composer
-  }
-
-  get widgets(): WidgetCollection {
-    return this.#widgets
   }
 
   get actions(): Actions {
@@ -118,7 +102,7 @@ export class App {
 
   /** True if bootstrapping is complete and the app is interactive. */
   get ready(): boolean {
-    return !this.#loading && this.#agent !== undefined
+    return !this.#loading && this.#ctx.$agent !== undefined
   }
 
   static async start(ctx: CliContext): Promise<App> {
@@ -127,7 +111,6 @@ export class App {
     process.on("SIGINT", () => ctx.exit(130))
     process.on("SIGTERM", () => ctx.exit(143))
     process.once("exit", () => app.#renderer.stop())
-    ctx.events.on("exit", () => app.#gitController.abort())
     void app.#initSessionAndAgent().catch((error) => app.#handleInitError(error))
     return app
   }
@@ -140,7 +123,7 @@ export class App {
     const { clipboard } = await import("@zaly/tui/clipboard")
     const ok = await this.ctx.logger.try(() => clipboard.write(text))
     if (ok)
-      this.#notifier.notify(`Copied ${text.length} characters to clipboard`, {
+      this.notify(`Copied ${text.length} characters to clipboard`, {
         level: "info",
         timeout: 2000,
         title: "Clipboard",
@@ -183,6 +166,8 @@ export class App {
       if (themes.active.id === theme.id) themes.active = theme
     })
 
+    this.ctx.config.on("refresh", () => (this.#renderer.transparent = this.$.ui.transparent))
+
     this.#renderer.selection.on("selection", async ({ text }) => {
       if (!this.$.ui.copyOnSelect) return
       if (text.trim() === "") return
@@ -199,19 +184,15 @@ export class App {
 
     await this.#ctx.flush()
     this.#ctx.notify = this.notify
-    // this.#ctx.logger.detach("cli")
 
     this.#composer = createComposer(this)
-    this.#widgets = await this.#ctx.widgets()
     this.#renderer.ui.add(() =>
-      appUi({ app: this, composer: this.#composer, widgets: this.#widgets })
+      appUi({ app: this, composer: this.#composer, widgets: this.#ctx.widgets })
     )
-    this.#input = this.#composer.input
-
-    this.#picker = new Picker(this.#renderer.overlay, this.#input)
+    this.#picker = new Picker(this.#renderer.overlay, this.#composer.input)
     this.#ctx.pick = this.#picker.pick.bind(this.#picker)
 
-    this.#prompt = new Prompt(this.renderer.overlay, this.#input)
+    this.#prompt = new Prompt(this.renderer.overlay, this.#composer.input)
     this.#ctx.prompt = this.#prompt.open.bind(this.#prompt)
 
     effect(() => {
@@ -223,7 +204,7 @@ export class App {
       autocompleteOverlay({
         actions: this.#renderer.actions,
         app: this,
-        composer: createRef(this.#input),
+        composer: this.#composer.input,
         enabled: memo(() => !this.#picker.isOpen() && !this.#prompt.isOpen()),
       })
     )
@@ -231,19 +212,20 @@ export class App {
     effect(() => {
       this.#state.loading = this.#state.busy || this.#working.get() > 0
     })
-    effect(() => {
-      if (this.#state.loading) this.#renderer.terminal.setProgress("loading")
-      else this.#renderer.terminal.setProgress()
-    })
+    effect(() => this.#renderer.terminal.setProgress(this.#state.loading ? "loading" : undefined))
 
     this.#renderer.start()
-    void watchGitBranch(
-      this.config.paths.cwd,
-      (branch) => {
-        this.#state.gitBranch = branch
-      },
-      this.#gitController.signal
-    )
+
+    void import("./git.ts").then(({ watchGitBranch }) => {
+      if (this.isExiting()) return
+      const ac = new AbortController()
+      this.ctx.events.on("exit", () => ac.abort())
+      return watchGitBranch(
+        this.config.paths.cwd,
+        (branch) => (this.#state.gitBranch = branch),
+        ac.signal
+      )
+    })
 
     // Replay logs that were captured during startup, before the renderer was ready.
     try {
@@ -294,7 +276,7 @@ export class App {
     this.#ctx.logger.child("app").error(error)
     this.#state.busy = false
     this.#state.status = "error"
-    this.#notifier.notify(error instanceof Error ? error.message : String(error), {
+    this.notify(error instanceof Error ? error.message : String(error), {
       level: "error",
     })
   }
@@ -306,7 +288,7 @@ export class App {
     await this.ctx.timings.span("startup", async (t) => {
       if (!this.ctx.timings.parallel) {
         const session = await t.span("session", () => this.ctx.session())
-        await t.span("plugins", () => this.ctx.plugins.load(t))
+        await t.span("plugins", (tt) => this.ctx.plugins.load(tt))
         await t.span("agent", () => this.initAgent())
         await t.span("replay", () =>
           import("./replay.ts").then(({ replay }) => replay(session, this))
@@ -347,7 +329,6 @@ export class App {
       await agent.dispose()
       return
     }
-    this.#agent = agent
     agentState(agent, this.#state)
 
     agent.ctx.on("session", async ({ session }) => {
@@ -366,11 +347,9 @@ export class App {
 
   async reload(): Promise<void> {
     await this.#ctx.config.refresh()
-    this.#renderer.transparent = this.$.ui.transparent
-    this.#agent?.ctx.invalidate("permissions")
-    await this.loadResources()
     await this.#ctx.plugins.load()
-    this.#notifier.notify("Plugins & resources **reloaded**.")
+    await this.loadResources()
+    this.notify("Plugins & resources **reloaded**.")
   }
 
   async loadResources(): Promise<void> {

@@ -10,6 +10,7 @@ import type { ThemeCollection } from "@zaly/tui/themes"
 import type { Overlay } from "@zaly/tui/widgets/overlay"
 import type { CliEvents, CliSlots, Flags } from "../types.ts"
 
+import { WidgetCollection } from "@zaly/plugin/widgets"
 import { Emitter, toError } from "@zaly/shared"
 import { LazyCache } from "@zaly/shared/cache"
 import { isHeadless } from "@zaly/shared/env"
@@ -34,7 +35,8 @@ export class CliContext extends BaseLogger {
   renderer?: Renderer
   readonly #exitPromise = Promise.withResolvers<void>()
   #exiting = false
-  plugins = new PluginManager(this)
+  #plugins?: PluginManager
+  #widgets?: WidgetCollection
 
   constructor(
     public flags: Flags = {},
@@ -136,6 +138,18 @@ export class CliContext extends BaseLogger {
     this.#logger[level](...msg)
   }
 
+  get plugins(): PluginManager {
+    return (this.#plugins ??= new PluginManager(this))
+  }
+
+  get widgets(): WidgetCollection {
+    return (this.#widgets ??= new WidgetCollection())
+  }
+
+  get $agent(): Agent | undefined {
+    return this.#agent
+  }
+
   get agent(): Agent {
     if (this.#agent) return this.#agent
     throw new Error("agent not loaded yet")
@@ -232,12 +246,6 @@ export class CliContext extends BaseLogger {
   tools() {
     return this.#cache.need("tools", () =>
       import("@zaly/agent").then(({ toolCollection }) => toolCollection())
-    )
-  }
-
-  widgets() {
-    return this.#cache.need("widgets", () =>
-      import("@zaly/plugin/widgets").then(({ WidgetCollection }) => new WidgetCollection())
     )
   }
 

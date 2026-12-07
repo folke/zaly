@@ -183,7 +183,7 @@ class AgentStream {
       return
     }
     // Ordinary assistant/tool messages already have live previews.
-    if (!message.kind || !this.app.widgets.get("message", message.kind)) return
+    if (!message.kind || !this.app.ctx.widgets.get("message", message.kind)) return
     const entries = messageWidgets([message], this.app, { cwd: this.app.agent.ctx.cwd })
     if (!entries.length) return
     this.#flushActive()

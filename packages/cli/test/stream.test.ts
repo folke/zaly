@@ -29,7 +29,7 @@ async function setup() {
   })
   const app = {
     agent,
-    widgets: new WidgetCollection(),
+    ctx: { widgets: new WidgetCollection() },
     $: { ui: { collapsedTools: [], reasoning: true } },
     renderer: {
       stream: {
@@ -49,7 +49,7 @@ async function setup() {
   }
   return {
     agent,
-    widgets: app.widgets,
+    widgets: app.ctx.widgets,
     nodes,
     stream,
     event: (event: StreamEvent) => agent.emit("stream-event", { event }),

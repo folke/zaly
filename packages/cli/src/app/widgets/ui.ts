@@ -45,7 +45,7 @@ export const appUi = ({
 
 export const autocompleteOverlay = (props: {
   app: App
-  composer: Ref<Input>
+  composer: Input | Ref<Input>
   actions: Actions
   enabled: Accessor<boolean>
 }) => {
