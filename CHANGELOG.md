@@ -1,5 +1,120 @@
 # Changelog
 
+## [0.6.0](https://github.com/folke/zaly/compare/v0.5.0...v0.6.0) (2026-12-08)
+
+
+### 🚀 Enhancements
+
+* **agent:** add batched session scans and branch-aware queries ([3466d9e](https://github.com/folke/zaly/commit/3466d9e2e569c9050c373b6cf66d8bd38fb52da6))
+* **agent:** add model-facing poll producers for tool results ([2a41133](https://github.com/folke/zaly/commit/2a41133d707b4f5678f6de5b5733f016233c6aa9))
+* **agent:** add mutable message lifecycle hooks ([0e4ceb7](https://github.com/folke/zaly/commit/0e4ceb783b5aaa99fced478e1f86cfcf34ec133b))
+* **agent:** added session close events ([9513901](https://github.com/folke/zaly/commit/9513901a264978457d24d625434b92f571b27dbf))
+* **agent:** Agent.queued messages ([3464569](https://github.com/folke/zaly/commit/3464569a6a7aa9a191462538bf6968642bd2ada8))
+* **agent:** checkpoint branch state during compaction ([c5badfa](https://github.com/folke/zaly/commit/c5badfa8fcf51e52987eb1fee48ce512688af2c9))
+* **agent:** clarify lifecycle events and await integration boundaries ([1f3e712](https://github.com/folke/zaly/commit/1f3e712ef2fd81a09524d747eb38bd20472c8aa1))
+* **agent:** replace streamable tools with push task updates ([27bf405](https://github.com/folke/zaly/commit/27bf405d5915f168262f25970b2e4ff51397b7f5))
+* **ai:** add message provenance and explicit UI visibility ([e4da62a](https://github.com/folke/zaly/commit/e4da62ad8f3752c46bc6e304e2ec8d8135106d3d))
+* **cli:** add grouped startup timing spans ([e41a61d](https://github.com/folke/zaly/commit/e41a61df44c05e4f8279c28c65eff1a47ecbd5f1))
+* **cli:** add live footer configuration editor ([fee145b](https://github.com/folke/zaly/commit/fee145b0dd2e0091f9319f000d41bde0d05774f6))
+* **cli:** added config to AppState ([ae403d5](https://github.com/folke/zaly/commit/ae403d5810ff023d91699623690a4ec4e2cf7d65))
+* **cli:** better looking permissions widget ([5192e3d](https://github.com/folke/zaly/commit/5192e3d070706a47fe175dcfd7a581646a1f4087))
+* **cli:** dynamic footer (statusline) ([544df0e](https://github.com/folke/zaly/commit/544df0edaa66f6e5798425ef3fd865c302a783ed))
+* **cli:** wire custom widgets into the transcript ([0bd4afa](https://github.com/folke/zaly/commit/0bd4afa4861480207c044614929b91a705cabea2))
+* **composer:** !!cmd, now executes commands, but doesnt add to context ([1bd3028](https://github.com/folke/zaly/commit/1bd3028958ba57ab6d3ef5c17324277748c98bc4))
+* **config:** better tools config with include/exclulde ([9afaa20](https://github.com/folke/zaly/commit/9afaa20a568e0caa706e4be5110c452ee1df0682))
+* **dev:** import graphs for any module ([b79fb8e](https://github.com/folke/zaly/commit/b79fb8e247cd2c7e9d4261ff4564140c133c9945))
+* **plugin:** add mutable and abortable tool-call hooks ([dd4f09f](https://github.com/folke/zaly/commit/dd4f09fe01433a83a9c6fa05d704d557c0d622b6))
+* **plugin:** add mutable tool-result hooks before rendering and persistence ([fa9be64](https://github.com/folke/zaly/commit/fa9be64a63a43554dc0c04e5ef3f86bca6f66be2))
+* **plugin:** add shared custom event bus ([8cccd4b](https://github.com/folke/zaly/commit/8cccd4bc3538bd63dcd9e7a350836dfef2f919c9))
+* **plugin:** added themes api ([a465a11](https://github.com/folke/zaly/commit/a465a1156af42e23212646753a461edb129c7caa))
+* **plugin:** added ui.themes() ([7f8dda8](https://github.com/folke/zaly/commit/7f8dda828407266b86a589431e962f9bf0ad5e1c))
+* **plugin:** api.agent.signal ([8f7dd27](https://github.com/folke/zaly/commit/8f7dd271812021e3fe601ad9103ac53d1aac0bbb))
+* **plugin:** api.ui.input("Give me some input:") ([4811c9d](https://github.com/folke/zaly/commit/4811c9d73841dbb4d9d268b22a4ad795abe1aaa6))
+* **plugin:** expose config snapshots and scoped persistent state ([4a740eb](https://github.com/folke/zaly/commit/4a740eb0de92fce898b8b9efab52934a4b0a396b))
+* **plugin:** expose host-controlled session APIs ([35e8ac2](https://github.com/folke/zaly/commit/35e8ac280bd40e9fcdcc545af3f9a873153096b2))
+* **plugin:** expose task lifecycle events and task controls ([31bc639](https://github.com/folke/zaly/commit/31bc639e1422c06e6b9a1efc572c0dcfb83b2a47))
+* **plugin:** follow session events and scope subscriptions ([b58e351](https://github.com/folke/zaly/commit/b58e351938d9390249f3dd76f1131f63989e38f9))
+* **plugin:** register custom widgets and compose plugin footers ([cc568c7](https://github.com/folke/zaly/commit/cc568c795964a6a19d31383894f0757c95159f85))
+* **plugins:** added agent.reasoning ([e7db348](https://github.com/folke/zaly/commit/e7db3485fad809749090bd50adf535c35f3c3c29))
+* **plugin:** support kind-tagged custom messages ([8a2a74d](https://github.com/folke/zaly/commit/8a2a74d2bdb7db4f6d2f745a6d5f5070dd17587b))
+* **plugin:** use native loaders under bun and node, when possible during startup ([72c540b](https://github.com/folke/zaly/commit/72c540b8360bd6a8bddfad30e7e9751f254335d2))
+* **tui:** add standalone input and confirmation dialogs ([1d6affd](https://github.com/folke/zaly/commit/1d6affd417f5e7d63c65b947a4559c58512bb015))
+* **tui:** added each() ([51ce5a3](https://github.com/folke/zaly/commit/51ce5a391ec97817f527371553931520d598c7c2))
+* **tui:** added equals option for createStore ([3f7d47d](https://github.com/folke/zaly/commit/3f7d47da0c29e222627f2b55ccfef26d823e8884))
+* **tui:** box separator is now at most one node in the tree ([e9ea4da](https://github.com/folke/zaly/commit/e9ea4da144caedeaefd172dac6ccb9382a950e52))
+* **tui:** simple widget factory ([84f4c2e](https://github.com/folke/zaly/commit/84f4c2e36af0986a7e36bc0a7d103ddf8a534f3b))
+* **tui:** simplify conditional rendering DSL ([c006707](https://github.com/folke/zaly/commit/c006707a5122821eaf38ae236d128f427c7bfe4a))
+
+
+### 🩹 Fixes
+
+* **agent:** masker runs before plugins & pass correct tools, prompts ([7b93a27](https://github.com/folke/zaly/commit/7b93a27b6a15716ba21ab59ef978a0798cc440d9))
+* **agent:** retain bash log metadata across task snapshots ([4b48ae2](https://github.com/folke/zaly/commit/4b48ae2177b61aaf88e42161035e0e61f92ffaee))
+* **ai:** share catalog builds and skip unrelated providers for built-in models ([d90b579](https://github.com/folke/zaly/commit/d90b5791ea43fac3fce4797eae18b7c6b4f9798b))
+* **cli:** added footer modules (fixed gitignore) ([0e7462a](https://github.com/folke/zaly/commit/0e7462a98a1e32b503f9a0ba3030cf31679024b3))
+* **cli:** clear background styling when live tasks finish ([5790122](https://github.com/folke/zaly/commit/57901222f3fb36e86e17a4d318369166626efe87))
+* **cli:** ignore some node warnings from bad behaving plugins ([4a3302d](https://github.com/folke/zaly/commit/4a3302d914b05dced8ac286273940e362ab20d19))
+* **cli:** improve tail previews and background error styling ([4b12625](https://github.com/folke/zaly/commit/4b126257323fb40742289194a81fbb4199ddecfa))
+* **cli:** match actions auto complete also on action description ([f823b5d](https://github.com/folke/zaly/commit/f823b5d766a6edfa9287cc4ad18a70f6c68456fb))
+* **cli:** refresh resources after installing missing plugins ([f7b81fb](https://github.com/folke/zaly/commit/f7b81fb7a208236ec9146921d6d4acbbef94cd3d))
+* **config:** allow plugins with mjs|mts extensions ([0d7d38d](https://github.com/folke/zaly/commit/0d7d38d290c64ba12f86a4383371ba8e9d8ded03))
+* **models:** update models.dev catalog ([#110](https://github.com/folke/zaly/issues/110)) ([6fd1ed4](https://github.com/folke/zaly/commit/6fd1ed48ba76bdf71cb3346a9646ba057a0df95c))
+* **models:** update models.dev catalog ([#98](https://github.com/folke/zaly/issues/98)) ([63fa7c2](https://github.com/folke/zaly/commit/63fa7c2f726c18c0ae74bd57a4eb961fc52c147a))
+* **plugin:** make action registration and key bindings headless-safe ([a826b75](https://github.com/folke/zaly/commit/a826b75e83094e70fe25f0a387907b4d32005198))
+* **plugin:** preserve native host resolution across Node and Bun versions ([2fd8e93](https://github.com/folke/zaly/commit/2fd8e93722b20e639e0dd4807326bb6f5a3bd760))
+* **plugins:** debug plugin ([38c5d11](https://github.com/folke/zaly/commit/38c5d1143ec61e78eb1d24715f618e4d2ad19952))
+* **shared:** run generic listeners after typed listeners ([f06594e](https://github.com/folke/zaly/commit/f06594e4c94a5e1acaf93ffb5eae9246ed85eedd))
+* **tui:** box flex wrap & separator factory ([be4cce9](https://github.com/folke/zaly/commit/be4cce92e0b4ab3af1fa91e3b762ab70ebb69053))
+* **tui:** preserve widget cleanup props and separator identity ([5587892](https://github.com/folke/zaly/commit/55878920f504233d0986d8854e92b860ee26296a))
+
+
+### 🔥 Performance
+
+* **tui:** cache custom layout calculations ([f952813](https://github.com/folke/zaly/commit/f952813ba68b621f4da81c1a4f1075c1b7d79b76))
+
+
+### 💅 Refactors
+
+* **agent:** proper handling of missing collection entries (themes, tools, prompts) ([1014d2f](https://github.com/folke/zaly/commit/1014d2fb7e20d6552da618590f71de82e78502bc))
+* **agent:** version session nodes independently ([bd2daa4](https://github.com/folke/zaly/commit/bd2daa4e024ed37934babf03007cb8c073aa0b54))
+* **ai:** infer tool results and remove output schemas ([b69509c](https://github.com/folke/zaly/commit/b69509c978cc00f21a9e5fb3d37604e31f3593a0))
+* **ai:** return tool metadata instead of mutating context ([d7d97f6](https://github.com/folke/zaly/commit/d7d97f6f0c582c8f901bfced54636f233e7f3c33))
+* **cli:** centralize shared state in CLI context ([7e36bc0](https://github.com/folke/zaly/commit/7e36bc0b332215747a942dea57a6752142c3cd5a))
+* **cli:** context.Context -&gt; ctx.CliContext ([1cd04d0](https://github.com/folke/zaly/commit/1cd04d0229d82d9d82415d171bef3c6d6d0a4fac))
+* **cli:** easier to configure bubble widget ([ae9f7ce](https://github.com/folke/zaly/commit/ae9f7ce22a2893ba10187a120f42e53be479a2da))
+* **cli:** move agent, session, and plugin lifecycle into core ([307c11b](https://github.com/folke/zaly/commit/307c11bae9fffb58a1c2f66df5f1960b40dc3594))
+* **cli:** move getting input or --prompt to headless ([83e2d96](https://github.com/folke/zaly/commit/83e2d966a7acd49d3a06fdc3d9a74da5eda14109))
+* **cli:** refactor ALL THE THINGS ([e93e400](https://github.com/folke/zaly/commit/e93e4006c0e4940d53509a404c8581b28694c50a))
+* **cli:** statusline -&gt; footer ([565ef82](https://github.com/folke/zaly/commit/565ef8222afc3de1989ec478c0ad41b40e9c0448))
+* **cli:** unify custom transcript widget rendering ([dbcfef7](https://github.com/folke/zaly/commit/dbcfef76d926b2155114e94a25efc315cad3d88b))
+* **config:** on reload, refresh config instead of creating a new instance ([1bfe168](https://github.com/folke/zaly/commit/1bfe168f74c8119073e59981602e81aadcd3f278))
+* **plugin:** standardize naming ([fbc4b47](https://github.com/folke/zaly/commit/fbc4b4772b28884fa9e8d5183ad741a58a4acef3))
+* **shared:** centralize line and newline counting ([0a0a4b8](https://github.com/folke/zaly/commit/0a0a4b86adba5988b67804b6b3f9e64971be903d))
+* **tui:** get rid of WidgetFactory text short-hand ([dca59b2](https://github.com/folke/zaly/commit/dca59b2892741e125ee8e0759009fe858c20ce8d))
+* **tui:** refactor theme collection ([7543137](https://github.com/folke/zaly/commit/75431376d28731576b0275cce48a05944648ed23))
+* **tui:** TextContent now uses a TextCtx instead of a full RenderCtx ([119c10a](https://github.com/folke/zaly/commit/119c10af15b0bc1815011c0e87dc6bb18b4ee612))
+
+
+### 📖 Documentation
+
+* **plugin:** document explicit ESM entry points ([8b06d3a](https://github.com/folke/zaly/commit/8b06d3a29913c87d55e32ef382ad67817dc40008))
+* zaly logo in png ([3784116](https://github.com/folke/zaly/commit/378411678d8bd7e0dbdea27a3583fd50746b3489))
+
+
+### ✅ Tests
+
+* **ai:** avoid accessor spies for older Bun versions ([9d7138c](https://github.com/folke/zaly/commit/9d7138c4bc345344f66832a17bb78eca6324fa84))
+* **cli:** fix custom message rendering tests ([41c116c](https://github.com/folke/zaly/commit/41c116c1b99efa0328b53c05b201f00d6929f6ee))
+* fix tests for CI bun runner ([4e76d2e](https://github.com/folke/zaly/commit/4e76d2e511ee0e37b563c17561d219cbbf1e8949))
+* **plugin:** remove obsolete test ([60dafee](https://github.com/folke/zaly/commit/60dafeece1c7a34be5d0f5101867a983eaa219e8))
+* **tui:** fix system theme tests ([9f452c9](https://github.com/folke/zaly/commit/9f452c9eac42eb4b4a3c2d6ed01ada2a981bb4b0))
+
+
+### 📦 Build
+
+* fixed gen ([27581f9](https://github.com/folke/zaly/commit/27581f9d09651742ff93252e82da61dcbce543cd))
+* regen ([bf69c30](https://github.com/folke/zaly/commit/bf69c3002db59a081e5b37a6a6130fee8feb5dcb))
+
 ## [0.5.0](https://github.com/folke/zaly/compare/v0.4.0...v0.5.0) (2026-12-03)
 
 
