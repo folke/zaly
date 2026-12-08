@@ -78,7 +78,7 @@ export const taskPollTool = defineTool({
 
   call(args, ctx) {
     const tasks = requireTasks(ctx)
-    const snap = tasks.pollOutput(args.id)
+    const snap = tasks.pollOutput(args.id, { requester: ctx.taskId })
     if (snap.error) return { error: snap.error, meta: snap.meta }
     if (snap.result !== undefined) return { meta: snap.meta, result: snap.result }
     return { content: snap.content, meta: snap.meta }

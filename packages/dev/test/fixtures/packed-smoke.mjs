@@ -378,6 +378,7 @@ try {
     ctx: Object.assign(new Emitter(), {
       session: new Emitter(),
       agent: Object.assign(new Emitter(), {
+        tasks: new Emitter(),
         notify: (name, data) => {
           if (name === "session-node") sessionNotifications.push(data)
           else customNotifications.push(data)

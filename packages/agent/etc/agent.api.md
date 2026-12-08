@@ -217,6 +217,7 @@ export type AgentEvents = {
     };
     "tool-result-before": {
         call: ToolCallPart;
+        requester?: ToolCallPart;
         result: ToolResult;
     };
     "tool-result": {
@@ -931,6 +932,11 @@ export class Tasks extends Emitter<TasksEvents> {
     done(id: string, result: ToolResult): void;
     finished(): readonly DoneTaskInfo[];
     get(id: string): TaskInfo | undefined;
+    getCall(id: string): ToolCallPart | undefined;
+    getForwardedResult(id: string): {
+        call: ToolCallPart;
+        result: ToolResult;
+    } | undefined;
     // (undocumented)
     graceMs: number;
     hasNewResult(id: string): boolean;
@@ -939,7 +945,9 @@ export class Tasks extends Emitter<TasksEvents> {
     set heartbeatMs(value: number | undefined);
     info(): readonly TaskInfo[];
     killAll(): Promise<void>;
-    pollOutput(id: string): ToolResult & {
+    pollOutput(id: string, opts?: {
+        requester?: string;
+    }): ToolResult & {
         running: boolean;
     };
     remove(id: string): boolean;
@@ -956,6 +964,21 @@ export class Tasks extends Emitter<TasksEvents> {
 export type TasksEvents = {
     "task-added": {
         task: TaskInfo;
+    };
+    "task-start": {
+        task: Readonly<Extract<TaskInfo, {
+            status: "running";
+        }>>;
+    };
+    "task-progress": {
+        task: Readonly<Extract<TaskInfo, {
+            status: "running";
+        }> & {
+            result: ToolResult;
+        }>;
+    };
+    "task-settled": {
+        task: Readonly<DoneTaskInfo>;
     };
     "task-removed": {
         task: TaskInfo;

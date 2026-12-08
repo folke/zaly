@@ -58,6 +58,7 @@ import { SessionListOpts } from '@zaly/agent/session';
 import { SessionNode } from '@zaly/agent/session';
 import { StepKind } from '@zaly/agent';
 import { TaskInfo } from '@zaly/agent';
+import { TasksEvents } from '@zaly/agent';
 import { Theme } from '@zaly/tui';
 import { ThemeCollection } from '@zaly/tui/themes';
 import { TObject } from 'typebox/type';
@@ -229,6 +230,8 @@ export class PluginApi {
     get signal(): AbortSignal;
     // (undocumented)
     get state(): StateApi;
+    // (undocumented)
+    get tasks(): TasksApi;
     // (undocumented)
     get tools(): ToolsApi;
     // (undocumented)

@@ -1,9 +1,10 @@
 import type { AgentContextEvents, AgentEvents, TaskMeta } from "@zaly/agent"
+import type { StreamEvent, ToolContext } from "@zaly/ai"
 import type { CustomWidget, PluginHost } from "../src/types.ts"
 
 import { createAgent, searchRegistry } from "@zaly/agent"
 import { Session } from "@zaly/agent/session"
-import { defineTool, runTool } from "@zaly/ai"
+import { defineTool, justText, runTool } from "@zaly/ai"
 import { Emitter } from "@zaly/shared"
 import { effect, signal } from "@zaly/tui"
 import { defaultTheme, themeRegistry } from "@zaly/tui/themes"
@@ -14,6 +15,8 @@ import { join } from "node:path"
 import { Type } from "typebox"
 import { Check } from "typebox/value"
 import { afterEach, describe, expect, test, vi } from "vitest"
+import { Tasks } from "../../agent/src/tasks.ts"
+import { taskPollTool } from "../../agent/src/tools/tasks.ts"
 import { mockModel } from "../../agent/test/helpers.ts"
 import { getPluginLoader } from "../src/loader.ts"
 import { loadPlugin, toLoader } from "../src/plugin.ts"
@@ -66,6 +69,7 @@ function host(): FakeHost {
         notify: agentNotify,
         send: vi.fn(),
         stop: vi.fn(),
+        tasks: new Tasks(),
         usage: { input: 1, output: 2 },
         waitIdle: vi.fn(async () => ({ phase: "idle" })),
       }),
@@ -1258,6 +1262,376 @@ describe("PluginApi", () => {
     }
   )
 
+  test.each([
+    "sync",
+    "background",
+    "error",
+    "blocked",
+    "invalid",
+    "preflight",
+    "observer",
+  ] as const)("task lifecycle notifications reflect actual %s execution", async (mode) => {
+    const finish = Promise.withResolvers<void>()
+    const order: string[] = []
+    const tool = defineTool({
+      name: "lifecycle",
+      params: Type.Object({ value: Type.String() }),
+      preflight: () => {
+        if (mode === "preflight") throw new Error("denied")
+      },
+      call: async (_args, ctx) => {
+        order.push("execute")
+        ctx.update?.({ meta: { phase: "working" } })
+        if (mode === "background") await finish.promise
+        if (mode === "error") throw new Error("failed")
+        return { content: "done", meta: { phase: "done" } }
+      },
+    })
+    const agent = await createAgent({
+      model: mockModel([
+        [
+          {
+            type: "tool-call",
+            id: "c1",
+            name: "lifecycle",
+            params: mode === "invalid" ? {} : { value: "ok" },
+          },
+          { type: "finish", finishReason: "tool-calls", usage: { input: 1, output: 1 } },
+        ],
+      ]),
+      notify: false,
+      tools: [tool],
+    })
+    agent.tasks.graceMs = 1
+    const h = host()
+    h.agent = agent
+    const loaded = await loadPlugin(moduleFile("export default () => {}"), h)
+    if (!loaded.ok) throw loaded.error
+    const api = loaded.plugin.api
+    if (mode === "blocked") api.events.on("tool:call", (event) => event.abort("blocked"))
+    api.events.on("task:start", (event) => {
+      expect(event.task.status).toBe("running")
+      expect(event.task.callId).toBe("c1")
+      expect(api.tasks.get(event.task.id)?.status).toBe("running")
+      expect(Reflect.set(event, "task", event.task)).toBe(false)
+      // @ts-expect-error Lifecycle events are not abortable.
+      expect(event.abort).toBeUndefined()
+      order.push("start")
+      if (mode === "observer") throw new Error("observer failed")
+    })
+    api.events.on("task:update", (event) => {
+      expect(event.task.result).toMatchObject({ meta: { phase: "working" }, partial: true })
+      order.push("update")
+    })
+    api.events.on("task:done", (event) => {
+      expect(event.task.status).toBe("done")
+      expect(event.task.result.partial).toBe(false)
+      expect(event.task.result.isError).toBe(mode === "error")
+      order.push("done")
+    })
+    api.events.on("tool:result", () => {
+      order.push("result")
+    })
+    try {
+      await agent.step()
+      if (mode === "background") {
+        expect(order).toEqual(["start", "execute", "update", "result"])
+        finish.resolve()
+        await agent.tasks.killAll()
+        await Promise.resolve()
+        // Completion delivery runs the result hook again after actual settlement.
+        expect(order).toEqual(["start", "execute", "update", "result", "done", "result"])
+      } else if (mode === "blocked" || mode === "invalid" || mode === "preflight") {
+        expect(order).toEqual(["result"])
+      } else {
+        expect(order).toEqual(["start", "execute", "update", "done", "result"])
+      }
+    } finally {
+      finish.resolve()
+      await agent.dispose()
+      await loaded.plugin.dispose()
+    }
+  })
+
+  test("cancellation from task:start preserves its reason and does not execute the tool", async () => {
+    const execute = vi.fn(() => "must not run")
+    const tool = defineTool({ name: "cancelled", params: Type.Object({}), call: execute })
+    const agent = await createAgent({
+      model: mockModel([
+        [
+          { type: "tool-call", id: "c1", name: "cancelled", params: {} },
+          { type: "finish", finishReason: "tool-calls", usage: { input: 1, output: 1 } },
+        ],
+      ]),
+      notify: false,
+      tools: [tool],
+    })
+    const h = host()
+    h.agent = agent
+    const loaded = await loadPlugin(moduleFile("export default () => {}"), h)
+    if (!loaded.ok) throw loaded.error
+    loaded.plugin.api.events.on("task:start", (event) => {
+      loaded.plugin.api.tasks.abort(event.task.id, "blocked by plugin")
+    })
+    try {
+      await agent.step()
+      expect(execute).not.toHaveBeenCalled()
+      const task = loaded.plugin.api.tasks.list()[0]
+      if (task.status !== "done") throw new Error("Expected cancelled task")
+      expect(task.result.error).toMatchObject({
+        code: "TASK_ABORTED",
+        message: "blocked by plugin",
+      })
+    } finally {
+      await agent.dispose()
+      await loaded.plugin.dispose()
+    }
+  })
+
+  test("queued tasks can be cancelled through the API without starting execution", async () => {
+    const finish = Promise.withResolvers<void>()
+    const executeQueued = vi.fn(() => "must not run")
+    const first = defineTool({
+      name: "first",
+      params: Type.Object({}),
+      call: async () => {
+        await finish.promise
+        return "done"
+      },
+    })
+    const queued = defineTool({ name: "queued", params: Type.Object({}), call: executeQueued })
+    const agent = await createAgent({
+      model: mockModel([
+        [
+          { type: "tool-call", id: "first-call", name: "first", params: {} },
+          { type: "tool-call", id: "queued-call", name: "queued", params: {} },
+          { type: "finish", finishReason: "tool-calls", usage: { input: 1, output: 1 } },
+        ],
+      ]),
+      notify: false,
+      tools: [first, queued],
+    })
+    agent.tasks.graceMs = 1
+    const h = host()
+    h.agent = agent
+    const loaded = await loadPlugin(moduleFile("export default () => {}"), h)
+    if (!loaded.ok) throw loaded.error
+    const api = loaded.plugin.api
+    const events: string[] = []
+    api.events.on("task:start", (event) => {
+      events.push(`start:${event.task.type}`)
+    })
+    api.events.on("task:done", (event) => {
+      events.push(`done:${event.task.type}`)
+    })
+    try {
+      await agent.step()
+      const task = api.tasks.list().find((entry) => entry.type === "queued")!
+      expect(task.status).toBe("pending")
+      api.tasks.abort(task.id, "no longer needed")
+      const cancelled = api.tasks.get(task.id)
+      if (cancelled?.status !== "done") throw new Error("Expected cancelled task")
+      expect(cancelled.result.error?.message).toBe("no longer needed")
+      expect(events).toEqual(["start:first", "done:queued"])
+      finish.resolve()
+      await agent.tasks.killAll()
+      expect(executeQueued).not.toHaveBeenCalled()
+    } finally {
+      finish.resolve()
+      await agent.dispose()
+      await loaded.plugin.dispose()
+    }
+  })
+
+  test("tasks API observes detached snapshots without consuming results and supports cancellation", async () => {
+    const finish = Promise.withResolvers<void>()
+    let update: ToolContext["update"]
+    let executionSignal: AbortSignal | undefined
+    let polls = 0
+    const tool = defineTool({
+      name: "managed",
+      params: Type.Object({}),
+      call: async (_args, ctx) => {
+        update = ctx.update
+        executionSignal = ctx.signal
+        ctx.onPoll?.(() => `delivery ${++polls}`)
+        ctx.update?.({ content: "live", meta: { progress: 1 } })
+        await finish.promise
+        return "done"
+      },
+    })
+    const agent = await createAgent({
+      model: mockModel([
+        [
+          { type: "tool-call", id: "c1", name: "managed", params: {} },
+          { type: "finish", finishReason: "tool-calls", usage: { input: 1, output: 1 } },
+        ],
+      ]),
+      notify: false,
+      tools: [tool],
+    })
+    agent.tasks.graceMs = 1
+    const h = host()
+    h.agent = agent
+    const loaded = await loadPlugin(moduleFile("export default () => {}"), h)
+    if (!loaded.ok) throw loaded.error
+    const api = loaded.plugin.api
+    try {
+      await agent.step()
+      const [task] = api.tasks.list()
+      expect(task).toBeDefined()
+      expect(polls).toBe(1)
+      update?.({ content: "new live", meta: { progress: 2 } })
+      const snapshot = api.tasks.get(task!.id)
+      if (snapshot?.status !== "running" || !snapshot.result?.meta)
+        throw new Error("Expected running snapshot")
+      Reflect.set(snapshot.result.meta, "progress", 999)
+      const original = api.tasks.get(task!.id)
+      if (original?.status !== "running") throw new Error("Expected running task")
+      expect(original.result?.meta).toEqual({ progress: 2 })
+      expect(original.hasNewResult).toBe(true)
+      expect(polls).toBe(1)
+      expect(api.tasks.get("missing")).toBeUndefined()
+      api.tasks.abort(task!.id, "cancelled by plugin")
+      expect(executionSignal?.aborted).toBe(true)
+      expect(executionSignal?.reason.message).toBe("cancelled by plugin")
+      finish.resolve()
+      await agent.tasks.killAll()
+      expect(api.tasks.get(task!.id)?.status).toBe("done")
+      expect(api.tasks.list()).toHaveLength(1)
+      expect(Object.keys(api.tasks)).not.toContain("done")
+      expect(Reflect.has(api.tasks, "reset")).toBe(false)
+      await loaded.plugin.dispose()
+      expect(() => api.tasks.list()).toThrow("not loaded")
+    } finally {
+      finish.resolve()
+      await agent.dispose()
+      await loaded.plugin.dispose()
+    }
+  })
+
+  test("tool-result hooks cover initial responses, task_poll, and background completion once per delivery", async () => {
+    const finish = Promise.withResolvers<void>()
+    const completionEntered = Promise.withResolvers<void>()
+    const releaseCompletion = Promise.withResolvers<void>()
+    let update: ToolContext["update"]
+    const tool = defineTool({
+      name: "origin",
+      params: Type.Object({}),
+      call: async (_args, ctx) => {
+        update = ctx.update
+        ctx.update?.("first")
+        await finish.promise
+        return "canonical final"
+      },
+    })
+    const scripts: StreamEvent[][] = [
+      [
+        { type: "tool-call", id: "origin-call", name: "origin", params: {} },
+        { type: "finish", finishReason: "tool-calls", usage: { input: 1, output: 1 } },
+      ],
+    ]
+    const agent = await createAgent({
+      model: mockModel(scripts),
+      notify: false,
+      tools: [tool, taskPollTool],
+    })
+    agent.tasks.graceMs = 1
+    const h = host()
+    h.agent = agent
+    const loaded = await loadPlugin(moduleFile("export default () => {}"), h)
+    if (!loaded.ok) throw loaded.error
+    const api = loaded.plugin.api
+    const deliveries: { id: string; taskId?: string; partial?: boolean; requester?: string }[] = []
+    api.events.on("tool:result", async (event) => {
+      deliveries.push({
+        id: event.call.id,
+        partial: event.result.partial,
+        requester: event.requester?.id,
+        taskId: event.call.taskId,
+      })
+      expect(event.call.name).toBe("origin")
+      if (!event.result.partial) {
+        completionEntered.resolve()
+        await releaseCompletion.promise
+      }
+      event.result.content = `transformed ${deliveries.length}`
+    })
+    try {
+      await agent.step()
+      const task = api.tasks.list().find((entry) => entry.type === "origin")!
+      update?.("second")
+      scripts.push([
+        { type: "tool-call", id: "poll-call", name: "task_poll", params: { id: task.id } },
+        { type: "finish", finishReason: "tool-calls", usage: { input: 1, output: 1 } },
+      ])
+      await agent.step()
+      expect(deliveries).toEqual([
+        { id: "origin-call", partial: true, requester: undefined, taskId: task.id },
+        { id: "origin-call", partial: true, requester: "poll-call", taskId: task.id },
+      ])
+      expect(agent.tasks.hasNewResult(task.id)).toBe(false)
+      const responses = agent.session.messages.filter((entry) => entry.role === "tool")
+      const pollResponse = responses[1]?.content[0]
+      expect(pollResponse).toMatchObject({
+        content: "transformed 2",
+        id: "poll-call",
+        name: "task_poll",
+        partial: false,
+      })
+      finish.resolve()
+      await completionEntered.promise
+      expect(agent.queued).toBe(0)
+      scripts.push([{ type: "finish", finishReason: "stop", usage: { input: 1, output: 1 } }])
+      const step = agent.step()
+      releaseCompletion.resolve()
+      await step
+      expect(deliveries).toHaveLength(3)
+      expect(deliveries[2]).toMatchObject({ id: "origin-call", partial: false, taskId: task.id })
+      const message = agent.session.messages.find((entry) => entry.kind === "task")
+      expect(justText(message!.content)).toBe("transformed 3")
+      const canonical = api.tasks.get(task.id)
+      if (canonical?.status !== "done") throw new Error("Expected completion")
+      expect(canonical.result.content).toBe("canonical final")
+    } finally {
+      finish.resolve()
+      releaseCompletion.resolve()
+      await agent.dispose()
+      await loaded.plugin.dispose()
+    }
+  })
+
+  test("synthetic calls skip tool-call interception but their packaged results are transformable", async () => {
+    const tool = defineTool({ name: "synthetic", params: Type.Object({}), call: () => "raw" })
+    const agent = await createAgent({ model: mockModel([]), notify: false, tools: [tool] })
+    const h = host()
+    h.agent = agent
+    const loaded = await loadPlugin(moduleFile("export default () => {}"), h)
+    if (!loaded.ok) throw loaded.error
+    const calls = vi.fn()
+    const results = vi.fn()
+    loaded.plugin.api.events.on("tool:call", calls)
+    loaded.plugin.api.events.on("tool:result", (event) => {
+      results()
+      expect(event.call.name).toBe("synthetic")
+      event.result.content = "transformed"
+    })
+    try {
+      const output = await agent.useTool("synthetic", {}, "manual request")
+      expect(calls).not.toHaveBeenCalled()
+      expect(results).toHaveBeenCalledOnce()
+      expect(output.result.content).toBe("transformed")
+      expect(output.messages[2].content[0]).toMatchObject({
+        content: "transformed",
+        taskId: output.call.taskId,
+      })
+      expect(loaded.plugin.api.tasks.list()).toEqual([])
+    } finally {
+      await agent.dispose()
+      await loaded.plugin.dispose()
+    }
+  })
+
   test.each(["mutate", "replace", "error", "blocked", "background"] as const)(
     "tool-result hooks modify %s results before notification and persistence",
     async (mode) => {
@@ -1308,7 +1682,7 @@ describe("PluginApi", () => {
         // @ts-expect-error Result hooks have no cancellation signal.
         expect(event.signal).toBeUndefined()
         if (mode === "error" || mode === "blocked") expect(event.result.isError).toBe(true)
-        if (mode === "background")
+        if (mode === "background" && event.result.partial)
           expect((event.result.meta as TaskMeta | undefined)?.task?.status).toBe("running")
         await Promise.resolve()
         if (mode === "mutate") {

@@ -911,6 +911,7 @@ export type Role = MessageBase["role"];
 // @public
 export function runTool<T extends Tool>(tool: T, rawArgs: unknown, ctx: ToolContext, opts?: {
     preflight?: boolean;
+    validated?: boolean;
 }): Promise<ResultOf<T>>;
 
 // @public (undocumented)

@@ -1,4 +1,4 @@
-import type { AgentContextEvents, AgentEvents } from "@zaly/agent"
+import type { AgentContextEvents, AgentEvents, TasksEvents } from "@zaly/agent"
 import type { Session, SessionEvents } from "@zaly/agent/session"
 import type {
   EmitArgs,
@@ -29,7 +29,7 @@ type Payload<M extends EventMap, E extends EventType<M>, O> = O extends {
   ? T
   : M[E]
 
-type Source = "agent" | "context" | "session" | "custom"
+type Source = "agent" | "context" | "session" | "tasks" | "custom"
 
 type EventDefinition<P extends object> = {
   source: Source
@@ -60,6 +60,7 @@ function eventSource<M extends EventMap>(source: Source) {
 const agentEvent = eventSource<AgentEvents>("agent")
 const contextEvent = eventSource<AgentContextEvents>("context")
 const sessionEvent = eventSource<SessionEvents>("session")
+const taskEvent = eventSource<TasksEvents>("tasks")
 
 const events = {
   "agent:context": agentEvent("context", { mutable: true }),
@@ -83,6 +84,15 @@ const events = {
     abortable: true,
     desc: "Switch session",
     mutable: true,
+  }),
+  "task:done": taskEvent("task-settled", {
+    event: (data: TasksEvents["task-settled"]) => ({ task: structuredClone(data.task) }),
+  }),
+  "task:start": taskEvent("task-start", {
+    event: (data: TasksEvents["task-start"]) => ({ task: structuredClone(data.task) }),
+  }),
+  "task:update": taskEvent("task-progress", {
+    event: (data: TasksEvents["task-progress"]) => ({ task: structuredClone(data.task) }),
   }),
   "tool:call": agentEvent("tool-call", {
     abortOnError: true,
@@ -152,6 +162,7 @@ export class EventsApi {
     this.#plugin = plugin
     this.#emitter.onEmitError = (error) => plugin.logger.error("Error in event listener:", error)
     this.#attach(plugin.ctx.agent, "agent")
+    this.#attach(plugin.ctx.agent.tasks, "tasks")
     this.#attach(plugin.ctx, "context")
     this.#attachSession()
     this.#attach(custom, "custom")

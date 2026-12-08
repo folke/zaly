@@ -9,6 +9,7 @@ import { PromptsApi } from "./prompts.ts"
 import { SearchApi } from "./search.ts"
 import { SessionApi } from "./session.ts"
 import { StateApi } from "./state.ts"
+import { TasksApi } from "./tasks.ts"
 import { ToolsApi } from "./tools.ts"
 import { UiApi } from "./ui.ts"
 
@@ -17,6 +18,7 @@ export class PluginApi {
   #events?: EventsApi
   #agent?: AgentApi
   #models?: ModelsApi
+  #tasks?: TasksApi
   #tools?: ToolsApi
   #prompts?: PromptsApi
   #search?: SearchApi
@@ -67,6 +69,11 @@ export class PluginApi {
   get ui() {
     this.#plugin.assertLoaded()
     return (this.#ui ??= new UiApi(this.#plugin))
+  }
+
+  get tasks() {
+    this.#plugin.assertLoaded()
+    return (this.#tasks ??= new TasksApi(this.#plugin))
   }
 
   get tools() {

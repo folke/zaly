@@ -59,6 +59,38 @@ optionally supplies `id`, `dir`, and `workspace`; complete list results work dir
 Mutations/navigation are rejected during disposal; inspection remains available to
 cleanup callbacks until disposal completes.
 
+## Tasks and tool results
+
+`api.tasks.list()` includes active and retained completed tasks; `get(id)` returns
+one snapshot or `undefined`. Both return detached snapshots without consuming
+output, invoking polling producers, or changing result freshness. Completed tasks
+remain available until the registry/session is reset. `abort(id, reason?)` requests
+cooperative cancellation; queued tasks can be cancelled before execution. Registry
+mutation methods such as `done`, `remove`, and `reset` are not exposed.
+
+`task:start`, `task:update`, and `task:done` are read-only, non-abortable
+notifications carrying `{ task }`. Start follows validation and preflight; update
+reports canonical non-final snapshots, including renderer-only metadata; done
+reports the canonical final result whether execution finished within the grace
+window or in the background. Queued cancellation settles without a start event.
+Blocked/invalid calls and initial preflight failures have no execution lifecycle.
+Notifications do not delay execution; use `api.tasks.abort()` for cancellation.
+Each plugin receives its own detached task event snapshot.
+
+`tool:call` is an awaited, mutable, abortable hook over validated/defaulted params
+before the assistant call is persisted. Changed params are revalidated and stored;
+blocking a call produces an error response without executing it.
+
+`tool:result` is the awaited, mutable, non-abortable model-delivery hook. It covers
+initial responses, explicit polling, and background completion system messages.
+`event.call` identifies the original tool and its stable `taskId`; for a forwarded
+poll, `event.requester` identifies the `task_poll` call. Each delivery passes the
+hook once. `event.result.partial` describes the originating task's result, while
+the persisted polling response keeps the polling call's own identity and lifecycle.
+Changes affect only model-facing delivery, not canonical live/final snapshots or
+the pre-hook freshness baseline. Renderer-only updates and API inspection do not
+invoke it. Synthetic calls remain outside `tool:call`.
+
 ## Custom messages
 
 `api.agent.send()` accepts ordinary messages/content or a kind-tagged system-message

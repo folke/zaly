@@ -9,6 +9,7 @@ import type {
   Model,
   ModelStreamOptions,
   ParamsOf,
+  ToolResult,
   TokenCount,
   Tool,
   ToolCallPart,
@@ -64,6 +65,7 @@ export class Agent extends Emitter<AgentEvents> {
   #parent?: Agent
   readonly #children = new Set<Agent>()
   #disposal?: Promise<void>
+  readonly #taskDeliveries = new Set<Promise<void>>()
 
   #injectQueue: Message[] = []
   #appendQueue: Message[][] = []
@@ -117,8 +119,27 @@ export class Agent extends Emitter<AgentEvents> {
     // Post-round task completions inject a system message into the next
     // step, surfacing the result to the model. Round-internal completions
     // are folded into the round's returned parts and don't fire here.
-    this.#tasks.on("task-done", ({ task, result }) => {
-      this.send(taskCompletionMessage(task, result))
+    this.#tasks.on("task-done", async ({ task, result }) => {
+      const session = this.session
+      const pending = (async () => {
+        const forwarded = this.#tasks.getForwardedResult(task.id)
+        const call = forwarded?.call ?? this.#tasks.getCall(task.id)
+        const response = call
+          ? await this.#prepareToolResult(
+              call,
+              forwarded?.result ?? result,
+              forwarded ? this.#tasks.getCall(task.id) : undefined
+            )
+          : result
+        if (session === this.session && this.#tasks.getCall(task.id))
+          this.send(taskCompletionMessage(task, response))
+      })()
+      this.#taskDeliveries.add(pending)
+      try {
+        await pending
+      } finally {
+        this.#taskDeliveries.delete(pending)
+      }
     })
     // Heartbeats keep the agent loop alive while long-running tasks are
     // in flight. Each pulse injects a small system note listing what's
@@ -148,6 +169,7 @@ export class Agent extends Emitter<AgentEvents> {
     this.stop({ abort: true, reason: "reset" })
     await this.waitIdle()
     await this.#tasks.reset()
+    await Promise.all(this.#taskDeliveries)
     this.#cancelAllWakeups()
     this.#usage = new TokenUsage(this.messages)
     this.#stopPolicy.reset({ keepUsage: false })
@@ -371,7 +393,8 @@ export class Agent extends Emitter<AgentEvents> {
     if (name === "bash" && opts.sandbox === false && ctx.permissions) {
       ctx.permissions.shell = async () => undefined
     }
-    const result = await runTool(tool, params, ctx, { preflight: false })
+    const returned = await runTool(tool, params, ctx, { preflight: false })
+    const result = await this.#prepareToolResult(call, returned)
     const messages: [Message<"system">, Message<"assistant">, Message<"tool">] = [
       {
         content: [
@@ -572,6 +595,7 @@ export class Agent extends Emitter<AgentEvents> {
   }
 
   async #step(opts: { skipCompaction?: boolean } = {}): Promise<StepResult> {
+    if (this.#taskDeliveries.size) await Promise.all(this.#taskDeliveries)
     const compaction = opts.skipCompaction ? undefined : this.#maybeCompact()
     if (compaction) await compaction
     // Drain the notify queue into the inject queue as a single system message
@@ -731,6 +755,17 @@ export class Agent extends Emitter<AgentEvents> {
     }
   }
 
+  async #prepareToolResult(
+    call: ToolCallPart,
+    result: ToolResult,
+    requester?: ToolCallPart
+  ): Promise<ToolResult> {
+    const partial = result.partial
+    const event: AgentEvents["tool-result-before"] = { call, requester, result }
+    await this.emitSerial("tool-result-before", event)
+    return { ...event.result, partial }
+  }
+
   async #runTools(calls: ToolCallPart[]) {
     this.#setStatus("running-tools")
     void this.emit("tool-calls", { calls })
@@ -743,9 +778,12 @@ export class Agent extends Emitter<AgentEvents> {
       if (results.has(key)) return
       const partial = part.partial
       const pending = (async () => {
-        const event: AgentEvents["tool-result-before"] = { call, result: part }
-        await this.emitSerial("tool-result-before", event)
-        const result = event.result
+        const forwarded = part.taskId ? this.#tasks.getForwardedResult(part.taskId) : undefined
+        const result = await this.#prepareToolResult(
+          forwarded?.call ?? call,
+          forwarded?.result ?? part,
+          forwarded ? call : undefined
+        )
         Object.assign(part, {
           content: result.content,
           error: result.error,
@@ -1041,6 +1079,7 @@ export class Agent extends Emitter<AgentEvents> {
         this.#tasks.killAll(),
         ...Array.from(this.#children, (child) => child.dispose()),
       ])
+      await Promise.all(this.#taskDeliveries)
       await this.emit("dispose")
       this.clearListeners()
       if (this.#parent) this.#parent.#children.delete(this)

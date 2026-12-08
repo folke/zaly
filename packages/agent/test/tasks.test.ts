@@ -111,12 +111,8 @@ function updatingTool(opts: {
   })
 }
 
-/** Drive the microtask queue a few times so promise chains in `#dispatch`
- *  settle. Used after call resolution so subsequent assertions see
- *  registry state up to date. */
-const flush = async (): Promise<void> => {
-  for (let i = 0; i < 20; i++) await Promise.resolve()
-}
+/** Let validation and completion promise chains settle before inspecting task state. */
+const flush = (): Promise<void> => new Promise((resolve) => setImmediate(resolve))
 
 afterEach(() => {
   counter = 0

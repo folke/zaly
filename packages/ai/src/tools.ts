@@ -145,7 +145,7 @@ export async function runTool<T extends Tool>(
   tool: T,
   rawArgs: unknown,
   ctx: ToolContext,
-  opts?: { preflight?: boolean }
+  opts?: { preflight?: boolean; validated?: boolean }
 ): Promise<ResultOf<T>> {
   let accepting = true
   const update = ctx.update
@@ -165,7 +165,7 @@ export async function runTool<T extends Tool>(
       : undefined,
   }
   try {
-    const params = await tool.validator.validateParams(rawArgs)
+    const params = opts?.validated ? rawArgs : await tool.validator.validateParams(rawArgs)
     if (opts?.preflight !== false) await tool.preflight?.(params, ctx)
     const returned = await tool.call(params, ctx)
     return { ...toToolResult(returned as ToolReturn), partial: false } as ResultOf<T>
