@@ -4,7 +4,7 @@ import type {
   Content,
   Context,
   Message,
-  MetaOf,
+  ResultOf,
   MetaPart,
   Model,
   ModelStreamOptions,
@@ -13,7 +13,6 @@ import type {
   Tool,
   ToolCallPart,
   ToolContext,
-  ToolResult,
   ToolResultPart,
 } from "@zaly/ai"
 import type { AgentContext } from "./ctx.ts"
@@ -359,7 +358,7 @@ export class Agent extends Emitter<AgentEvents> {
     opts: { visible?: boolean; sandbox?: false } = {}
   ): Promise<{
     call: ToolCallPart<T["name"], ParamsOf<T>>
-    result: ToolResult<MetaOf<T>>
+    result: ResultOf<T>
     messages: [Message<"system">, Message<"assistant">, Message<"tool">]
   }> {
     const tools = await this.tools()
@@ -398,6 +397,8 @@ export class Agent extends Emitter<AgentEvents> {
             isError: result.isError,
             meta: result.meta,
             name,
+            partial: result.partial,
+            result: result.result,
             type: "tool-result",
           },
         ],
@@ -408,7 +409,7 @@ export class Agent extends Emitter<AgentEvents> {
     if (opts.visible !== undefined)
       for (const m of messages) m.meta = { ...m.meta, visible: opts.visible }
 
-    return { call, messages, result: result as ToolResult<MetaOf<T>> }
+    return { call, messages, result: result as ResultOf<T> }
   }
 
   notify(type: string, data: Content | Record<string, unknown>): void {
@@ -746,6 +747,8 @@ export class Agent extends Emitter<AgentEvents> {
           error: result.error,
           isError: result.isError,
           meta: result.meta,
+          partial: result.partial,
+          result: result.result,
         })
         void this.emit("tool-result", { call, result })
       })()

@@ -38,11 +38,16 @@ import { Type } from "typebox"
 const add = defineTool({
   name: "add",
   params: Type.Object({ a: Type.Number(), b: Type.Number() }),
-  call: ({ a, b }) => a + b,
+  call: ({ a, b }) => ({ result: { sum: a + b } }),
 })
 
-const result = await runTool(add, { a: 1, b: 2 })
+const result = await runTool(add, { a: 1, b: 2 }, {})
 ```
+
+Tools return content directly, or an explicit `{ content, meta? }`,
+`{ result, meta? }`, or `{ error, meta? }` envelope. Structured results become
+model-facing JSON content; metadata stays model-hidden. Return types are inferred,
+without an output schema. Parameters still use TypeBox coercion and validation.
 
 For the multi-turn agent loop, see [`@zaly/agent`](../agent).
 

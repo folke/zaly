@@ -1,4 +1,4 @@
-# @zaly/ai (163)
+# @zaly/ai (165)
 
 ## Classes (5)
 
@@ -8,7 +8,7 @@
 - Model
 - ModelCatalog
 
-## Functions (50)
+## Functions (51)
 
 - attachmentToMeta
 - compressImages
@@ -56,6 +56,7 @@
 - toModelSpec
 - toParts
 - toPdfPart
+- toToolResult
 - toXml
 - transformMeta
 - truncateText
@@ -77,7 +78,7 @@
 - filterModel
 - filterModels
 
-## Types (101)
+## Types (102)
 
 - AnyContent
 - AnyPart
@@ -160,9 +161,9 @@
 - ResponseFormat
 - ResultOf
 - RetryOptions
+- ReturnOf
 - Role
 - SafeParamsOf
-- StaticOf
 - StreamEvent
 - StreamOptions
 - Streamable
@@ -175,6 +176,7 @@
 - ToolDef
 - ToolResult
 - ToolResultPart
+- ToolReturn
 - Usage
 - VideoPart
 - WirePart

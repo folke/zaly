@@ -1,5 +1,5 @@
 import type { SkillTool } from "@zaly/agent"
-import type { MetaOf, ToolResult } from "@zaly/ai"
+import type { ResultOf } from "@zaly/ai"
 import type { ComposerRenderCtx } from "../src/app/composer.ts"
 
 import { createCtx } from "@zaly/tui"
@@ -15,7 +15,7 @@ import { toolRenderer } from "../src/app/widgets/tools/registry.ts"
 
 const project = resolve("project")
 
-function loadedSkill(path = ""): ToolResult<MetaOf<SkillTool>> {
+function loadedSkill(path = ""): ResultOf<SkillTool> {
   return {
     content: "loaded",
     meta: { name: "example", path, mtime: 1, desc: "[reference](docs/reference.md)" },

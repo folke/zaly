@@ -9,7 +9,7 @@ import { Session } from "../src/session/index.ts"
 import { loadAgent, mockModel, pendingModel } from "./helpers.ts"
 
 const Add = defineTool({
-  call: ({ a, b }) => a + b,
+  call: ({ a, b }) => ({ content: [{ format: "json", text: String(a + b), type: "text" }] }),
   name: "add",
   params: Type.Object({ a: Type.Number(), b: Type.Number() }),
 })
@@ -469,6 +469,40 @@ describe("Agent — emitted events", () => {
     expect(results).toEqual(["5"])
   })
 
+  test("structured results survive result hooks and transcript persistence", async () => {
+    const tool = defineTool({
+      call: () => ({ result: { count: 1 }, meta: { path: "file" } }),
+      name: "structured",
+      params: Type.Object({}),
+    })
+    const agent = await loadAgent({
+      messages: [{ content: "go", role: "user" }],
+      model: mockModel([
+        [
+          { params: {}, id: "c1", name: "structured", type: "tool-call" },
+          { finishReason: "tool-calls", type: "finish", usage: { input: 1, output: 1 } },
+        ],
+      ]),
+      tools: [tool],
+    })
+    agent.on("tool-result-before", (event) => {
+      expect(event.result.result).toEqual({ count: 1 })
+      event.result = { content: "changed", result: { count: 2 }, meta: { path: "other" } }
+    })
+    agent.on("tool-result", ({ result }) => {
+      expect(result.result).toEqual({ count: 2 })
+    })
+    await agent.step()
+    const message = agent.messages.find((m) => m.role === "tool")
+    expect(message?.content[0]).toMatchObject({
+      content: "changed",
+      meta: { path: "other" },
+      result: { count: 2 },
+    })
+    const stored = agent.session.messages.find((m) => m.role === "tool")
+    expect(stored?.content[0]).toMatchObject({ result: { count: 2 } })
+  })
+
   test("a result hook crossing the task grace window is awaited and emitted once", async () => {
     const entered = Promise.withResolvers<void>()
     const release = Promise.withResolvers<void>()
@@ -521,7 +555,7 @@ describe("Agent — emitted events", () => {
       },
       call: (args) => {
         order.push(`call:${args.limit}`)
-        return args
+        return { result: args }
       },
     })
     const agent = await loadAgent({
@@ -572,7 +606,7 @@ describe("Agent — emitted events", () => {
             ...Add,
             call: async () => {
               ran = true
-              return 5
+              return { content: [{ format: "json", text: "5", type: "text" }] }
             },
           },
         ],
@@ -692,7 +726,7 @@ describe("Agent — dynamic prompt + tools", () => {
 
   test("tools getter updates the dispatch table", async () => {
     const Sub = defineTool({
-      call: ({ a, b }) => a - b,
+      call: ({ a, b }) => ({ content: [{ format: "json", text: String(a - b), type: "text" }] }),
       name: "sub",
       params: Type.Object({ a: Type.Number(), b: Type.Number() }),
     })

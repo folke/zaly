@@ -63,7 +63,7 @@ describe.skipIf(!enabled)("openai: live", () => {
     const model = await loadModel(MODEL)
     const tool: Tool = {
       desc: "Get the weather for a city.",
-      call: async () => ({ temp: 18 }),
+      call: async () => ({ result: { temp: 18 } }),
       params: {
         additionalProperties: false,
         properties: { city: { type: "string" } },
@@ -74,7 +74,6 @@ describe.skipIf(!enabled)("openai: live", () => {
       validator: {
         cleanParams: async (x: unknown) => x,
         validateParams: async (x: unknown) => x,
-        validateResult: async (x: unknown) => x,
       },
     }
     const message = await model.stream(

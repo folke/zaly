@@ -575,7 +575,14 @@ describe("anthropic: request translation", () => {
             },
             {
               content: [
-                { content: '{"temp":18}', id: "c1", name: "get_weather", type: "tool-result" },
+                {
+                  content: '{"temp":18}',
+                  id: "c1",
+                  meta: { secret: "not-model-content" },
+                  name: "get_weather",
+                  result: { temp: 18 },
+                  type: "tool-result",
+                },
               ],
               role: "tool",
             },
@@ -732,7 +739,6 @@ describe("anthropic: request translation", () => {
       validator: {
         cleanParams: async (x: unknown) => x,
         validateParams: async (x: unknown) => x,
-        validateResult: async (x: unknown) => x,
       },
     }
     await drain(
@@ -763,7 +769,6 @@ describe("anthropic: request translation", () => {
       validator: {
         cleanParams: async (x: unknown) => x,
         validateParams: async (x: unknown) => x,
-        validateResult: async (x: unknown) => x,
       },
     }
     await drain(
@@ -803,7 +808,6 @@ describe("anthropic: request translation", () => {
       validator: {
         cleanParams: async (x: unknown) => x,
         validateParams: async (x: unknown) => x,
-        validateResult: async (x: unknown) => x,
       },
     }
     for (const c of cases) {

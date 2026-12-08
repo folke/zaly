@@ -1,0 +1,168 @@
+import type { Content, MetaOf, ParamsOf, ResultOf, ReturnOf, ToolReturn } from "../src/types.ts"
+
+import { Type } from "typebox"
+import { describe, expect, test } from "vitest"
+import { stringifyContent } from "../src/content/format.ts"
+import { AiError } from "../src/error.ts"
+import { defineTool, runTool, toToolResult } from "../src/tools.ts"
+
+function typed<T>(value: T): T {
+  return value
+}
+
+describe("tool returns", () => {
+  test.each<Content>(["done", [], [{ text: "done", type: "text" }]])(
+    "preserves shorthand content %j",
+    async (content) => {
+      const tool = defineTool({ call: () => content, name: "content", params: Type.Object({}) })
+      const result = await runTool(tool, {}, {})
+      expect(result.content).toEqual(content)
+      expect(result.result).toBeUndefined()
+      expect(result.isError).toBe(false)
+    }
+  )
+
+  test("retains structured results and metadata without exposing metadata as content", async () => {
+    const tool = defineTool({
+      call: async ({ query }) => ({
+        result: { items: [query], total: 1 },
+        meta: { path: "secret" },
+      }),
+      name: "search",
+      params: Type.Object({ query: Type.String() }),
+    })
+    const params: ParamsOf<typeof tool> = { query: "needle" }
+    const returned: ReturnOf<typeof tool> = {
+      result: { items: [], total: 0 },
+      meta: { path: "file" },
+    }
+    const meta: MetaOf<typeof tool> = { path: "file" }
+    expect(returned.meta).toEqual(meta)
+    expect(tool).not.toHaveProperty("_types")
+    const result: ResultOf<typeof tool> = await runTool(tool, params, {})
+    expect(result.error).toBeUndefined()
+    if (result.error) throw new Error("Unexpected tool error")
+    expect(typed<number>(result.result.total)).toBe(1)
+    expect(typed<string[]>(result.result.items)).toEqual(["needle"])
+    expect(typed<string>(result.meta.path)).toBe("secret")
+    expect(JSON.parse(stringifyContent(result.content))).toEqual({ items: ["needle"], total: 1 })
+    expect(stringifyContent(result.content)).not.toContain("secret")
+    // @ts-expect-error Metadata is inferred, not widened to arbitrary properties.
+    expect(result.meta.missing).toBeUndefined()
+    // @ts-expect-error Structured fields retain their value types.
+    typed<string>(result.result.total)
+  })
+
+  test("supports explicit content with inferred metadata", async () => {
+    const tool = defineTool({
+      call: () => ({ content: "done", meta: { count: 2 } }),
+      name: "content",
+      params: Type.Object({}),
+    })
+    const result = await runTool(tool, {}, {})
+    if (result.error) throw new Error("Unexpected tool error")
+    expect(typed<number>(result.meta.count)).toBe(2)
+    expect(result.content).toBe("done")
+    expect(result.result).toBeUndefined()
+  })
+
+  test("normalizes returned errors and preserves their metadata", async () => {
+    const tool = defineTool({
+      call: () => ({
+        error: new AiError({ code: "NOT_FOUND", message: "missing" }),
+        meta: { path: "file" },
+      }),
+      name: "error",
+      params: Type.Object({}),
+    })
+    const result = await runTool(tool, {}, {})
+    expect(result.isError).toBe(true)
+    expect(result.error.code).toBe("NOT_FOUND")
+    expect(result.meta?.path).toBe("file")
+    expect(stringifyContent(result.content)).toContain("missing")
+    expect(result.result).toBeUndefined()
+  })
+
+  test("caught errors allow missing metadata and discriminate the success result", async () => {
+    const tool = defineTool({
+      call: ({ fail }) => {
+        if (fail) throw new Error("boom")
+        return { result: { count: 1 }, meta: { path: "file" } }
+      },
+      name: "maybe",
+      params: Type.Object({ fail: Type.Boolean() }),
+    })
+    const result = await runTool(tool, { fail: true }, {})
+    expect(result.error).toBeDefined()
+    if (!result.error) throw new Error("Expected tool error")
+    expect(result.error.message).toBe("boom")
+    expect(result.result).toBeUndefined()
+    expect(result.meta).toBeUndefined()
+    // @ts-expect-error An exception can occur before metadata is returned.
+    typed<{ path: string }>(result.meta)
+    // @ts-expect-error Error outcomes have no structured success result.
+    typed<{ count: number }>(result.result)
+  })
+
+  test("preserves union return shapes", async () => {
+    const tool = defineTool({
+      call: ({ json }) =>
+        json
+          ? { result: { count: 1 }, meta: { kind: "json" as const } }
+          : { content: "done", meta: { kind: "text" as const } },
+      name: "union",
+      params: Type.Object({ json: Type.Boolean() }),
+    })
+    const result = await runTool(tool, { json: true }, {})
+    if (result.error) throw new Error("Unexpected tool error")
+    expect(typed<"json" | "text">(result.meta.kind)).toBe("json")
+    if (result.result) expect(typed<number>(result.result.count)).toBe(1)
+  })
+
+  test("legacy context metadata remains available until the metadata migration", async () => {
+    const tool = defineTool({
+      call: (_args, ctx: { meta?: { path: string } }) => {
+        ctx.meta = { path: "file" }
+        return "done"
+      },
+      name: "legacy",
+      params: Type.Object({}),
+    })
+    const result = await runTool(tool, {}, {})
+    expect(result.meta?.path).toBe("file")
+  })
+
+  test("explicit returned metadata takes precedence over legacy context metadata", async () => {
+    const tool = defineTool({
+      call: (_args, ctx) => {
+        ctx.meta = { old: true }
+        return { content: "done", meta: { current: true } }
+      },
+      name: "meta",
+      params: Type.Object({}),
+    })
+    const result = await runTool(tool, {}, {})
+    expect(result.meta).toEqual({ current: true })
+  })
+
+  test("has no output schema or result validator", () => {
+    const tool = defineTool({ call: () => "done", name: "plain", params: Type.Object({}) })
+    expect(tool).not.toHaveProperty("result")
+    expect(tool.validator).not.toHaveProperty("validateResult")
+  })
+
+  test("copies only normalized envelope fields", () => {
+    const raw = { content: "done", meta: { path: "file" }, extra: "ignored" }
+    expect(toToolResult(raw)).not.toHaveProperty("extra")
+  })
+
+  test("rejects mixed envelopes and bare JSON at type-check time", () => {
+    // @ts-expect-error Content and structured result are mutually exclusive.
+    const mixed: ToolReturn = { content: "done", result: { count: 1 } }
+    // @ts-expect-error A result envelope cannot simultaneously report an error.
+    const errored: ToolReturn = { result: { count: 1 }, error: { code: "ERROR", message: "bad" } }
+    // @ts-expect-error Bare JSON must be wrapped in result.
+    const bare: ToolReturn = { count: 1 }
+    expect([mixed, errored, bare]).toHaveLength(3)
+  })
+})

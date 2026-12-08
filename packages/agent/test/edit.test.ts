@@ -19,7 +19,8 @@ afterEach(() => rmSync(dir, { force: true, recursive: true }))
 
 async function edit(edits: Parameters<typeof editTool.call>[0]["edits"]) {
   const params = await editTool.validator.validateParams({ edits, path })
-  return await editTool.call(params, {})
+  const ret = await editTool.call(params, {})
+  return ret.result
 }
 
 test.each(["\n", "\r\n"])(

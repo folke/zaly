@@ -1,4 +1,12 @@
-import type { MetaOf, ParamsOf, Tool, ToolCallPart, ToolResult } from "@zaly/ai"
+import type {
+  MetaOf,
+  ParamsOf,
+  ResultOf,
+  Tool,
+  ToolCallPart,
+  ToolResult,
+  ToolReturn,
+} from "@zaly/ai"
 import type { Accessor, Reactive, Signal } from "@zaly/tui"
 import type { BubbleType } from "./bubble.ts"
 
@@ -13,10 +21,14 @@ import { widget } from "@zaly/tui/widgets/widget"
 import { bubble } from "./bubble.ts"
 import { toolRenderer } from "./tools/registry.ts"
 
+type ToolViewResult<T extends Tool> = ToolResult<ToolReturn<MetaOf<T>>> & {
+  result?: ResultOf<T>["result"]
+}
+
 export type ToolViewOpts<T extends Tool = Tool> = {
   call: ToolCallPart<T["name"], ParamsOf<T> | string>
   cwd: string
-  result?: ToolResult<MetaOf<T>>
+  result?: ToolViewResult<T>
   /** Keeps the widget live/sticky; replay can hold already-completed calls. */
   pending?: Accessor<boolean>
   collapsed?: Reactive<boolean>
@@ -29,7 +41,7 @@ export class ToolView<T extends Tool = Tool> {
   readonly name: T["name"]
   readonly cwd: string
   #call: Signal<ToolCallPart<T["name"], ParamsOf<T> | string>>
-  #result: Signal<ToolResult<MetaOf<T>> | undefined>
+  #result: Signal<ToolViewResult<T> | undefined>
   #pending?: Accessor<boolean>
   #collapsed?: Reactive<boolean>
   #closed = signal(false)
@@ -115,7 +127,7 @@ export class ToolView<T extends Tool = Tool> {
     return this.#result.get()
   }
 
-  set result(value: ToolResult<MetaOf<T>> | undefined) {
+  set result(value: ToolViewResult<T> | undefined) {
     if (!this.#closed.get()) this.#result.set(value)
   }
 }

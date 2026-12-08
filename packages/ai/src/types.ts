@@ -11,9 +11,11 @@
  */
 
 import type { MaybePromise, Simplify } from "@zaly/shared"
-import type { Static, TObject, TSchema } from "typebox/type"
+import type { JsonObject } from "@zaly/shared/json"
+import type { Static, TObject } from "typebox/type"
 import type { ApiKey } from "./auth/manager.ts"
 import type { OAuthOptions } from "./auth/oauth/types.ts"
+import type { AiError } from "./error.ts"
 import type { ModelCatalog } from "./models/catalog.ts"
 import type { FinishReason, Usage } from "./provider.ts"
 import type { OpenAIMessage } from "./providers/openai.ts"
@@ -153,6 +155,10 @@ export type ToolResultPart<N extends string = string, M extends object = object>
   name: N
   content: Content
   isError?: boolean
+  /** Structured result retained alongside its model-facing JSON content. */
+  result?: JsonObject
+  /** True for a non-final execution snapshot. */
+  partial?: boolean
   /** Set when `isError: true` and a structured `AiError` was caught.
    *  Invisible to providers — pure metadata for downstream consumers. */
   error?: ErrorInfo
@@ -298,28 +304,30 @@ export interface ToolContext<M extends object = object> {
    *  never sees this. */
   meta?: M
 }
-export type StaticOf<T> = T extends TSchema ? Static<T> : unknown
 export type ToolDef<
   Params extends TObject = TObject,
-  Result extends TSchema | undefined = undefined,
+  Result extends ToolReturn | Streamable = ToolReturn | Streamable,
   Meta extends object = object,
   Args = Static<Params>,
-  Ret = StaticOf<Result>,
 > = {
   desc?: string
-  call: (args: Args, ctx: ToolContext<Meta>) => MaybePromise<Ret>
+  call: (args: Args, ctx: ToolContext<Meta>) => MaybePromise<Result>
   preflight?: (args: Args, ctx: ToolContext<Meta>) => void | Promise<void>
   name: string
   params: Params
   parallel?: boolean
-  result?: Result
 }
 
 export interface Tool<Params = unknown, Result = unknown, Meta extends object = object> {
+  /** Type-only inference metadata; never created or read at runtime. */
+  readonly _types?: {
+    params: Params
+    return: Result
+    meta: Meta
+  }
   name: string
   desc?: string
   params: Params
-  result?: unknown
   /** When `true`, multiple in-flight calls of this tool from the same
    *  assistant message run concurrently. When `false` (default), the
    *  harness chains them: a slow call promotes to a background task and
@@ -328,11 +336,9 @@ export interface Tool<Params = unknown, Result = unknown, Meta extends object = 
    *  should keep the default; pure-read tools (read, fetch, list) can opt
    *  in by setting `parallel: true`. */
   parallel?: boolean
-  /** Per-tool validator. Owns the params/result compile state and
-   *  lazy-loads typebox on first call. Created by `defineTool`. */
+  /** Per-tool params validator. Lazy-loads typebox on first call. */
   validator: {
     validateParams: (params: unknown) => Promise<Params>
-    validateResult: (result: unknown) => Promise<Awaited<Result>>
     cleanParams: (params: unknown) => Promise<unknown>
   }
   // oxlint-disable-next-line typescript/method-signature-style
@@ -341,16 +347,31 @@ export interface Tool<Params = unknown, Result = unknown, Meta extends object = 
   preflight?(params: Params, ctx: ToolContext<Meta>): void | Promise<void>
 }
 
-export type ParamsOf<T extends Tool = Tool> = unknown extends Parameters<T["call"]>[0]
-  ? unknown
-  : Parameters<T["call"]>[0]
+export type ParamsOf<T extends Tool = Tool> = NonNullable<T["_types"]>["params"]
 
-export type ResultOf<T extends Tool = Tool> =
-  unknown extends Awaited<ReturnType<T["call"]>> ? unknown : Awaited<ReturnType<T["call"]>>
+/** Author-facing return, before normalization. */
+export type ReturnOf<T extends Tool = Tool> = NonNullable<T["_types"]>["return"]
+
+type ReturnWithMeta<R, M extends object> = R extends ToolReturn
+  ? R extends Content
+    ? { content: R; meta?: M }
+    : R & { meta?: M }
+  : ToolReturn<M>
+
+type NormalizedResult<R, M extends object> = unknown extends R
+  ? ToolResultBase<M>
+  : [R] extends [never]
+    ? ToolResult<{ error: ErrorInfo; meta?: M }>
+    : R extends Streamable
+      ? ToolResultBase<M>
+      : ToolResult<ReturnWithMeta<R, M>>
+
+/** Normalized result, including metadata still supplied through the legacy context slot. */
+export type ResultOf<T extends Tool = Tool> = NormalizedResult<ReturnOf<T>, MetaOf<T>>
 
 export type SafeParamsOf<T extends Tool = Tool> = Partial<ParamsOf<T>> | undefined
 
-export type MetaOf<T extends Tool = Tool> = T extends Tool<unknown, unknown, infer M> ? M : object
+export type MetaOf<T extends Tool = Tool> = NonNullable<T["_types"]>["meta"]
 
 /** A long-running tool result. Tools that may take longer than the
  *  harness's grace window return one of these instead of a `ToolResult`,
@@ -380,18 +401,51 @@ export interface Streamable {
   abort: () => void
 }
 
-/** Normalised tool execution outcome — maps 1:1 to `ToolResultPart`.
- *  `isError: true` is the LLM-facing signal that the call failed; the
- *  `content` field carries the tool's success output (string or rich
- *  part array) or a formatted error payload the model should read.
- *  `error` carries structured info for richer downstream rendering;
- *  `meta` is wire-invisible sidecar data the tool wrote to `ctx.meta`. */
-export interface ToolResult<T extends object = object> {
-  isError?: boolean
-  content: Content
-  error?: ErrorInfo
-  meta?: T
-}
+/** Author-facing return value. Strings/arrays are content; objects are explicit envelopes. */
+export type ToolReturn<Meta extends object = object> =
+  | Content
+  | ({ meta?: Meta } & (
+      | { content: Content; result?: never; error?: never }
+      | { result: JsonObject; content?: never; error?: never }
+      | { error: ErrorInfo | AiError; content?: never; result?: never }
+    ))
+
+type ReturnedMeta<R> = [R] extends [never]
+  ? object
+  : R extends { meta?: infer M extends object }
+    ? M
+    : object
+
+type ToolResultBase<M extends object = object> = Omit<
+  ToolResultPart,
+  "id" | "name" | "type" | "meta"
+> & { meta?: M }
+
+type ResultMeta<R> = "meta" extends keyof R ? Pick<R, Extract<keyof R, "meta">> : { meta?: object }
+
+type ResultValue<R> = R extends { result: infer Value } ? { result: Value } : { result?: never }
+
+/** Normalized tool outcome. `error` discriminates failures; metadata may be absent on errors.
+ * Only `content` is model-facing. `result` and `meta` retain structured data for consumers. */
+export type ToolResult<R extends ToolReturn = ToolReturn> = [R] extends [never]
+  ? {
+      content: Content
+      error: ErrorInfo
+      meta?: object
+      result?: never
+      isError?: boolean
+      partial?: boolean
+    }
+  : ToolReturn<ReturnedMeta<Exclude<R, Content>>> extends R
+    ? ToolResultBase<ReturnedMeta<Exclude<R, Content>>>
+    : R extends ToolReturn
+      ? { content: Content; isError?: boolean; partial?: boolean } & (
+          | (R extends { error: ErrorInfo | AiError }
+              ? never
+              : ResultValue<R> & ResultMeta<R> & { error?: never })
+          | (Partial<ResultMeta<R>> & { error: ErrorInfo; result?: never })
+        )
+      : never
 
 // ── Catalog types ────────────────────────────────────────────────────────
 //

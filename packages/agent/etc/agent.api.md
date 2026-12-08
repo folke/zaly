@@ -16,6 +16,7 @@ import { AuthManager } from '@zaly/ai';
 import { BaseCollection } from '@zaly/shared/collection';
 import { CollectOptions } from '@zaly/ai';
 import { Content } from '@zaly/ai';
+import { ContentPart } from '@zaly/ai';
 import { Emitter } from '@zaly/shared';
 import { Envelope } from '@zaly/shared';
 import { FinishReason } from '@zaly/ai';
@@ -23,17 +24,19 @@ import { Logger } from '@zaly/shared/logger';
 import { MaybeGetter } from '@zaly/shared';
 import { MaybePromise } from '@zaly/shared';
 import { Message } from '@zaly/ai';
-import { MetaOf } from '@zaly/ai';
 import { MetaPart } from '@zaly/ai';
 import { Model } from '@zaly/ai';
 import { ModelSpec } from '@zaly/ai';
 import { ParamsOf } from '@zaly/ai';
 import { ReasoningEffort } from '@zaly/ai';
 import { Registry } from '@zaly/shared/registry';
+import { ResultOf } from '@zaly/ai';
 import { Role } from '@zaly/ai';
 import { SandboxViolationEvent } from '@anthropic-ai/sandbox-runtime';
+import { Streamable } from '@zaly/ai';
 import { StreamEvent } from '@zaly/ai';
 import { StreamOptions } from '@zaly/ai';
+import { TextPart } from '@zaly/ai';
 import { TokenCount as TokenCount_2 } from '@zaly/ai';
 import { Tool } from '@zaly/ai';
 import { ToolCallPart } from '@zaly/ai';
@@ -113,7 +116,7 @@ export class Agent extends Emitter<AgentEvents> {
         sandbox?: false;
     }): Promise<{
         call: ToolCallPart<T["name"], ParamsOf<T>>;
-        result: ToolResult<MetaOf<T>>;
+        result: ResultOf<T>;
         messages: [Message<"system">, Message<"assistant">, Message<"tool">];
     }>;
     waitIdle(timeout?: number): Promise<AgentStatus>;
@@ -778,7 +781,9 @@ export class Skills {
         call: ToolCallPart<string, {
         name: string;
         }>;
-        result: ToolResult<SkillMeta>;
+        result: Omit<ToolResultPart<string, object>, "id" | "meta" | "name" | "type"> & {
+            meta?: SkillMeta | undefined;
+        };
         messages: [Message<"system">, Message<"assistant">, Message<"tool">];
     } | undefined>;
     // (undocumented)

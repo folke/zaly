@@ -1,14 +1,15 @@
-import type { Static, TObject, TSchema } from "typebox/type"
+import type { Static, TObject } from "typebox/type"
 import type {
   Message,
   SafeParamsOf,
-  StaticOf,
+  ResultOf,
   Streamable,
   Tool,
   ToolCallPart,
   ToolContext,
   ToolDef,
   ToolResult,
+  ToolReturn,
   ToolResultPart,
 } from "./types.ts"
 
@@ -17,7 +18,7 @@ import { toContent } from "./content/format.ts"
 import { toErrorPart } from "./content/part.ts"
 import { Validator } from "./validate/validate.ts"
 
-export type { Streamable, ToolResult } from "./types.ts"
+export type { Streamable, ToolResult, ToolReturn } from "./types.ts"
 
 /** Runtime guard for `Streamable`. Harnesses use this to branch tool
  *  returns into the sync vs. potentially-long-running path. */
@@ -31,26 +32,24 @@ export function isStreamable(value: unknown): value is Streamable {
   )
 }
 
-/** Declarative tool factory. Attaches a `Validator` that lazy-loads
- *  typebox on first call: inputs are coerced then validated
- *  (LLM-lenient), outputs are validated strictly (tool bug if shape
- *  drifts).
- *
- *  `execute` receives the fully-validated `Static<S>` type — no need
- *  to narrow or parse inside the handler.
- *
- *  ```ts
- *  const Search = defineTool({
- *    name: "search",
- *    input: Type.Object({ query: Type.String(), limit: Type.Number({ default: 10 }) }),
- *    execute: async ({ query, limit }) => { … },
- *  })
- *  ``` */
+/** Declarative tool factory. Parameters are coerced and validated lazily;
+ * return values and metadata are inferred from the callback, without output schemas. */
 export function defineTool<
   Params extends TObject,
-  Result extends TSchema | undefined = undefined,
+  Result extends ToolReturn | Streamable,
   Meta extends object = object,
->(def: ToolDef<Params, Result, Meta>): Tool<Static<Params>, StaticOf<Result>, Meta> {
+>(
+  def: ToolDef<Params, Result, Meta>
+): Tool<
+  Static<Params>,
+  Result,
+  Meta &
+    ([Result] extends [never]
+      ? object
+      : Result extends { meta?: infer M extends object }
+        ? M
+        : object)
+> {
   // PERF: Keep the `never` hop: direct `as Out` makes TS structurally compare
   // the object against Tool<Static<...>>, which is expensive with TypeBox.
   // oxlint-disable-next-line sort-keys
@@ -60,9 +59,8 @@ export function defineTool<
     params: def.params,
     parallel: def.parallel,
     preflight: def.preflight,
-    result: def.result,
     call: def.call as unknown,
-    validator: new Validator(def.params, def.result),
+    validator: new Validator(def.params),
   } as never
   return tool
 }
@@ -149,17 +147,20 @@ export function toErrorResult(err: unknown): ToolResult {
   return { content: [ep], error: ep, isError: true }
 }
 
-/** Build a successful `ToolResult` from a tool's raw return value. Runs
- *  the optional result-schema validation (strict — drift is a tool bug)
- *  and normalises the value into the parts shape. `meta` comes from the
- *  per-call `ctx.meta` slot the harness manages. */
-async function formatToolResult<O>(
-  tool: Tool<unknown, O>,
-  raw: Awaited<O>,
-  meta?: ToolResult["meta"]
-): Promise<ToolResult> {
-  const validated = await tool.validator.validateResult(raw)
-  return { content: toContent(validated), isError: false, meta }
+/** Normalize author-facing returns without exposing metadata to the model. */
+export function toToolResult<R extends ToolReturn>(raw: R): ToolResult<R> {
+  const returned: ToolReturn = raw
+  const value =
+    typeof returned === "string" || Array.isArray(returned) ? { content: returned } : returned
+  if (value.error !== undefined) {
+    return { ...toErrorResult(value.error), meta: value.meta } as ToolResult<R>
+  }
+  return {
+    content: value.result === undefined ? value.content : toContent(value.result),
+    isError: false,
+    meta: value.meta,
+    result: value.result,
+  } as ToolResult<R>
 }
 
 /** Pull the per-call sidecar slot off a ctx, returning `undefined` when
@@ -170,38 +171,23 @@ function readToolMeta(ctx: ToolContext): ToolResult["meta"] {
   return Object.keys(ctx.meta ?? {}).length > 0 ? ctx.meta : undefined
 }
 
-/** Execute a tool end-to-end: parse (if string) → validateInput →
- *  execute → validateOutput (if declared). Every failure path returns
- *  a `ToolResult` with `isError: true` and a model-readable message —
- *  the caller never has to try/catch.
- *
- *  The formatted error on `INVALID_INPUT` is annotated JSONC from
- *  `stringifyErrors`, which the model can patch up and retry; on
- *  `INVALID_OUTPUT` or `ERROR` the format is a short code + message
- *  block the model can quote back but shouldn't try to "fix."
- *
- *  Streamable returns are blocked on — `runTool` awaits the streamable's
- *  `done` and surfaces the final snapshot. Use `Tasks.run` (in `@zaly/agent`)
- *  if you want grace-window promotion to background tasks instead.
- *
- *  This is the convenience all-in-one wrapper. Long-running harnesses
- *  pass `{ streaming: true }` to opt out of the block-on-streamable
- *  behaviour and get the `Streamable` handle for grace-window racing.
- */
-export async function runTool<I, O>(
-  tool: Tool<I, O>,
+/** Validate arguments, run preflight, execute, and normalize a tool return.
+ * Streamables remain supported until the task update migration; streaming callers
+ * receive the handle, while other callers await its final snapshot. */
+export async function runTool<T extends Tool>(
+  tool: T,
   rawArgs: unknown,
   ctx: ToolContext,
   opts?: { preflight?: boolean }
-): Promise<ToolResult>
-export async function runTool<I, O>(
-  tool: Tool<I, O>,
+): Promise<ResultOf<T>>
+export async function runTool<T extends Tool>(
+  tool: T,
   rawArgs: unknown,
   ctx: ToolContext,
   opts: { preflight?: boolean; streaming: true }
-): Promise<ToolResult | Streamable>
-export async function runTool<I, O>(
-  tool: Tool<I, O>,
+): Promise<ResultOf<T> | Streamable>
+export async function runTool<T extends Tool>(
+  tool: T,
   rawArgs: unknown,
   ctx: ToolContext,
   opts?: { preflight?: boolean; streaming?: boolean }
@@ -209,7 +195,7 @@ export async function runTool<I, O>(
   ctx = { ...ctx, meta: {}, name: tool.name }
   const streaming = opts?.streaming ?? false
 
-  let params: I
+  let params: unknown
   try {
     params = await tool.validator.validateParams(rawArgs)
   } catch (error) {
@@ -224,7 +210,7 @@ export async function runTool<I, O>(
     }
   }
 
-  let result: Awaited<O>
+  let result: unknown
   try {
     result = await tool.call(params, ctx)
   } catch (error) {
@@ -235,8 +221,7 @@ export async function runTool<I, O>(
     if (streaming) {
       // Streaming caller (Tasks.run) wants the Streamable handle so it
       // can attach to the round race / promote to a background task.
-      // Don't validate or normalise — the snapshot's content shape is
-      // the tool's contract, not the declared `Result` schema.
+      // Streamable snapshots are already normalized.
       return result
     }
     // Block until completion, then surface the final snapshot. No
@@ -248,8 +233,16 @@ export async function runTool<I, O>(
       error: snap.error,
       isError: snap.isError,
       meta: snap.meta ?? readToolMeta(ctx),
+      partial: snap.partial,
+      result: snap.result,
     }
   }
 
-  return formatToolResult(tool, result, readToolMeta(ctx))
+  try {
+    const normalized = toToolResult(result as ToolReturn)
+    normalized.meta ??= readToolMeta(ctx)
+    return normalized
+  } catch (error) {
+    return toErrorResult(error)
+  }
 }

@@ -98,7 +98,7 @@ export const editTool = defineTool({
     await ctx.permissions?.read(path)
   },
 
-  async call(args, ctx: ToolContext<EditToolMeta>): Promise<EditResult> {
+  async call(args, ctx: ToolContext<EditToolMeta>): Promise<{ result: EditResult }> {
     const path = normPath(ctx.cwd, args.path)
     const original = await readFile(path, "utf8").catch((error: unknown) => {
       throw new AiError({
@@ -131,12 +131,14 @@ export const editTool = defineTool({
     ctx.meta = { ...snapshot, kind: "edit", mtime: fstat.mtimeMs, original, path }
 
     return {
-      ...report,
-      bytes: Buffer.byteLength(updated, "utf8"),
-      edits: args.edits.length,
-      lines,
-      ok: true,
-      path,
+      result: {
+        ...report,
+        bytes: Buffer.byteLength(updated, "utf8"),
+        edits: args.edits.length,
+        lines,
+        ok: true,
+        path,
+      },
     }
   },
 })

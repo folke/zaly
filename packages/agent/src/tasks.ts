@@ -582,6 +582,8 @@ export class Tasks extends Emitter<TasksEvents> {
                 error: snap.error,
                 isError: snap.isError,
                 meta: snap.meta,
+                partial: snap.partial,
+                result: snap.result,
               })
             },
             // `done` shouldn't reject by contract; treat as internal bug.
@@ -653,6 +655,8 @@ export class Tasks extends Emitter<TasksEvents> {
         isError: task.result.isError,
         meta: stampTaskMeta(task.result.meta, task),
         name: call.name,
+        partial: task.result.partial,
+        result: task.result.result,
         type: "tool-result",
       }
     }
@@ -705,6 +709,8 @@ export class Tasks extends Emitter<TasksEvents> {
       isError: false,
       meta: stampTaskMeta(snap?.meta, task),
       name: call.name,
+      partial: snap?.partial,
+      result: snap?.result,
       type: "tool-result",
     }
   }

@@ -3,7 +3,7 @@ import type { CustomWidget, PluginHost } from "../src/types.ts"
 
 import { createAgent, searchRegistry } from "@zaly/agent"
 import { Session } from "@zaly/agent/session"
-import { defineTool } from "@zaly/ai"
+import { defineTool, runTool } from "@zaly/ai"
 import { Emitter } from "@zaly/shared"
 import { effect, signal } from "@zaly/tui"
 import { defaultTheme, themeRegistry } from "@zaly/tui/themes"
@@ -867,6 +867,27 @@ describe("PluginApi", () => {
     expect(agent.stop).toHaveBeenCalledWith({ reason: "stop" })
     await expect(api.agent.waitIdle(100)).resolves.toEqual({ phase: "idle" })
     await expect(api.agent.compact()).resolves.toBeUndefined()
+  })
+
+  test("registered tools infer normalized structured results and metadata", async () => {
+    const { api, plugin } = await loadApi()
+    try {
+      const tool = api.tools.register({
+        call: ({ query }) => ({ result: { query }, meta: { count: 1 } }),
+        name: "structured",
+        params: Type.Object({ query: Type.String() }),
+      })
+      const result = await runTool(tool, { query: "needle" }, {})
+      if (result.error) throw new Error("Unexpected tool error")
+      const query: string = result.result.query
+      const count: number = result.meta.count
+      expect(query).toBe("needle")
+      expect(count).toBe(1)
+      // @ts-expect-error Registered metadata keeps its inferred shape.
+      expect(result.meta.missing).toBeUndefined()
+    } finally {
+      await plugin.dispose()
+    }
   })
 
   test("agent API defaults custom messages to system without moving the kind into metadata", async () => {

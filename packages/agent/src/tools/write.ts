@@ -59,7 +59,7 @@ export const writeTool = defineTool({
   async call(
     args,
     ctx: ToolContext<WriteToolMeta>
-  ): Promise<{ ok: true; path: string; bytes: number; lines: number }> {
+  ): Promise<{ result: { ok: true; path: string; bytes: number; lines: number } }> {
     const path = normPath(ctx.cwd, args.path)
 
     let text: string
@@ -85,6 +85,6 @@ export const writeTool = defineTool({
 
     const bytes = Buffer.byteLength(text, "utf8")
     const lines = countLines(text)
-    return { bytes, lines, ok: true, path }
+    return { result: { bytes, lines, ok: true, path } }
   },
 })

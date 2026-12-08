@@ -1,5 +1,5 @@
 import type { ReadTool, ReadToolMeta } from "@zaly/agent"
-import type { ParamsOf, ToolResult } from "@zaly/ai"
+import type { ParamsOf, ResultOf } from "@zaly/ai"
 
 import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx } from "@zaly/tui"
@@ -8,7 +8,7 @@ import { expect, test } from "vitest"
 import { toolCall, ToolView } from "../src/app/widgets/tool.ts"
 import { toolRenderer } from "../src/app/widgets/tools/registry.ts"
 
-function call(params: Partial<ParamsOf<ReadTool>>, result?: ToolResult<ReadToolMeta>) {
+function call(params: Partial<ParamsOf<ReadTool>>, result?: ResultOf<ReadTool>) {
   const args = { path: "file.ts", ...params }
   return toolRenderer<ReadTool>("read").call(
     new ToolView<ReadTool>({
@@ -19,7 +19,7 @@ function call(params: Partial<ParamsOf<ReadTool>>, result?: ToolResult<ReadToolM
   )
 }
 
-function completed(meta: Partial<ReadToolMeta> = {}): ToolResult<ReadToolMeta> {
+function completed(meta: Partial<ReadToolMeta> = {}): ResultOf<ReadTool> {
   return {
     content: "read content",
     meta: { kind: "read", path: "file.ts", mtime: 0, offset: 8, limit: 23, full: false, ...meta },

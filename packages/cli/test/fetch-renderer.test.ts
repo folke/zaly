@@ -1,5 +1,5 @@
 import type { FetchTool, FetchToolMeta } from "@zaly/agent"
-import type { ToolResult } from "@zaly/ai"
+import type { ResultOf } from "@zaly/ai"
 
 import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx } from "@zaly/tui"
@@ -13,7 +13,7 @@ const url = "https://example.com/docs"
 function completed(
   meta: Partial<FetchToolMeta> = {},
   content = "# Heading\n\nPage content"
-): ToolResult<FetchToolMeta> {
+): ResultOf<FetchTool> {
   return {
     content,
     meta: {
@@ -31,23 +31,23 @@ function completed(
     },
   }
 }
-function view(result?: ToolResult<FetchToolMeta>) {
+function view(result?: ResultOf<FetchTool>) {
   return new ToolView<FetchTool>({
     cwd: process.cwd(),
     call: { id: "fetch", name: "fetch", params: { url }, type: "tool-call" },
     result,
   })
 }
-function node(result?: ToolResult<FetchToolMeta>) {
+function node(result?: ResultOf<FetchTool>) {
   const state = view(result)
   return show({ children: () => toolRenderer<FetchTool>("fetch").result(state), when: true })
 }
-async function renderRaw(result: ToolResult<FetchToolMeta>) {
+async function renderRaw(result: ResultOf<FetchTool>) {
   const ctx = await createCtx({ width: 100 })
   const rows = await node(result).render(ctx)
   return rows.join("\n")
 }
-async function render(result: ToolResult<FetchToolMeta>) {
+async function render(result: ResultOf<FetchTool>) {
   return stripAnsi(await renderRaw(result))
 }
 

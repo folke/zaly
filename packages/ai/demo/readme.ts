@@ -4,7 +4,7 @@ import { defineTool, loadModel, runTool } from "@zaly/ai"
 import { Type } from "typebox"
 
 const multiply = defineTool({
-  call: ({ a, b }) => a * b,
+  call: ({ a, b }) => String(a * b),
   desc: "multiply two numbers",
   name: "multiply",
   params: Type.Object({ a: Type.Number(), b: Type.Number() }),

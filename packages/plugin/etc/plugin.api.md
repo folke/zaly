@@ -19,6 +19,7 @@ import { ConfirmProps } from '@zaly/tui/services/prompt';
 import { Content } from '@zaly/ai';
 import { CustomEntry } from '@zaly/agent/session';
 import { CustomTheme } from '@zaly/tui/themes';
+import { defineTool } from '@zaly/ai';
 import { Emitter } from '@zaly/shared';
 import { InputProps } from '@zaly/tui/services/prompt';
 import { JsonObject } from '@zaly/shared/json';
@@ -55,9 +56,8 @@ import { Session } from '@zaly/agent/session';
 import { SessionInfo } from '@zaly/agent/session';
 import { SessionListOpts } from '@zaly/agent/session';
 import { SessionNode } from '@zaly/agent/session';
-import { Static } from 'typebox/type';
-import { StaticOf } from '@zaly/ai';
 import { StepKind } from '@zaly/agent';
+import { Streamable } from '@zaly/ai';
 import { TaskInfo } from '@zaly/agent';
 import { Theme } from '@zaly/tui';
 import { ThemeCollection } from '@zaly/tui/themes';
@@ -69,7 +69,7 @@ import { ToolCallPart } from '@zaly/ai';
 import { ToolCollection } from '@zaly/agent';
 import { ToolDef } from '@zaly/ai';
 import { ToolResult } from '@zaly/ai';
-import { TSchema } from 'typebox/type';
+import { ToolReturn } from '@zaly/ai';
 import { WidgetFactory } from '@zaly/tui/widgets/widget';
 
 // @public (undocumented)
@@ -350,7 +350,7 @@ export class ToolsApi {
     // (undocumented)
     load(tools?: AnyTool[]): Promise<Tool[]>;
     // (undocumented)
-    register<Params extends TObject, Result extends TSchema = TSchema, Meta extends object = object>(def: ToolDef<Params, Result, Meta>): Tool<Static<Params>, StaticOf<Result>, Meta>;
+    register<Params extends TObject, Result extends ToolReturn | Streamable, Meta extends object = object>(def: ToolDef<Params, Result, Meta>): ReturnType<typeof defineTool<Params, Result, Meta>>;
 }
 
 // @public (undocumented)

@@ -1,6 +1,6 @@
 import type { AnyTool, ToolCollection } from "@zaly/agent"
-import type { StaticOf, Tool, ToolDef } from "@zaly/ai"
-import type { Static, TObject, TSchema } from "typebox/type"
+import type { Streamable, Tool, ToolDef, ToolReturn } from "@zaly/ai"
+import type { TObject } from "typebox/type"
 import type { Plugin } from "../plugin.ts"
 
 import { defineTool } from "@zaly/ai"
@@ -24,9 +24,11 @@ export class ToolsApi {
     return this.#tools.list()
   }
 
-  register<Params extends TObject, Result extends TSchema = TSchema, Meta extends object = object>(
-    def: ToolDef<Params, Result, Meta>
-  ): Tool<Static<Params>, StaticOf<Result>, Meta> {
+  register<
+    Params extends TObject,
+    Result extends ToolReturn | Streamable,
+    Meta extends object = object,
+  >(def: ToolDef<Params, Result, Meta>): ReturnType<typeof defineTool<Params, Result, Meta>> {
     this.#plugin.assertActive()
     const ret = defineTool(def)
     this.#plugin.cleanup(this.#tools.register(ret))

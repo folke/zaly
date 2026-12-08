@@ -26,7 +26,7 @@ const noopCall = () => "nope"
 
 const Adder = defineTool({
   desc: "add two numbers",
-  call: ({ a, b }) => a + b,
+  call: ({ a, b }) => ({ content: [{ format: "json", text: String(a + b), type: "text" }] }),
   name: "add",
   params: Type.Object({ a: Type.Number(), b: Type.Number() }),
 })
@@ -73,7 +73,7 @@ describe("defineTool — TypeBox defaults", () => {
       limit: Type.Number({ default: 10 }),
       offset: Type.Integer({ default: 0 }),
     }),
-    call: (args) => args,
+    call: (args) => ({ result: args }),
   })
 
   test("missing optional with default is filled in", async () => {
@@ -121,7 +121,7 @@ describe("defineTool — TypeBox defaults", () => {
           timeout: Type.Number({ default: 30 }),
         }),
       }),
-      call: (args) => args,
+      call: (args) => ({ result: args }),
     })
     expect(await Nested.validator.validateParams({ opts: {} })).toEqual({
       opts: { retries: 3, timeout: 30 },
@@ -139,7 +139,7 @@ describe("defineTool — TypeBox defaults", () => {
       params: Type.Object({
         tags: Type.Array(Type.String(), { default: [] }),
       }),
-      call: (args) => args,
+      call: (args) => ({ result: args }),
     })
     expect(await Tags.validator.validateParams({})).toEqual({ tags: [] })
     expect(await Tags.validator.validateParams({ tags: ["a"] })).toEqual({ tags: ["a"] })
@@ -178,7 +178,7 @@ describe("runTool — happy path", () => {
 
 describe("runTool — object return wraps as JSON-formatted text part", () => {
   const Json = defineTool({
-    call: () => ({ conditions: "sunny", temp: 72 }),
+    call: () => ({ result: { conditions: "sunny", temp: 72 } }),
     params: Type.Object({}),
     name: "weather",
   })
@@ -266,8 +266,8 @@ describe("runTool — tool errors", () => {
       name: "throws",
     })
     const r = await runTool(Throws, {}, {})
-    expect(r.error?.code).toBe("ERROR")
-    expect(r.error?.message).toBe("oops")
+    expect(r.error.code).toBe("ERROR")
+    expect(r.error.message).toBe("oops")
   })
 
   test("wraps unknown throws as internal errors", async () => {
@@ -281,19 +281,6 @@ describe("runTool — tool errors", () => {
     const r = await runTool(Throws, {}, {})
     expect(r.isError).toBe(true)
     expect(stringifyContent(r.content)).toContain("boom")
-  })
-})
-
-describe("runTool — output validation", () => {
-  const Echo = defineTool({
-    call: (_x: { n: number }) => ({ wrong: "shape" }) as unknown as { n: number },
-    params: Type.Object({ n: Type.Number() }),
-    name: "echo",
-    result: Type.Object({ n: Type.Number() }),
-  })
-
-  test("throws when output violates the schema (implementation bug, not LLM error)", async () => {
-    await expect(runTool(Echo, { n: 1 }, {})).rejects.toThrow()
   })
 })
 

@@ -59,7 +59,7 @@ export const taskListTool = defineTool({
           task.id !== ctx.taskId && ((args.includeFinished ?? false) || task.status !== "done")
       )
     ctx.meta = { tasks: info }
-    return taskInfoPart(info)
+    return [taskInfoPart(info)]
   },
 })
 

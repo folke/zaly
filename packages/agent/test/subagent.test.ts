@@ -85,7 +85,6 @@ describe("subagent tool", () => {
       params: {},
       validator: {
         validateParams: async () => ({}),
-        validateResult: async (x: unknown) => x,
       },
     }
     const parent = await loadAgent({
