@@ -60,7 +60,8 @@ export class Agent extends Emitter<AgentEvents> {
   readonly depth: number
   /** Cap on `depth` — see `AgentOptions.maxDepth`. */
   readonly maxDepth: number
-  #started = false
+  #initialized = false
+  #initialization?: Promise<void>
 
   #parent?: Agent
   readonly #children = new Set<Agent>()
@@ -239,7 +240,7 @@ export class Agent extends Emitter<AgentEvents> {
     // `child.prompt` before sending should just work.
     try {
       this.#checkChildStart(signal)
-      await ret.start()
+      await ret.init()
       this.#checkChildStart(signal)
       return ret
     } catch (error) {
@@ -349,11 +350,10 @@ export class Agent extends Emitter<AgentEvents> {
     void this.emit("pending", { messages })
   }
 
+  /** Queued messages that can continue a run. Passive notifications piggyback on other work. */
   get queued(): number {
     return (
-      this.#injectQueue.length +
-      this.#appendQueue.reduce((sum, batch) => sum + batch.length, 0) +
-      (this.#notifyQueue.length ? 1 : 0)
+      this.#injectQueue.length + this.#appendQueue.reduce((sum, batch) => sum + batch.length, 0)
     )
   }
 
@@ -508,7 +508,10 @@ export class Agent extends Emitter<AgentEvents> {
     if (this.#running) return this.#running
     this.#pauseRequested = undefined
     this.#abortController = undefined
-    this.#running = this.#loop()
+    const running = Promise.withResolvers<AgentStopKind>()
+    this.#running = running.promise
+    this.#setStatus("streaming")
+    void this.#loop()
       .catch((error) => {
         this.#opts.logger?.child("run").error(error)
         return this.#stop(
@@ -520,7 +523,8 @@ export class Agent extends Emitter<AgentEvents> {
         this.#abortController = undefined
         this.#running = undefined
       })
-    return this.#running
+      .then(running.resolve, running.reject)
+    return running.promise
   }
 
   async #collect() {
@@ -531,7 +535,7 @@ export class Agent extends Emitter<AgentEvents> {
     const session = this.session
     const context = {
       cacheKey: this.ctx.session.id,
-      messages: [...this.ctx.messages],
+      messages: structuredClone(this.ctx.messages) as Message[],
       prompt: await this.prompt(),
       sessionId: this.ctx.session.id,
       tools: await this.tools(),
@@ -852,29 +856,41 @@ export class Agent extends Emitter<AgentEvents> {
     }
   }
 
-  async start() {
-    if (this.#started) return
-    this.#started = true
-    await this.emit("start")
+  init(): Promise<void> {
+    if (this.#initialization) return this.#initialization
+    const pending = Promise.withResolvers<void>()
+    this.#initialization = pending.promise
+    this.#initialized = true
+    void this.emitSerial("init").then(() => pending.resolve(), pending.reject)
+    return pending.promise
   }
 
-  get started() {
-    return this.#started
+  /** Initialization has been requested; await init() to wait for all handlers. */
+  get initialized() {
+    return this.#initialized
   }
 
   // ── Internals ────────────────────────────────────────────────────────
 
+  #interrupted(): TurnResult | undefined {
+    if (this.#abortController?.signal.aborted)
+      return { kind: "aborted", reason: this.#abortController.signal.reason }
+    if (this.#pauseRequested !== undefined) return { kind: "paused", reason: this.#pauseRequested }
+  }
+
   async #turn(): Promise<TurnResult> {
     let recovering = false
     for (let step = 1; ; step++) {
-      if (this.#abortController?.signal.aborted)
-        return { kind: "aborted", reason: this.#abortController.signal.reason }
-      if (this.#pauseRequested !== undefined)
-        return { kind: "paused", reason: this.#pauseRequested }
+      const interrupted = this.#interrupted()
+      if (interrupted) return interrupted
 
-      void this.emit("step-start", { step })
+      await this.emitSerial("step-start", { step })
+      const beforeStep = this.#interrupted()
+      if (beforeStep) return beforeStep
       const outcome = await (recovering ? this.#step({ skipCompaction: true }) : this.step())
-      void this.emit("step-end", { outcome: outcome.kind, step })
+      await this.emitSerial("step-end", { outcome: outcome.kind, step })
+      const afterStep = this.#interrupted()
+      if (afterStep) return afterStep
 
       if (outcome.kind === "error") {
         return {
@@ -917,31 +933,38 @@ export class Agent extends Emitter<AgentEvents> {
   }
 
   async #loop(): Promise<AgentStopKind> {
-    if (!this.#started) await this.start()
+    await this.init()
     // Reset per-run counters (steps, consecutive errors, call history).
     // Token totals stay sticky across resets — they're billing-style
     // displays, not per-turn caps.
     this.#stopPolicy.reset()
+    await this.emitSerial("start")
     for (let turn = 1; ; turn++) {
       // Start one append submission only after pending injections have settled.
       if (this.#injectQueue.length === 0)
         for (const m of this.#appendQueue.shift() ?? []) await this.session.add(m)
 
-      void this.emit("turn-start", { turn })
+      await this.emitSerial("turn-start", { turn })
       this.#turnGrants = []
       const result = await this.#turn().finally(() => {
         this.#turnGrants = undefined
       })
       const reason = result.reason ? toError(result.reason).message : undefined
-      void this.emit("turn-end", { outcome: result.kind, reason, turn })
+      const shouldContinue = () =>
+        result.kind === "natural" && !this.#interrupted() && this.queued > 0
+      const event: AgentEvents["turn-end"] = {
+        get continue() {
+          return shouldContinue()
+        },
+        outcome: result.kind,
+        reason,
+        turn,
+      }
+      await this.emitSerial("turn-end", event)
+      const interrupted = this.#interrupted()
+      if (interrupted) return this.#stop(interrupted.kind, interrupted.reason)
 
-      // If the model stopped naturally but there are still queued messages,
-      // keep the loop alive to process them.
-      if (
-        result.kind === "natural" &&
-        (this.#injectQueue.length > 0 || this.#appendQueue.length > 0)
-      )
-        continue
+      if (shouldContinue()) continue
 
       return this.#stop(result.kind, result.reason)
     }

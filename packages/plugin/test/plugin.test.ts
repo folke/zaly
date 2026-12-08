@@ -804,6 +804,78 @@ describe("PluginApi", () => {
     }
   })
 
+  test("agent init is once, run start repeats, and awaited end hooks can enqueue work", async () => {
+    const finish = { finishReason: "stop", type: "finish", usage: { input: 1, output: 1 } } as const
+    const work = defineTool({ name: "work", params: Type.Object({}), call: () => "done" })
+    const agent = await createAgent({
+      model: mockModel([
+        [
+          { id: "work", name: "work", params: {}, type: "tool-call" },
+          { ...finish, finishReason: "tool-calls" },
+        ],
+        [finish],
+        [finish],
+        [finish],
+      ]),
+      notify: false,
+      tools: [work],
+    })
+    const h = host()
+    h.agent = agent
+    const loaded = await loadPlugin(moduleFile("export default () => {}"), h)
+    if (!loaded.ok) throw loaded.error
+    const api = loaded.plugin.api
+    const events: string[] = []
+    let stepFollowup = false
+    let turnFollowup = false
+    api.events.on("agent:init", async () => {
+      await Promise.resolve()
+      events.push("init")
+    })
+    api.events.on("agent:start", async () => {
+      await Promise.resolve()
+      events.push("start")
+    })
+    api.events.on("agent:step-end", async () => {
+      await Promise.resolve()
+      if (!stepFollowup) {
+        stepFollowup = true
+        api.agent.send("step follow-up")
+      }
+    })
+    api.events.on("agent:turn-end", async (event) => {
+      expect(Reflect.set(event, "continue", true)).toBe(false)
+      await Promise.resolve()
+      if (!turnFollowup) {
+        turnFollowup = true
+        expect(event.continue).toBe(false)
+        api.agent.notify("passive", { value: 1 })
+        expect(api.agent.queued).toBe(0)
+        api.agent.send("turn follow-up")
+        expect(event.continue).toBe(true)
+      }
+    })
+    api.events.on("agent:stop", () => {
+      events.push("stop")
+    })
+    try {
+      api.agent.send("initial")
+      await agent.run()
+      expect(events).toEqual(["init", "start", "stop"])
+      expect(
+        agent.messages
+          .filter((message) => message.role === "user")
+          .map((message) => message.content)
+      ).toEqual(["initial", "step follow-up", "turn follow-up"])
+      api.agent.send("next run")
+      await agent.run()
+      expect(events).toEqual(["init", "start", "stop", "start", "stop"])
+    } finally {
+      await agent.dispose()
+      await loaded.plugin.dispose()
+    }
+  })
+
   test("agent signal follows the current request without changing plugin lifetime", async () => {
     const { api, plugin, pluginHost } = await loadApi()
     let currentSignal: AbortSignal | undefined

@@ -8,7 +8,7 @@ import { loadAgent, mockModel } from "./helpers.ts"
 
 const buildRoot = async (swarm?: Swarm): Promise<Agent> => {
   const ret = await loadAgent({ model: mockModel([]), skills: undefined, swarm })
-  await ret.start()
+  await ret.init()
   return ret
 }
 
@@ -47,6 +47,7 @@ describe("agent_spawn tool", () => {
     const ctx: ToolContext = { agent: root, swarm: () => Promise.resolve(swarm) }
     await agentSpawnTool.call({ desc: "x", name: "w", prompt: "p", task: "do the thing" }, ctx)
     const child = swarm.get("w")!.agent
+    await child.waitIdle()
     const userMsg = child.messages.find((m) => m.role === "user")
     expect(userMsg?.content).toBe("do the thing")
   })
@@ -79,8 +80,8 @@ describe("agent_send tool", () => {
     await agentSendTool.call({ content: "do this", to: "worker" }, ctx)
 
     const child = swarm.get("worker")!.agent
-    // Idle child → inject falls through to send → message commits.
-    const last = child.messages.at(-1)
+    await child.waitIdle()
+    const last = child.messages.findLast((message) => message.role === "user")
     expect(last?.role).toBe("user")
     expect(last?.content).toBe("do this")
   })

@@ -21,6 +21,31 @@ describe("Emitter — basics", () => {
     expect(seen).toEqual([1, 2])
   })
 
+  test("serial typed and wildcard listeners retain payload identity and live getters", async () => {
+    const e = new Emitter<Events>()
+    let value = 0
+    const payload = {
+      get value() {
+        return value
+      },
+    }
+    let copied: { value: number } | undefined
+    e.on("foo", async (event) => {
+      expect(event).toBe(payload)
+      copied = { ...event }
+      await Promise.resolve()
+      value = 1
+      expect(event.value).toBe(1)
+    })
+    e.onAny((event) => {
+      expect(event).toBe(payload)
+      if (event.type === "foo") expect(event.value).toBe(1)
+      expect(typeof Object.getOwnPropertyDescriptor(event, "value")?.get).toBe("function")
+    })
+    await e.emitSerial("foo", payload)
+    expect(copied?.value).toBe(0)
+  })
+
   test("emit with no-data event omits args", async () => {
     const e = new Emitter<Events>()
     const spy = vi.fn()

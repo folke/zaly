@@ -31,14 +31,17 @@ export type AgentStop = {
   error?: Error // present when kind is aborted/error
 }
 
-/** Events emitted by an `Agent` as the loop runs. Listeners fire
- *  synchronously; a throw inside a listener is caught and routed to
- *  `onEmitError` so the loop keeps running.
+/** Events emitted by an `Agent`. Initialization and run/turn/step boundaries
+ *  await listeners in order; status/stream notifications do not. Listener
+ *  errors are routed to `onEmitError` so the loop keeps running.
  *
  *  Conversation-shape events (new message committed, head moved, …)
  *  live on the `Session`, not here — subscribe via `agent.session.on(…)`. */
 export type AgentEvents = {
   status: { status: AgentStatus }
+  /** Once per Agent instance, before run startup. */
+  init: {}
+  /** Once per run, before the first turn. */
   start: {}
   dispose: {}
   "stream-event": { event: StreamEvent }
@@ -57,7 +60,13 @@ export type AgentEvents = {
   "step-start": { step: number }
   "step-end": { step: number; outcome: StepKind }
   "turn-start": { turn: number }
-  "turn-end": { turn: number; outcome: AgentStopKind; reason?: string }
+  "turn-end": {
+    turn: number
+    outcome: AgentStopKind
+    reason?: string
+    /** Live queue-based continuation decision; passive notifications do not count. */
+    readonly continue: boolean
+  }
   stop: AgentStop & {
     usage: TokenCount
     status: AgentStatus

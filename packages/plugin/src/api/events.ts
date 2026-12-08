@@ -64,6 +64,7 @@ const taskEvent = eventSource<TasksEvents>("tasks")
 
 const events = {
   "agent:context": agentEvent("context", { mutable: true }),
+  "agent:init": agentEvent("init", { event: () => ({}) }),
   "agent:start": agentEvent("start", { event: () => ({}) }),
   "agent:status": agentEvent("status"),
   "agent:step-end": agentEvent("step-end"),

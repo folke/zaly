@@ -119,13 +119,13 @@ export function throwingModel(message: string): Model {
  *  about conversation contents. Tests that *want* notifications can
  *  pass `notify: true` (or a `NotifyOptions` object) explicitly.
  *
- *  Eagerly starts the agent — tests typically inspect agent state
+ *  Eagerly initializes the agent — tests typically inspect agent state
  *  (tools, prompt, skills, session) right after construction, so we
- *  pay the start cost upfront. Production callers (cli) drive
- *  start() themselves to control event-subscription timing. */
+ *  pay the initialization cost upfront. Production callers (cli) drive
+ *  init() themselves to control event-subscription timing. */
 export async function loadAgent(opts: AgentOptions): Promise<Agent> {
   const agent = await createAgent({ notify: false, ...opts })
-  await agent.start()
+  await agent.init()
   return agent
 }
 

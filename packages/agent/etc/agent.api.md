@@ -63,6 +63,9 @@ export class Agent extends Emitter<AgentEvents> {
     readonly depth: number;
     dispose(): Promise<void>;
     // (undocumented)
+    init(): Promise<void>;
+    get initialized(): boolean;
+    // (undocumented)
     get lastStop(): AgentStop | undefined;
     readonly maxDepth: number;
     get messages(): readonly Message[];
@@ -76,7 +79,6 @@ export class Agent extends Emitter<AgentEvents> {
     get pressure(): ContextPressure;
     // (undocumented)
     prompt(): Promise<string[]>;
-    // (undocumented)
     get queued(): number;
     // (undocumented)
     reset(): Promise<void>;
@@ -93,10 +95,6 @@ export class Agent extends Emitter<AgentEvents> {
     get session(): Session;
     // (undocumented)
     get signal(): AbortSignal | undefined;
-    // (undocumented)
-    start(): Promise<void>;
-    // (undocumented)
-    get started(): boolean;
     // (undocumented)
     get status(): AgentStatus;
     step(): Promise<StepResult>;
@@ -201,6 +199,7 @@ export type AgentEvents = {
     status: {
         status: AgentStatus;
     };
+    init: {};
     start: {};
     dispose: {};
     "stream-event": {
@@ -238,6 +237,7 @@ export type AgentEvents = {
         turn: number;
         outcome: AgentStopKind;
         reason?: string;
+        readonly continue: boolean;
     };
     stop: AgentStop & {
         usage: TokenCount_2;

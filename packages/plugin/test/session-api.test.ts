@@ -29,7 +29,7 @@ afterAll(async () => {
 async function setup() {
   const workspace = mkdtempSync(join(root, "workspace-"))
   const agent = await createAgent({ model: mockModel([]), notify: false })
-  await agent.start()
+  await agent.init()
   const sessions = new Set<Session>([agent.session])
   const switchSession = vi.fn(async (session: Session, opts?: { head?: string }) => {
     sessions.add(session)

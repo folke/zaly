@@ -59,6 +59,28 @@ optionally supplies `id`, `dir`, and `workspace`; complete list results work dir
 Mutations/navigation are rejected during disposal; inspection remains available to
 cleanup callbacks until disposal completes.
 
+## Agent lifecycle
+
+`agent:init` is one-time Agent initialization (formerly `agent:start`). The core
+method/getter are `init()` / `initialized`. `agent:start` now fires once per run;
+`agent:stop` remains the final run notification. Events are not replayed for late
+subscribers.
+
+A run drains queued work across turns. A turn performs steps until a natural stop
+or hard exit; a step is one provider request plus its response/tool processing.
+Initialization, run start, and turn/step start/end await handlers in order, so async
+end handlers can use `api.agent.send()` before the next continuation decision.
+Do not wait for that same run to become idle from one of its awaited handlers.
+
+`agent:turn-end.continue` is a read-only live getter, not a continuation request.
+It reflects whether a natural turn will continue with queued work; it changes when
+handlers send messages or stop the run. `api.agent.queued` counts inject/append
+messages, excluding passive `notify()` items that piggyback on other work. Queued
+messages cannot automatically override pauses, aborts, errors, or stop-policy exits.
+The final `agent:stop` event remains observational, not an awaited continuation hook.
+Request context messages are deep-cloned; modifying them in `agent:context` does
+not rewrite existing persisted messages.
+
 ## Tasks and tool results
 
 `api.tasks.list()` includes active and retained completed tasks; `get(id)` returns

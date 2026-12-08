@@ -68,7 +68,7 @@ export class AgentContext extends Emitter<AgentContextEvents> {
       })
   }
 
-  private async start() {
+  private async init() {
     const [_masker, notifier] = await Promise.all([this.masker(), this.notifier()])
 
     if (!this.model) throw new Error("model is required to start agent session")
@@ -87,9 +87,9 @@ export class AgentContext extends Emitter<AgentContextEvents> {
   attach(agent: Agent) {
     if (this.#agent === agent) return
     if (this.#agent) throw new Error("agent already attached to context")
-    if (agent.started) throw new Error("cannot attach agent that has already started")
+    if (agent.initialized) throw new Error("cannot attach agent that has already initialized")
     this.#agent = agent
-    agent.once("start", () => this.start())
+    agent.once("init", () => this.init())
   }
 
   invalidate(key: keyof Slots): void {
@@ -166,7 +166,7 @@ export class AgentContext extends Emitter<AgentContextEvents> {
     }
     this.reasoning = s.settings.reasoning ?? this.reasoning
     await this.emit("session", { prev, session: s })
-    if (this.#agent?.started)
+    if (this.#agent?.initialized)
       await s.start({
         cwd: this.cwd,
         modelId: this.model?.id,

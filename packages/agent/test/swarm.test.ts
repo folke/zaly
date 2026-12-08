@@ -135,8 +135,7 @@ describe("Swarm — spawn", () => {
       prompt: "p",
       task: "do the thing",
     })
-    // Child is idle (mock model has no scripts); the task lands in its
-    // session as the first user message.
+    await entry.agent.waitIdle()
     const msgs = entry.agent.messages
     const userMsg = msgs.find((m) => m.role === "user")
     expect(userMsg?.content).toBe("do the thing")
