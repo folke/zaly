@@ -11,16 +11,17 @@ function typed<T>(value: T): T {
 }
 
 describe("tool returns", () => {
-  test.each<Content>(["done", [], [{ text: "done", type: "text" }]])(
-    "preserves shorthand content %j",
-    async (content) => {
-      const tool = defineTool({ call: () => content, name: "content", params: Type.Object({}) })
-      const result = await runTool(tool, {}, {})
-      expect(result.content).toEqual(content)
-      expect(result.result).toBeUndefined()
-      expect(result.isError).toBe(false)
-    }
-  )
+  test.each<{ content: Content }>([
+    { content: "done" },
+    { content: [] },
+    { content: [{ text: "done", type: "text" }] },
+  ])("preserves shorthand content %j", async ({ content }) => {
+    const tool = defineTool({ call: () => content, name: "content", params: Type.Object({}) })
+    const result = await runTool(tool, {}, {})
+    expect(result.content).toEqual(content)
+    expect(result.result).toBeUndefined()
+    expect(result.isError).toBe(false)
+  })
 
   test("retains structured results and metadata without exposing metadata as content", async () => {
     const tool = defineTool({
