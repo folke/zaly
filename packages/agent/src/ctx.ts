@@ -154,6 +154,7 @@ export class AgentContext extends Emitter<AgentContextEvents> {
     const prev = this.#session
     s = change.session
     if (change.head) await s.checkout(change.head)
+    if (prev !== s) await prev.close()
     this.#session = s
     const modelId = s.settings.modelId
     if (modelId && modelId !== this.model?.id) {

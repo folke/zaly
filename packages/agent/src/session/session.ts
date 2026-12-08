@@ -389,6 +389,7 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
       if (this.#closed) return
       this.#closed = true
       await this.#store.close?.()
+      await this.emit("close").catch(() => {})
     })
   }
 
