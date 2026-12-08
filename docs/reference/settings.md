@@ -400,13 +400,19 @@ Tools whose result body should be hidden in the UI.
 
 **Type:** `object`
 
+Simplify a type by flattening its properties.
+
 ## `ui.footer.left`
 
-**Type:** `Array<string | Array<string>>`
+**Type:** `Array<string>`
+
+**Default:** `["spinner zaly","status","scroll","tasks","cwd branch","context","usage","*"]`
 
 ## `ui.footer.right`
 
-**Type:** `Array<string | Array<string>>`
+**Type:** `Array<string>`
+
+**Default:** `["model reasoning"]`
 
 ## `ui.images`
 
