@@ -9,7 +9,7 @@ import type {
 import type { Envelope } from "@zaly/shared"
 import type { DoneTaskInfo, TaskMeta, TasksEvents } from "../src/tasks.ts"
 
-import { AiError, defineTool } from "@zaly/ai"
+import { AiError, defineTool, justText } from "@zaly/ai"
 import { Type } from "typebox"
 import { afterEach, describe, expect, test, vi } from "vitest"
 import { taskCompletionMessage, taskInfoPart, Tasks } from "../src/tasks.ts"
@@ -702,6 +702,150 @@ describe("push snapshots and execution identity", () => {
 })
 
 // ── Abort / killAll ─────────────────────────────────────────────────────
+
+function getResult(tasks: Tasks, id: string): ToolResult | undefined {
+  const task = tasks.get(id)
+  return task?.status === "running" || task?.status === "done" ? task.result : undefined
+}
+
+describe("model-facing poll producers", () => {
+  test("projects initial, changed poll, and completion deliveries without consuming live snapshots", async () => {
+    const finish = Promise.withResolvers<void>()
+    let update: ToolContext["update"]
+    let polls = 0
+    const tasks = new Tasks()
+    tasks.graceMs = 1
+    tasks.$tools = [
+      defineTool({
+        name: "projected",
+        params: Type.Object({}),
+        call: async (_args, ctx) => {
+          update = ctx.update
+          ctx.onPoll?.(() => ({ content: `delivery-${++polls}` }))
+          ctx.update?.({ content: "canonical first" })
+          await finish.promise
+          return "canonical final"
+        },
+      }),
+    ]
+    const completions: { task: DoneTaskInfo; result: ToolResult }[] = []
+    tasks.on("task-done", (event) => completions.push(event))
+    const [part] = await tasks.run([callOf("projected")], {}, { onResult: () => {} })
+    const id = part!.taskId!
+    expect(justText(part!.content)).toBe("delivery-1")
+    expect(polls).toBe(1)
+    expect(getResult(tasks, id)?.content).toBe("canonical first")
+    tasks.info()
+    expect(tasks.running()).toHaveLength(1)
+    expect(tasks.hasNewResult(id)).toBe(false)
+    expect(tasks.pollOutput(id).content).toBe("No updates.")
+    expect(polls).toBe(1)
+    update?.({ content: "canonical second" })
+    expect(tasks.hasNewResult(id)).toBe(true)
+    expect(tasks.pollOutput(id).content).toBe("delivery-2")
+    expect(tasks.hasNewResult(id)).toBe(false)
+    expect(getResult(tasks, id)?.content).toBe("canonical second")
+    finish.resolve()
+    await flush()
+    expect(completions).toHaveLength(1)
+    expect(polls).toBe(3)
+    expect(completions[0]?.result).toMatchObject({ content: "delivery-3", partial: false })
+    expect(completions[0]?.task.result.content).toBe("canonical final")
+    expect(getResult(tasks, id)?.content).toBe("canonical final")
+    expect(
+      justText(taskCompletionMessage(completions[0]!.task, completions[0]!.result).content)
+    ).toBe("delivery-3")
+  })
+
+  test("last registration wins and final in-round delivery is produced only once", async () => {
+    let polls = 0
+    const tasks = new Tasks()
+    tasks.$tools = [
+      defineTool({
+        name: "projected",
+        params: Type.Object({}),
+        call: (_args, ctx) => {
+          ctx.onPoll?.(() => {
+            throw new Error("superseded")
+          })
+          ctx.onPoll?.(() => {
+            polls++
+            return { result: { projected: true }, meta: { local: true } }
+          })
+          return "canonical"
+        },
+      }),
+    ]
+    const delivered: ToolResultPart[] = []
+    const [part] = await tasks.run(
+      [callOf("projected")],
+      {},
+      { onResult: (_call, result) => delivered.push(result) }
+    )
+    expect(polls).toBe(1)
+    expect(part.result).toEqual({ projected: true })
+    expect(part.partial).toBe(false)
+    expect(part.meta).toMatchObject({ local: true })
+    expect(delivered).toHaveLength(1)
+    expect(getResult(tasks, part!.taskId!)?.content).toBe("canonical")
+  })
+
+  test("producer failures are returned as errors and leave the canonical revision unread", async () => {
+    const finish = Promise.withResolvers<void>()
+    let fail = true
+    const tasks = new Tasks()
+    tasks.graceMs = 1
+    tasks.$tools = [
+      defineTool({
+        name: "projected",
+        params: Type.Object({}),
+        call: async (_args, ctx) => {
+          ctx.update?.({ content: "canonical" })
+          ctx.onPoll?.(() => {
+            if (fail) throw new Error("broken projection")
+            return "recovered"
+          })
+          await finish.promise
+          return "canonical final"
+        },
+      }),
+    ]
+    const [part] = await tasks.run([callOf("projected")], {})
+    const id = part!.taskId!
+    expect(part.content).toContainEqual(
+      expect.objectContaining({ message: "broken projection", type: "error" })
+    )
+    expect(tasks.hasNewResult(id)).toBe(true)
+    fail = false
+    expect(tasks.pollOutput(id).content).toBe("recovered")
+    expect(tasks.hasNewResult(id)).toBe(false)
+    finish.resolve()
+    await flush()
+    expect(tasks.get(id)?.status).toBe("done")
+  })
+
+  test("an execution error cannot be hidden by a successful poll projection", async () => {
+    let polls = 0
+    const tasks = new Tasks()
+    tasks.$tools = [
+      defineTool({
+        name: "projected",
+        params: Type.Object({}),
+        call: (_args, ctx) => {
+          ctx.onPoll?.(() => {
+            polls++
+            return "apparently fine"
+          })
+          throw new Error("actual execution failure")
+        },
+      }),
+    ]
+    const [part] = await tasks.run([callOf("projected")], {})
+    expect(part.isError).toBe(true)
+    expect(part.error?.message).toContain("actual execution failure")
+    expect(polls).toBe(0)
+  })
+})
 
 describe("Tasks.abort / killAll", () => {
   test("abort signals an async tool before it settles", async () => {

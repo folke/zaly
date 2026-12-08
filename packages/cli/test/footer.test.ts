@@ -103,7 +103,7 @@ test("ready shows the task count alone; paused keeps its label without becoming 
     status: "done",
     type: task.type,
   } as const
-  await tasks.emit("task-done", { task: done })
+  await tasks.emit("task-done", { result: done.result, task: done })
   expect(await output()).toMatch(/· paused ·/)
   expect(await output()).not.toContain("task")
 })

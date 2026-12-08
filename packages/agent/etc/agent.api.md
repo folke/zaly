@@ -872,7 +872,7 @@ export type Suggestion = {
 };
 
 // @public
-export function taskCompletionMessage(task: DoneTaskInfo): Message<"system">;
+export function taskCompletionMessage(task: DoneTaskInfo, result?: ToolResult): Message<"system">;
 
 // @public
 export type TaskInfo = {
@@ -881,6 +881,7 @@ export type TaskInfo = {
     type: string;
     desc: string;
     elapsedMs: number;
+    hasPoll?: boolean;
 } & ({
     status: "running";
     durationMs: number;
@@ -961,6 +962,7 @@ export type TasksEvents = {
     };
     "task-done": {
         task: DoneTaskInfo;
+        result: ToolResult;
     };
     "task-update": {
         task: TaskInfo;

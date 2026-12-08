@@ -2,7 +2,7 @@ import type { Message, StreamEvent } from "@zaly/ai"
 import type { Envelope } from "@zaly/shared"
 import type { AgentEvents, AgentStopKind } from "../src/events.ts"
 
-import { defineTool } from "@zaly/ai"
+import { defineTool, justText } from "@zaly/ai"
 import { Type } from "typebox"
 import { describe, expect, test } from "vitest"
 import { Session } from "../src/session/index.ts"
@@ -540,6 +540,49 @@ describe("Agent — emitted events", () => {
       const task = agent.tasks.running()[0]
       expect(agent.tasks.hasNewResult(task.id)).toBe(false)
       expect(agent.tasks.pollOutput(task.id).content).toBe("No updates.")
+    } finally {
+      finish.resolve()
+      await agent.dispose()
+    }
+  })
+
+  test("background completion messages use the poll projection rather than canonical renderer output", async () => {
+    const finish = Promise.withResolvers<void>()
+    let polls = 0
+    const tool = defineTool({
+      name: "background",
+      params: Type.Object({}),
+      call: async (_args, ctx) => {
+        ctx.onPoll?.(() => `model delivery ${++polls}`)
+        ctx.update?.("canonical live output")
+        await finish.promise
+        return "canonical full output"
+      },
+    })
+    const agent = await loadAgent({
+      messages: [{ content: "go", role: "user" }],
+      model: mockModel([
+        [
+          { params: {}, id: "c1", name: "background", type: "tool-call" },
+          { finishReason: "tool-calls", type: "finish", usage: { input: 1, output: 1 } },
+        ],
+        okStop(),
+      ]),
+      tools: [tool],
+    })
+    agent.tasks.graceMs = 1
+    try {
+      await agent.step()
+      const task = agent.tasks.running()[0]!
+      finish.resolve()
+      await agent.tasks.killAll()
+      await agent.step()
+      const message = agent.session.messages.find((entry) => entry.kind === "task")
+      expect(message).toBeDefined()
+      expect(justText(message!.content)).toBe("model delivery 2")
+      const completed = agent.tasks.get(task.id)
+      if (completed?.status !== "done") throw new Error("Expected task completion")
+      expect(completed.result.content).toBe("canonical full output")
     } finally {
       finish.resolve()
       await agent.dispose()

@@ -9,6 +9,7 @@ import type {
   ToolResult,
   ToolResultPart,
   ToolUpdate,
+  ToolReturn,
 } from "@zaly/ai"
 
 import { AiError, runTool, stringifyContent, toErrorResult, toToolResult } from "@zaly/ai"
@@ -41,6 +42,8 @@ export type TaskInfo = {
   type: string
   desc: string
   elapsedMs: number
+  /** Model deliveries use a separate producer; result remains canonical for live renderers. */
+  hasPoll?: boolean
 } & (
   | { status: "running"; durationMs: number; hasNewResult?: boolean; result?: ToolResult }
   | { status: "pending"; waitingFor: string }
@@ -61,7 +64,11 @@ export type DoneTaskInfo = Extract<TaskInfo, { status: "done" }>
 export type TasksEvents = {
   "task-added": { task: TaskInfo }
   "task-removed": { task: TaskInfo }
-  "task-done": { task: DoneTaskInfo }
+  "task-done": {
+    task: DoneTaskInfo
+    /** Model-facing completion; task.result remains the canonical final snapshot. */
+    result: ToolResult
+  }
   /** Live state changes, including in-round completion; never injects agent messages. */
   "task-update": { task: TaskInfo }
   heartbeat: { running: readonly TaskInfo[] }
@@ -104,6 +111,10 @@ interface InternalTask {
   output?: ToolResult
   /** Pre-hook snapshot last delivered to the model. */
   delivered?: ToolResult
+  /** Optional producer for model-facing deliveries, never consulted by renderers. */
+  poll?: () => ToolReturn
+  /** Retained after final delivery releases the producer and its captured buffers. */
+  hasPoll?: boolean
   /** When set, this task is queued behind another and won't start until
    *  the named task transitions to `done`. */
   waitingFor?: string
@@ -214,8 +225,7 @@ export class Tasks extends Emitter<TasksEvents> {
       })
     }
     if (!hasNewResult(task)) return { content: "No updates.", partial: true, running: true }
-    task.delivered = structuredClone(task.output)
-    return { ...structuredClone(task.output!), running: true }
+    return { ...this.#takeResult(task), running: true }
   }
 
   /** Drop a task from the registry — does not abort. Caller is
@@ -257,7 +267,8 @@ export class Tasks extends Emitter<TasksEvents> {
     task.resolveDone()
     void this.emit("task-update", { task: toTaskInfo(task) })
     if (!task.ownerRound) {
-      void this.emit("task-done", { task: toTaskInfo(task) as DoneTaskInfo })
+      const response = this.#takeResult(task)
+      void this.emit("task-done", { result: response, task: toTaskInfo(task) as DoneTaskInfo })
     }
     this.#startReadyDependents(id, snapshot)
     this.#syncHeartbeat()
@@ -596,6 +607,12 @@ export class Tasks extends Emitter<TasksEvents> {
 
     void this.emit("task-update", { task: toTaskInfo(task) })
     ctx.update = (update) => this.#update(task, update)
+    ctx.onPoll = (produce) => {
+      if (task.status === "running" && this.#map.get(task.id) === task) {
+        task.poll = produce
+        task.hasPoll = true
+      }
+    }
     void runTool(tool, call.params, ctx, { preflight: false }).then(
       (result) => {
         if (this.#map.get(task.id) === task) this.done(task.id, result)
@@ -620,6 +637,23 @@ export class Tasks extends Emitter<TasksEvents> {
       task.output = result
     }
     void this.emit("task-update", { task: toTaskInfo(task) })
+  }
+
+  /** Consume only at a model delivery boundary; compare canonical revisions, not projections. */
+  #takeResult(task: InternalTask): ToolResult {
+    try {
+      // A delivery projection must not hide an execution failure.
+      let result = task.output ?? { content: "", partial: task.status !== "done" }
+      if (task.status === "done" && task.result?.isError) result = task.result
+      else if (task.poll) result = { ...toToolResult(task.poll()), partial: task.status !== "done" }
+      const snapshot = structuredClone(result)
+      task.delivered = structuredClone(task.output)
+      return snapshot
+    } catch (error) {
+      return { ...toErrorResult(error), partial: task.status !== "done" }
+    } finally {
+      if (task.status === "done") task.poll = undefined
+    }
   }
 
   /** Walk pending tasks; start any whose `dependsOn` just completed.
@@ -668,9 +702,8 @@ export class Tasks extends Emitter<TasksEvents> {
    *  through their captured result; still-running tasks get a snapshot
    *  from the latest model-eligible update plus a placeholder note. */
   #buildPart(call: ToolCallPart, task: InternalTask): ToolResultPart {
-    task.delivered = structuredClone(task.output)
     if (task.status === "done" && task.result) {
-      const result = structuredClone(task.result)
+      const result = this.#takeResult(task)
       return {
         content: result.content,
         error: result.error,
@@ -709,7 +742,7 @@ export class Tasks extends Emitter<TasksEvents> {
     // system message. Tagged `<task>` for symmetry with the pending /
     // task_list / heartbeat / task-done entries — same shape everywhere
     // a task surfaces.
-    const snap = structuredClone(task.output)
+    const snap = this.#takeResult(task)
     const baseContent = partialContentFrom(snap)
     const trailer: MetaPart = {
       content:
@@ -733,10 +766,10 @@ export class Tasks extends Emitter<TasksEvents> {
       content: parts,
       id: call.id,
       isError: false,
-      meta: stampTaskMeta(snap?.meta, task),
+      meta: stampTaskMeta(snap.meta, task),
       name: call.name,
       partial: true,
-      result: snap?.result,
+      result: snap.result,
       taskId: task.id,
       type: "tool-result",
     }
@@ -836,6 +869,7 @@ function toTaskInfo(task: InternalTask, includeResult = true): TaskInfo {
       durationMs: end - task.startedAt!,
       elapsedMs,
       hasNewResult: hasNewResult(task),
+      hasPoll: task.hasPoll,
       id,
       result: includeResult ? structuredClone(task.result) : undefined,
       status,
@@ -853,6 +887,7 @@ function toTaskInfo(task: InternalTask, includeResult = true): TaskInfo {
     desc,
     durationMs: task.startedAt === undefined ? undefined : end - task.startedAt,
     elapsedMs,
+    hasPoll: task.hasPoll,
     id,
     result:
       structuredClone(task.result) ??
@@ -887,8 +922,8 @@ function toTaskInfo(task: InternalTask, includeResult = true): TaskInfo {
  *  the result degrades to a `[image]` placeholder via
  *  `stringifyContent` — best-effort, model still sees *something* was
  *  there. */
-function formatTaskCompletion(task: DoneTaskInfo): (TextPart | MetaPart)[] {
-  const { result, ...header } = task
+function formatTaskCompletion(task: DoneTaskInfo, result: ToolResult): (TextPart | MetaPart)[] {
+  const { result: _canonical, ...header } = task
   const parts: (TextPart | MetaPart)[] = [{ data: header, tag: "task", type: "meta" }]
   const bodyText = stringifyContent(result.content)
   if (bodyText !== "") parts.push({ text: bodyText, type: "text" })
@@ -896,9 +931,12 @@ function formatTaskCompletion(task: DoneTaskInfo): (TextPart | MetaPart)[] {
 }
 
 /** Build an `inject`-ready system message for a finished task. */
-export function taskCompletionMessage(task: DoneTaskInfo): Message<"system"> {
+export function taskCompletionMessage(
+  task: DoneTaskInfo,
+  result: ToolResult = task.result
+): Message<"system"> {
   return {
-    content: formatTaskCompletion(task),
+    content: formatTaskCompletion(task, result),
     kind: "task",
     meta: { taskId: task.id },
     role: "system",

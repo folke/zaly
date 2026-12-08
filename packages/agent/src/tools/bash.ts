@@ -152,12 +152,33 @@ export const bashTool = defineTool({
       stdout: stream,
       timeout,
     })
+    let delivered = 0
+    let deliveredViolations = 0
+    let finishedAt: number | undefined
+    ctx.onPoll?.(() => {
+      const end = proc.stdout.length
+      const result = snapshot({
+        cursor,
+        finishedAt,
+        logPath,
+        maxLines: args.limit ?? 200,
+        offset: delivered,
+        proc,
+        startedAt,
+        violations: sandbox.violations.slice(deliveredViolations),
+      })
+      delivered = end
+      deliveredViolations = sandbox.violations.length
+      return result
+    })
     try {
       publish()
       await sandbox.done
+      finishedAt = Date.now()
       live = false
       const result = snapshot({
         cursor,
+        finishedAt,
         logPath,
         maxLines: args.limit ?? 200,
         proc,
@@ -184,10 +205,22 @@ interface SnapshotOpts {
   cursor: { combined: number; truncated?: boolean; newlines?: number }
   maxLines: number
   violations: readonly SandboxViolationEvent[]
+  /** Model delivery starts at the unread character offset; live snapshots omit it. */
+  offset?: number
+  finishedAt?: number
 }
 
 /** Build a bounded replacement snapshot; only newline counting advances a cursor. */
-function snapshot({ proc, startedAt, logPath, cursor, maxLines, violations }: SnapshotOpts): {
+function snapshot({
+  proc,
+  startedAt,
+  logPath,
+  cursor,
+  maxLines,
+  violations,
+  offset = 0,
+  finishedAt,
+}: SnapshotOpts): {
   content: (MetaPart | TextPart)[]
   meta: BashToolMeta
 } {
@@ -197,10 +230,11 @@ function snapshot({ proc, startedAt, logPath, cursor, maxLines, violations }: Sn
   const totalLines = cursor.newlines + (stdout.length > 0 && !stdout.endsWith("\n") ? 1 : 0)
 
   // Keep formatting work bounded even when the captured log grows large.
-  const clipped = stdout.length > 100_000
+  const unread = stdout.slice(offset)
+  const clipped = unread.length > 100_000
   const window = clipped
-    ? `${stdout.slice(0, 50_000)}\n [ … omitted output; see full log]\n${stdout.slice(-50_000)}`
-    : stdout
+    ? `${unread.slice(0, 50_000)}\n [ … omitted output; see full log]\n${unread.slice(-50_000)}`
+    : unread
   const summary = truncate(cleanTextTui(window), { maxLines, strategy: "head+tail" })
   if (clipped) {
     summary.text = summary.text.replace(
@@ -211,7 +245,7 @@ function snapshot({ proc, startedAt, logPath, cursor, maxLines, violations }: Sn
   if (clipped || summary.truncated) cursor.truncated = true
   const status: "exited" | "running" = proc.done ? "exited" : "running"
   const meta: BashToolMeta = {
-    durationMs: Date.now() - startedAt,
+    durationMs: (finishedAt ?? Date.now()) - startedAt,
     status,
   }
   if (status === "exited") {

@@ -1,4 +1,4 @@
-import type { Message, ToolContext, ToolUpdate } from "../src/types.ts"
+import type { Message, ToolContext, ToolReturn, ToolUpdate } from "../src/types.ts"
 
 import { Type } from "typebox"
 import { describe, expect, test } from "vitest"
@@ -344,6 +344,32 @@ describe("tool updates", () => {
       { content: "working", meta: { phase: "working" } },
     ])
     expect(result).toMatchObject({ content: "done", meta: { phase: "done" }, partial: false })
+  })
+
+  test("retains a registered poll producer but ignores registrations after call settles", async () => {
+    let late: ToolContext["onPoll"]
+    let produce: (() => ToolReturn) | undefined
+    const tool = defineTool({
+      name: "polled",
+      params: Type.Object({}),
+      call: (_args, ctx) => {
+        late = ctx.onPoll
+        ctx.onPoll?.(() => "model projection")
+        return "canonical result"
+      },
+    })
+    const result = await runTool(
+      tool,
+      {},
+      {
+        onPoll: (value) => {
+          produce = value
+        },
+      }
+    )
+    late?.(() => "too late")
+    expect(result.content).toBe("canonical result")
+    expect(produce?.()).toBe("model projection")
   })
 
   test("ignores updates after call settles", async () => {

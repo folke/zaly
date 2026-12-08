@@ -304,6 +304,10 @@ export interface ToolContext {
   /** Publish a non-final replacement snapshot. Metadata-only updates are renderer-only.
    * Provided by the harness; optional for tools invoked directly. */
   update?: (update: ToolUpdate) => void
+  /** Register one synchronous model-facing result producer (last registration wins).
+   * Called for initial delivery, changed task polls, and successful completion, never for live rendering.
+   * The returned value may consume unread output; canonical live/final results stay separate. */
+  onPoll?: (produce: () => ToolReturn) => void
 }
 export type ToolDef<
   Params extends TObject = TObject,

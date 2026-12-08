@@ -149,9 +149,15 @@ export async function runTool<T extends Tool>(
 ): Promise<ResultOf<T>> {
   let accepting = true
   const update = ctx.update
+  const onPoll = ctx.onPoll
   ctx = {
     ...ctx,
     name: tool.name,
+    onPoll: onPoll
+      ? (produce) => {
+          if (accepting) onPoll(produce)
+        }
+      : undefined,
     update: update
       ? (value) => {
           if (accepting) update(value)

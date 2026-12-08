@@ -55,6 +55,12 @@ Metadata-only updates (`{ meta }`) are renderer-only. The agent harness owns
 backgrounding and polling; tool authors do not implement a separate stream handle.
 Pass `ctx.signal` through to underlying work for cancellation.
 
+Optionally register `ctx.onPoll?.(() => ({ content, meta }))` to produce a separate
+model-facing snapshot, such as unread stdout. The single synchronous producer is
+used for initial delivery, changed polls, and successful completion; rendering and
+freshness checks never consume it. Execution failures remain authoritative. Live
+snapshots and the canonical final result stay intact.
+
 For the multi-turn agent loop, see [`@zaly/agent`](../agent).
 
 ## Updating Codex model metadata

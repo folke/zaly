@@ -1070,6 +1070,7 @@ export type ToolChoice = "auto" | "required" | "none" | {
 export interface ToolContext {
     cwd?: string;
     name?: string;
+    onPoll?: (produce: () => ToolReturn) => void;
     signal?: AbortSignal;
     update?: (update: ToolUpdate) => void;
 }

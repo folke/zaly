@@ -117,8 +117,8 @@ export class Agent extends Emitter<AgentEvents> {
     // Post-round task completions inject a system message into the next
     // step, surfacing the result to the model. Round-internal completions
     // are folded into the round's returned parts and don't fire here.
-    this.#tasks.on("task-done", ({ task }) => {
-      this.send(taskCompletionMessage(task))
+    this.#tasks.on("task-done", ({ task, result }) => {
+      this.send(taskCompletionMessage(task, result))
     })
     // Heartbeats keep the agent loop alive while long-running tasks are
     // in flight. Each pulse injects a small system note listing what's

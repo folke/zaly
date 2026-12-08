@@ -105,8 +105,8 @@ const TOOLS = [bashTool, taskListTool, taskPollTool, taskStopTool]
   tasks.graceMs = 500
 
   let completion: Message<"system"> | undefined
-  tasks.on("task-done", ({ task }) => {
-    completion = taskCompletionMessage(task)
+  tasks.on("task-done", ({ task, result }) => {
+    completion = taskCompletionMessage(task, result)
   })
 
   const parts = await tasks.run(
@@ -138,8 +138,8 @@ const TOOLS = [bashTool, taskListTool, taskPollTool, taskStopTool]
   tasks.graceMs = 2000
 
   let completion: Message<"system"> | undefined
-  tasks.on("task-done", ({ task }) => {
-    completion = taskCompletionMessage(task)
+  tasks.on("task-done", ({ task, result }) => {
+    completion = taskCompletionMessage(task, result)
   })
 
   // printf binary bytes: \x00 trips the BINARY_OUTPUT detector in bash.ts
@@ -177,8 +177,8 @@ const TOOLS = [bashTool, taskListTool, taskPollTool, taskStopTool]
   tasks.graceMs = 400
 
   const completions: Message<"system">[] = []
-  tasks.on("task-done", ({ task }) => {
-    completions.push(taskCompletionMessage(task))
+  tasks.on("task-done", ({ task, result }) => {
+    completions.push(taskCompletionMessage(task, result))
   })
 
   // Two bash calls in one batch. The first promotes (over grace); the
