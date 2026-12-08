@@ -360,5 +360,27 @@ export class App {
       import("./commands.ts").then(({ loadCommands }) => loadCommands(this)),
       import("./resources.ts").then(({ notifyProjectResources }) => notifyProjectResources(this)),
     ])
+    void this.missing()
+  }
+
+  async missing(): Promise<void> {
+    const tools = await this.#ctx.tools()
+    const missingTools = tools.missing()
+    if (missingTools.length) {
+      this.notify(
+        `The following tools are **missing**: ${missingTools.map((t) => `\`${t}\``).join(", ")}`,
+        { level: "warn" }
+      )
+    }
+    const prompts = await this.#ctx.prompts()
+    const missingPrompts = prompts.missing()
+    if (missingPrompts.length) {
+      this.notify(
+        `The following prompts are **missing**: ${missingPrompts
+          .map((t) => `\`${t}\``)
+          .join(", ")}`,
+        { level: "warn" }
+      )
+    }
   }
 }

@@ -36,8 +36,11 @@ export class PromptsApi implements Collection<AnyPrompt[], Prompt[], Prompt> {
     return this.#prompts.list()
   }
 
-  register(def: Prompt): void {
+  register(def: Prompt): () => void {
     this.#plugin.assertActive()
-    this.#plugin.cleanup(this.#prompts.register(def))
+    const ret = this.#plugin.cleanup(this.#prompts.register(def))
+    const active = this.active
+    if (def.default !== false && !active.includes(def.name)) this.active = [...active, def.name]
+    return ret
   }
 }

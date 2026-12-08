@@ -97,9 +97,10 @@ class Plugin {
     return this.host.agent.ctx
   }
 
-  cleanup(fn: () => MaybePromise): void {
+  cleanup<T extends () => MaybePromise>(fn: T): T {
     this.assertLoaded()
     this.#cleanup.push(fn)
+    return fn
   }
 
   dispose(): Promise<void> {

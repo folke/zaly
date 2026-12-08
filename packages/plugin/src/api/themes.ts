@@ -22,8 +22,8 @@ export class ThemesApi {
     return this.#themes.list()
   }
 
-  register(theme: CustomTheme) {
+  register(theme: CustomTheme): () => void {
     this.#plugin.assertActive()
-    this.#plugin.cleanup(this.#themes.register(theme))
+    return this.#plugin.cleanup(this.#themes.register(theme))
   }
 }

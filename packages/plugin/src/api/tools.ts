@@ -26,10 +26,9 @@ export class ToolsApi {
 
   register<Params extends TObject, Result extends ToolReturn>(
     def: ToolDef<Params, Result>
-  ): ReturnType<typeof defineTool<Params, Result>> {
+  ): () => void {
     this.#plugin.assertActive()
     const ret = defineTool(def)
-    this.#plugin.cleanup(this.#tools.register(ret))
-    return ret
+    return this.#plugin.cleanup(this.#tools.register(ret))
   }
 }

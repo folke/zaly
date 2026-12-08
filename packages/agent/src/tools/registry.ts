@@ -70,7 +70,7 @@ class ToolCollection extends BaseCollection<AnyTool[], AnyTool[], Tool> {
     return [...ret]
   }
 
-  resolve(tools?: string[]): string[] {
+  #resolve(tools?: string[]): string[] {
     tools ??= this.active
     const useDefaults =
       tools.includes("*") || (tools.length && tools.every((t) => t.match(/^[+*-]/)))
@@ -83,6 +83,16 @@ class ToolCollection extends BaseCollection<AnyTool[], AnyTool[], Tool> {
       else ret.add(t)
     }
     return [...ret]
+  }
+
+  resolve(tools?: string[]): AnyTool[] {
+    const available = new Set(this.list())
+    return this.#resolve(tools).filter((t) => available.has(t))
+  }
+
+  missing(tools?: string[]): AnyTool[] {
+    const available = new Set(this.list())
+    return this.#resolve(tools).filter((t) => !available.has(t))
   }
 
   get resolved(): AnyTool[] {

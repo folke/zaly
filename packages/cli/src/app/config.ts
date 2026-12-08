@@ -185,7 +185,7 @@ export async function pickTools(value: string[] | undefined, app: App): Promise<
   const tools = await app.ctx.tools()
   const available = await tools.load(tools.list())
   const defaults = new Set(tools.defaults)
-  const used = new Set(tools.resolve(value ?? ["*"]))
+  const used = new Set([...tools.resolve(value ?? ["*"]), ...tools.missing(value ?? ["*"])])
   const seen = new Set<string>()
   const all = new Set(used)
 

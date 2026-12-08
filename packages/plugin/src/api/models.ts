@@ -20,8 +20,8 @@ export class ModelsApi {
     return this.#model.load(opts)
   }
 
-  register(provider: ModelProvider) {
+  register(provider: ModelProvider): () => void {
     this.#plugin.assertActive()
-    this.#plugin.cleanup(this.#model.register(provider))
+    return this.#plugin.cleanup(this.#model.register(provider))
   }
 }

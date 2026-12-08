@@ -234,16 +234,39 @@ export class CliContext extends BaseLogger {
   themes(): Promise<ThemeCollection> {
     return this.#cache.need("themes", async () => {
       const { themeCollection } = await import("@zaly/tui/themes")
+
       const ret = await themeCollection()
-      const refresh = async () => {
+      let loaded = false
+      const refresh = async (notify = false) => {
+        loaded = false
         ret.paths = await this.config.resources.themes()
-        ret.active = await ret.load(this.$.ui.theme)
+        try {
+          ret.active = await ret.load(this.$.ui.theme)
+          loaded = true
+        } catch (error) {
+          if (notify) {
+            this.notify(`Failed to load theme **${this.$.ui.theme}**:\n${toError(error).message}`, {
+              level: "error",
+              title: "Theme Load Error",
+            })
+          }
+        }
       }
+
+      ret.on("register", async ({ value: theme }) => {
+        if (theme.id === this.$.ui.theme) await refresh()
+      })
+
+      this.events.on("plugins", async () => {
+        if (!loaded) return
+        await refresh()
+      })
+
       ret.on("active:before", (event) => {
         if (this.$.ui.shiki !== "auto") event.next = { ...event.next, shiki: this.$.ui.shiki }
       })
       await refresh()
-      this.config.on("refresh", () => refresh())
+      this.config.on("refresh", () => void refresh())
       return ret
     })
   }

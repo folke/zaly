@@ -40,6 +40,7 @@ export class PluginManager {
     const run = () => this.#load(span)
     this.#loading = this.#loading.then(run, run)
     await this.#loading
+    void this.#ctx.events.emit("plugins", { plugins: this.#plugins })
   }
 
   async #load(span?: Span): Promise<void> {
