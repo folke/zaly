@@ -188,7 +188,7 @@ export class ToolView<T extends Tool = Tool> {
 export const toolCall = widget((view: Readonly<ToolView>) => {
   onCleanup(() => view.dispose())
   const renderer = toolRenderer(view.name)
-  const backgrounded = memo(() => view.response?.partial ?? false)
+  const backgrounded = memo(() => view.response?.partial === true && view.task?.status !== "done")
   const status = memo((): BubbleType => {
     if (view.result?.isError) return "error"
     if (backgrounded()) return "warn"
@@ -222,7 +222,7 @@ export const toolCall = widget((view: Readonly<ToolView>) => {
         {
           children: () =>
             log({
-              content: "Continuing in background…",
+              content: "Continuing in the background…",
               cwd: view.cwd,
               level: "info",
               style: "badge",
