@@ -102,8 +102,8 @@ describe("Agent — effective reasoning", () => {
     const agent = await loadAgent({ model: always, request: { reasoning: "off" } })
     expect(agent.ctx.reasoning).toBe("low")
     const changes: string[] = []
-    agent.ctx.on("reasoning", ({ effort }) => {
-      changes.push(effort)
+    agent.ctx.on("reasoning", ({ reasoning }) => {
+      changes.push(reasoning)
     })
     const toggle = new Model({
       id: base.id,

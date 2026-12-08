@@ -57,6 +57,7 @@ async function run(cli: Cli, args: ModelsArgs): Promise<void> {
   // `--all`: every catalog row, regardless of local credentials.
   const ctx = cli.ctx
   const model = await ctx.models()
+  await ctx.plugins.load()
   const cs = args.contextSize ? args.contextSize.match(/^(\d+)\s*([kmb])?$/i) : undefined
   let contextSize: number | undefined
   if (cs) {

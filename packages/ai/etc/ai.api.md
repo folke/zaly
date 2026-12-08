@@ -1027,6 +1027,7 @@ export function toModelSpec(model: ModelInfo, provider: ModelProvider): ModelSpe
 export interface Tool<Params = unknown, Result = unknown, Meta extends object = ReturnMeta<Result>> {
     // (undocumented)
     call(params: Params, ctx: ToolContext): Promise<Result>;
+    default?: boolean;
     // (undocumented)
     desc?: string;
     // (undocumented)
@@ -1084,6 +1085,7 @@ export type ToolDef<Params extends TObject = TObject, Result extends ToolReturn 
     name: string;
     params: Params;
     parallel?: boolean;
+    default?: boolean;
 };
 
 // @public

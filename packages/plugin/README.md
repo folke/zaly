@@ -63,7 +63,7 @@ cleanup callbacks until disposal completes.
 
 `agent:init` is one-time Agent initialization (formerly `agent:start`). The core
 method/getter are `init()` / `initialized`. `agent:start` now fires once per run;
-`agent:stop` remains the final run notification. Events are not replayed for late
+`agent:end` remains the final run notification. Events are not replayed for late
 subscribers.
 
 A run drains queued work across turns. A turn performs steps until a natural stop
@@ -77,7 +77,7 @@ It reflects whether a natural turn will continue with queued work; it changes wh
 handlers send messages or stop the run. `api.agent.queued` counts inject/append
 messages, excluding passive `notify()` items that piggyback on other work. Queued
 messages cannot automatically override pauses, aborts, errors, or stop-policy exits.
-The final `agent:stop` event remains observational, not an awaited continuation hook.
+The final `agent:end` event remains observational, not an awaited continuation hook.
 Request context messages are deep-cloned; modifying them in `agent:context` does
 not rewrite existing persisted messages.
 
@@ -88,7 +88,7 @@ provider-generated assistant responses, and completed tool-result batches. Queue
 custom messages, emit start/end when processed, not when merely enqueued. Their
 start payload is complete; generated assistant messages start with empty content.
 Historical messages are not replayed through these hooks. Tool-result batches emit
-start/end after `tool:result` delivery hooks and before persistence; `StepResult.toolMessage`
+start/end after `agent:tool-result` delivery hooks and before persistence; `StepResult.toolMessage`
 contains the final replacement.
 
 `agent:message-update` carries detached assembled provider-response snapshots, with
@@ -120,7 +120,7 @@ remain available until the registry/session is reset. `abort(id, reason?)` reque
 cooperative cancellation; queued tasks can be cancelled before execution. Registry
 mutation methods such as `done`, `remove`, and `reset` are not exposed.
 
-`task:start`, `task:update`, and `task:done` are read-only, non-abortable
+`agent:task-start`, `agent:task-update`, and `agent:task-end` are read-only, non-abortable
 notifications carrying `{ task }`. Start follows validation and preflight; update
 reports canonical non-final snapshots, including renderer-only metadata; done
 reports the canonical final result whether execution finished within the grace
@@ -129,11 +129,11 @@ Blocked/invalid calls and initial preflight failures have no execution lifecycle
 Notifications do not delay execution; use `api.tasks.abort()` for cancellation.
 Each plugin receives its own detached task event snapshot.
 
-`tool:call` is an awaited, mutable, abortable hook over validated/defaulted params
+`agent:tool-call` is an awaited, mutable, abortable hook over validated/defaulted params
 before the assistant call is persisted. Changed params are revalidated and stored;
 blocking a call produces an error response without executing it.
 
-`tool:result` is the awaited, mutable, non-abortable model-delivery hook. It covers
+`agent:tool-result` is the awaited, mutable, non-abortable model-delivery hook. It covers
 initial responses, explicit polling, and background completion system messages.
 `event.call` identifies the original tool and its stable `taskId`; for a forwarded
 poll, `event.requester` identifies the `task_poll` call. Each delivery passes the
@@ -141,7 +141,7 @@ hook once. `event.result.partial` describes the originating task's result, while
 the persisted polling response keeps the polling call's own identity and lifecycle.
 Changes affect only model-facing delivery, not canonical live/final snapshots or
 the pre-hook freshness baseline. Renderer-only updates and API inspection do not
-invoke it. Synthetic calls remain outside `tool:call`.
+invoke it. Synthetic calls remain outside `agent:tool-call`.
 
 ## Custom messages
 
@@ -217,8 +217,9 @@ changes. It does not fire during initial startup or delay initial replay. It pro
 session, an optional checkout `head`, and `abort(reason?: string)` / `signal`. Cancellation
 leaves the current state and CLI replay untouched. The subsequent `session` event
 is a post-change notification and cannot cancel the completed transition.
-Other notifications such as `model`, `cwd`, and `agent:status` report changes that
-already happened; do not rely on asynchronous listeners delaying those operations.
+Other notifications such as `agent:model`, `agent:cwd`, `agent:reasoning`, and
+`agent:status` report changes that already happened; `agent:reasoning` carries
+`{ reasoning, prev }`. Do not rely on asynchronous listeners delaying those operations.
 Wildcard listeners receive the same mutation and cancellation capabilities as
 listeners for a specific event. Cancellation requires the emitting caller to await
 the hook and honor its result; it is not an implicit rollback mechanism.

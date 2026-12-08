@@ -1,4 +1,4 @@
-# @zaly/config (27)
+# @zaly/config (28)
 
 ## Classes (2)
 
@@ -12,10 +12,11 @@
 - merge
 - settingsReviverIssues
 
-## Constants (2)
+## Constants (3)
 
 - RESOURCE_TYPES
 - defaultSettings
+- defaultTools
 
 ## Types Classes (4)
 

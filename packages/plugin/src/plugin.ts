@@ -132,7 +132,3 @@ class Plugin {
     return this.#api
   }
 }
-
-export function toLoader<T extends () => any>(value: T | Awaited<ReturnType<T>>): T {
-  return typeof value === "function" ? value : ((() => value) as T)
-}

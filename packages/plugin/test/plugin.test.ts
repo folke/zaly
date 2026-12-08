@@ -19,10 +19,8 @@ import { Tasks } from "../../agent/src/tasks.ts"
 import { taskPollTool } from "../../agent/src/tools/tasks.ts"
 import { mockModel } from "../../agent/test/helpers.ts"
 import { getPluginLoader } from "../src/loader.ts"
-import { loadPlugin, toLoader } from "../src/plugin.ts"
+import { loadPlugin } from "../src/plugin.ts"
 import { WidgetCollection } from "../src/widgets.ts"
-
-const staticLoader = () => "value"
 
 let dirs: string[] = []
 afterEach(() => {
@@ -154,13 +152,6 @@ function host(): FakeHost {
   Object.assign(ret.agent.ctx, { agent: ret.agent })
   return ret
 }
-
-describe("toLoader", () => {
-  test("returns functions unchanged and wraps values in a loader", () => {
-    expect(toLoader(staticLoader)).toBe(staticLoader)
-    expect(toLoader({ ok: true })()).toEqual({ ok: true })
-  })
-})
 
 describe("getPluginLoader", () => {
   // Vitest's Node module runner bypasses native resolution hooks.
@@ -602,7 +593,7 @@ describe("PluginApi", () => {
         expect("abort" in event).toBe(false)
         expect("signal" in event).toBe(false)
         expect(Reflect.set(event, "data", {})).toBe(false)
-        expect(Reflect.set(event, "type", "cwd")).toBe(false)
+        expect(Reflect.set(event, "type", "agent:cwd")).toBe(false)
         expect(Reflect.deleteProperty(event, "data")).toBe(false)
         expect(Reflect.defineProperty(event, "data", { value: {} })).toBe(false)
         received()
@@ -957,7 +948,7 @@ describe("PluginApi", () => {
         expect(event.continue).toBe(true)
       }
     })
-    api.events.on("agent:stop", () => {
+    api.events.on("agent:end", () => {
       events.push("stop")
     })
     try {
@@ -1047,14 +1038,17 @@ describe("PluginApi", () => {
     await expect(api.agent.compact()).resolves.toBeUndefined()
   })
 
-  test("registered tools infer normalized structured results and metadata", async () => {
-    const { api, plugin } = await loadApi()
+  test("registered tools return cleanup and preserve structured results and metadata", async () => {
+    const { api, plugin, pluginHost } = await loadApi()
     try {
-      const tool = api.tools.register({
-        call: ({ query }) => ({ result: { query }, meta: { count: 1 } }),
+      const def = {
+        call: ({ query }: { query: string }) => ({ result: { query }, meta: { count: 1 } }),
         name: "structured",
         params: Type.Object({ query: Type.String() }),
-      })
+      }
+      const tool = defineTool(def)
+      const unregister = api.tools.register(def)
+      expect(unregister).toBe(pluginHost.$cleanup.at(-1))
       const result = await runTool(tool, { query: "needle" }, {})
       if (result.error) throw new Error("Unexpected tool error")
       const query: string = result.result.query
@@ -1180,13 +1174,15 @@ describe("PluginApi", () => {
     expect(pluginHost.tools.active).toEqual(["bash"])
     await expect(api.tools.load(["bash"] as never)).resolves.toEqual([])
     expect(api.tools.list()).toEqual(["read"])
-    const tool = api.tools.register({
+    const registerTool = vi.spyOn(pluginHost.tools, "register")
+    const unregisterTool = api.tools.register({
       call: () => "ok",
       desc: "test tool",
       name: "test",
       params: Type.Object({}),
     })
-    expect(tool.name).toBe("test")
+    expect(registerTool).toHaveBeenCalledWith(expect.objectContaining({ name: "test" }))
+    expect(unregisterTool).toBe(pluginHost.$cleanup.at(-1))
 
     await expect(api.ui.pick({ items: [{ text: "one" }] })).resolves.toEqual({ text: "one" })
     const loadTheme = vi.spyOn(pluginHost.themes, "load")
@@ -1374,7 +1370,7 @@ describe("PluginApi", () => {
       const result = await loadPlugin(moduleFile("export default () => {}"), h)
       if (!result.ok) throw result.error
       const seen: string[] = []
-      result.plugin.api.events.on("tool:call", async (event) => {
+      result.plugin.api.events.on("agent:tool-call", async (event) => {
         expect(event.params).toEqual({ query: "x", limit: 10 })
         expect(event.id).toBe("c1")
         expect(event.name).toBe("search")
@@ -1393,7 +1389,7 @@ describe("PluginApi", () => {
         if (mode === "unchanged") event.params = { query: "x", limit: 10 }
       })
       result.plugin.api.events.onAny((event) => {
-        if (event.type === "tool:call") seen.push("wildcard")
+        if (event.type === "agent:tool-call") seen.push("wildcard")
       })
       agent.session.on("node", ({ node }) => {
         if (
@@ -1487,8 +1483,8 @@ describe("PluginApi", () => {
     const loaded = await loadPlugin(moduleFile("export default () => {}"), h)
     if (!loaded.ok) throw loaded.error
     const api = loaded.plugin.api
-    if (mode === "blocked") api.events.on("tool:call", (event) => event.abort("blocked"))
-    api.events.on("task:start", (event) => {
+    if (mode === "blocked") api.events.on("agent:tool-call", (event) => event.abort("blocked"))
+    api.events.on("agent:task-start", (event) => {
       expect(event.task.status).toBe("running")
       expect(event.task.callId).toBe("c1")
       expect(api.tasks.get(event.task.id)?.status).toBe("running")
@@ -1498,17 +1494,17 @@ describe("PluginApi", () => {
       order.push("start")
       if (mode === "observer") throw new Error("observer failed")
     })
-    api.events.on("task:update", (event) => {
+    api.events.on("agent:task-update", (event) => {
       expect(event.task.result).toMatchObject({ meta: { phase: "working" }, partial: true })
       order.push("update")
     })
-    api.events.on("task:done", (event) => {
+    api.events.on("agent:task-end", (event) => {
       expect(event.task.status).toBe("done")
       expect(event.task.result.partial).toBe(false)
       expect(event.task.result.isError).toBe(mode === "error")
       order.push("done")
     })
-    api.events.on("tool:result", () => {
+    api.events.on("agent:tool-result", () => {
       order.push("result")
     })
     try {
@@ -1532,7 +1528,7 @@ describe("PluginApi", () => {
     }
   })
 
-  test("cancellation from task:start preserves its reason and does not execute the tool", async () => {
+  test("cancellation from agent:task-start preserves its reason and does not execute the tool", async () => {
     const execute = vi.fn(() => "must not run")
     const tool = defineTool({ name: "cancelled", params: Type.Object({}), call: execute })
     const agent = await createAgent({
@@ -1549,7 +1545,7 @@ describe("PluginApi", () => {
     h.agent = agent
     const loaded = await loadPlugin(moduleFile("export default () => {}"), h)
     if (!loaded.ok) throw loaded.error
-    loaded.plugin.api.events.on("task:start", (event) => {
+    loaded.plugin.api.events.on("agent:task-start", (event) => {
       loaded.plugin.api.tasks.abort(event.task.id, "blocked by plugin")
     })
     try {
@@ -1597,10 +1593,10 @@ describe("PluginApi", () => {
     if (!loaded.ok) throw loaded.error
     const api = loaded.plugin.api
     const events: string[] = []
-    api.events.on("task:start", (event) => {
+    api.events.on("agent:task-start", (event) => {
       events.push(`start:${event.task.type}`)
     })
-    api.events.on("task:done", (event) => {
+    api.events.on("agent:task-end", (event) => {
       events.push(`done:${event.task.type}`)
     })
     try {
@@ -1722,7 +1718,7 @@ describe("PluginApi", () => {
     if (!loaded.ok) throw loaded.error
     const api = loaded.plugin.api
     const deliveries: { id: string; taskId?: string; partial?: boolean; requester?: string }[] = []
-    api.events.on("tool:result", async (event) => {
+    api.events.on("agent:tool-result", async (event) => {
       deliveries.push({
         id: event.call.id,
         partial: event.result.partial,
@@ -1789,8 +1785,8 @@ describe("PluginApi", () => {
     if (!loaded.ok) throw loaded.error
     const calls = vi.fn()
     const results = vi.fn()
-    loaded.plugin.api.events.on("tool:call", calls)
-    loaded.plugin.api.events.on("tool:result", (event) => {
+    loaded.plugin.api.events.on("agent:tool-call", calls)
+    loaded.plugin.api.events.on("agent:tool-result", (event) => {
       results()
       expect(event.call.name).toBe("synthetic")
       event.result.content = "transformed"
@@ -1847,11 +1843,11 @@ describe("PluginApi", () => {
       if (!loaded.ok) throw loaded.error
       const order: string[] = []
       if (mode === "blocked")
-        loaded.plugin.api.events.on("tool:call", (event) => event.abort("blocked"))
+        loaded.plugin.api.events.on("agent:tool-call", (event) => event.abort("blocked"))
       agent.on("tool-result-before", () => {
         order.push("before")
       })
-      loaded.plugin.api.events.on("tool:result", async (event) => {
+      loaded.plugin.api.events.on("agent:tool-result", async (event) => {
         expect(event.call.id).toBe("c1")
         expect(event.call.name).toBe("output")
         expect(event.call.params).toEqual({})
@@ -1874,7 +1870,7 @@ describe("PluginApi", () => {
         order.push("hook")
       })
       loaded.plugin.api.events.onAny((event) => {
-        if (event.type !== "tool:result") return
+        if (event.type !== "agent:tool-result") return
         expect(event.result.content).toBe("modified")
         order.push("wildcard")
       })
@@ -1991,7 +1987,7 @@ describe("PluginApi", () => {
         if (event.node.type === "custom") kinds.push(event.node.kind)
       })
       api.events.on("session:navigate", navigated)
-      api.events.on("cwd", unexpected)
+      api.events.on("agent:cwd", unexpected)
       await first.addCustom({ kind: "first", data: {} })
       await first.emit("cwd", { cwd: "/not-a-context-change" })
       expect(unexpected).not.toHaveBeenCalled()
@@ -2071,6 +2067,36 @@ describe("PluginApi", () => {
     } finally {
       await plugin.dispose()
       await session.close()
+    }
+  })
+
+  test("context notifications use agent-prefixed names and the reasoning payload field", async () => {
+    const { api, plugin, ctx } = await loadEventApi()
+    const seen: string[] = []
+    const model = mockModel([])
+    api.events.on("agent:cwd", (event) => {
+      expect(event.cwd).toBe("/next")
+      expect(event.prev).toBe("/repo")
+      seen.push(event.type)
+    })
+    api.events.on("agent:model", (event) => {
+      expect(event.model).toBe(model)
+      seen.push(event.type)
+    })
+    api.events.on("agent:reasoning", (event) => {
+      expect(event.reasoning).toBe("high")
+      expect(event.prev).toBe("off")
+      expect(event).not.toHaveProperty("effort")
+      seen.push(event.type)
+    })
+    try {
+      await ctx.emit("cwd", { cwd: "/next", prev: "/repo" })
+      await ctx.emit("model", { model })
+      await ctx.emit("reasoning", { reasoning: "high", prev: "off" })
+      expect(seen).toEqual(["agent:cwd", "agent:model", "agent:reasoning"])
+      expect(plugin.logger.error).not.toHaveBeenCalled()
+    } finally {
+      await plugin.dispose()
     }
   })
 

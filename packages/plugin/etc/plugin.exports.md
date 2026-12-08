@@ -1,19 +1,21 @@
-# @zaly/plugin (30)
+# @zaly/plugin (32)
 
-## Functions (2)
+## Functions (1)
 
 - loadPlugin
-- toLoader
 
-## Types Classes (10)
+## Types Classes (13)
 
+- AgentApi
 - EventsApi
 - ModelsApi
 - Plugin
 - PluginApi
+- PromptsApi
 - SearchApi
 - SessionApi
 - StateApi
+- TasksApi
 - ThemesApi
 - ToolsApi
 - UiApi

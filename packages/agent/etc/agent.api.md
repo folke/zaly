@@ -173,7 +173,7 @@ export type AgentContextEvents = {
         prev?: Model;
     };
     reasoning: {
-        effort: ReasoningEffort;
+        reasoning: ReasoningEffort;
         prev?: ReasoningEffort;
     };
     "switch-session": {
@@ -611,6 +611,7 @@ export interface PermissionRequest {
 export type Prompt<T extends string | PromptLoader = string | PromptLoader> = {
     name: string;
     text: T;
+    default?: boolean;
 };
 
 // @public (undocumented)
@@ -618,9 +619,13 @@ export class PromptCollection extends BaseCollection<AnyPrompt[], Prompt[], Prom
     // (undocumented)
     list(): Prompt[];
     // (undocumented)
+    missing(prompts?: string[]): string[];
+    // (undocumented)
     render(ctx: PromptCtx & {
         prompts?: string[];
     }): Promise<Prompt<string>[]>;
+    // (undocumented)
+    resolve(prompts?: string[]): Prompt[];
 }
 
 // @public (undocumented)
@@ -1074,14 +1079,23 @@ export class TokenUsage implements Usage {
 
 // @public (undocumented)
 export class ToolCollection extends BaseCollection<AnyTool[], AnyTool[], Tool> {
+    constructor(defaults: string[]);
+    // (undocumented)
+    get defaults(): readonly AnyTool[];
     // (undocumented)
     list(): AnyTool[];
     // (undocumented)
     load(tools?: AnyTool[]): Promise<Tool[]>;
+    // (undocumented)
+    missing(tools?: string[]): AnyTool[];
+    // (undocumented)
+    resolve(tools?: string[]): AnyTool[];
+    // (undocumented)
+    get resolved(): AnyTool[];
 }
 
 // @public (undocumented)
-export function toolCollection(): Promise<ToolCollection>;
+export function toolCollection(defaults: string[]): Promise<ToolCollection>;
 
 // @public
 export interface ToolInit {

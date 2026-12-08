@@ -168,7 +168,7 @@ export class ToolView<T extends Tool = Tool> {
     const task = this.#task.get()
     if (!task || task.status === "pending") return response
     if (task.status === "done") {
-      // In-round final results must pass tool:result before reaching the renderer.
+      // In-round final results must pass agent:tool-result before reaching the renderer.
       if (response?.partial || (response && task.hasPoll)) return task.result as ToolViewResult<T>
       return response ?? this.#liveResult.get()
     }

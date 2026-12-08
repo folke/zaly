@@ -165,6 +165,7 @@ export type SessionEvents = {
     };
     "session-start": {};
     "session-resume": {};
+    close: {};
 };
 
 // @public (undocumented)

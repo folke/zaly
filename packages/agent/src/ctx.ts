@@ -25,7 +25,7 @@ type Slots = {
 
 export type AgentContextEvents = {
   model: { model?: Model; prev?: Model }
-  reasoning: { effort: ReasoningEffort; prev?: ReasoningEffort }
+  reasoning: { reasoning: ReasoningEffort; prev?: ReasoningEffort }
   "switch-session": { session: Session; prev?: Session; head?: string }
   session: { session: Session; prev?: Session }
   cwd: { cwd: string; prev?: string }
@@ -57,9 +57,9 @@ export class AgentContext extends Emitter<AgentContextEvents> {
       if (!this.#session.started) return
       if (model) await this.session.update({ modelId: model.id })
     })
-      .on("reasoning", async ({ effort }) => {
+      .on("reasoning", async ({ reasoning }) => {
         if (!this.#session.started) return
-        await this.session.update({ reasoning: effort })
+        await this.session.update({ reasoning })
       })
       .on("cwd", ({ cwd }) => {
         if (!this.#session.started) return
@@ -138,8 +138,8 @@ export class AgentContext extends Emitter<AgentContextEvents> {
     if (r === this.#reasoning) return
     const prev = this.reasoning
     this.#reasoning = r
-    const effort = this.reasoning
-    if (effort !== prev) void this.emit("reasoning", { effort, prev })
+    const reasoning = this.reasoning
+    if (reasoning !== prev) void this.emit("reasoning", { prev, reasoning })
   }
 
   get session(): Session {
@@ -187,7 +187,7 @@ export class AgentContext extends Emitter<AgentContextEvents> {
     this.#model = m
     void this.emit("model", { model: m, prev })
     if (this.reasoning !== reasoning)
-      void this.emit("reasoning", { effort: this.reasoning, prev: reasoning })
+      void this.emit("reasoning", { prev: reasoning, reasoning: this.reasoning })
   }
 
   async tools(): Promise<Tool[]> {
