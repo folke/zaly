@@ -162,12 +162,12 @@ class BaseEmitter<T extends EventMap = EventMap> {
     ...args: EmitArgs<T[K]>
   ): Promise<boolean> {
     const todo = [...(this.#listeners.get(type) ?? []), ...(this.#listeners.get(ANY) ?? [])]
-    if (!todo.length) return true
 
     const event = (args[0] ?? {}) as T[K] as EventOf<T, K>
     event.type = type
     const outer = (event as { signal?: AbortSignal }).signal
     if (outer?.aborted) return false
+    if (!todo.length) return true
 
     const ctrl = new AbortController()
     const signal = outer ? AbortSignal.any([outer, ctrl.signal]) : ctrl.signal

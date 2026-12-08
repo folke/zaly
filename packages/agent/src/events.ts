@@ -31,9 +31,9 @@ export type AgentStop = {
   error?: Error // present when kind is aborted/error
 }
 
-/** Events emitted by an `Agent`. Initialization and run/turn/step boundaries
- *  await listeners in order; status/stream notifications do not. Listener
- *  errors are routed to `onEmitError` so the loop keeps running.
+/** Events emitted by an `Agent`. Initialization, run/turn/step boundaries, and
+ *  message-start/end await listeners in order. Status/stream/update notifications
+ *  do not apply backpressure. Listener errors go to `onEmitError` so the loop keeps running.
  *
  *  Conversation-shape events (new message committed, head moved, …)
  *  live on the `Session`, not here — subscribe via `agent.session.on(…)`. */
@@ -45,6 +45,14 @@ export type AgentEvents = {
   start: {}
   dispose: {}
   "stream-event": { event: StreamEvent }
+  /** Awaited before processing queued messages, tool-result batches, or provider responses.
+   * Queued/tool messages are complete; generated assistant messages start with empty content. */
+  "message-start": { message: Readonly<Message>; signal?: AbortSignal }
+  /** Detached assembled provider-response snapshots; async observers finish before message-end. */
+  "message-update": { message: Readonly<Message>; signal?: AbortSignal }
+  /** Awaited, mutable same-role finalization before persistence. Queued messages and
+   * tool-result batches finalize in add; provider responses finalize inside collect. */
+  "message-end": { message: Message; signal?: AbortSignal }
   /** Awaited before persistence. Params are validated/defaulted; mutations are revalidated. */
   "tool-call": {
     readonly id: string
@@ -77,6 +85,7 @@ export type AgentEvents = {
     prompt: string[]
     tools: Tool[]
     messages: Message[]
+    signal: AbortSignal
   }
   pending: { messages: Message[] }
 }

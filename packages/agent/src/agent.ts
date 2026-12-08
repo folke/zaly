@@ -528,24 +528,45 @@ export class Agent extends Emitter<AgentEvents> {
   }
 
   async #collect() {
-    this.#abortController = new AbortController()
+    const model = this.model
+    if (!model) throw new Error("model must be loaded to collect")
+
+    // oxlint-disable-next-line no-multi-assign
+    const ac = (this.#abortController = new AbortController())
+    const signal = ac.signal
+
     const epoch = this.#contextEpoch
     this.#requestEpoch = epoch
     const usage = this.#usage
-    const session = this.session
     const context = {
       cacheKey: this.ctx.session.id,
       messages: structuredClone(this.ctx.messages) as Message[],
       prompt: await this.prompt(),
       sessionId: this.ctx.session.id,
+      signal,
       tools: await this.tools(),
-    } satisfies Context
+    } satisfies Context & { signal: AbortSignal }
+
     await this.emitSerial("context", context)
-    const model = this.model
-    if (!model) throw new Error("model must be loaded to collect")
+    ac.signal.throwIfAborted()
+
+    await this.emitSerial("message-start", { message: { content: "", role: "assistant" }, signal })
+    ac.signal.throwIfAborted()
+
     const message = await model.stream(context, this.#streamOpts())
-    if (this.session !== session) throw new DOMException("Request session changed", "AbortError")
-    return { epoch, message, usage }
+    ac.signal.throwIfAborted()
+
+    const event: AgentEvents["message-end"] = { message, signal }
+    await this.emitSerial("message-end", event)
+    ac.signal.throwIfAborted()
+
+    if ((event.message as Message | undefined)?.role !== "assistant")
+      throw new AiError({
+        code: "INVALID_MESSAGE",
+        message: "Message-end hooks must preserve the assistant role",
+      })
+
+    return { epoch, message: event.message as AssistantMessage, usage }
   }
 
   #maybeCompact(opts: { backgroundOnly?: boolean } = {}): Promise<void> | undefined {
@@ -586,7 +607,13 @@ export class Agent extends Emitter<AgentEvents> {
           this.#opts.logger?.child("stream").error(error)
         }
       },
-      onUpdate: this.#opts.onUpdate,
+      onUpdate: (message) => {
+        const update = this.emit("message-update", {
+          message: structuredClone(message),
+          signal: this.signal,
+        })
+        return Promise.all([update, this.#opts.onUpdate?.(message)])
+      },
       reasoning: this.#ctx.reasoning,
       signal: this.#abortController?.signal,
     }
@@ -612,7 +639,7 @@ export class Agent extends Emitter<AgentEvents> {
 
     // Drain injections from send(), notifications, wakeups, and hooks.
     // Sequential await preserves queue order in the session.
-    for (const m of this.#injectQueue.splice(0)) await this.session.add(m)
+    for (const m of this.#injectQueue.splice(0)) await this.#add(m)
 
     this.#setStatus("streaming")
 
@@ -812,8 +839,7 @@ export class Agent extends Emitter<AgentEvents> {
     for (let i = 0; i < calls.length; i++) publish(calls[i], resultParts[i])
     await Promise.all(results.values())
     const message: Message<"tool"> = { content: resultParts, role: "tool" }
-    await this.session.add(message)
-    return message
+    return await this.#add(message)
   }
 
   /** Resolve when the agent is in a quiescent state — `idle` or
@@ -932,6 +958,23 @@ export class Agent extends Emitter<AgentEvents> {
     }
   }
 
+  async #add<M extends Message>(message: M): Promise<M> {
+    await this.emitSerial("message-start", { message: structuredClone(message) })
+
+    const role = message.role
+    const event: AgentEvents["message-end"] = { message }
+    await this.emitSerial("message-end", event)
+
+    if ((event.message as Message | undefined)?.role !== role)
+      throw new AiError({
+        code: "INVALID_MESSAGE",
+        message: "Message-end hooks must preserve the role",
+      })
+
+    await this.session.add(event.message)
+    return event.message as M
+  }
+
   async #loop(): Promise<AgentStopKind> {
     await this.init()
     // Reset per-run counters (steps, consecutive errors, call history).
@@ -942,7 +985,7 @@ export class Agent extends Emitter<AgentEvents> {
     for (let turn = 1; ; turn++) {
       // Start one append submission only after pending injections have settled.
       if (this.#injectQueue.length === 0)
-        for (const m of this.#appendQueue.shift() ?? []) await this.session.add(m)
+        for (const m of this.#appendQueue.shift() ?? []) await this.#add(m)
 
       await this.emitSerial("turn-start", { turn })
       this.#turnGrants = []

@@ -65,6 +65,13 @@ const taskEvent = eventSource<TasksEvents>("tasks")
 const events = {
   "agent:context": agentEvent("context", { mutable: true }),
   "agent:init": agentEvent("init", { event: () => ({}) }),
+  "agent:message-end": agentEvent("message-end", { mutable: true }),
+  "agent:message-start": agentEvent("message-start", {
+    event: (data: AgentEvents["message-start"]) => ({ message: structuredClone(data.message) }),
+  }),
+  "agent:message-update": agentEvent("message-update", {
+    event: (data: AgentEvents["message-update"]) => ({ message: structuredClone(data.message) }),
+  }),
   "agent:start": agentEvent("start", { event: () => ({}) }),
   "agent:status": agentEvent("status"),
   "agent:step-end": agentEvent("step-end"),

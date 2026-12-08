@@ -7,6 +7,7 @@
 import { Action } from '@zaly/tui';
 import { Agent } from '@zaly/agent';
 import { AgentContext } from '@zaly/agent';
+import { AgentEvents } from '@zaly/agent';
 import { AgentStatus } from '@zaly/agent';
 import { AgentStop } from '@zaly/agent';
 import { AgentStopKind } from '@zaly/agent';

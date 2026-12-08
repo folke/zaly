@@ -81,6 +81,36 @@ The final `agent:stop` event remains observational, not an awaited continuation 
 Request context messages are deep-cloned; modifying them in `agent:context` does
 not rewrite existing persisted messages.
 
+### Messages
+
+`agent:message-start` and `agent:message-end` cover dequeued inject/append messages,
+provider-generated assistant responses, and completed tool-result batches. Queued messages, including kind-tagged
+custom messages, emit start/end when processed, not when merely enqueued. Their
+start payload is complete; generated assistant messages start with empty content.
+Historical messages are not replayed through these hooks. Tool-result batches emit
+start/end after `tool:result` delivery hooks and before persistence; `StepResult.toolMessage`
+contains the final replacement.
+
+`agent:message-update` carries detached assembled provider-response snapshots, with
+a separate copy for each plugin. Updates do not apply stream backpressure, but
+async handlers finish before end. Existing `AgentOptions.onUpdate` callbacks still
+run. Updates cover text/reasoning deltas and completed tool calls, not partial
+tool-call argument deltas or finish-only metadata. Complete queued messages have
+no update events; empty generated responses have start/end only.
+
+`agent:message-end` is awaited and mutable. Modify `event.message` in place or
+replace it while preserving its role. Queued messages need only their role's normal
+message fields; provider responses must retain their required assistant metadata.
+Later handlers see earlier changes. Queued-message and tool-result replacements are persisted;
+provider-response finalization runs inside collection, before tool-call hooks,
+usage accounting, overflow checks, and persistence if accepted. This is not a
+post-commit notification; use `session:node` to observe persistence. Failed or
+cancelled streams have no successful end event. Start/update are read-only and
+non-abortable; end is mutable but non-abortable. Request signals stop stale hook
+dispatch during collection; queued-message processing precedes collection and has
+no request signal. CLI raw-stream previews remain separate from final-message
+transformation.
+
 ## Tasks and tool results
 
 `api.tasks.list()` includes active and retained completed tasks; `get(id)` returns

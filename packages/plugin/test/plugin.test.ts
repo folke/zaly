@@ -804,6 +804,105 @@ describe("PluginApi", () => {
     }
   })
 
+  test("assistant message notifications are detached and only message-end is mutable", async () => {
+    const finish = { finishReason: "stop", type: "finish", usage: { input: 1, output: 1 } } as const
+    const agent = await createAgent({
+      model: mockModel([
+        [{ delta: "a", type: "text-delta" }, { delta: "b", type: "text-delta" }, finish],
+      ]),
+      notify: false,
+    })
+    const h = host()
+    h.agent = agent
+    const first = await loadPlugin(moduleFile("export default () => {}"), h)
+    const second = await loadPlugin(moduleFile("export default () => {}"), h)
+    if (!first.ok) throw first.error
+    if (!second.ok) throw second.error
+    const order: string[] = []
+    const updates: string[] = []
+    first.plugin.api.events.on("agent:message-start", (event) => {
+      expect(Reflect.set(event, "message", { role: "user", content: "wrong" })).toBe(false)
+      expect(event.message).toEqual({ role: "assistant", content: "" })
+      order.push("start")
+    })
+    first.plugin.api.events.on("agent:message-update", (event) => {
+      expect(Reflect.set(event, "message", { role: "user", content: "wrong" })).toBe(false)
+      // @ts-expect-error Message notifications do not have abort controls.
+      expect(event.abort).toBeUndefined()
+      const content = event.message.content
+      if (Array.isArray(content) && content[0]?.type === "text") content[0].text = "local mutation"
+    })
+    second.plugin.api.events.on("agent:message-update", (event) => {
+      updates.push(justText(event.message.content))
+    })
+    first.plugin.api.events.on("agent:message-end", async (event) => {
+      if (event.message.role !== "assistant") return
+      expect(justText(event.message.content)).toBe("ab")
+      await Promise.resolve()
+      event.message = { ...event.message, content: "first replacement" }
+      order.push("first end")
+    })
+    second.plugin.api.events.on("agent:message-end", (event) => {
+      expect(event.message.content).toBe("first replacement")
+      event.message.content = "final replacement"
+      order.push("second end")
+    })
+    try {
+      const step = await agent.step()
+      expect(updates).toEqual(["a", "ab"])
+      expect(order).toEqual(["start", "first end", "second end"])
+      expect(step.message?.content).toBe("final replacement")
+      expect(agent.messages.at(-1)?.content).toBe("final replacement")
+    } finally {
+      await agent.dispose()
+      await first.plugin.dispose()
+      await second.plugin.dispose()
+    }
+  })
+
+  test("queued custom messages reach generic message hooks and persist plugin replacements", async () => {
+    const agent = await createAgent({
+      model: mockModel([
+        [{ finishReason: "stop", type: "finish", usage: { input: 1, output: 0 } }],
+      ]),
+      notify: false,
+    })
+    const h = host()
+    h.agent = agent
+    const result = await loadPlugin(moduleFile("export default () => {}"), h)
+    if (!result.ok) throw result.error
+    const seen: string[] = []
+    result.plugin.api.events.on("agent:message-start", (event) => {
+      seen.push(`start:${event.message.role}`)
+      // @ts-expect-error Message notifications do not have abort controls.
+      expect(event.abort).toBeUndefined()
+    })
+    result.plugin.api.events.on("agent:message-end", async (event) => {
+      seen.push(`end:${event.message.role}`)
+      // @ts-expect-error Mutable finalization is not an abortable hook.
+      expect(event.abort).toBeUndefined()
+      if (event.message.role !== "system") return
+      expect(event.message.kind).toBe("report")
+      expect(event.message.meta).toBeUndefined()
+      await Promise.resolve()
+      event.message = { ...event.message, content: "plugin replacement" }
+    })
+    try {
+      agent.send({ role: "system", kind: "report", content: "queued" }, { run: false })
+      expect(seen).toEqual([])
+      await agent.run()
+      expect(seen).toEqual(["start:system", "end:system", "start:assistant", "end:assistant"])
+      expect(agent.messages[0]).toMatchObject({
+        role: "system",
+        kind: "report",
+        content: "plugin replacement",
+      })
+    } finally {
+      await result.plugin.dispose()
+      await agent.dispose()
+    }
+  })
+
   test("agent init is once, run start repeats, and awaited end hooks can enqueue work", async () => {
     const finish = { finishReason: "stop", type: "finish", usage: { input: 1, output: 1 } } as const
     const work = defineTool({ name: "work", params: Type.Object({}), call: () => "done" })
@@ -1196,7 +1295,12 @@ describe("PluginApi", () => {
     if (!result.ok) throw result.error
     const api = result.plugin.api
     const messages = [{ role: "user" as const, content: "replaced" }]
-    const context = { prompt: ["original"], tools: [], messages: [] }
+    const context = {
+      prompt: ["original"],
+      tools: [],
+      messages: [],
+      signal: new AbortController().signal,
+    }
     const seen: string[] = []
     api.events.onAny((event) => {
       if (event.type !== "agent:context") return

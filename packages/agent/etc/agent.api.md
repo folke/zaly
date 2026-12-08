@@ -205,6 +205,18 @@ export type AgentEvents = {
     "stream-event": {
         event: StreamEvent;
     };
+    "message-start": {
+        message: Readonly<Message>;
+        signal?: AbortSignal;
+    };
+    "message-update": {
+        message: Readonly<Message>;
+        signal?: AbortSignal;
+    };
+    "message-end": {
+        message: Message;
+        signal?: AbortSignal;
+    };
     "tool-call": {
         readonly id: string;
         readonly name: string;
@@ -249,6 +261,7 @@ export type AgentEvents = {
         prompt: string[];
         tools: Tool[];
         messages: Message[];
+        signal: AbortSignal;
     };
     pending: {
         messages: Message[];

@@ -6,13 +6,9 @@ import { loadAgent, mockModel } from "./helpers.ts"
 
 const buildRoot = async (): Promise<Agent> => loadAgent({ model: mockModel([]), skills: undefined })
 
-// The swarm injects via `agent.inject(...)` which queues into
-// `#injectQueue` while the agent is non-idle; for an idle agent it
-// falls through to `send()` which commits to the session immediately.
-// Our mock agents are idle, so injected messages land in `agent.messages`.
-// Inject paths commit to the session asynchronously (fire-and-forget
-// against `session.add`). Tests calling `swarm.send` synchronously and
-// then reading `agent.messages` must drain microtasks first.
+// Swarm delivery queues through send() and starts idle receivers. Processing
+// awaits message hooks before persistence, so inspect receivers only after
+// their queued work settles. These synchronous mock streams settle by the next tick.
 const flush = (): Promise<void> => new Promise((resolve) => setImmediate(resolve))
 const lastInjectedMsg = (a: Agent) => a.messages.at(-1)
 
@@ -238,6 +234,7 @@ describe("Swarm — auto-forward on natural step-end", () => {
 
     childAgent.send({ content: "review", role: "user" })
     await childAgent.run()
+    await root.waitIdle()
 
     const inject = readAgentInject(root)
     expect(inject.role).toBe("system")
@@ -271,6 +268,7 @@ describe("Swarm — auto-forward on natural step-end", () => {
 
     childAgent.send({ content: "go", role: "user" })
     await childAgent.run()
+    await root.waitIdle()
 
     // Only one forwarded message — from step 2's natural stop, not
     // step 1's tool-calls outcome.
