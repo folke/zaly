@@ -188,10 +188,13 @@ export class ToolView<T extends Tool = Tool> {
 export const toolCall = widget((view: Readonly<ToolView>) => {
   onCleanup(() => view.dispose())
   const renderer = toolRenderer(view.name)
+  const backgrounded = memo(() => view.response?.partial ?? false)
   const status = memo((): BubbleType => {
+    if (view.result?.isError) return "error"
+    if (backgrounded()) return "warn"
     if (view.result === undefined) return "info"
     if (view.result.partial) return "info"
-    return view.result.isError ? "error" : "success"
+    return "success"
   })
   const isError = memo(() => view.result?.isError ?? false)
   const showResult = memo(() => !view.collapsed && view.result !== undefined && !isError())
@@ -215,7 +218,18 @@ export const toolCall = widget((view: Readonly<ToolView>) => {
             }),
           when: isError,
         },
-        { children: () => renderer.result(view), when: showResult }
+        { children: () => renderer.result(view), when: showResult },
+        {
+          children: () =>
+            log({
+              content: "Continuing in background…",
+              cwd: view.cwd,
+              level: "info",
+              style: "badge",
+              textColor: "muted",
+            }),
+          when: backgrounded,
+        }
       )
     )
   )

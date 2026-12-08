@@ -112,18 +112,22 @@ export function formatLines(
     numberOffset?: number
     maxLineLength?: number
     offset?: number
+    /** Positive selects the head; negative selects the tail after applying offset. */
     limit?: number
     more?: false | ((more: number, msg: string) => string)
     style?: StyleBuilder
   } = {}
 ): string[] {
-  const lines = (typeof text === "string" ? splitAnsi(text) : text).map((line) => expandTabs(line))
-  const offset = clamp(opts.offset ?? 0, 0, lines.length - 1)
-  const limit = clamp(opts.limit ?? lines.length, 1, lines.length - offset)
+  const lines = typeof text === "string" ? splitAnsi(text) : text
+  const tail = (opts.limit ?? 0) < 0
+  let offset = clamp(opts.offset ?? 0, 0, Math.max(0, lines.length - 1))
+  const limit = clamp(Math.abs(opts.limit ?? lines.length), 1, lines.length - offset)
+  if (tail) offset = lines.length - limit
   const ellipsis = opts.style?.(ELLIPSIS) ?? ELLIPSIS
-  let slice = lines
-    .slice(offset, offset + limit)
-    .map((line) => (opts.maxLineLength ? truncateAnsi(line, opts.maxLineLength, ellipsis) : line))
+  let slice = lines.slice(offset, offset + limit).map((line) => {
+    line = expandTabs(line)
+    return opts.maxLineLength ? truncateAnsi(line, opts.maxLineLength, ellipsis) : line
+  })
 
   const numberOffset = opts.numberOffset ?? offset + 1
   const gutterWidth = String(numberOffset + slice.length - 1).length + 2
@@ -142,8 +146,10 @@ export function formatLines(
     more = opts.more?.(moreN, more) ?? more
     if (opts.numbered) {
       const moreGutter = `${"…".padStart(gutterWidth - 2)} │`
-      slice.push(`${opts.style?.(moreGutter) ?? moreGutter} ${opts.style?.(more) ?? more}`)
-    } else slice.push(opts.style?.(more) ?? more)
+      more = `${opts.style?.(moreGutter) ?? moreGutter} ${opts.style?.(more) ?? more}`
+    } else more = opts.style?.(more) ?? more
+    if (tail) slice.unshift(more)
+    else slice.push(more)
   }
 
   return slice

@@ -88,7 +88,7 @@ export const bashRenderer: ToolRenderer<BashTool> = {
               const content = props.result?.content
               if (!content) return "…"
               return formatLines(justText(content), {
-                limit: PREVIEW_LINE_LIMIT,
+                limit: -PREVIEW_LINE_LIMIT,
                 maxLineLength: ctx.width,
                 style: ctx.style.muted,
               }).join("\n")
