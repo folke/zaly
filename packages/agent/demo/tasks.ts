@@ -241,8 +241,8 @@ const TOOLS = [bashTool, taskListTool, taskPollTool, taskStopTool]
   await sleep(600)
   console.log()
   if (captured) showHeartbeat(captured)
-  note("\n→ Each running task gets one JSON line. `hasNewOutput` flips to true")
-  note("  when the underlying streamable has bytes the model hasn't seen yet.")
+  note("\n→ Each running task gets one JSON line. `hasNewResult` flips to true")
+  note("  when the latest snapshot differs from the last one delivered to the model.")
 
   // Drain so the timer stops cleanly
   await tasks.killAll()
@@ -274,10 +274,10 @@ const TOOLS = [bashTool, taskListTool, taskPollTool, taskStopTool]
 }
 
 // ════════════════════════════════════════════════════════════════════════
-// 7. task_poll — fetch incremental output mid-flight
+// 7. task_poll — fetch a changed snapshot mid-flight
 // ════════════════════════════════════════════════════════════════════════
 {
-  section("7. task_poll — incremental output, advances the cursor")
+  section("7. task_poll — replacement snapshots, tracks last delivery")
 
   const tasks = new Tasks()
   tasks.$tools = TOOLS
@@ -301,7 +301,7 @@ const TOOLS = [bashTool, taskListTool, taskPollTool, taskStopTool]
   await sleep(500)
   console.log()
   const polled = await tasks.run([call("task_poll", { id: taskId })], makeCtx(tasks))
-  for (const p of polled) showToolResult(p, "task_poll result (incremental)")
+  for (const p of polled) showToolResult(p, "task_poll result (latest snapshot)")
   note("\n→ Returns lines produced since the last poll. Cursor advances —")
   note("  next poll only sees what arrives after this one.")
 

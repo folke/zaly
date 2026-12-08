@@ -1,13 +1,39 @@
-import { isStreamable, justText } from "@zaly/ai"
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { justText, toToolResult } from "@zaly/ai"
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { setTimeout } from "node:timers/promises"
 import { join } from "pathe"
 import { afterAll, expect, test } from "vitest"
 import { bashTool } from "../src/tools/bash.ts"
 
 const dir = mkdtempSync(join(tmpdir(), "zaly-bash-test-"))
 afterAll(() => rmSync(dir, { force: true, recursive: true }))
+
+test("bash pushes cumulative output snapshots without consuming the final result", async () => {
+  const updates: string[] = []
+  const args = await bashTool.validator.validateParams({
+    command: String.raw`printf 'first\n'; sleep 0.15; printf 'second\n'; sleep 0.15; printf 'last\n'`,
+  })
+  const result = await bashTool.call(args, {
+    sessionDir: dir,
+    update: (value) => updates.push(justText(toToolResult(value).content)),
+  })
+  expect(updates.some((value) => value.includes("first"))).toBe(true)
+  expect(updates.some((value) => value.includes("first") && value.includes("second"))).toBe(true)
+  expect(justText(result.content)).toBe("first\nsecond\nlast\n")
+})
+
+test("bash cancellation follows the execution signal", async () => {
+  const controller = new AbortController()
+  const args = await bashTool.validator.validateParams({ command: "printf started; sleep 10" })
+  const result = await bashTool.call(args, {
+    sessionDir: dir,
+    signal: controller.signal,
+    update: (value) => {
+      if (justText(toToolResult(value).content).includes("started")) controller.abort()
+    },
+  })
+  expect(result.meta.killReason).toBe("abort")
+})
 
 test("bash defaults to 200 inline lines", async () => {
   const args = await bashTool.validator.validateParams({ command: "true" })
@@ -23,10 +49,7 @@ test.each([1, 5])("bash accepts limit %i and saves complete output", async (limi
     command: String.raw`printf 'line %s\n' {1..10}`,
     limit,
   })
-  const stream = await bashTool.call(args, { sessionDir: dir })
-  if (!isStreamable(stream)) throw new Error("Expected a streamable bash result")
-  await stream.done
-  const result = stream.poll()
+  const result = await bashTool.call(args, { sessionDir: dir })
   const text = justText(result.content)
   const expected =
     limit === 1
@@ -38,15 +61,8 @@ test.each([1, 5])("bash accepts limit %i and saves complete output", async (limi
     truncated: { fullOutputPath: string; totalLines: number }
   }
   expect(meta.truncated.totalLines).toBe(10)
-  expect(result.meta?.truncated).toEqual(meta.truncated)
-  expect(result.meta?.status).toBe("exited")
-  expect(stream.poll().meta?.truncated).toEqual(meta.truncated)
+  expect(result.meta.truncated).toEqual(meta.truncated)
+  expect(result.meta.status).toBe("exited")
   const fullOutput = Array.from({ length: 10 }, (_, i) => `line ${i + 1}\n`).join("")
-  let saved = ""
-  for (let i = 0; i < 100 && saved !== fullOutput; i++) {
-    await setTimeout(10)
-    if (existsSync(meta.truncated.fullOutputPath))
-      saved = readFileSync(meta.truncated.fullOutputPath, "utf8")
-  }
-  expect(saved).toBe(fullOutput)
+  expect(readFileSync(meta.truncated.fullOutputPath, "utf8")).toBe(fullOutput)
 })

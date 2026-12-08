@@ -55,7 +55,7 @@ declare module "@zaly/ai" {
     taskId?: string
     /** Long-running task registry. Tools that need to introspect (the
      *  task management tools) read it; ordinary tools can stay
-     *  Tasks-unaware and return a `Streamable` instead. */
+     *  Tasks-unaware and publish progress through `update`. */
     tasks?: Tasks
     messages?: readonly Message[]
     search?: SearchOptions

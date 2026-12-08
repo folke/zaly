@@ -229,7 +229,7 @@ export const DEFAULT_CONTEXT_SIZE = 128000;
 export const DEFAULT_MAX_TOKENS = 16000;
 
 // @public
-export function defineTool<Params extends TObject, Result extends ToolReturn | Streamable>(def: ToolDef<Params, Result>): Tool<Static<Params>, Result>;
+export function defineTool<Params extends TObject, Result extends ToolReturn>(def: ToolDef<Params, Result>): Tool<Static<Params>, Result>;
 
 // @public (undocumented)
 export function downloadCatalog(dir: string): Promise<ModelCatalog>;
@@ -370,9 +370,6 @@ export function isContextOverflow(check: OverflowCheck): boolean;
 
 // @public (undocumented)
 export function isErrorInfo(value: unknown): value is ErrorInfo;
-
-// @public
-export function isStreamable(value: unknown): value is Streamable;
 
 // @public
 export type JsonValue = string | number | boolean | null | JsonValue[] | {
@@ -917,12 +914,6 @@ export function runTool<T extends Tool>(tool: T, rawArgs: unknown, ctx: ToolCont
 }): Promise<ResultOf<T>>;
 
 // @public (undocumented)
-export function runTool<T extends Tool>(tool: T, rawArgs: unknown, ctx: ToolContext, opts: {
-    preflight?: boolean;
-    streaming: true;
-}): Promise<ResultOf<T> | Streamable>;
-
-// @public (undocumented)
 export type SafeParamsOf<T extends Tool = Tool> = Partial<ParamsOf<T>> | undefined;
 
 // @public
@@ -936,20 +927,6 @@ export function sanitizeText(): <T extends ContentPart>(ct: ContentTransform<T>)
 }> & {
     text: string;
 })>;
-
-// @public
-export interface Streamable<Meta extends object = object> {
-    // (undocumented)
-    abort: () => void;
-    // (undocumented)
-    done: Promise<void>;
-    // (undocumented)
-    hasNew?: () => boolean;
-    // (undocumented)
-    poll: () => ToolResult<ToolReturn<Meta>> & {
-        running: boolean;
-    };
-}
 
 // @public
 export type StreamEvent = {
@@ -1079,6 +1056,7 @@ export interface ToolCallPart<N extends string = string, A = unknown> extends Wi
     originalParams?: unknown;
     // (undocumented)
     params: A;
+    taskId?: string;
     // (undocumented)
     type: "tool-call";
 }
@@ -1093,10 +1071,11 @@ export interface ToolContext {
     cwd?: string;
     name?: string;
     signal?: AbortSignal;
+    update?: (update: ToolUpdate) => void;
 }
 
 // @public (undocumented)
-export type ToolDef<Params extends TObject = TObject, Result extends ToolReturn | Streamable = ToolReturn | Streamable, Args = Static<Params>> = {
+export type ToolDef<Params extends TObject = TObject, Result extends ToolReturn = ToolReturn, Args = Static<Params>> = {
     desc?: string;
     call: (args: Args, ctx: ToolContext) => MaybePromise<Result>;
     preflight?: (args: Args, ctx: ToolContext) => void | Promise<void>;
@@ -1129,6 +1108,7 @@ export type ToolResult<R extends ToolReturn = ToolReturn> = [R] extends [never] 
 // @public
 export type ToolResultPart<N extends string = string, M extends object = object> = {
     type: "tool-result";
+    taskId?: string;
     id: string;
     name: N;
     content: Content;
@@ -1156,6 +1136,14 @@ export type ToolReturn<Meta extends object = object> = Content | ({
     result?: never;
 }));
 
+// @public
+export type ToolUpdate<Meta extends object = object> = ToolReturn<Meta> | {
+    meta: Meta;
+    content?: never;
+    result?: never;
+    error?: never;
+};
+
 // @public (undocumented)
 export function toParts<T>(content: string | T[]): (T | TextPart)[];
 
@@ -1164,6 +1152,9 @@ export function toPdfPart(data: Uint8Array): PdfPart;
 
 // @public
 export function toToolResult<R extends ToolReturn>(raw: R): ToolResult<R>;
+
+// @public (undocumented)
+export function toToolResult(raw: ToolUpdate): ToolResult;
 
 // @public
 export function toXml(data: unknown, tag?: string, opts?: {

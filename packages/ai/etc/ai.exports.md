@@ -1,4 +1,4 @@
-# @zaly/ai (165)
+# @zaly/ai (164)
 
 ## Classes (5)
 
@@ -8,7 +8,7 @@
 - Model
 - ModelCatalog
 
-## Functions (51)
+## Functions (50)
 
 - attachmentToMeta
 - compressImages
@@ -29,7 +29,6 @@
 - isContentPart
 - isContextOverflow
 - isErrorInfo
-- isStreamable
 - justText
 - loadCatalog
 - loadModel
@@ -166,7 +165,6 @@
 - SafeParamsOf
 - StreamEvent
 - StreamOptions
-- Streamable
 - TextPart
 - TokenCount
 - Tool
@@ -177,6 +175,7 @@
 - ToolResult
 - ToolResultPart
 - ToolReturn
+- ToolUpdate
 - Usage
 - VideoPart
 - WirePart

@@ -3,13 +3,13 @@ import type {
   Message,
   SafeParamsOf,
   ResultOf,
-  Streamable,
   Tool,
   ToolCallPart,
   ToolContext,
   ToolDef,
   ToolResult,
   ToolReturn,
+  ToolUpdate,
   ToolResultPart,
 } from "./types.ts"
 
@@ -18,23 +18,11 @@ import { toContent } from "./content/format.ts"
 import { toErrorPart } from "./content/part.ts"
 import { Validator } from "./validate/validate.ts"
 
-export type { Streamable, ToolResult, ToolReturn } from "./types.ts"
-
-/** Runtime guard for `Streamable`. Harnesses use this to branch tool
- *  returns into the sync vs. potentially-long-running path. */
-export function isStreamable(value: unknown): value is Streamable {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as Streamable).poll === "function" &&
-    typeof (value as Streamable).abort === "function" &&
-    (value as Streamable).done instanceof Promise
-  )
-}
+export type { ToolResult, ToolReturn, ToolUpdate } from "./types.ts"
 
 /** Declarative tool factory. Parameters are coerced and validated lazily;
  * return values and metadata are inferred from the callback, without output schemas. */
-export function defineTool<Params extends TObject, Result extends ToolReturn | Streamable>(
+export function defineTool<Params extends TObject, Result extends ToolReturn>(
   def: ToolDef<Params, Result>
 ): Tool<Static<Params>, Result> {
   // PERF: Keep the `never` hop: direct `as Out` makes TS structurally compare
@@ -135,91 +123,49 @@ export function toErrorResult(err: unknown): ToolResult {
 }
 
 /** Normalize author-facing returns without exposing metadata to the model. */
-export function toToolResult<R extends ToolReturn>(raw: R): ToolResult<R> {
-  const returned: ToolReturn = raw
+export function toToolResult<R extends ToolReturn>(raw: R): ToolResult<R>
+export function toToolResult(raw: ToolUpdate): ToolResult
+export function toToolResult(raw: ToolUpdate): ToolResult {
+  const returned: ToolUpdate = raw
   const value =
     typeof returned === "string" || Array.isArray(returned) ? { content: returned } : returned
   if (value.error !== undefined) {
-    return { ...toErrorResult(value.error), meta: value.meta } as ToolResult<R>
+    return { ...toErrorResult(value.error), meta: value.meta }
   }
   return {
-    content: value.result === undefined ? value.content : toContent(value.result),
+    content: value.result === undefined ? (value.content ?? "") : toContent(value.result),
     isError: false,
     meta: value.meta,
     result: value.result,
-  } as ToolResult<R>
+  }
 }
 
-/** Validate arguments, run preflight, execute, and normalize a tool return.
- * Streamables remain supported until the task update migration; streaming callers
- * receive the handle, while other callers await its final snapshot. */
+/** Validate arguments, run preflight, execute, and normalize a final tool return. */
 export async function runTool<T extends Tool>(
   tool: T,
   rawArgs: unknown,
   ctx: ToolContext,
   opts?: { preflight?: boolean }
-): Promise<ResultOf<T>>
-export async function runTool<T extends Tool>(
-  tool: T,
-  rawArgs: unknown,
-  ctx: ToolContext,
-  opts: { preflight?: boolean; streaming: true }
-): Promise<ResultOf<T> | Streamable>
-export async function runTool<T extends Tool>(
-  tool: T,
-  rawArgs: unknown,
-  ctx: ToolContext,
-  opts?: { preflight?: boolean; streaming?: boolean }
-): Promise<ToolResult | Streamable> {
-  ctx = { ...ctx, name: tool.name }
-  const streaming = opts?.streaming ?? false
-
-  let params: unknown
+): Promise<ResultOf<T>> {
+  let accepting = true
+  const update = ctx.update
+  ctx = {
+    ...ctx,
+    name: tool.name,
+    update: update
+      ? (value) => {
+          if (accepting) update(value)
+        }
+      : undefined,
+  }
   try {
-    params = await tool.validator.validateParams(rawArgs)
+    const params = await tool.validator.validateParams(rawArgs)
+    if (opts?.preflight !== false) await tool.preflight?.(params, ctx)
+    const returned = await tool.call(params, ctx)
+    return { ...toToolResult(returned as ToolReturn), partial: false } as ResultOf<T>
   } catch (error) {
-    return toErrorResult(error)
-  }
-
-  if (opts?.preflight !== false) {
-    try {
-      await tool.preflight?.(params, ctx)
-    } catch (error) {
-      return toErrorResult(error)
-    }
-  }
-
-  let result: unknown
-  try {
-    result = await tool.call(params, ctx)
-  } catch (error) {
-    return toErrorResult(error)
-  }
-
-  if (isStreamable(result)) {
-    if (streaming) {
-      // Streaming caller (Tasks.run) wants the Streamable handle so it
-      // can attach to the round race / promote to a background task.
-      // Streamable snapshots are already normalized.
-      return result
-    }
-    // Block until completion, then surface the final snapshot. No
-    // promotion path here — that's `Tasks.run`'s job.
-    await result.done
-    const snap = result.poll()
-    return {
-      content: snap.content,
-      error: snap.error,
-      isError: snap.isError,
-      meta: snap.meta,
-      partial: snap.partial,
-      result: snap.result,
-    }
-  }
-
-  try {
-    return toToolResult(result as ToolReturn)
-  } catch (error) {
-    return toErrorResult(error)
+    return { ...toErrorResult(error), partial: false } as ResultOf<T>
+  } finally {
+    accepting = false
   }
 }

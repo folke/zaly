@@ -16,11 +16,11 @@ import { AuthManager } from '@zaly/ai';
 import { BaseCollection } from '@zaly/shared/collection';
 import { CollectOptions } from '@zaly/ai';
 import { Content } from '@zaly/ai';
-import { ContentPart } from '@zaly/ai';
 import { Emitter } from '@zaly/shared';
 import { Envelope } from '@zaly/shared';
 import { ErrorInfo } from '@zaly/ai';
 import { FinishReason } from '@zaly/ai';
+import { JsonObject } from '@zaly/shared/json';
 import { Logger } from '@zaly/shared/logger';
 import { MaybeGetter } from '@zaly/shared';
 import { MaybePromise } from '@zaly/shared';
@@ -34,7 +34,6 @@ import { Registry } from '@zaly/shared/registry';
 import { ResultOf } from '@zaly/ai';
 import { Role } from '@zaly/ai';
 import { SandboxViolationEvent } from '@anthropic-ai/sandbox-runtime';
-import { Streamable } from '@zaly/ai';
 import { StreamEvent } from '@zaly/ai';
 import { StreamOptions } from '@zaly/ai';
 import { TextPart } from '@zaly/ai';
@@ -878,13 +877,15 @@ export function taskCompletionMessage(task: DoneTaskInfo): Message<"system">;
 // @public
 export type TaskInfo = {
     id: string;
+    callId?: string;
     type: string;
     desc: string;
     elapsedMs: number;
 } & ({
     status: "running";
     durationMs: number;
-    hasNewOutput?: boolean;
+    hasNewResult?: boolean;
+    result?: ToolResult;
 } | {
     status: "pending";
     waitingFor: string;
@@ -931,7 +932,7 @@ export class Tasks extends Emitter<TasksEvents> {
     get(id: string): TaskInfo | undefined;
     // (undocumented)
     graceMs: number;
-    hasNewOutput(id: string): boolean;
+    hasNewResult(id: string): boolean;
     // (undocumented)
     get heartbeatMs(): number | undefined;
     set heartbeatMs(value: number | undefined);
@@ -960,6 +961,9 @@ export type TasksEvents = {
     };
     "task-done": {
         task: DoneTaskInfo;
+    };
+    "task-update": {
+        task: TaskInfo;
     };
     heartbeat: {
         running: readonly TaskInfo[];

@@ -501,6 +501,49 @@ describe("Agent — emitted events", () => {
     })
     const stored = agent.session.messages.find((m) => m.role === "tool")
     expect(stored?.content[0]).toMatchObject({ result: { count: 2 } })
+    const assistant = agent.session.messages.find((m) => m.role === "assistant")
+    const call = Array.isArray(assistant?.content)
+      ? assistant.content.find((p) => p.type === "tool-call")
+      : undefined
+    expect(call?.taskId).toBeTypeOf("string")
+    expect(stored?.content[0].taskId).toBe(call?.taskId)
+    expect(agent.tasks.get(call!.taskId!)?.callId).toBe("c1")
+  })
+
+  test("poll freshness uses the pre-hook background snapshot", async () => {
+    const finish = Promise.withResolvers<void>()
+    const tool = defineTool({
+      name: "background",
+      params: Type.Object({}),
+      call: async (_args, ctx) => {
+        ctx.update?.("original snapshot")
+        await finish.promise
+        return "final"
+      },
+    })
+    const agent = await loadAgent({
+      messages: [{ content: "go", role: "user" }],
+      model: mockModel([
+        [
+          { params: {}, id: "c1", name: "background", type: "tool-call" },
+          { finishReason: "tool-calls", type: "finish", usage: { input: 1, output: 1 } },
+        ],
+      ]),
+      tools: [tool],
+    })
+    agent.tasks.graceMs = 1
+    agent.on("tool-result-before", (event) => {
+      event.result.content = "transformed for model"
+    })
+    try {
+      await agent.step()
+      const task = agent.tasks.running()[0]
+      expect(agent.tasks.hasNewResult(task.id)).toBe(false)
+      expect(agent.tasks.pollOutput(task.id).content).toBe("No updates.")
+    } finally {
+      finish.resolve()
+      await agent.dispose()
+    }
   })
 
   test("a result hook crossing the task grace window is awaited and emitted once", async () => {

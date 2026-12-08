@@ -97,6 +97,8 @@ export interface ToolCallPart<N extends string = string, A = unknown> extends Wi
   id: string
   name: N
   params: A
+  /** Host execution identity, independent of the provider-facing call id. */
+  taskId?: string
   /** Pre-hook cleaned arguments, present only when a hook changed the effective params. */
   originalParams?: unknown
   /** Blocks execution. A string records the reason, including an empty string. */
@@ -151,6 +153,8 @@ export type Content = string | ContentPart[]
  *      parts (images / pdf / audio / video). */
 export type ToolResultPart<N extends string = string, M extends object = object> = {
   type: "tool-result"
+  /** Matches the originating call's host execution identity. */
+  taskId?: string
   id: string
   name: N
   content: Content
@@ -297,10 +301,13 @@ export interface ToolContext {
   /** Agent-level abort. Tools that spawn long-running work should pass
    *  this through to `Spawn`/`fetch` so cancellation propagates. */
   signal?: AbortSignal
+  /** Publish a non-final replacement snapshot. Metadata-only updates are renderer-only.
+   * Provided by the harness; optional for tools invoked directly. */
+  update?: (update: ToolUpdate) => void
 }
 export type ToolDef<
   Params extends TObject = TObject,
-  Result extends ToolReturn | Streamable = ToolReturn | Streamable,
+  Result extends ToolReturn = ToolReturn,
   Args = Static<Params>,
 > = {
   desc?: string
@@ -349,21 +356,15 @@ export type ParamsOf<T extends Tool = Tool> = NonNullable<T["_types"]>["params"]
 /** Author-facing return, before normalization. */
 export type ReturnOf<T extends Tool = Tool> = NonNullable<T["_types"]>["return"]
 
-type ReturnMeta<R> = [R] extends [never]
-  ? object
-  : R extends Streamable<infer M>
-    ? M
-    : ReturnedMeta<R>
+type ReturnMeta<R> = ReturnedMeta<R>
 
 type NormalizedResult<R, M extends object> = unknown extends R
   ? ToolResultBase<M>
   : [R] extends [never]
     ? ToolResult<{ error: ErrorInfo; meta?: M }>
-    : R extends Streamable
-      ? ToolResultBase<M>
-      : R extends ToolReturn
-        ? ToolResult<R>
-        : ToolResultBase<M>
+    : R extends ToolReturn
+      ? ToolResult<R>
+      : ToolResultBase<M>
 
 /** Normalized result inferred from the tool's return type. */
 export type ResultOf<T extends Tool = Tool> = NormalizedResult<ReturnOf<T>, MetaOf<T>>
@@ -371,34 +372,6 @@ export type ResultOf<T extends Tool = Tool> = NormalizedResult<ReturnOf<T>, Meta
 export type SafeParamsOf<T extends Tool = Tool> = Partial<ParamsOf<T>> | undefined
 
 export type MetaOf<T extends Tool = Tool> = NonNullable<T["_types"]>["meta"]
-
-/** A long-running tool result. Tools that may take longer than the
- *  harness's grace window return one of these instead of a `ToolResult`,
- *  letting the harness race completion against the grace and either
- *  surface the final result or promote the work to a background task.
- *
- *  - `poll()` is synchronous and returns the current state — partial or
- *    final. After `running` flips to `false`, subsequent calls return
- *    the same final snapshot. **Advances any internal cursor**: a tool
- *    that streams incremental output (bash) returns only what's new
- *    since the previous poll.
- *  - `hasNew?()` is the non-consuming companion: returns `true` if a
- *    `poll()` right now would produce non-empty new content. Heartbeats
- *    use it to flag tasks worth polling. Tools without progressive
- *    output can omit it; consumers fall back to "no hint".
- *  - `done` resolves when `poll().running` would flip to `false`. Never
- *    rejects — completion is reflected in the snapshot, not as an error.
- *  - `abort()` requests termination of the underlying work. Idempotent.
- *
- *  Tool authors don't need to know about Tasks or the agent loop — they
- *  return a Streamable, the harness handles the rest. The runtime guard
- *  `isStreamable` (in `@zaly/ai/tools`) detects this shape. */
-export interface Streamable<Meta extends object = object> {
-  poll: () => ToolResult<ToolReturn<Meta>> & { running: boolean }
-  hasNew?: () => boolean
-  done: Promise<void>
-  abort: () => void
-}
 
 /** Author-facing return value. Strings/arrays are content; objects are explicit envelopes. */
 export type ToolReturn<Meta extends object = object> =
@@ -409,6 +382,11 @@ export type ToolReturn<Meta extends object = object> =
       | { error: ErrorInfo | AiError; content?: never; result?: never }
     ))
 
+/** A replacement progress snapshot. Metadata-only snapshots never become model output. */
+export type ToolUpdate<Meta extends object = object> =
+  | ToolReturn<Meta>
+  | { meta: Meta; content?: never; result?: never; error?: never }
+
 type ReturnedMeta<R> = [R] extends [never]
   ? object
   : R extends { meta?: infer M extends object }
@@ -417,7 +395,7 @@ type ReturnedMeta<R> = [R] extends [never]
 
 type ToolResultBase<M extends object = object> = Omit<
   ToolResultPart,
-  "id" | "name" | "type" | "meta"
+  "id" | "taskId" | "name" | "type" | "meta"
 > & { meta?: M }
 
 type ResultMeta<R> = "meta" extends keyof R ? Pick<R, Extract<keyof R, "meta">> : { meta?: object }

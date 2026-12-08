@@ -570,7 +570,15 @@ describe("anthropic: request translation", () => {
           messages: [
             { content: "x", role: "user" },
             {
-              content: [{ params: {}, id: "c1", name: "get_weather", type: "tool-call" }],
+              content: [
+                {
+                  params: {},
+                  id: "c1",
+                  name: "get_weather",
+                  taskId: "host-task",
+                  type: "tool-call",
+                },
+              ],
               role: "assistant",
             },
             {
@@ -581,6 +589,7 @@ describe("anthropic: request translation", () => {
                   meta: { secret: "not-model-content" },
                   name: "get_weather",
                   result: { temp: 18 },
+                  taskId: "host-task",
                   type: "tool-result",
                 },
               ],
@@ -591,6 +600,7 @@ describe("anthropic: request translation", () => {
         })
       )
     )
+    expect(JSON.stringify(recorded[0].body)).not.toContain("host-task")
     expect((recorded[0].body as { messages: unknown[] }).messages[2]).toEqual({
       content: [{ content: '{"temp":18}', tool_use_id: "c1", type: "tool_result" }],
       role: "user",

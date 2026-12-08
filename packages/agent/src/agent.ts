@@ -366,7 +366,7 @@ export class Agent extends Emitter<AgentEvents> {
     if (!tool) throw new Error(`cannot inject tool use: no tool named "${name}"`)
 
     const id = uuidv7()
-    const call: ToolCallPart = { id, name, params, type: "tool-call" }
+    const call: ToolCallPart = { id, name, params, taskId: uuidv7(), type: "tool-call" }
     const ctx = await this.#toolContext()
     if (name === "bash" && opts.sandbox === false && ctx.permissions) {
       ctx.permissions.shell = async () => undefined
@@ -399,6 +399,7 @@ export class Agent extends Emitter<AgentEvents> {
             name,
             partial: result.partial,
             result: result.result,
+            taskId: call.taskId,
             type: "tool-result",
           },
         ],
@@ -644,6 +645,7 @@ export class Agent extends Emitter<AgentEvents> {
     const calls = message.content.filter((p): p is ToolCallPart => p.type === "tool-call")
     const tools = await this.tools()
     for (const call of calls) {
+      call.taskId ??= uuidv7()
       const tool = tools.find((t) => t.name === call.name)
       if (!tool) continue
       try {
@@ -737,7 +739,9 @@ export class Agent extends Emitter<AgentEvents> {
     // promise so each result is notified once and fully transformed before commit.
     const results = new Map<string, Promise<void>>()
     const publish = (call: ToolCallPart, part: ToolResultPart) => {
-      if (results.has(call.id)) return
+      const key = call.taskId ?? call.id
+      if (results.has(key)) return
+      const partial = part.partial
       const pending = (async () => {
         const event: AgentEvents["tool-result-before"] = { call, result: part }
         await this.emitSerial("tool-result-before", event)
@@ -747,14 +751,14 @@ export class Agent extends Emitter<AgentEvents> {
           error: result.error,
           isError: result.isError,
           meta: result.meta,
-          partial: result.partial,
+          partial,
           result: result.result,
         })
-        void this.emit("tool-result", { call, result })
+        void this.emit("tool-result", { call, result: part })
       })()
-      results.set(call.id, pending)
+      results.set(key, pending)
     }
-    // The whole batch — including streamable promotion, parallel chains,
+    // The whole batch — including backgrounding, parallel chains,
     // grace timing, and ownerRound suppression — lives in Tasks.run().
     // What lands back here is a 1:1 array of result parts ready to commit.
     // The skill tool (when active) is passed via `extraTools` so dispatch

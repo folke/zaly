@@ -94,9 +94,14 @@ class AgentStream {
     this.app.renderer.stream.append(() => {
       const view: ToolView = new ToolView({
         call: initial,
-        collapsed: toAccessor(() => this.app.$.ui.collapsedTools.includes(name) || view.pending),
+        collapsed: toAccessor(
+          () =>
+            this.app.$.ui.collapsedTools.includes(name) ||
+            (view.pending && view.result === undefined)
+        ),
         cwd,
-        pending: toAccessor(() => this.#toolsPending.get() && view.result === undefined),
+        pending: toAccessor(() => this.#toolsPending.get() && view.response === undefined),
+        tasks: this.app.agent.tasks,
       })
       entry.view = view
       return toolCall(view)

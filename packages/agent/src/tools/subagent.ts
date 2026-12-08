@@ -1,6 +1,7 @@
-import type { MetaPart, Streamable, TextPart, ToolContext, ToolResult, ToolReturn } from "@zaly/ai"
+import type { MetaPart, TextPart, ToolContext } from "@zaly/ai"
 
 import { AiError, defineTool, stringifyContent } from "@zaly/ai"
+import { throttle } from "@zaly/shared/throttle"
 import { tmpdir } from "node:os"
 import { join } from "pathe"
 import { Type } from "typebox"
@@ -12,7 +13,7 @@ import { uuidv7 } from "../utils/uuid.ts"
  * list (the parent's, minus the subagent tool itself when the child
  * would otherwise hit `maxDepth`).
  *
- * Returns a Streamable so the harness's existing grace-window machinery
+ * Publishes progress snapshots while the harness's grace-window machinery
  * promotes long-running subagents to background tasks: the parent gets a
  * placeholder, the model sees task-list / heartbeat updates, and the
  * final assistant message lands as a `task-done` system inject when the
@@ -76,7 +77,13 @@ export const subagentTool = defineTool({
     }),
   }),
 
-  async call(args, ctx: ToolContext): Promise<Streamable<SubagentMeta>> {
+  async call(
+    args,
+    ctx: ToolContext
+  ): Promise<
+    | { content: (MetaPart | TextPart)[]; meta: SubagentMeta }
+    | { error: AiError; meta: SubagentMeta }
+  > {
     const parent = ctx.agent
     if (!parent) {
       throw new AiError({
@@ -100,32 +107,23 @@ export const subagentTool = defineTool({
     })
     const depth = child.depth
 
-    // Cursor over the child's running text so `poll()` returns only
-    // what's new since the last call (mirrors the bash-tool pattern).
     let textBuffer = ""
-    let cursor = 0
-    let finalResult: ToolResult<ToolReturn<SubagentMeta>> | undefined
     let stopReason: string | undefined
-
+    let live = true
+    const publish = throttle(() => {
+      if (live) ctx.update?.(buildResult(true))
+    }, 100)
     child.on("stream-event", ({ event }) => {
       if (event.type === "text-delta" && typeof event.delta === "string") {
         textBuffer += event.delta
+        publish()
       }
     })
     child.on("stop", ({ kind }) => {
       stopReason = kind
     })
-
     const abort = () => child.stop({ reason: "subagent cancelled" })
     ctx.signal?.addEventListener("abort", abort, { once: true })
-    const runDone = (async () => {
-      if (ctx.signal?.aborted) {
-        stopReason = "aborted"
-        return
-      }
-      child.send({ content: args.task, role: "user" })
-      await child.run()
-    })()
 
     const buildMeta = (running: boolean): SubagentMeta => ({
       depth,
@@ -154,61 +152,42 @@ export const subagentTool = defineTool({
 
     const buildResult = (
       running: boolean
-    ): ToolResult<ToolReturn<SubagentMeta>> & { running: boolean } => {
-      if (!running && finalResult) return { ...finalResult, running: false }
-
+    ): { content: (MetaPart | TextPart)[]; meta: SubagentMeta } => {
       const meta = buildMeta(running)
-      // Live snapshot: emit the meta + only the *new* text since last poll
-      // (advancing the cursor), matching the bash tool's increment-poll
-      // semantic. The full text is reachable via the session file.
-      const slice = textBuffer.slice(cursor)
-      cursor = textBuffer.length
-
-      // The generic "still running, more is coming" notice lives one
-      // layer up in `Tasks.#buildPart` (added as a `<task>` MetaPart
-      // trailer). Keep this snapshot focused on subagent-specific data
-      // — the `<subagent>` envelope + the latest text slice.
-      const parts: (MetaPart | TextPart)[] = [{ data: meta, tag: "subagent", type: "meta" }]
-      if (running) {
-        if (slice !== "") parts.push({ text: slice, type: "text" })
-      } else {
-        const answer = finalText()
-        if (answer !== "") parts.push({ text: answer, type: "text" })
-      }
-      return { content: parts, isError: false, meta, running }
+      const text = running ? textBuffer.slice(-50_000) : finalText()
+      const content: (MetaPart | TextPart)[] = [{ data: meta, tag: "subagent", type: "meta" }]
+      if (text !== "") content.push({ text, type: "text" })
+      return { content, meta }
     }
 
-    return {
-      abort,
-      done: runDone
-        .then(async () => {
-          await child.dispose()
-          // Flush + close the JSONL writer so the file is fully on disk
-          // by the time the parent reads `sessionPath`.
-          await child.session.close()
-          finalResult = buildResult(false)
-        })
-        .catch(async (error: unknown) => {
-          // Surface the error as a subagent result with isError: true.
-          // Don't reject the `done` promise — the harness's contract is
-          // "completion is a final snapshot, not a throw."
-          stopReason ??= "error"
-          await child.dispose().catch(() => undefined)
-          await child.session.close().catch(() => undefined)
-          const meta = buildMeta(false)
-          const message = error instanceof Error ? error.message : String(error)
-          finalResult = {
-            content: [
-              { data: meta, tag: "subagent", type: "meta" },
-              { text: `subagent failed: ${message}`, type: "text" },
-            ],
-            isError: true,
-            meta,
-          }
-        })
-        .finally(() => ctx.signal?.removeEventListener("abort", abort)),
-      hasNew: () => textBuffer.length > cursor,
-      poll: () => buildResult(child.status !== "idle" && child.status !== "paused"),
+    try {
+      ctx.update?.({ meta: buildMeta(true) })
+      if (ctx.signal?.aborted) stopReason = "aborted"
+      else {
+        child.send({ content: args.task, role: "user" })
+        await child.run()
+      }
+      live = false
+      await child.dispose()
+      await child.session.close()
+      return buildResult(false)
+    } catch (error) {
+      live = false
+      stopReason ??= "error"
+      await child.dispose().catch(() => undefined)
+      await child.session.close().catch(() => undefined)
+      return {
+        error: new AiError({
+          cause: error,
+          code: "SUBAGENT_FAILED",
+          data: { id, sessionPath },
+          message: error instanceof Error ? error.message : String(error),
+        }),
+        meta: buildMeta(false),
+      }
+    } finally {
+      live = false
+      ctx.signal?.removeEventListener("abort", abort)
     }
   },
 })

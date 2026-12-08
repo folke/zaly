@@ -57,7 +57,6 @@ import { SessionInfo } from '@zaly/agent/session';
 import { SessionListOpts } from '@zaly/agent/session';
 import { SessionNode } from '@zaly/agent/session';
 import { StepKind } from '@zaly/agent';
-import { Streamable } from '@zaly/ai';
 import { TaskInfo } from '@zaly/agent';
 import { Theme } from '@zaly/tui';
 import { ThemeCollection } from '@zaly/tui/themes';
@@ -350,7 +349,7 @@ export class ToolsApi {
     // (undocumented)
     load(tools?: AnyTool[]): Promise<Tool[]>;
     // (undocumented)
-    register<Params extends TObject, Result extends ToolReturn | Streamable>(def: ToolDef<Params, Result>): ReturnType<typeof defineTool<Params, Result>>;
+    register<Params extends TObject, Result extends ToolReturn>(def: ToolDef<Params, Result>): ReturnType<typeof defineTool<Params, Result>>;
 }
 
 // @public (undocumented)

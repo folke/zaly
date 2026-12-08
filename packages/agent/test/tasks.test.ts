@@ -1,4 +1,11 @@
-import type { Streamable, Tool, ToolCallPart, ToolResult, ToolResultPart } from "@zaly/ai"
+import type {
+  Tool,
+  ToolCallPart,
+  ToolContext,
+  ToolResult,
+  ToolResultPart,
+  ToolReturn,
+} from "@zaly/ai"
 import type { Envelope } from "@zaly/shared"
 import type { DoneTaskInfo, TaskMeta, TasksEvents } from "../src/tasks.ts"
 
@@ -43,48 +50,47 @@ const failTool = defineTool({
   },
 })
 
-interface StreamableHandle {
-  streamable: Streamable
+interface CallHandle {
+  call: (ctx: ToolContext) => Promise<ToolReturn>
   finish: (result?: Partial<ToolResult>) => void
-  setHasNew: (v: boolean) => void
   setPartial: (content: ToolResult["content"]) => void
   readonly aborted: boolean
 }
 
-/** Build a controllable Streamable. */
-function makeStreamable(): StreamableHandle {
-  let resolveDone!: () => void
-  const done = new Promise<void>((r) => {
-    resolveDone = r
-  })
+/** Controllable async execution with push snapshots and cooperative cancellation. */
+function makeCall(): CallHandle {
+  const done = Promise.withResolvers<void>()
+  let update: ToolContext["update"]
   const state = {
     aborted: false,
     content: "" as ToolResult["content"],
-    hasNew: false,
-    isError: false,
-    running: true,
-  }
-  const streamable: Streamable = {
-    abort: () => {
-      state.aborted = true
-    },
-    done,
-    hasNew: () => state.hasNew,
-    poll: () => ({ content: state.content, isError: state.isError, running: state.running }),
+    partial: false,
+    error: false,
   }
   return {
-    streamable,
-    finish: (r) => {
-      if (r?.content !== undefined) state.content = r.content
-      if (r?.isError !== undefined) state.isError = r.isError
-      state.running = false
-      resolveDone()
+    call: async (ctx) => {
+      update = ctx.update
+      ctx.signal?.addEventListener(
+        "abort",
+        () => {
+          state.aborted = true
+        },
+        { once: true }
+      )
+      if (state.partial) update?.({ content: state.content })
+      await done.promise
+      if (state.error) return { error: new AiError({ code: "ERROR", message: "test failure" }) }
+      return { content: state.content }
     },
-    setHasNew: (v) => {
-      state.hasNew = v
+    finish: (result) => {
+      if (result?.content !== undefined) state.content = result.content
+      state.error = result?.isError ?? false
+      done.resolve()
     },
-    setPartial: (c) => {
-      state.content = c
+    setPartial: (content) => {
+      state.content = content
+      state.partial = true
+      update?.({ content })
     },
     get aborted() {
       return state.aborted
@@ -92,22 +98,21 @@ function makeStreamable(): StreamableHandle {
   }
 }
 
-/** Tool whose call returns a caller-supplied Streamable. */
-function streamableTool(opts: {
+function updatingTool(opts: {
   name?: string
   parallel?: boolean
-  produce: () => Streamable
+  produce: () => CallHandle["call"]
 }): Tool {
   return defineTool({
     name: opts.name ?? "stream",
     parallel: opts.parallel,
     params: Type.Object({}),
-    call: () => opts.produce() as never,
+    call: (_args, ctx) => opts.produce()(ctx),
   })
 }
 
 /** Drive the microtask queue a few times so promise chains in `#dispatch`
- *  settle. Used after streamable resolution so subsequent assertions see
+ *  settle. Used after call resolution so subsequent assertions see
  *  registry state up to date. */
 const flush = async (): Promise<void> => {
   for (let i = 0; i < 20; i++) await Promise.resolve()
@@ -167,14 +172,14 @@ describe("Tasks.run — sync tool", () => {
   })
 })
 
-// ── Streamable / grace-window paths ─────────────────────────────────────
+// ── Async execution / grace-window paths ─────────────────────────────────────
 
-describe("Tasks.run — streamable within grace", () => {
-  test("streamable that completes inside the window folds into the part", async () => {
+describe("Tasks.run — async execution within grace", () => {
+  test("call that completes inside the window folds into the part", async () => {
     const tasks = new Tasks()
     tasks.graceMs = 5000
-    const ctrl = makeStreamable()
-    tasks.$tools = [streamableTool({ produce: () => ctrl.streamable })]
+    const ctrl = makeCall()
+    tasks.$tools = [updatingTool({ produce: () => ctrl.call })]
 
     const events: Envelope<TasksEvents>[] = []
     tasks.onAny((event) => events.push(event))
@@ -191,12 +196,12 @@ describe("Tasks.run — streamable within grace", () => {
   })
 })
 
-describe("Tasks.run — streamable exceeds grace", () => {
+describe("Tasks.run — async execution exceeds grace", () => {
   test("returns a running placeholder; task-done fires after grace", async () => {
     const tasks = new Tasks()
     tasks.graceMs = GRACE
-    const ctrl = makeStreamable()
-    tasks.$tools = [streamableTool({ produce: () => ctrl.streamable })]
+    const ctrl = makeCall()
+    tasks.$tools = [updatingTool({ produce: () => ctrl.call })]
 
     const events: Envelope<TasksEvents>[] = []
     tasks.onAny((event) => events.push(event))
@@ -207,7 +212,7 @@ describe("Tasks.run — streamable exceeds grace", () => {
     expect(parts[0].meta?.task?.status).toBe("running")
     expect(events.some((e) => e.type === "task-done")).toBe(false)
 
-    // Now resolve the streamable; task-done fires post-round.
+    // Now resolve the call; task-done fires post-round.
     ctrl.finish({ content: "late" })
     await flush()
     const done = events.find((e) => e.type === "task-done")
@@ -218,9 +223,9 @@ describe("Tasks.run — streamable exceeds grace", () => {
   test("running placeholder includes partial content from poll()", async () => {
     const tasks = new Tasks()
     tasks.graceMs = GRACE
-    const ctrl = makeStreamable()
+    const ctrl = makeCall()
     ctrl.setPartial("partial-output")
-    tasks.$tools = [streamableTool({ produce: () => ctrl.streamable })]
+    tasks.$tools = [updatingTool({ produce: () => ctrl.call })]
 
     const parts = await tasks.run([callOf("stream")], {})
     // Running placeholders are now structured: [partial text, <task> trailer].
@@ -243,10 +248,10 @@ describe("Tasks.run — chain", () => {
     async (preflight) => {
       const tasks = new Tasks()
       tasks.graceMs = 1000
-      const first = makeStreamable()
+      const first = makeCall()
       first.finish({ content: "first result" })
       tasks.$tools = [
-        streamableTool({ name: "first", parallel: false, produce: () => first.streamable }),
+        updatingTool({ name: "first", parallel: false, produce: () => first.call }),
         { ...syncTool, parallel: false, preflight: preflight ? async () => {} : undefined },
       ]
       const done = vi.fn()
@@ -263,11 +268,11 @@ describe("Tasks.run — chain", () => {
   test("two non-parallel calls: second waits for first", async () => {
     const tasks = new Tasks()
     tasks.graceMs = GRACE
-    const a = makeStreamable()
-    const b = makeStreamable()
+    const a = makeCall()
+    const b = makeCall()
     tasks.$tools = [
-      streamableTool({ name: "first", parallel: false, produce: () => a.streamable }),
-      streamableTool({ name: "second", parallel: false, produce: () => b.streamable }),
+      updatingTool({ name: "first", parallel: false, produce: () => a.call }),
+      updatingTool({ name: "second", parallel: false, produce: () => b.call }),
     ]
 
     const parts = (await tasks.run([callOf("first"), callOf("second")], {})) as ToolResultPart<
@@ -287,11 +292,11 @@ describe("Tasks.run — chain", () => {
   test("dependent starts running once predecessor completes", async () => {
     const tasks = new Tasks()
     tasks.graceMs = GRACE
-    const a = makeStreamable()
-    const b = makeStreamable()
+    const a = makeCall()
+    const b = makeCall()
     tasks.$tools = [
-      streamableTool({ name: "first", parallel: false, produce: () => a.streamable }),
-      streamableTool({ name: "second", parallel: false, produce: () => b.streamable }),
+      updatingTool({ name: "first", parallel: false, produce: () => a.call }),
+      updatingTool({ name: "second", parallel: false, produce: () => b.call }),
     ]
 
     const events: Envelope<TasksEvents>[] = []
@@ -331,12 +336,12 @@ describe("Tasks.run — chain", () => {
   test("dependent gets UPSTREAM_FAILED when predecessor errors", async () => {
     const tasks = new Tasks()
     tasks.graceMs = GRACE
-    const b = makeStreamable()
+    const b = makeCall()
     // Force fail to be serial so the second call chains behind it.
     const serialFail: Tool = { ...failTool, parallel: false }
     tasks.$tools = [
       serialFail,
-      streamableTool({ name: "after", parallel: false, produce: () => b.streamable }),
+      updatingTool({ name: "after", parallel: false, produce: () => b.call }),
     ]
 
     await tasks.run([callOf("fail"), callOf("after")], {})
@@ -352,11 +357,11 @@ describe("Tasks.run — chain", () => {
   test("parallel:true tool does NOT establish a chain head", async () => {
     const tasks = new Tasks()
     tasks.graceMs = GRACE
-    const a = makeStreamable()
-    const b = makeStreamable()
+    const a = makeCall()
+    const b = makeCall()
     tasks.$tools = [
-      streamableTool({ name: "para", parallel: true, produce: () => a.streamable }),
-      streamableTool({ name: "para2", parallel: true, produce: () => b.streamable }),
+      updatingTool({ name: "para", parallel: true, produce: () => a.call }),
+      updatingTool({ name: "para2", parallel: true, produce: () => b.call }),
     ]
     const parts = (await tasks.run([callOf("para"), callOf("para2")], {})) as ToolResultPart<
       string,
@@ -377,8 +382,8 @@ describe("Tasks.run — ctx.signal abort", () => {
   test("signal aborted mid-flight short-circuits the wait", async () => {
     const tasks = new Tasks()
     tasks.graceMs = 60_000
-    const ctrl = makeStreamable()
-    tasks.$tools = [streamableTool({ produce: () => ctrl.streamable })]
+    const ctrl = makeCall()
+    tasks.$tools = [updatingTool({ produce: () => ctrl.call })]
 
     const ac = new AbortController()
     setTimeout(() => ac.abort(), 5)
@@ -393,8 +398,8 @@ describe("Tasks.run — ctx.signal abort", () => {
   test("pre-aborted signal resolves immediately", async () => {
     const tasks = new Tasks()
     tasks.graceMs = 60_000
-    const ctrl = makeStreamable()
-    tasks.$tools = [streamableTool({ produce: () => ctrl.streamable })]
+    const ctrl = makeCall()
+    tasks.$tools = [updatingTool({ produce: () => ctrl.call })]
 
     const ac = new AbortController()
     ac.abort()
@@ -410,8 +415,8 @@ describe("task_list", () => {
   test("omits the current invocation but retains other active and requested finished tasks", async () => {
     const tasks = new Tasks()
     tasks.graceMs = GRACE
-    const ctrl = makeStreamable()
-    tasks.$tools = [taskListTool, streamableTool({ produce: () => ctrl.streamable })]
+    const ctrl = makeCall()
+    tasks.$tools = [taskListTool, updatingTool({ produce: () => ctrl.call })]
 
     const [empty] = await tasks.run([callOf("task_list")], {})
     expect(empty.content).toEqual([taskInfoPart([])])
@@ -439,8 +444,8 @@ describe("Tasks — public registry", () => {
   test("running() / finished() / info() / get() reflect lifecycle", async () => {
     const tasks = new Tasks()
     tasks.graceMs = GRACE
-    const ctrl = makeStreamable()
-    tasks.$tools = [streamableTool({ produce: () => ctrl.streamable })]
+    const ctrl = makeCall()
+    tasks.$tools = [updatingTool({ produce: () => ctrl.call })]
     await tasks.run([callOf("stream")], {})
 
     expect(tasks.running()).toHaveLength(1)
@@ -471,7 +476,7 @@ describe("Tasks — public registry", () => {
   })
 })
 
-describe("Tasks.pollOutput / hasNewOutput", () => {
+describe("Tasks.pollOutput / hasNewResult", () => {
   test("pollOutput unknown id → NOT_FOUND", () => {
     const tasks = new Tasks()
     expect(() => tasks.pollOutput("missing")).toThrow(/no task with id/)
@@ -485,7 +490,7 @@ describe("Tasks.pollOutput / hasNewOutput", () => {
     expect(() => tasks.pollOutput(id)).toThrow(/already completed/)
   })
 
-  test("pollOutput on a non-streamable running task → NOT_STREAMABLE", async () => {
+  test("pollOutput without updates returns a no-updates response", async () => {
     const tasks = new Tasks()
     tasks.graceMs = GRACE
     const neverDone = defineTool({
@@ -497,46 +502,209 @@ describe("Tasks.pollOutput / hasNewOutput", () => {
     tasks.$tools = [neverDone]
     await tasks.run([callOf("slow-sync")], {})
     const t = tasks.running()[0]
-    expect(() => tasks.pollOutput(t.id)).toThrow(/no incremental output/)
+    expect(tasks.pollOutput(t.id).content).toBe("No updates.")
   })
 
-  test("pollOutput returns the streamable's current snapshot", async () => {
+  test("pollOutput returns a changed replacement snapshot", async () => {
     const tasks = new Tasks()
     tasks.graceMs = GRACE
-    const ctrl = makeStreamable()
+    const ctrl = makeCall()
     ctrl.setPartial("partial")
-    tasks.$tools = [streamableTool({ produce: () => ctrl.streamable })]
+    tasks.$tools = [updatingTool({ produce: () => ctrl.call })]
     await tasks.run([callOf("stream")], {})
     const id = tasks.running()[0].id
+    expect(tasks.pollOutput(id).content).toBe("No updates.")
+    ctrl.setPartial("changed partial")
     const snap = tasks.pollOutput(id)
-    expect(snap.content).toBe("partial")
+    expect(snap.content).toBe("changed partial")
+    expect(tasks.pollOutput(id).content).toBe("No updates.")
     expect(snap.running).toBe(true)
     ctrl.finish()
     await flush()
   })
 
-  test("hasNewOutput: false for unknown / done / no-streamable; reflects hasNew()", async () => {
+  test("hasNewResult is false without an undelivered snapshot", async () => {
     const tasks = new Tasks()
     tasks.graceMs = GRACE
-    const ctrl = makeStreamable()
-    tasks.$tools = [streamableTool({ produce: () => ctrl.streamable })]
+    const ctrl = makeCall()
+    tasks.$tools = [updatingTool({ produce: () => ctrl.call })]
     await tasks.run([callOf("stream")], {})
     const id = tasks.running()[0].id
 
-    expect(tasks.hasNewOutput("nope")).toBe(false)
-    expect(tasks.hasNewOutput(id)).toBe(false)
-    ctrl.setHasNew(true)
-    expect(tasks.hasNewOutput(id)).toBe(true)
+    expect(tasks.hasNewResult("nope")).toBe(false)
+    expect(tasks.hasNewResult(id)).toBe(false)
+    ctrl.setPartial("new output")
+    expect(tasks.hasNewResult(id)).toBe(true)
     ctrl.finish()
     await flush()
-    expect(tasks.hasNewOutput(id)).toBe(false)
+    expect(tasks.hasNewResult(id)).toBe(false)
+  })
+})
+
+describe("push snapshots and execution identity", () => {
+  test("uses the preassigned task id on calls, results, and queued executions", async () => {
+    const tasks = new Tasks()
+    tasks.graceMs = GRACE
+    const first = makeCall()
+    const second = makeCall()
+    tasks.$tools = [
+      updatingTool({ name: "first", produce: () => first.call }),
+      updatingTool({ name: "second", produce: () => second.call }),
+    ]
+    const calls = [
+      { ...callOf("first"), taskId: "task-first" },
+      { ...callOf("second"), taskId: "task-second" },
+    ]
+    const parts = await tasks.run(calls, {})
+    expect(parts.map((part) => part.taskId)).toEqual(["task-first", "task-second"])
+    expect(tasks.get("task-first")?.callId).toBe(calls[0].id)
+    expect(tasks.get("task-second")?.status).toBe("pending")
+    first.finish()
+    await flush()
+    expect(tasks.get("task-second")?.status).toBe("running")
+    second.finish()
+    await flush()
+    expect(tasks.get("task-second")?.id).toBe("task-second")
+  })
+
+  test("uncloneable final metadata settles as an error instead of leaving a task running", async () => {
+    const tasks = new Tasks()
+    tasks.$tools = [
+      defineTool({
+        name: "bad-meta",
+        params: Type.Object({}),
+        call: () => ({ content: "done", meta: { callback: () => undefined } }),
+      }),
+    ]
+    const [part] = await tasks.run([callOf("bad-meta")], {})
+    expect(part.error?.code).toBe("INVALID_TOOL_RESULT")
+    expect(tasks.running()).toHaveLength(0)
+  })
+
+  test("rejects duplicate assigned ids without overwriting an existing task", async () => {
+    const tasks = new Tasks()
+    tasks.$tools = [syncTool]
+    const call = { ...callOf("sync", { value: "original" }), taskId: "same" }
+    await tasks.run([call], {})
+    await expect(
+      tasks.run([{ ...call, params: { value: "replacement" } }], {})
+    ).rejects.toMatchObject({ code: "DUPLICATE_TASK" })
+    expect(tasks.finished()[0].result.content).toBe("original")
+  })
+
+  test("clones snapshots and delivered baselines, with non-consuming live observation", async () => {
+    const tasks = new Tasks()
+    tasks.graceMs = GRACE
+    const finished = Promise.withResolvers<void>()
+    let update: ToolContext["update"]
+    tasks.$tools = [
+      defineTool({
+        name: "snapshots",
+        params: Type.Object({}),
+        call: async (_args, ctx) => {
+          update = ctx.update
+          await finished.promise
+          return "done"
+        },
+      }),
+    ]
+    const [part] = await tasks.run([callOf("snapshots")], {})
+    const id = part.taskId!
+    const source = { result: { count: 1 }, meta: { phase: "working" } }
+    update?.(source)
+    source.result.count = 99
+    const live = tasks.get(id)
+    expect(live?.status === "running" && live.result?.result).toEqual({ count: 1 })
+    expect(tasks.hasNewResult(id)).toBe(true)
+    tasks.info()
+    expect(tasks.hasNewResult(id)).toBe(true)
+    const polled = tasks.pollOutput(id)
+    expect(polled.partial).toBe(true)
+    expect(polled.result).toEqual({ count: 1 })
+    polled.result!.count = 88
+    expect(tasks.hasNewResult(id)).toBe(false)
+    update?.({ result: { count: 1 }, meta: { phase: "working" } })
+    expect(tasks.hasNewResult(id)).toBe(false)
+    update?.({ content: "replacement" })
+    expect(tasks.hasNewResult(id)).toBe(true)
+    const replacement = tasks.pollOutput(id)
+    expect(replacement.content).toBe("replacement")
+    expect(replacement.meta).toBeUndefined()
+    expect(replacement.result).toBeUndefined()
+    finished.resolve()
+    await flush()
+  })
+
+  test("metadata-only updates are live but do not replace model output or create freshness", async () => {
+    const tasks = new Tasks()
+    tasks.graceMs = GRACE
+    const finished = Promise.withResolvers<void>()
+    let update: ToolContext["update"]
+    tasks.$tools = [
+      defineTool({
+        name: "progress",
+        params: Type.Object({}),
+        call: async (_args, ctx) => {
+          update = ctx.update
+          ctx.update?.({ content: "model snapshot", meta: { secret: "hidden-model-metadata" } })
+          await finished.promise
+          return "done"
+        },
+      }),
+    ]
+    const [part] = await tasks.run([callOf("progress")], {})
+    expect(JSON.stringify(part.content)).not.toContain("hidden-model-metadata")
+    const id = part.taskId!
+    update?.({ meta: { completed: 8 } })
+    const live = tasks.get(id)
+    expect(live?.status === "running" && live.result?.meta).toEqual({ completed: 8 })
+    expect(tasks.hasNewResult(id)).toBe(false)
+    expect(tasks.pollOutput(id).content).toBe("No updates.")
+    update?.({ content: "next snapshot" })
+    expect(tasks.hasNewResult(id)).toBe(true)
+    expect(tasks.pollOutput(id).content).toBe("next snapshot")
+    finished.resolve()
+    await flush()
+  })
+
+  test("completion is delivered even for identical content, and later updates are ignored", async () => {
+    const tasks = new Tasks()
+    tasks.graceMs = GRACE
+    const finished = Promise.withResolvers<void>()
+    let update: ToolContext["update"]
+    tasks.$tools = [
+      defineTool({
+        name: "identical",
+        params: Type.Object({}),
+        call: async (_args, ctx) => {
+          update = ctx.update
+          ctx.update?.("same")
+          await finished.promise
+          return "same"
+        },
+      }),
+    ]
+    const done = vi.fn()
+    const changed = vi.fn()
+    tasks.on("task-done", done)
+    tasks.on("task-update", changed)
+    const [part] = await tasks.run([callOf("identical")], {})
+    expect(part.partial).toBe(true)
+    finished.resolve()
+    await flush()
+    expect(done).toHaveBeenCalledOnce()
+    expect(tasks.finished()[0].result).toMatchObject({ content: "same", partial: false })
+    const count = changed.mock.calls.length
+    update?.("late")
+    expect(changed.mock.calls).toHaveLength(count)
+    expect(tasks.finished()[0].result.content).toBe("same")
   })
 })
 
 // ── Abort / killAll ─────────────────────────────────────────────────────
 
 describe("Tasks.abort / killAll", () => {
-  test("abort signals an async tool before it returns a streamable", async () => {
+  test("abort signals an async tool before it settles", async () => {
     const tasks = new Tasks()
     const started = Promise.withResolvers<AbortSignal>()
     const tool = defineTool({
@@ -574,11 +742,11 @@ describe("Tasks.abort / killAll", () => {
     expect(tasks.finished()).toEqual([])
   })
 
-  test("abort() on a running task forwards to streamable.abort()", async () => {
+  test("abort() on a running task aborts its execution signal", async () => {
     const tasks = new Tasks()
     tasks.graceMs = GRACE
-    const ctrl = makeStreamable()
-    tasks.$tools = [streamableTool({ produce: () => ctrl.streamable })]
+    const ctrl = makeCall()
+    tasks.$tools = [updatingTool({ produce: () => ctrl.call })]
     await tasks.run([callOf("stream")], {})
 
     const id = tasks.running()[0].id
@@ -586,6 +754,25 @@ describe("Tasks.abort / killAll", () => {
     expect(ctrl.aborted).toBe(true)
     ctrl.finish()
     await flush()
+  })
+
+  test("aborting a running task cancels dependents even when the tool returns a normal result", async () => {
+    const tasks = new Tasks()
+    tasks.graceMs = GRACE
+    const first = makeCall()
+    const next = vi.fn(async () => "must not run")
+    tasks.$tools = [
+      updatingTool({ name: "first", produce: () => first.call }),
+      defineTool({ name: "next", params: Type.Object({}), call: next }),
+    ]
+    const [part] = await tasks.run([callOf("first"), callOf("next")], {})
+    tasks.abort(part.taskId!)
+    first.finish({ content: "output before cancellation" })
+    await flush()
+    expect(next).not.toHaveBeenCalled()
+    expect(tasks.finished().find((task) => task.type === "next")?.result.error?.code).toBe(
+      "UPSTREAM_FAILED"
+    )
   })
 
   test("abort() on an unknown id is a silent no-op", () => {
@@ -596,11 +783,11 @@ describe("Tasks.abort / killAll", () => {
   test("abort() on a pending task transitions it to done with TASK_ABORTED", async () => {
     const tasks = new Tasks()
     tasks.graceMs = GRACE
-    const a = makeStreamable()
-    const b = makeStreamable()
+    const a = makeCall()
+    const b = makeCall()
     tasks.$tools = [
-      streamableTool({ name: "first", parallel: false, produce: () => a.streamable }),
-      streamableTool({ name: "second", parallel: false, produce: () => b.streamable }),
+      updatingTool({ name: "first", parallel: false, produce: () => a.call }),
+      updatingTool({ name: "second", parallel: false, produce: () => b.call }),
     ]
     await tasks.run([callOf("first"), callOf("second")], {})
     const pending = tasks.running().find((t) => t.status === "pending")
@@ -612,21 +799,21 @@ describe("Tasks.abort / killAll", () => {
     await flush()
   })
 
-  test("killAll drains active tasks (after streamables settle)", async () => {
+  test("killAll drains active tasks after their calls settle", async () => {
     const tasks = new Tasks()
     tasks.graceMs = GRACE
-    const a = makeStreamable()
-    const b = makeStreamable()
+    const a = makeCall()
+    const b = makeCall()
     // Both serial so y queues as pending behind running x — exercises both
-    // killAll branches: streamable.abort() for running, done(TASK_ABORTED)
+    // killAll branches: execution signal abort for running, done(TASK_ABORTED)
     // for pending.
     tasks.$tools = [
-      streamableTool({ name: "x", parallel: false, produce: () => a.streamable }),
-      streamableTool({ name: "y", parallel: false, produce: () => b.streamable }),
+      updatingTool({ name: "x", parallel: false, produce: () => a.call }),
+      updatingTool({ name: "y", parallel: false, produce: () => b.call }),
     ]
     await tasks.run([callOf("x"), callOf("y")], {})
     const killP = tasks.killAll()
-    a.finish() // resolve x's streamable so its donePromise can settle
+    a.finish() // resolve x's call so its donePromise can settle
     await killP
     expect(tasks.running()).toHaveLength(0)
   })
@@ -646,8 +833,8 @@ describe("Tasks.done direct", () => {
   test("fires task-done when the task is no longer round-owned", async () => {
     const tasks = new Tasks()
     tasks.graceMs = GRACE
-    const ctrl = makeStreamable()
-    tasks.$tools = [streamableTool({ produce: () => ctrl.streamable })]
+    const ctrl = makeCall()
+    tasks.$tools = [updatingTool({ produce: () => ctrl.call })]
 
     const events: Envelope<TasksEvents>[] = []
     tasks.onAny((event) => events.push(event))
@@ -655,7 +842,7 @@ describe("Tasks.done direct", () => {
     await tasks.run([callOf("stream")], {})
     // After the round, ownership is released. Settling now fires task-done.
     ctrl.finish({ content: "free" })
-    // The streamable.done.then() chain → tasks.done() → emit happens across
+    // The call normalization → tasks.done() → emit chain happens across
     // multiple microtasks; flush a few rounds to settle.
     await flush()
     await flush()
@@ -670,8 +857,8 @@ describe("Tasks.heartbeatMs", () => {
     const tasks = new Tasks()
     tasks.graceMs = GRACE
     tasks.heartbeatMs = 25
-    const ctrl = makeStreamable()
-    tasks.$tools = [streamableTool({ produce: () => ctrl.streamable })]
+    const ctrl = makeCall()
+    tasks.$tools = [updatingTool({ produce: () => ctrl.call })]
 
     const events: Envelope<TasksEvents>[] = []
     tasks.onAny((event) => events.push(event))

@@ -108,6 +108,7 @@ export function agentState(agent: Agent, state: AgentState): void {
   agent.tasks
     .on("task-added", updateTasks)
     .on("task-done", updateTasks)
+    .on("task-update", updateTasks)
     .on("task-removed", updateTasks)
   agent
     .on("step-end", () => {

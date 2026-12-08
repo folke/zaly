@@ -49,6 +49,12 @@ Tools return content directly, or an explicit `{ content, meta? }`,
 model-facing JSON content; metadata stays model-hidden. Return types are inferred,
 without an output schema. Parameters still use TypeBox coercion and validation.
 
+Long-running tools remain ordinary async callbacks. Publish non-final replacement
+snapshots with `ctx.update?.({ content, meta })`, then return the final result.
+Metadata-only updates (`{ meta }`) are renderer-only. The agent harness owns
+backgrounding and polling; tool authors do not implement a separate stream handle.
+Pass `ctx.signal` through to underlying work for cancellation.
+
 For the multi-turn agent loop, see [`@zaly/agent`](../agent).
 
 ## Updating Codex model metadata

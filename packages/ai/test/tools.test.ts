@@ -1,4 +1,4 @@
-import type { Message, Streamable, ToolResult } from "../src/types.ts"
+import type { Message, ToolContext, ToolUpdate } from "../src/types.ts"
 
 import { Type } from "typebox"
 import { describe, expect, test } from "vitest"
@@ -7,20 +7,11 @@ import { AiError } from "../src/error.ts"
 import {
   extractToolCalls,
   extractToolResults,
-  isStreamable,
   pairedToolIds,
   safeParseToolParams,
   defineTool,
   runTool,
 } from "../src/tools.ts"
-
-const makeStreamable = (
-  result: ToolResult & { running: boolean } = { content: "done", isError: false, running: false }
-): Streamable => ({
-  abort: () => {},
-  done: Promise.resolve(),
-  poll: () => result,
-})
 
 const noopCall = () => "nope"
 
@@ -162,6 +153,7 @@ describe("runTool — happy path", () => {
     expect(r).toEqual({
       content: [{ format: "json", text: "5", type: "text" }],
       isError: false,
+      partial: false,
     })
   })
 
@@ -333,43 +325,41 @@ describe("tool message helpers", () => {
   })
 })
 
-describe("streamable tools", () => {
-  test("isStreamable recognizes poll/abort/done shape", () => {
-    expect(isStreamable(makeStreamable())).toBe(true)
-    expect(isStreamable({ abort: () => {}, done: Promise.resolve() })).toBe(false)
-    expect(isStreamable(undefined)).toBe(false)
+describe("tool updates", () => {
+  test("forwards push snapshots while awaiting the final return", async () => {
+    const updates: ToolUpdate[] = []
+    const tool = defineTool({
+      name: "updating",
+      params: Type.Object({}),
+      call: async (_params, ctx) => {
+        ctx.update?.({ meta: { phase: "starting" } })
+        ctx.update?.({ content: "working", meta: { phase: "working" } })
+        await Promise.resolve()
+        return { content: "done", meta: { phase: "done" } }
+      },
+    })
+    const result = await runTool(tool, {}, { update: (value) => updates.push(value) })
+    expect(updates).toEqual([
+      { meta: { phase: "starting" } },
+      { content: "working", meta: { phase: "working" } },
+    ])
+    expect(result).toMatchObject({ content: "done", meta: { phase: "done" }, partial: false })
   })
 
-  test("runTool returns stream handle when streaming is requested", async () => {
-    const stream = makeStreamable()
-    const Streaming = defineTool({
-      name: "stream",
+  test("ignores updates after call settles", async () => {
+    const updates: ToolUpdate[] = []
+    let late: ToolContext["update"]
+    const tool = defineTool({
+      name: "late",
       params: Type.Object({}),
-      call: () => stream,
+      call: (_params, ctx) => {
+        late = ctx.update
+        return "done"
+      },
     })
-
-    await expect(runTool(Streaming, {}, {}, { streaming: true })).resolves.toBe(stream)
-  })
-
-  test("runTool waits for stream and preserves its final snapshot metadata", async () => {
-    const Streaming = defineTool({
-      name: "stream",
-      params: Type.Object({}),
-      call: () =>
-        makeStreamable({
-          content: [{ type: "text", text: "done" }],
-          isError: false,
-          meta: { seen: true },
-          running: false,
-        }),
-    })
-
-    await expect(runTool(Streaming, {}, {})).resolves.toEqual({
-      content: [{ type: "text", text: "done" }],
-      error: undefined,
-      isError: false,
-      meta: { seen: true },
-    })
+    await runTool(tool, {}, { update: (value) => updates.push(value) })
+    late?.("too late")
+    expect(updates).toEqual([])
   })
 })
 
@@ -403,6 +393,7 @@ describe("runTool — preflight and meta", () => {
       content: "ok",
       isError: false,
       meta: undefined,
+      partial: false,
     })
   })
 
@@ -417,6 +408,7 @@ describe("runTool — preflight and meta", () => {
       content: "ok",
       isError: false,
       meta: { path: "file.txt" },
+      partial: false,
     })
   })
 })

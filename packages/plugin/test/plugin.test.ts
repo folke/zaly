@@ -1268,14 +1268,12 @@ describe("PluginApi", () => {
       const tool = defineTool({
         name: "output",
         params: Type.Object({}),
-        call: () => {
+        call: async (_args, ctx) => {
           if (mode === "error") throw new Error("failed")
-          if (mode === "background")
-            return {
-              abort: finish,
-              done,
-              poll: () => ({ content: "partial", isError: false, running: true }),
-            }
+          if (mode === "background") {
+            ctx.update?.({ content: "partial" })
+            await done
+          }
           return "original"
         },
       })
@@ -1332,6 +1330,7 @@ describe("PluginApi", () => {
           content: "modified",
           isError: false,
           meta: { changed: true },
+          partial: mode === "background",
         })
         order.push("notify")
       })
@@ -1346,6 +1345,7 @@ describe("PluginApi", () => {
           meta: { changed: true },
         })
         expect(part.error).toBeUndefined()
+        expect(part.partial).toBe(mode === "background")
         order.push("persist")
       })
       try {

@@ -66,13 +66,11 @@ export const taskListTool = defineTool({
 export const taskPollTool = defineTool({
   name: "task_poll",
   desc:
-    "Read the latest incremental output from a running task. Returns " +
-    "only what's arrived since the previous `task_poll` (or since the " +
-    "task's running placeholder was first surfaced). Use when a heartbeat " +
-    "flagged a task with `*new*`, or to peek at progress on a long " +
-    "command (build, test run, tail -f). Errors if the task is already " +
-    "done (its result was injected as a system message) or has no " +
-    "streaming output.",
+    "Read the latest replacement result snapshot from a running task. " +
+    "Returns 'No updates.' when unchanged since the initial response or last poll. " +
+    "Use when a heartbeat flags a task with a new result, or to inspect progress " +
+    "on a long command. Metadata-only live updates are not model output. " +
+    "Errors if the task has completed; its final result arrives automatically.",
   parallel: true,
   params: Type.Object({
     id: Type.String({ description: "Task id to poll." }),
@@ -81,11 +79,9 @@ export const taskPollTool = defineTool({
   call(args, ctx) {
     const tasks = requireTasks(ctx)
     const snap = tasks.pollOutput(args.id)
-    // The snapshot's `content` already carries any streamable-emitted
-    // MetaParts (bash's `<shell>`, etc.), so the model sees status +
-    // incremental output in one go. Returning content directly avoids
-    // the JSON-stringify path normalize would take on a ToolResult shape.
-    return snap.content
+    if (snap.error) return { error: snap.error, meta: snap.meta }
+    if (snap.result !== undefined) return { meta: snap.meta, result: snap.result }
+    return { content: snap.content, meta: snap.meta }
   },
 })
 

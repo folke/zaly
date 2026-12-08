@@ -1,5 +1,5 @@
 import type { AnyTool, ToolCollection } from "@zaly/agent"
-import type { Streamable, Tool, ToolDef, ToolReturn } from "@zaly/ai"
+import type { Tool, ToolDef, ToolReturn } from "@zaly/ai"
 import type { TObject } from "typebox/type"
 import type { Plugin } from "../plugin.ts"
 
@@ -24,7 +24,7 @@ export class ToolsApi {
     return this.#tools.list()
   }
 
-  register<Params extends TObject, Result extends ToolReturn | Streamable>(
+  register<Params extends TObject, Result extends ToolReturn>(
     def: ToolDef<Params, Result>
   ): ReturnType<typeof defineTool<Params, Result>> {
     this.#plugin.assertActive()

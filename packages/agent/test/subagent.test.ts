@@ -1,6 +1,7 @@
-import type { MetaPart, Streamable, ToolContext, ToolResult } from "@zaly/ai"
+import type { MetaPart, ToolContext, ToolUpdate } from "@zaly/ai"
 import type { Agent } from "../src/agent.ts"
 
+import { runTool, toToolResult } from "@zaly/ai"
 import { existsSync, readFileSync, rmSync } from "node:fs"
 import { afterEach, describe, expect, test } from "vitest"
 import { subagentTool } from "../src/tools/subagent.ts"
@@ -10,14 +11,6 @@ const okStop = (text = "child says hi") => [
   { delta: text, type: "text-delta" as const },
   { finishReason: "stop" as const, type: "finish" as const, usage: { input: 1, output: 1 } },
 ]
-
-/** Run the subagent tool's Streamable to completion, returning the final
- *  ToolResult snapshot. Helper because the tool returns a streamable and
- *  tests need to await `done` before reading `poll()`. */
-async function runToCompletion(s: Streamable): Promise<ToolResult & { running: boolean }> {
-  await s.done
-  return s.poll()
-}
 
 const tmpFiles: string[] = []
 afterEach(() => {
@@ -32,14 +25,14 @@ const ctxFor = (parent: Agent): ToolContext => ({ agent: parent })
 describe("subagent tool", () => {
   test("happy path: spawns child, returns final assistant text", async () => {
     const parent = await buildParent([okStop("the answer is 42")])
-    const s = (await subagentTool.call(
+    const result = await runTool(
+      subagentTool,
       { description: "answer the question", prompt: "you are a helper", task: "what's 6*7?" },
       ctxFor(parent)
-    )) as Streamable
-    const result = await runToCompletion(s)
+    )
 
     expect(result.isError).toBe(false)
-    expect(result.running).toBe(false)
+    expect(result.partial).toBe(false)
     if (typeof result.content === "string") throw new Error("expected parts")
     const meta = result.content.find((p): p is MetaPart => p.type === "meta")
     if (!meta) throw new Error("expected meta part")
@@ -58,11 +51,11 @@ describe("subagent tool", () => {
 
   test("session JSONL file is written and contains the child's messages", async () => {
     const parent = await buildParent([okStop("hello from child")])
-    const s = (await subagentTool.call(
+    const result = await runTool(
+      subagentTool,
       { description: "test session persistence", prompt: "p", task: "hi" },
       ctxFor(parent)
-    )) as Streamable
-    const result = await runToCompletion(s)
+    )
 
     if (typeof result.content === "string") throw new Error("expected parts")
     const meta = result.content.find((p): p is MetaPart => p.type === "meta")
@@ -97,11 +90,11 @@ describe("subagent tool", () => {
     // hook, so verify behaviorally: the child still completes and depth
     // lands correctly. Tool-filtering logic is exercised directly in the
     // depth-limit describe below.
-    const s = (await subagentTool.call(
+    const result = await runTool(
+      subagentTool,
       { description: "x", prompt: "p", task: "go" },
       { agent: parent }
-    )) as Streamable
-    const result = await runToCompletion(s)
+    )
     if (typeof result.content === "string") throw new Error("expected parts")
     const meta = result.content.find((p): p is MetaPart => p.type === "meta")
     const data = meta!.data as { sessionPath: string; depth: number }
@@ -128,21 +121,21 @@ describe("subagent tool", () => {
     expect(args).toEqual({ description: "x", prompt: "p", task: "t" })
   })
 
-  test("hasNew() reflects pending text delta cursor", async () => {
+  test("publishes early metadata and partial snapshots before the final result", async () => {
     const parent = await buildParent([okStop("incremental")])
-    const s = (await subagentTool.call(
+    const updates: ToolUpdate[] = []
+    const result = await runTool(
+      subagentTool,
       { description: "x", prompt: "p", task: "t" },
-      ctxFor(parent)
-    )) as Streamable
-    await s.done
-    // After done, the buffer is fully consumed. hasNew() should now be
-    // false since `poll()` from runToCompletion would have advanced cursor
-    // — but we also want to verify the captured text reached final state.
-    void s.hasNew?.()
-    const final = s.poll()
-    if (typeof final.content === "string") throw new Error("expected parts")
-    const meta = final.content.find((p): p is MetaPart => p.type === "meta")
-    tmpFiles.push((meta!.data as { sessionPath: string }).sessionPath)
+      { ...ctxFor(parent), update: (value) => updates.push(value) }
+    )
+    expect(updates.length).toBeGreaterThan(0)
+    const first = toToolResult(updates[0])
+    expect(first.content).toBe("")
+    expect(first.meta).toMatchObject({ status: "running", depth: 1 })
+    expect(result.meta?.status).toBe("done")
+    if (!result.meta) throw new Error("Expected subagent metadata")
+    tmpFiles.push(result.meta.sessionPath)
   })
 })
 
@@ -156,11 +149,11 @@ describe("subagent tool — depth limit", () => {
       model: mockModel([okStop("done")]),
       tools: [subagentTool],
     })
-    const s = (await subagentTool.call(
+    const result = await runTool(
+      subagentTool,
       { description: "x", prompt: "p", task: "t" },
       { agent: parent }
-    )) as Streamable
-    const result = await runToCompletion(s)
+    )
     if (typeof result.content === "string") throw new Error("expected parts")
     const meta = result.content.find((p): p is MetaPart => p.type === "meta")
     const data = meta!.data as { depth: number; sessionPath: string }
