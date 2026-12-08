@@ -7,7 +7,7 @@ import type { PickerItem } from "@zaly/tui/widgets/picker"
 import type { OptionRenderCtx, Select } from "@zaly/tui/widgets/select"
 import type { App } from "./app.ts"
 
-import { searchRegistry, toolRegistry } from "@zaly/agent"
+import { searchRegistry } from "@zaly/agent"
 import { defaultSettings } from "@zaly/config"
 import { fitAnsi, stringWidth } from "@zaly/shared/ansi"
 import { propGet } from "@zaly/shared/prop"
@@ -180,13 +180,18 @@ async function pickFooter(side: "left" | "right", spec: string[], app: App): Pro
   return selected()
 }
 
-export async function pickTools(tools: string[] | undefined, app: App): Promise<string[]> {
+export async function pickTools(value: string[] | undefined, app: App): Promise<string[]> {
   const items: ToggleItem[] = []
-  const all = await Promise.all(toolRegistry.keys().map((t) => toolRegistry.load(t)))
-  const used = tools ?? defaultSettings.tools
+  const tools = await app.ctx.tools()
+  const available = await tools.load(tools.list())
+  const defaults = new Set(tools.defaults)
+  const used = new Set(tools.resolve(value ?? ["*"]))
   const seen = new Set<string>()
-  for (const tool of all) {
-    const enabled = used.includes(tool.name)
+  const all = new Set(used)
+
+  for (const tool of available) {
+    all.add(tool.name)
+    const enabled = used.has(tool.name)
     if (enabled) seen.add(tool.name)
     items.push({
       desc: tool.desc,
@@ -195,6 +200,7 @@ export async function pickTools(tools: string[] | undefined, app: App): Promise<
       text: tool.name,
     })
   }
+
   for (const name of used) {
     if (seen.has(name)) continue
     items.unshift({
@@ -204,6 +210,7 @@ export async function pickTools(tools: string[] | undefined, app: App): Promise<
       text: name,
     })
   }
+
   await app.pick({
     details: "Toggle tools to enable or disable them.",
     items,
@@ -211,9 +218,23 @@ export async function pickTools(tools: string[] | undefined, app: App): Promise<
     multi: true,
     title: "Pick Tools",
   })
-  const enabled: string[] = []
-  for (const item of items) if (item.enabled && item.name) enabled.push(item.name)
-  return enabled
+
+  const ret: string[] = []
+  const enabled = new Set(
+    items.filter((item) => item.enabled && item.name).map((item) => item.name as string)
+  )
+  if (enabled.size === 0) {
+    // If no tools are enabled, return an empty list.
+  } else if (enabled.size === defaults.size && enabled.isSubsetOf(defaults)) ret.push("*")
+  else {
+    ret.push("*")
+    for (const name of all) {
+      const use = enabled.has(name)
+      if (!use && defaults.has(name)) ret.push(`-${name}`)
+      else if (use && !defaults.has(name)) ret.push(`+${name}`)
+    }
+  }
+  return ret
 }
 
 export async function pickSessionTree(

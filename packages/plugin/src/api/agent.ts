@@ -81,7 +81,7 @@ export class AgentApi {
   }
 
   get tools(): AnyTool[] {
-    return this.#plugin.host.tools.active
+    return this.#plugin.host.tools.resolved
   }
 
   set tools(tools: AnyTool[]) {

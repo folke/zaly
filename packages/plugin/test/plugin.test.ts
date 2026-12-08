@@ -139,6 +139,9 @@ function host(): FakeHost {
     } as never,
     tools: {
       active: ["read"],
+      get resolved() {
+        return this.active
+      },
       list: vi.fn(() => ["read"]),
       load: vi.fn(async () => []),
       register: vi.fn(() => {
@@ -146,7 +149,7 @@ function host(): FakeHost {
         cleanup.push(off)
         return off
       }),
-    } as never,
+    },
   } as unknown as FakeHost
   Object.assign(ret.agent.ctx, { agent: ret.agent })
   return ret

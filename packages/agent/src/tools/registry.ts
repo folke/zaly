@@ -45,19 +45,57 @@ const builtin = {
 export const toolRegistry = createRegistry<ToolLoader>("tool").from(builtin)
 
 class ToolCollection extends BaseCollection<AnyTool[], AnyTool[], Tool> {
+  #defaults: AnyTool[] = []
+
+  constructor(defaults: string[]) {
+    super([])
+    this.#defaults = defaults
+  }
+
   list(): AnyTool[] {
     const ret = new Set(toolRegistry.keys())
     for (const r of this.registered) ret.add(r.name)
     return [...ret]
   }
 
+  get defaults(): readonly AnyTool[] {
+    // Default builtin tools
+    const ret = new Set(this.#defaults)
+    // Map of registered tools by name. Last registration wins if there are duplicates.
+    const registered = new Map(this.registered.map((t) => [t.name, t]))
+    for (const t of registered.values()) {
+      // Add the registered tool to the defaults, unless it explicitly opts out with `default: false`.
+      if (t.default !== false) ret.add(t.name)
+    }
+    return [...ret]
+  }
+
+  resolve(tools?: string[]): string[] {
+    tools ??= this.active
+    const useDefaults =
+      tools.includes("*") || (tools.length && tools.every((t) => t.match(/^[+*-]/)))
+    // Start the set with the defaults if all items in `next` are prefixed with `+` or `-`, otherwise start with an empty set.
+    const ret = new Set<string>(useDefaults ? this.defaults : [])
+    for (const t of tools) {
+      if (t === "*") continue
+      if (t.startsWith("+")) ret.add(t.slice(1))
+      else if (t.startsWith("-")) ret.delete(t.slice(1))
+      else ret.add(t)
+    }
+    return [...ret]
+  }
+
+  get resolved(): AnyTool[] {
+    return this.resolve()
+  }
+
   async load(tools?: AnyTool[]): Promise<Tool[]> {
     const load = async (t: string) =>
       this.registered.findLast((r) => r.name === t) ?? toolRegistry.load(t)
-    return await Promise.all((tools ?? this.active).map((t) => load(t)))
+    return await Promise.all((tools ?? this.resolved).map((t) => load(t)))
   }
 }
 
-export async function toolCollection(): Promise<ToolCollection> {
-  return new ToolCollection([])
+export async function toolCollection(defaults: string[]): Promise<ToolCollection> {
+  return new ToolCollection(defaults)
 }

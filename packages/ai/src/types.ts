@@ -320,6 +320,8 @@ export type ToolDef<
   name: string
   params: Params
   parallel?: boolean
+  /** Include this tool in the default toolset for the agent. */
+  default?: boolean
 }
 
 export interface Tool<
@@ -335,6 +337,8 @@ export interface Tool<
   }
   name: string
   desc?: string
+  /** Include this tool in the default toolset for the agent. */
+  default?: boolean
   params: Params
   /** When `true`, multiple in-flight calls of this tool from the same
    *  assistant message run concurrently. When `false` (default), the

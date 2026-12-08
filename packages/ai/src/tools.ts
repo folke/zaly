@@ -36,6 +36,7 @@ export function defineTool<Params extends TObject, Result extends ToolReturn>(
     preflight: def.preflight,
     call: def.call as unknown,
     validator: new Validator(def.params),
+    default: def.default,
   } as never
   return tool
 }

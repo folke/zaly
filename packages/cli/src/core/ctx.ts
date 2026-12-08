@@ -10,6 +10,7 @@ import type { ThemeCollection } from "@zaly/tui/themes"
 import type { Overlay } from "@zaly/tui/widgets/overlay"
 import type { CliEvents, CliSlots, Flags } from "../types.ts"
 
+import { defaultTools } from "@zaly/config"
 import { WidgetCollection } from "@zaly/plugin/widgets"
 import { Emitter, toError } from "@zaly/shared"
 import { LazyCache } from "@zaly/shared/cache"
@@ -248,9 +249,12 @@ export class CliContext extends BaseLogger {
   }
 
   tools() {
-    return this.#cache.need("tools", () =>
-      import("@zaly/agent").then(({ toolCollection }) => toolCollection())
-    )
+    return this.#cache.need("tools", async () => {
+      const { toolCollection } = await import("@zaly/agent")
+      const ret = await toolCollection([...defaultTools])
+      this.config.on("refresh", () => (ret.active = this.$.tools)) // Update active tools on config refresh
+      return ret
+    })
   }
 
   models() {
