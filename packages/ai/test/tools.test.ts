@@ -351,18 +351,17 @@ describe("streamable tools", () => {
     await expect(runTool(Streaming, {}, {}, { streaming: true })).resolves.toBe(stream)
   })
 
-  test("runTool waits for stream and merges context meta into final snapshot", async () => {
+  test("runTool waits for stream and preserves its final snapshot metadata", async () => {
     const Streaming = defineTool({
       name: "stream",
       params: Type.Object({}),
-      call: (_params, ctx) => {
-        ;(ctx.meta as Record<string, unknown>).seen = true
-        return makeStreamable({
+      call: () =>
+        makeStreamable({
           content: [{ type: "text", text: "done" }],
           isError: false,
+          meta: { seen: true },
           running: false,
-        })
-      },
+        }),
     })
 
     await expect(runTool(Streaming, {}, {})).resolves.toEqual({
@@ -407,14 +406,11 @@ describe("runTool — preflight and meta", () => {
     })
   })
 
-  test("tool-written meta is attached to successful results", async () => {
+  test("returned meta is attached to successful results", async () => {
     const Tool = defineTool({
       name: "meta",
       params: Type.Object({}),
-      call: (_params, ctx) => {
-        ;(ctx.meta as Record<string, unknown>).path = "file.txt"
-        return "ok"
-      },
+      call: () => ({ content: "ok", meta: { path: "file.txt" } }),
     })
 
     await expect(runTool(Tool, {}, {})).resolves.toEqual({

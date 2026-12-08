@@ -350,7 +350,7 @@ export class ToolsApi {
     // (undocumented)
     load(tools?: AnyTool[]): Promise<Tool[]>;
     // (undocumented)
-    register<Params extends TObject, Result extends ToolReturn | Streamable, Meta extends object = object>(def: ToolDef<Params, Result, Meta>): ReturnType<typeof defineTool<Params, Result, Meta>>;
+    register<Params extends TObject, Result extends ToolReturn | Streamable>(def: ToolDef<Params, Result>): ReturnType<typeof defineTool<Params, Result>>;
 }
 
 // @public (undocumented)

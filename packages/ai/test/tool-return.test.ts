@@ -119,30 +119,33 @@ describe("tool returns", () => {
     if (result.result) expect(typed<number>(result.result.count)).toBe(1)
   })
 
-  test("legacy context metadata remains available until the metadata migration", async () => {
+  test("metadata is returned without creating a mutable context slot", async () => {
     const tool = defineTool({
-      call: (_args, ctx: { meta?: { path: string } }) => {
-        ctx.meta = { path: "file" }
-        return "done"
+      call: (_args, ctx) => {
+        expect(ctx).not.toHaveProperty("meta")
+        // @ts-expect-error Metadata belongs to the return envelope, not the context.
+        expect(ctx.meta).toBeUndefined()
+        return { content: "done", meta: { path: "file" } }
       },
-      name: "legacy",
+      name: "meta",
       params: Type.Object({}),
     })
     const result = await runTool(tool, {}, {})
     expect(result.meta?.path).toBe("file")
   })
 
-  test("explicit returned metadata takes precedence over legacy context metadata", async () => {
+  test("metadata from one call does not leak into another through a shared context", async () => {
     const tool = defineTool({
-      call: (_args, ctx) => {
-        ctx.meta = { old: true }
-        return { content: "done", meta: { current: true } }
-      },
+      call: ({ path }) => ({ content: "done", meta: { path } }),
       name: "meta",
-      params: Type.Object({}),
+      params: Type.Object({ path: Type.String() }),
     })
-    const result = await runTool(tool, {}, {})
-    expect(result.meta).toEqual({ current: true })
+    const ctx = {}
+    const first = await runTool(tool, { path: "first" }, ctx)
+    const second = await runTool(tool, { path: "second" }, ctx)
+    expect(first.meta).toEqual({ path: "first" })
+    expect(second.meta).toEqual({ path: "second" })
+    expect(ctx).toEqual({})
   })
 
   test("has no output schema or result validator", () => {

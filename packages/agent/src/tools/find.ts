@@ -61,7 +61,10 @@ export const findTool = defineTool({
     ),
   }),
 
-  async call(args, ctx: ToolContext<FindToolMeta>): Promise<(MetaPart | TextPart)[]> {
+  async call(
+    args,
+    ctx: ToolContext
+  ): Promise<{ content: (MetaPart | TextPart)[]; meta: FindToolMeta }> {
     const cwd = normPath(ctx.cwd, ".")
 
     const limit = args.limit ?? DEFAULT_LIMIT
@@ -92,7 +95,7 @@ export const findTool = defineTool({
     })
 
     const truncated = summary.truncated
-    ctx.meta = {
+    const meta: FindToolMeta = {
       cwd,
       glob: args.glob ?? "",
       matches: summary.origLines,
@@ -110,6 +113,6 @@ export const findTool = defineTool({
         type: "text",
       })
     }
-    return parts
+    return { content: parts, meta }
   },
 })

@@ -38,6 +38,9 @@ test.each([1, 5])("bash accepts limit %i and saves complete output", async (limi
     truncated: { fullOutputPath: string; totalLines: number }
   }
   expect(meta.truncated.totalLines).toBe(10)
+  expect(result.meta?.truncated).toEqual(meta.truncated)
+  expect(result.meta?.status).toBe("exited")
+  expect(stream.poll().meta?.truncated).toEqual(meta.truncated)
   const fullOutput = Array.from({ length: 10 }, (_, i) => `line ${i + 1}\n`).join("")
   let saved = ""
   for (let i = 0; i < 100 && saved !== fullOutput; i++) {

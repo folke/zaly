@@ -162,7 +162,7 @@ export type ToolResultPart<N extends string = string, M extends object = object>
   /** Set when `isError: true` and a structured `AiError` was caught.
    *  Invisible to providers — pure metadata for downstream consumers. */
   error?: ErrorInfo
-  /** Sidecar payload the tool wrote to `ctx.meta` during the call —
+  /** Sidecar payload returned by the tool —
    *  not serialized to the wire, not shown to the model. Rides alongside
    *  this result in the message list so other tools and the TUI can
    *  inspect it later (e.g. file freshness derives the most recent
@@ -289,7 +289,7 @@ export type AnyPart = Exclude<AnyContent[number], string>
  *
  *  After the augmenting module is imported anywhere in the project,
  *  tools see fully-typed access to those keys without casts. */
-export interface ToolContext<M extends object = object> {
+export interface ToolContext {
   /** Tool name — matches the `ToolDef.name` that produced this call. */
   name?: string
   /** Session cwd — anchor for path resolution and bash-spawn cwd. */
@@ -297,28 +297,25 @@ export interface ToolContext<M extends object = object> {
   /** Agent-level abort. Tools that spawn long-running work should pass
    *  this through to `Spawn`/`fetch` so cancellation propagates. */
   signal?: AbortSignal
-  /** Per-call sidecar slot. `runTool` initialises this to a fresh `{}`
-   *  on a per-call copy of the ctx; tools mutate it during execution
-   *  (`ctx.meta.file = { ... }`) to record machine-readable breadcrumbs
-   *  that survive into `ToolResultPart.meta`. Wire-invisible — the model
-   *  never sees this. */
-  meta?: M
 }
 export type ToolDef<
   Params extends TObject = TObject,
   Result extends ToolReturn | Streamable = ToolReturn | Streamable,
-  Meta extends object = object,
   Args = Static<Params>,
 > = {
   desc?: string
-  call: (args: Args, ctx: ToolContext<Meta>) => MaybePromise<Result>
-  preflight?: (args: Args, ctx: ToolContext<Meta>) => void | Promise<void>
+  call: (args: Args, ctx: ToolContext) => MaybePromise<Result>
+  preflight?: (args: Args, ctx: ToolContext) => void | Promise<void>
   name: string
   params: Params
   parallel?: boolean
 }
 
-export interface Tool<Params = unknown, Result = unknown, Meta extends object = object> {
+export interface Tool<
+  Params = unknown,
+  Result = unknown,
+  Meta extends object = ReturnMeta<Result>,
+> {
   /** Type-only inference metadata; never created or read at runtime. */
   readonly _types?: {
     params: Params
@@ -342,9 +339,9 @@ export interface Tool<Params = unknown, Result = unknown, Meta extends object = 
     cleanParams: (params: unknown) => Promise<unknown>
   }
   // oxlint-disable-next-line typescript/method-signature-style
-  call(params: Params, ctx: ToolContext<Meta>): Promise<Result>
+  call(params: Params, ctx: ToolContext): Promise<Result>
   // oxlint-disable-next-line typescript/method-signature-style
-  preflight?(params: Params, ctx: ToolContext<Meta>): void | Promise<void>
+  preflight?(params: Params, ctx: ToolContext): void | Promise<void>
 }
 
 export type ParamsOf<T extends Tool = Tool> = NonNullable<T["_types"]>["params"]
@@ -352,11 +349,11 @@ export type ParamsOf<T extends Tool = Tool> = NonNullable<T["_types"]>["params"]
 /** Author-facing return, before normalization. */
 export type ReturnOf<T extends Tool = Tool> = NonNullable<T["_types"]>["return"]
 
-type ReturnWithMeta<R, M extends object> = R extends ToolReturn
-  ? R extends Content
-    ? { content: R; meta?: M }
-    : R & { meta?: M }
-  : ToolReturn<M>
+type ReturnMeta<R> = [R] extends [never]
+  ? object
+  : R extends Streamable<infer M>
+    ? M
+    : ReturnedMeta<R>
 
 type NormalizedResult<R, M extends object> = unknown extends R
   ? ToolResultBase<M>
@@ -364,9 +361,11 @@ type NormalizedResult<R, M extends object> = unknown extends R
     ? ToolResult<{ error: ErrorInfo; meta?: M }>
     : R extends Streamable
       ? ToolResultBase<M>
-      : ToolResult<ReturnWithMeta<R, M>>
+      : R extends ToolReturn
+        ? ToolResult<R>
+        : ToolResultBase<M>
 
-/** Normalized result, including metadata still supplied through the legacy context slot. */
+/** Normalized result inferred from the tool's return type. */
 export type ResultOf<T extends Tool = Tool> = NormalizedResult<ReturnOf<T>, MetaOf<T>>
 
 export type SafeParamsOf<T extends Tool = Tool> = Partial<ParamsOf<T>> | undefined
@@ -394,8 +393,8 @@ export type MetaOf<T extends Tool = Tool> = NonNullable<T["_types"]>["meta"]
  *  Tool authors don't need to know about Tasks or the agent loop — they
  *  return a Streamable, the harness handles the rest. The runtime guard
  *  `isStreamable` (in `@zaly/ai/tools`) detects this shape. */
-export interface Streamable {
-  poll: () => ToolResult & { running: boolean }
+export interface Streamable<Meta extends object = object> {
+  poll: () => ToolResult<ToolReturn<Meta>> & { running: boolean }
   hasNew?: () => boolean
   done: Promise<void>
   abort: () => void

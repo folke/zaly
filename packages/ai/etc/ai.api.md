@@ -229,9 +229,7 @@ export const DEFAULT_CONTEXT_SIZE = 128000;
 export const DEFAULT_MAX_TOKENS = 16000;
 
 // @public
-export function defineTool<Params extends TObject, Result extends ToolReturn | Streamable, Meta extends object = object>(def: ToolDef<Params, Result, Meta>): Tool<Static<Params>, Result, Meta & ([Result] extends [never] ? object : Result extends {
-    meta?: infer M extends object;
-} ? M : object)>;
+export function defineTool<Params extends TObject, Result extends ToolReturn | Streamable>(def: ToolDef<Params, Result>): Tool<Static<Params>, Result>;
 
 // @public (undocumented)
 export function downloadCatalog(dir: string): Promise<ModelCatalog>;
@@ -940,7 +938,7 @@ export function sanitizeText(): <T extends ContentPart>(ct: ContentTransform<T>)
 })>;
 
 // @public
-export interface Streamable {
+export interface Streamable<Meta extends object = object> {
     // (undocumented)
     abort: () => void;
     // (undocumented)
@@ -948,7 +946,7 @@ export interface Streamable {
     // (undocumented)
     hasNew?: () => boolean;
     // (undocumented)
-    poll: () => ToolResult & {
+    poll: () => ToolResult<ToolReturn<Meta>> & {
         running: boolean;
     };
 }
@@ -1048,9 +1046,9 @@ export interface TokenCount {
 export function toModelSpec(model: ModelInfo, provider: ModelProvider): ModelSpec;
 
 // @public (undocumented)
-export interface Tool<Params = unknown, Result = unknown, Meta extends object = object> {
+export interface Tool<Params = unknown, Result = unknown, Meta extends object = ReturnMeta<Result>> {
     // (undocumented)
-    call(params: Params, ctx: ToolContext<Meta>): Promise<Result>;
+    call(params: Params, ctx: ToolContext): Promise<Result>;
     // (undocumented)
     desc?: string;
     // (undocumented)
@@ -1059,7 +1057,7 @@ export interface Tool<Params = unknown, Result = unknown, Meta extends object = 
     // (undocumented)
     params: Params;
     // (undocumented)
-    preflight?(params: Params, ctx: ToolContext<Meta>): void | Promise<void>;
+    preflight?(params: Params, ctx: ToolContext): void | Promise<void>;
     readonly _types?: {
         params: Params;
         return: Result;
@@ -1091,18 +1089,17 @@ export type ToolChoice = "auto" | "required" | "none" | {
 };
 
 // @public
-export interface ToolContext<M extends object = object> {
+export interface ToolContext {
     cwd?: string;
-    meta?: M;
     name?: string;
     signal?: AbortSignal;
 }
 
 // @public (undocumented)
-export type ToolDef<Params extends TObject = TObject, Result extends ToolReturn | Streamable = ToolReturn | Streamable, Meta extends object = object, Args = Static<Params>> = {
+export type ToolDef<Params extends TObject = TObject, Result extends ToolReturn | Streamable = ToolReturn | Streamable, Args = Static<Params>> = {
     desc?: string;
-    call: (args: Args, ctx: ToolContext<Meta>) => MaybePromise<Result>;
-    preflight?: (args: Args, ctx: ToolContext<Meta>) => void | Promise<void>;
+    call: (args: Args, ctx: ToolContext) => MaybePromise<Result>;
+    preflight?: (args: Args, ctx: ToolContext) => void | Promise<void>;
     name: string;
     params: Params;
     parallel?: boolean;

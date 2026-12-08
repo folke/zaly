@@ -150,7 +150,10 @@ export const fetchTool = defineTool({
       })
     ),
   }),
-  async call(args, ctx: ToolContext<FetchToolMeta>): Promise<(Attachment | MetaPart | TextPart)[]> {
+  async call(
+    args,
+    ctx: ToolContext
+  ): Promise<{ content: (Attachment | MetaPart | TextPart)[]; meta: FetchToolMeta }> {
     if (args.format === "raw" && args.jsonpath !== undefined)
       throw new Error("jsonpath cannot be combined with format: raw")
     const t0 = Date.now()
@@ -188,7 +191,6 @@ export const fetchTool = defineTool({
       type: "text",
       url: res.url || url.href,
     }
-    ctx.meta = meta
 
     // Magic-byte detection on the response bytes — catches mislabeled
     // content (HTML served at /file.pdf, images served as
@@ -208,7 +210,7 @@ export const fetchTool = defineTool({
       if (att) {
         meta.type = att.type
         meta.durationMs = Date.now() - t0
-        return [{ data: meta, tag: "fetch", type: "meta" }, att]
+        return { content: [{ data: meta, tag: "fetch", type: "meta" }, att], meta }
       }
     }
 
@@ -272,6 +274,6 @@ export const fetchTool = defineTool({
     meta.durationMs = Date.now() - t0
     const parts: (MetaPart | TextPart)[] = [{ data: meta, tag: "fetch", type: "meta" }]
     if (summary.text !== "") parts.push({ format: outputFormat, text: summary.text, type: "text" })
-    return parts
+    return { content: parts, meta }
   },
 })

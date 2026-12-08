@@ -45,7 +45,7 @@ export const writeTool = defineTool({
     content: Type.String({ description: "File contents to write, verbatim." }),
   }),
 
-  async preflight(args, ctx: ToolContext<WriteToolMeta>) {
+  async preflight(args, ctx: ToolContext) {
     const path = normPath(ctx.cwd, args.path)
     if (!ctx.permissions) return
     await ctx.permissions.write(path)
@@ -58,8 +58,11 @@ export const writeTool = defineTool({
 
   async call(
     args,
-    ctx: ToolContext<WriteToolMeta>
-  ): Promise<{ result: { ok: true; path: string; bytes: number; lines: number } }> {
+    ctx: ToolContext
+  ): Promise<{
+    result: { ok: true; path: string; bytes: number; lines: number }
+    meta: WriteToolMeta
+  }> {
     const path = normPath(ctx.cwd, args.path)
 
     let text: string
@@ -81,10 +84,10 @@ export const writeTool = defineTool({
     // Record the new mtime for unchanged-read detection and mark the
     // full-file replacement for context masking.
     const fstat = await stat(path)
-    ctx.meta = { full: true, kind: "write", mtime: fstat.mtimeMs, original, path }
+    const meta: WriteToolMeta = { full: true, kind: "write", mtime: fstat.mtimeMs, original, path }
 
     const bytes = Buffer.byteLength(text, "utf8")
     const lines = countLines(text)
-    return { result: { bytes, lines, ok: true, path } }
+    return { meta, result: { bytes, lines, ok: true, path } }
   },
 })

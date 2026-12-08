@@ -46,7 +46,7 @@ export const taskListTool = defineTool({
     ),
   }),
 
-  call(args, ctx: ToolContext<TaskListToolMeta>) {
+  call(args, ctx: ToolContext) {
     const tasks = requireTasks(ctx)
     // Routes through `taskInfoPart` so the `result` strip + line-per-task
     // JSON format stays consistent with heartbeat output. Done tasks
@@ -58,8 +58,7 @@ export const taskListTool = defineTool({
         (task) =>
           task.id !== ctx.taskId && ((args.includeFinished ?? false) || task.status !== "done")
       )
-    ctx.meta = { tasks: info }
-    return [taskInfoPart(info)]
+    return { content: [taskInfoPart(info)], meta: { tasks: info } }
   },
 })
 

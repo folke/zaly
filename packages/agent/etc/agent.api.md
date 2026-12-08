@@ -19,6 +19,7 @@ import { Content } from '@zaly/ai';
 import { ContentPart } from '@zaly/ai';
 import { Emitter } from '@zaly/shared';
 import { Envelope } from '@zaly/shared';
+import { ErrorInfo } from '@zaly/ai';
 import { FinishReason } from '@zaly/ai';
 import { Logger } from '@zaly/shared/logger';
 import { MaybeGetter } from '@zaly/shared';
@@ -781,20 +782,35 @@ export class Skills {
         call: ToolCallPart<string, {
         name: string;
         }>;
-        result: Omit<ToolResultPart<string, object>, "id" | "meta" | "name" | "type"> & {
-            meta?: SkillMeta | undefined;
-        };
+        result: {
+            content: Content;
+            isError?: boolean;
+            partial?: boolean;
+        } & ((Partial<Pick<{
+            content: (MetaPart | TextPart)[];
+            meta: SkillMeta;
+        }, "meta">> & {
+            error: ErrorInfo;
+            result?: never;
+        }) | ({
+            result?: never;
+        } & Pick<{
+            content: (MetaPart | TextPart)[];
+            meta: SkillMeta;
+        }, "meta"> & {
+            error?: never;
+        }));
         messages: [Message<"system">, Message<"assistant">, Message<"tool">];
     } | undefined>;
     // (undocumented)
     readonly catalog: Map<string, SkillEntry>;
     get dirs(): readonly string[];
     // (undocumented)
-    isActivated(skill: SkillEntry, ctx: ToolContext<SkillMeta>): Promise<boolean>;
+    isActivated(skill: SkillEntry, ctx: ToolContext): Promise<boolean>;
     // (undocumented)
     static load(opts?: SkillsOptions): Promise<Skills>;
     reload(): Promise<this>;
-    tool(): Promise<Tool | undefined>;
+    tool(): Promise<SkillTool | undefined>;
 }
 
 // @public (undocumented)
@@ -805,7 +821,10 @@ export interface SkillsOptions {
 // @public (undocumented)
 export type SkillTool = Tool<{
     name: string;
-}, unknown, SkillMeta>;
+}, {
+    content: (MetaPart | TextPart)[];
+    meta: SkillMeta;
+}>;
 
 // @public
 export type StepKind = "natural" | "tool-calls" | "context-overflow" | "error";

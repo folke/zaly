@@ -92,13 +92,13 @@ export const editTool = defineTool({
     edits: Type.Array(editSpec, { description: "Edits to apply together.", minItems: 1 }),
   }),
 
-  async preflight(args, ctx: ToolContext<EditToolMeta>) {
+  async preflight(args, ctx: ToolContext) {
     const path = normPath(ctx.cwd, args.path)
     await ctx.permissions?.write(path)
     await ctx.permissions?.read(path)
   },
 
-  async call(args, ctx: ToolContext<EditToolMeta>): Promise<{ result: EditResult }> {
+  async call(args, ctx: ToolContext): Promise<{ result: EditResult; meta: EditToolMeta }> {
     const path = normPath(ctx.cwd, args.path)
     const original = await readFile(path, "utf8").catch((error: unknown) => {
       throw new AiError({
@@ -128,9 +128,10 @@ export const editTool = defineTool({
     ctx.signal?.throwIfAborted()
     await writeFile(path, updated, "utf8")
     const fstat = await stat(path)
-    ctx.meta = { ...snapshot, kind: "edit", mtime: fstat.mtimeMs, original, path }
+    const meta: EditToolMeta = { ...snapshot, kind: "edit", mtime: fstat.mtimeMs, original, path }
 
     return {
+      meta,
       result: {
         ...report,
         bytes: Buffer.byteLength(updated, "utf8"),

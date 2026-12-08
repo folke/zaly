@@ -79,12 +79,12 @@ export const readTool = defineTool({
     ),
   }),
 
-  async preflight(args, ctx: ToolContext<ReadToolMeta>) {
+  async preflight(args, ctx: ToolContext) {
     const path = normPath(ctx.cwd, args.path)
     await ctx.permissions?.read(path)
   },
 
-  async call(args, ctx: ToolContext<ReadToolMeta>): Promise<Content> {
+  async call(args, ctx: ToolContext): Promise<{ content: Content; meta?: ReadToolMeta }> {
     const path = normPath(ctx.cwd, args.path)
 
     const fileStat = await stat(path).catch((error: unknown) => {
@@ -112,7 +112,7 @@ export const readTool = defineTool({
 
     if (existing) {
       // The exact file is still fully read in context, so we can skip returning it again.
-      ctx.meta = {
+      const meta: ReadToolMeta = {
         full: false,
         kind: "read",
         limit: 0,
@@ -121,9 +121,12 @@ export const readTool = defineTool({
         path,
         unchanged: true,
       }
-      return [
-        { content: `file unchanged since last read: ${path}`, tag: "unchanged", type: "meta" },
-      ]
+      return {
+        content: [
+          { content: `file unchanged since last read: ${path}`, tag: "unchanged", type: "meta" },
+        ],
+        meta,
+      }
     }
 
     const file = await fileDetect(path)
@@ -146,7 +149,7 @@ export const readTool = defineTool({
     }
 
     const att = await toAttachment(file)
-    if (att) return [att]
+    if (att) return { content: [att] }
 
     if (file.type !== "text") {
       throw new AiError({
@@ -164,7 +167,7 @@ export const readTool = defineTool({
 
     // Record the observed mtime for unchanged-read detection. The masker
     // uses `full` to know whether this read subsumes earlier reads.
-    ctx.meta = {
+    const meta: ReadToolMeta = {
       full: slice.full,
       kind: "read",
       limit: slice.limit,
@@ -173,7 +176,7 @@ export const readTool = defineTool({
       path,
     }
 
-    return slice.content
+    return { content: slice.content, meta }
   },
 })
 

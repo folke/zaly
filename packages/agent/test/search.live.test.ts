@@ -25,7 +25,8 @@ const callSearch = async (
   search: SearchOptions = { provider: "brave" }
 ): Promise<Parts> => {
   const validated = await searchTool.validator.validateParams(args)
-  return (await searchTool.call(validated, { search })) as Parts
+  const result = await searchTool.call(validated, { search })
+  return result.content
 }
 
 describe.skipIf(!enabled)("search: live", () => {
@@ -219,7 +220,7 @@ describe("search: offline (no API call)", () => {
     const unregister = searchRegistry.register("test-keyless", () => plugin)
     try {
       for (const key of keys) delete process.env[key]
-      const parts = (await searchTool.call({ query: "x" }, {})) as Parts
+      const { content: parts } = await searchTool.call({ query: "x" }, {})
       expect(parts[0]).toMatchObject({ data: { provider: "test-keyless" }, tag: "search" })
       for (const [key, name] of [
         ["FIRECRAWL_API_KEY", "firecrawl"],

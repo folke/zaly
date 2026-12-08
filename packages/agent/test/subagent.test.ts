@@ -1,6 +1,5 @@
 import type { MetaPart, Streamable, ToolContext, ToolResult } from "@zaly/ai"
 import type { Agent } from "../src/agent.ts"
-import type { SubagentMeta } from "../src/tools/subagent.ts"
 
 import { existsSync, readFileSync, rmSync } from "node:fs"
 import { afterEach, describe, expect, test } from "vitest"
@@ -28,7 +27,7 @@ afterEach(() => {
 const buildParent = async (childScripts: ReturnType<typeof okStop>[]): Promise<Agent> =>
   loadAgent({ model: mockModel(childScripts) })
 
-const ctxFor = (parent: Agent): ToolContext<SubagentMeta> => ({ agent: parent })
+const ctxFor = (parent: Agent): ToolContext => ({ agent: parent })
 
 describe("subagent tool", () => {
   test("happy path: spawns child, returns final assistant text", async () => {
@@ -45,6 +44,7 @@ describe("subagent tool", () => {
     const meta = result.content.find((p): p is MetaPart => p.type === "meta")
     if (!meta) throw new Error("expected meta part")
     expect(meta.tag).toBe("subagent")
+    expect(result.meta).toEqual(meta.data)
     const data = meta.data as { id: string; depth: number; sessionPath: string; stop?: string }
     expect(data.depth).toBe(1) // parent.depth=0, child.depth=1
     expect(data.id).toMatch(/^[0-9a-f]{8}-/)

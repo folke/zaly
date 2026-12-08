@@ -1,5 +1,3 @@
-import type { MetaPart, TextPart } from "@zaly/ai"
-
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "pathe"
@@ -104,7 +102,8 @@ describe("Skills.tool — activation", () => {
     const skills = await Skills.load({ paths: [path] })
     const tool = await skills.tool()
     if (!tool) throw new Error("expected tool")
-    const result = (await tool.call({ name: "demo" }, {})) as (MetaPart | TextPart)[]
+    const { content: result, meta: sidecar } = await tool.call({ name: "demo" }, {})
+    expect(sidecar).toMatchObject({ name: "demo", path, desc: "Demo skill" })
     const meta = result.find((p) => p.type === "meta")
     if (!meta) throw new Error("expected meta")
     const data = meta.data as { name: string; references: string[]; dir: string }
@@ -126,7 +125,7 @@ describe("Skills.tool — activation", () => {
     const skills = await Skills.load({ paths: [path] })
     const tool = await skills.tool()
     if (!tool) throw new Error("expected tool")
-    const result = (await tool.call({ name: "x" }, {})) as (MetaPart | TextPart)[]
+    const { content: result } = await tool.call({ name: "x" }, {})
     const text = result.find((p) => p.type === "text")
     expect(text && "text" in text ? text.text : "").toBe("BODY-SENTINEL")
     expect(text && "text" in text ? text.text : "").not.toContain("---")
@@ -145,7 +144,7 @@ describe("Skills.tool — activation", () => {
     const skills = await Skills.load({ paths: [path] })
     const tool = await skills.tool()
     if (!tool) throw new Error("expected tool")
-    const result = (await tool.call({ name: "with-refs" }, {})) as (MetaPart | TextPart)[]
+    const { content: result } = await tool.call({ name: "with-refs" }, {})
     const meta = result.find((p) => p.type === "meta")
     if (!meta) throw new Error("expected meta")
     const refs = (meta.data as { references: string[] }).references

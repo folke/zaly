@@ -1,4 +1,4 @@
-import type { MetaPart, Streamable, TextPart, ToolContext, ToolResult } from "@zaly/ai"
+import type { MetaPart, Streamable, TextPart, ToolContext, ToolResult, ToolReturn } from "@zaly/ai"
 
 import { AiError, defineTool, stringifyContent } from "@zaly/ai"
 import { tmpdir } from "node:os"
@@ -76,7 +76,7 @@ export const subagentTool = defineTool({
     }),
   }),
 
-  async call(args, ctx: ToolContext<SubagentMeta>): Promise<Streamable> {
+  async call(args, ctx: ToolContext): Promise<Streamable<SubagentMeta>> {
     const parent = ctx.agent
     if (!parent) {
       throw new AiError({
@@ -104,7 +104,7 @@ export const subagentTool = defineTool({
     // what's new since the last call (mirrors the bash-tool pattern).
     let textBuffer = ""
     let cursor = 0
-    let finalResult: ToolResult | undefined
+    let finalResult: ToolResult<ToolReturn<SubagentMeta>> | undefined
     let stopReason: string | undefined
 
     child.on("stream-event", ({ event }) => {
@@ -152,7 +152,9 @@ export const subagentTool = defineTool({
       return textBuffer.trim()
     }
 
-    const buildResult = (running: boolean): ToolResult & { running: boolean } => {
+    const buildResult = (
+      running: boolean
+    ): ToolResult<ToolReturn<SubagentMeta>> & { running: boolean } => {
       if (!running && finalResult) return { ...finalResult, running: false }
 
       const meta = buildMeta(running)
@@ -173,7 +175,7 @@ export const subagentTool = defineTool({
         const answer = finalText()
         if (answer !== "") parts.push({ text: answer, type: "text" })
       }
-      return { content: parts, isError: false, running }
+      return { content: parts, isError: false, meta, running }
     }
 
     return {
@@ -201,6 +203,7 @@ export const subagentTool = defineTool({
               { text: `subagent failed: ${message}`, type: "text" },
             ],
             isError: true,
+            meta,
           }
         })
         .finally(() => ctx.signal?.removeEventListener("abort", abort)),

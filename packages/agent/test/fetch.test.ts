@@ -1,4 +1,4 @@
-import type { Attachment, MetaPart, TextPart, ToolContext } from "@zaly/ai"
+import type { MetaPart, TextPart, ToolContext } from "@zaly/ai"
 
 import { runTool, zalyUserAgent } from "@zaly/ai"
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
@@ -96,11 +96,7 @@ afterAll(async () => {
 
 async function call(path: string, overrides: Record<string, unknown> = {}) {
   const args = await fetchTool.validator.validateParams({ url: `${origin}${path}`, ...overrides })
-  const parts = (await fetchTool.call(args, { sessionDir: dir })) as (
-    | Attachment
-    | MetaPart
-    | TextPart
-  )[]
+  const { content: parts } = await fetchTool.call(args, { sessionDir: dir })
   const meta = parts.find((part): part is MetaPart => part.type === "meta")!.data as {
     url: string
     title?: string

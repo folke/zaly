@@ -1,4 +1,4 @@
-import type { Content, MetaPart, TextPart } from "@zaly/ai"
+import type { Content } from "@zaly/ai"
 
 import { justText } from "@zaly/ai"
 import { which } from "@zaly/shared/process"
@@ -18,7 +18,8 @@ afterEach(() => rmSync(dir, { force: true, recursive: true }))
 
 async function search(args: Record<string, unknown>) {
   const params = await grepTool.validator.validateParams({ paths: [dir], ...args })
-  return (await grepTool.call(params, {})) as (MetaPart | TextPart)[]
+  const result = await grepTool.call(params, {})
+  return result.content
 }
 
 async function grep(args: Record<string, unknown>) {

@@ -131,7 +131,7 @@ export const sessionSearchTool = defineTool({
       )
     ),
   }),
-  async call(args, ctx: ToolContext<SessionSearchToolMeta>) {
+  async call(args, ctx: ToolContext) {
     const session = ctx.agent?.session
     if (!session)
       throw new AiError({
@@ -174,7 +174,6 @@ export const sessionSearchTool = defineTool({
     // Matching message indices mapped to start of match. Newest first.
     const matches = new Map<number, RegExpExecArray | true>()
     const meta: SessionSearchToolMeta = { shown: 0, skipped: 0, total: 0 }
-    ctx.meta = meta
     const limit = args.limit ?? 10
     let oldestHit: string | undefined
 
@@ -280,6 +279,6 @@ export const sessionSearchTool = defineTool({
 
     if (rows.length > 0) parts.push({ text: rows.join("\n"), type: "text" })
 
-    return parts
+    return { content: parts, meta }
   },
 })

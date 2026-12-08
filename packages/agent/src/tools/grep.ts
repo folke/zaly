@@ -71,7 +71,10 @@ export const grepTool = defineTool({
     ),
   }),
 
-  async call(args, ctx: ToolContext<GrepToolMeta>): Promise<(MetaPart | TextPart)[]> {
+  async call(
+    args,
+    ctx: ToolContext
+  ): Promise<{ content: (MetaPart | TextPart)[]; meta: GrepToolMeta }> {
     const search = await searchPaths(ctx, args.paths)
     const { cwd } = search
     const cmdArgs = buildRgArgs({ ...args, ...search })
@@ -107,7 +110,7 @@ export const grepTool = defineTool({
     })
 
     const truncated = summary.truncated || result.killReason === "maxBuffer"
-    ctx.meta = {
+    const meta: GrepToolMeta = {
       cmd: [search.cmd, ...cmdArgs],
       cwd,
       pattern: args.pattern,
@@ -117,23 +120,23 @@ export const grepTool = defineTool({
     const parts: (MetaPart | TextPart)[] = []
 
     if (stderr || result.killReason || failed) {
-      const meta: Record<string, unknown> = {
+      const diagnostic: Record<string, unknown> = {
         code: result.code,
         command: search.cmd,
         cwd,
         incomplete: failed || !!result.killReason,
         truncated,
       }
-      if (result.killReason) meta.killReason = result.killReason
-      if (stderr) meta.stderr = stderr.slice(0, 500)
-      parts.push({ data: meta, tag: "grep", type: "meta" })
+      if (result.killReason) diagnostic.killReason = result.killReason
+      if (stderr) diagnostic.stderr = stderr.slice(0, 500)
+      parts.push({ data: diagnostic, tag: "grep", type: "meta" })
     }
     parts.push({ text: summary.text || "No matches found.", type: "text" })
     if (failed) {
       const warning = `Warning: Search incomplete (rg exited with code ${result.code}).`
       parts.push({ text: stderr ? `${warning}\n${stderr.slice(0, 500)}` : warning, type: "text" })
     }
-    return parts
+    return { content: parts, meta }
   },
 })
 

@@ -65,7 +65,10 @@ export const searchTool = defineTool({
     ),
   }),
 
-  async call(args, ctx: ToolContext<SearchToolMeta>): Promise<(MetaPart | TextPart)[]> {
+  async call(
+    args,
+    ctx: ToolContext
+  ): Promise<{ content: (MetaPart | TextPart)[]; meta: SearchToolMeta }> {
     const backend = await loadSearch({ auth: ctx.auth, search: ctx.search })
     ctx.signal?.throwIfAborted()
     const limit = args.limit ?? DEFAULT_LIMIT
@@ -91,11 +94,11 @@ export const searchTool = defineTool({
 
     const parts: (MetaPart | TextPart)[] = [{ data: summary, tag: "search", type: "meta" }]
 
-    ctx.meta = { ...summary, results: [] }
+    const meta: SearchToolMeta = { ...summary, results: [] }
 
     if (results.length === 0) {
       parts.push({ text: "No results found.", type: "text" })
-      return parts
+      return { content: parts, meta }
     }
 
     const seen = new Set<string>()
@@ -108,7 +111,7 @@ export const searchTool = defineTool({
       parts.push({ data: header, tag: "source", type: "meta" })
       if (text) parts.push({ text, type: "text" })
 
-      ctx.meta.results.push({
+      meta.results.push({
         age: result.age,
         snippet: text,
         title: result.title,
@@ -116,7 +119,7 @@ export const searchTool = defineTool({
       })
     }
 
-    return parts
+    return { content: parts, meta }
   },
 })
 

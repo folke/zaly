@@ -34,22 +34,9 @@ export function isStreamable(value: unknown): value is Streamable {
 
 /** Declarative tool factory. Parameters are coerced and validated lazily;
  * return values and metadata are inferred from the callback, without output schemas. */
-export function defineTool<
-  Params extends TObject,
-  Result extends ToolReturn | Streamable,
-  Meta extends object = object,
->(
-  def: ToolDef<Params, Result, Meta>
-): Tool<
-  Static<Params>,
-  Result,
-  Meta &
-    ([Result] extends [never]
-      ? object
-      : Result extends { meta?: infer M extends object }
-        ? M
-        : object)
-> {
+export function defineTool<Params extends TObject, Result extends ToolReturn | Streamable>(
+  def: ToolDef<Params, Result>
+): Tool<Static<Params>, Result> {
   // PERF: Keep the `never` hop: direct `as Out` makes TS structurally compare
   // the object against Tool<Static<...>>, which is expensive with TypeBox.
   // oxlint-disable-next-line sort-keys
@@ -163,14 +150,6 @@ export function toToolResult<R extends ToolReturn>(raw: R): ToolResult<R> {
   } as ToolResult<R>
 }
 
-/** Pull the per-call sidecar slot off a ctx, returning `undefined` when
- *  the tool didn't write anything. The harness sets `ctx.meta = {}` on
- *  a per-call copy before invoking the tool; this helper centralises
- *  the "absent if empty" rule so result shapes stay clean. */
-function readToolMeta(ctx: ToolContext): ToolResult["meta"] {
-  return Object.keys(ctx.meta ?? {}).length > 0 ? ctx.meta : undefined
-}
-
 /** Validate arguments, run preflight, execute, and normalize a tool return.
  * Streamables remain supported until the task update migration; streaming callers
  * receive the handle, while other callers await its final snapshot. */
@@ -192,7 +171,7 @@ export async function runTool<T extends Tool>(
   ctx: ToolContext,
   opts?: { preflight?: boolean; streaming?: boolean }
 ): Promise<ToolResult | Streamable> {
-  ctx = { ...ctx, meta: {}, name: tool.name }
+  ctx = { ...ctx, name: tool.name }
   const streaming = opts?.streaming ?? false
 
   let params: unknown
@@ -232,16 +211,14 @@ export async function runTool<T extends Tool>(
       content: snap.content,
       error: snap.error,
       isError: snap.isError,
-      meta: snap.meta ?? readToolMeta(ctx),
+      meta: snap.meta,
       partial: snap.partial,
       result: snap.result,
     }
   }
 
   try {
-    const normalized = toToolResult(result as ToolReturn)
-    normalized.meta ??= readToolMeta(ctx)
-    return normalized
+    return toToolResult(result as ToolReturn)
   } catch (error) {
     return toErrorResult(error)
   }

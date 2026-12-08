@@ -1,5 +1,5 @@
 import type { SandboxViolationEvent } from "@anthropic-ai/sandbox-runtime"
-import type { MetaPart, Streamable, TextPart, ToolContext, ToolResult } from "@zaly/ai"
+import type { MetaPart, Streamable, TextPart, ToolContext, ToolResult, ToolReturn } from "@zaly/ai"
 import type { Spawn } from "@zaly/shared/process"
 
 import { defineTool } from "@zaly/ai"
@@ -14,6 +14,11 @@ import { truncate } from "../utils/truncate.ts"
 
 export type BashTool = typeof bashTool
 export type BashToolMeta = {
+  durationMs?: number
+  status?: "exited" | "running"
+  code?: number
+  killReason?: string
+  truncated?: { fullOutputPath: string; totalLines: number }
   possibleViolations?: boolean
   violations?: SandboxViolationEvent[]
 }
@@ -94,7 +99,7 @@ export const bashTool = defineTool({
     ),
   }),
 
-  async call(args, ctx: ToolContext<BashToolMeta>): Promise<Streamable> {
+  async call(args, ctx: ToolContext): Promise<Streamable<BashToolMeta>> {
     const cwd = normPath(ctx.cwd)
     const timeout = args.timeout
     const startedAt = Date.now()
@@ -164,6 +169,7 @@ export const bashTool = defineTool({
         return {
           ...result,
           meta: {
+            ...result.meta,
             possibleViolations: process.platform === "linux",
             violations: [...violations],
           },
@@ -195,7 +201,7 @@ function snapshot({
   logPath,
   cursor,
   maxLines,
-}: SnapshotOpts): ToolResult & { running: boolean } {
+}: SnapshotOpts): ToolResult<ToolReturn<BashToolMeta>> & { running: boolean } {
   if (!cursor.truncated) {
     const full = cleanTextTui(proc.stdout)
     cursor.truncated = truncate(full, { maxLines, strategy: "head+tail" }).truncated
@@ -214,7 +220,7 @@ function snapshot({
   text = cleanTextTui(text)
 
   const status: "exited" | "running" = proc.done ? "exited" : "running"
-  const meta: Record<string, unknown> = {
+  const meta: BashToolMeta = {
     durationMs: Date.now() - startedAt,
     status,
   }
@@ -238,6 +244,7 @@ function snapshot({
   return {
     content: parts,
     isError: false,
+    meta,
     running: !proc.done,
   }
 }

@@ -1,5 +1,5 @@
 import type { Message, MetaPart, TextPart, ToolContext, ToolResultPart } from "@zaly/ai"
-import type { FileMeta, ReadToolMeta } from "../src/tools/read.ts"
+import type { FileMeta } from "../src/tools/read.ts"
 
 import { mkdirSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -30,7 +30,8 @@ async function callRead(args: Record<string, unknown>): Promise<ReadResult> {
   // invoking `call`. Calling `call` directly skips defaults like
   // `limit` and `offset`, so the test would diverge from production.
   const validated = await readTool.validator.validateParams(args)
-  return (await readTool.call(validated, {})) as ReadResult
+  const result = await readTool.call(validated, {})
+  return result.content as ReadResult
 }
 
 /** Extract the plain text body independently of slice metadata. */
@@ -183,16 +184,17 @@ describe("read tool — unchanged detection", () => {
     utimesSync(other, time, time)
     const mtime = statSync(path).mtimeMs
     expect(statSync(other).mtimeMs).toBe(mtime)
-    const ctx: ToolContext<ReadToolMeta> = {
+    const ctx: ToolContext = {
       messages: [withReadOf(other, mtime, { full: true })],
     }
 
     const params = await readTool.validator.validateParams({ path })
-    expect(await readTool.call(params, ctx)).toEqual([
+    const result = await readTool.call(params, ctx)
+    expect(result.content).toEqual([
       { content: "showing 1-1 of 1", tag: "slice", type: "meta" },
       { text: "unread contents", type: "text" },
     ])
-    expect(ctx.meta?.unchanged).not.toBe(true)
+    expect(result.meta?.unchanged).not.toBe(true)
   })
 
   test.each([
@@ -206,23 +208,23 @@ describe("read tool — unchanged detection", () => {
       const path = join(dir, "unchanged.txt")
       writeFileSync(path, "current contents\n")
       const mtime = statSync(path).mtimeMs
-      const ctx: ToolContext<ReadToolMeta> = {
+      const ctx: ToolContext = {
         messages: [withReadOf(path, stale ? mtime - 1000 : mtime, { full })],
         isMasked: (id, part) => masked && id === "m1" && part === 0,
       }
       const params = await readTool.validator.validateParams({ path })
       const result = await readTool.call(params, ctx)
       if (unchanged) {
-        expect(result).toEqual([
+        expect(result.content).toEqual([
           { content: `file unchanged since last read: ${path}`, tag: "unchanged", type: "meta" },
         ])
-        expect(ctx.meta?.unchanged).toBe(true)
+        expect(result.meta?.unchanged).toBe(true)
       } else {
-        expect(result).toEqual([
+        expect(result.content).toEqual([
           { content: "showing 1-1 of 1", tag: "slice", type: "meta" },
           { text: "current contents", type: "text" },
         ])
-        expect(ctx.meta?.unchanged).not.toBe(true)
+        expect(result.meta?.unchanged).not.toBe(true)
       }
     }
   )
@@ -231,7 +233,7 @@ describe("read tool — unchanged detection", () => {
     const path = join(dir, "masked-read.txt")
     writeFileSync(path, "contents\n")
     const mtime = statSync(path).mtimeMs
-    const ctx: ToolContext<ReadToolMeta> = {
+    const ctx: ToolContext = {
       messages: [
         { ...withReadOf(path, mtime, { full: true }), id: "masked" },
         { ...withReadOf(join(dir, "other.txt"), mtime, { full: true }), id: "visible" },
@@ -239,11 +241,12 @@ describe("read tool — unchanged detection", () => {
       isMasked: (id, part) => id === "masked" && part === 0,
     }
     const params = await readTool.validator.validateParams({ path })
-    expect(await readTool.call(params, ctx)).toEqual([
+    const result = await readTool.call(params, ctx)
+    expect(result.content).toEqual([
       { content: "showing 1-1 of 1", tag: "slice", type: "meta" },
       { text: "contents", type: "text" },
     ])
-    expect(ctx.meta?.unchanged).not.toBe(true)
+    expect(result.meta?.unchanged).not.toBe(true)
   })
 
   test.each([false, true])(
@@ -252,7 +255,7 @@ describe("read tool — unchanged detection", () => {
       const path = join(dir, "unchanged-chain.txt")
       writeFileSync(path, "current contents\n")
       const mtime = statSync(path).mtimeMs
-      const ctx: ToolContext<ReadToolMeta> = {
+      const ctx: ToolContext = {
         messages: [
           { ...withReadOf(path, mtime, { full: true }), id: "original" },
           { ...withReadOf(path, mtime, { full: false, unchanged: true }), id: "unchanged" },
@@ -262,10 +265,10 @@ describe("read tool — unchanged detection", () => {
       const params = await readTool.validator.validateParams({ path })
       const result = await readTool.call(params, ctx)
       if (masked) {
-        expect(result).toContainEqual({ type: "text", text: "current contents" })
-        expect(ctx.meta?.unchanged).not.toBe(true)
+        expect(result.content).toContainEqual({ type: "text", text: "current contents" })
+        expect(result.meta?.unchanged).not.toBe(true)
       } else {
-        expect(ctx.meta?.unchanged).toBe(true)
+        expect(result.meta?.unchanged).toBe(true)
       }
     }
   )
@@ -273,24 +276,24 @@ describe("read tool — unchanged detection", () => {
   test("truncated lines are not recorded as a full-file read", async () => {
     const path = join(dir, "truncated-read.txt")
     writeFileSync(path, "x".repeat(3000))
-    const ctx: ToolContext<ReadToolMeta> = {}
+    const ctx: ToolContext = {}
     const params = await readTool.validator.validateParams({ path })
-    await readTool.call(params, ctx)
-    expect(ctx.meta?.full).toBe(false)
-    ctx.messages = [withReadOf(path, statSync(path).mtimeMs, { full: ctx.meta?.full })]
-    await readTool.call(params, ctx)
-    expect(ctx.meta?.unchanged).not.toBe(true)
+    const first = await readTool.call(params, ctx)
+    expect(first.meta?.full).toBe(false)
+    ctx.messages = [withReadOf(path, statSync(path).mtimeMs, { full: first.meta?.full })]
+    const result = await readTool.call(params, ctx)
+    expect(result.meta?.unchanged).not.toBe(true)
   })
 
   test("relative requests match the same absolute path in metadata", async () => {
     const path = join(dir, "relative.txt")
     writeFileSync(path, "contents")
-    const ctx: ToolContext<ReadToolMeta> = {
+    const ctx: ToolContext = {
       cwd: dir,
       messages: [withReadOf(path, statSync(path).mtimeMs, { full: true })],
     }
     const params = await readTool.validator.validateParams({ path: "./relative.txt" })
-    await readTool.call(params, ctx)
-    expect(ctx.meta?.unchanged).toBe(true)
+    const result = await readTool.call(params, ctx)
+    expect(result.meta?.unchanged).toBe(true)
   })
 })

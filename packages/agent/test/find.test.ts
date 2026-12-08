@@ -1,6 +1,3 @@
-import type { MetaPart, TextPart, ToolContext } from "@zaly/ai"
-import type { FindToolMeta } from "../src/tools/find.ts"
-
 import { justText } from "@zaly/ai"
 import { find as findFiles } from "@zaly/shared/find"
 import { which } from "@zaly/shared/process"
@@ -39,9 +36,8 @@ afterEach(() => rmSync(dir, { force: true, recursive: true }))
 
 async function search(args: Record<string, unknown> = {}) {
   const params = await findTool.validator.validateParams(args)
-  const ctx: ToolContext<FindToolMeta> = { cwd: dir }
-  const parts = (await findTool.call(params, ctx)) as (MetaPart | TextPart)[]
-  return { meta: ctx.meta, parts }
+  const result = await findTool.call(params, { cwd: dir })
+  return { meta: result.meta, parts: result.content }
 }
 
 async function find(args: Record<string, unknown> = {}) {
@@ -139,7 +135,7 @@ testWithRg.each([false, true])(
 
 testWithRg("limits displayed paths and marks additional results as truncated", async () => {
   const { meta, parts } = await search({ limit: 1 })
-  expect(meta?.truncated).toBe(true)
+  expect(meta.truncated).toBe(true)
   const text = justText(parts)
   const paths = text
     .trim()
@@ -150,14 +146,14 @@ testWithRg("limits displayed paths and marks additional results as truncated", a
 
 testWithRg("keeps warnings visible when paths are truncated", async () => {
   const { meta, parts } = await search({ limit: 1, paths: ["missing", "src", "packages"] })
-  expect(meta?.truncated).toBe(true)
+  expect(meta.truncated).toBe(true)
   expect(justText(parts)).toContain("Warning: Search incomplete")
   expect(justText(parts)).toContain("missing")
 })
 
 testWithRg("does not mark a complete result at the limit as truncated", async () => {
   const { meta } = await search({ limit: 1, paths: ["src"] })
-  expect(meta?.truncated).toBe(false)
+  expect(meta.truncated).toBe(false)
 })
 
 testWithRg("fails rather than claiming no matches when a search root is missing", async () => {
