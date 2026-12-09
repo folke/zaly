@@ -49,11 +49,11 @@
     "oxlint": "^1.96.0",
     "publint": "^0.3.25",
     "tsdown": "^0.23.8",
-    "tsrs": "^7.1.0-beta.tsrs9",
+    "tsrs": "^7.1.0-rc.1",
     "typedoc": "^0.28.20",
     "typedoc-plugin-markdown": "^4.14.1",
     "typedoc-vitepress-theme": "^1.1.4",
-    "typescript": "7.1.0-beta",
+    "typescript": "7.1.0-dev.20261202.1",
     "vitepress": "^2.0.0-alpha.21",
     "vitepress-plugin-group-icons": "^1.8.2",
     "vitest": "^5.1.2"
