@@ -46,6 +46,7 @@ test("reference generation reads live CLI, action, keybinding, and tool definiti
     "cli.md",
     "commands.md",
     "keybindings.md",
+    "plugin-api.md",
     "settings.md",
     "tools.md",
   ])
@@ -58,6 +59,14 @@ test("reference generation reads live CLI, action, keybinding, and tool definiti
   expect(pages["tools.md"]).toContain("## read")
   expect(pages["tools.md"]).toContain('"offset"')
   expect(pages["tools.md"]).toContain('"maximum"')
+  expect(pages["plugin-api.md"]).toContain("### api.agent.send")
+  expect(pages["plugin-api.md"]).toContain("### api.ui.themes.register")
+  expect(pages["plugin-api.md"]).toContain(
+    "**Returns:** A function that unregisters the tool early."
+  )
+  expect(pages["plugin-api.md"]).toContain("| `agent:attach` | No | No |")
+  expect(pages["plugin-api.md"]).toContain("| `session:compact-before` | Yes | Yes |")
+  expect(pages["plugin-api.md"]).not.toMatch(/### .*\.#|PluginHost|constructor\(/)
   expect(await referencePages()).toEqual(pages)
 })
 
@@ -119,7 +128,8 @@ test("generation updates only marked regions and leaves unchanged files untouche
     const after = await Promise.all(Object.keys(originals).map((name) => stat(join(dir, name))))
     expect(after.map((entry) => entry.mtimeMs)).toEqual(before.map((entry) => entry.mtimeMs))
     expect(await readFile(join(dir, "paths.md"), "utf8")).toBe("Handwritten paths reference.\n")
-    expect(await readdir(dir)).toHaveLength(6)
+    const files = await readdir(dir)
+    expect(files.toSorted()).toEqual([...Object.keys(originals), "paths.md"].toSorted())
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

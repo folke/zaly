@@ -88,6 +88,7 @@ export default defineConfig({
           { text: "Keybindings", link: "/reference/keybindings" },
           { text: "Settings", link: "/reference/settings" },
           { text: "Tools", link: "/reference/tools" },
+          { text: "Plugin API", link: "/reference/plugin-api" },
           { text: "Paths & environment", link: "/reference/paths" },
         ],
       },

@@ -14,6 +14,7 @@ import { normPath, safeStatAsync } from "@zaly/shared"
 export type SessionTarget = Pick<SessionInfo, "path"> &
   Partial<Pick<SessionInfo, "id" | "dir" | "workspace">>
 
+/** Inspect and navigate the current session. A cached facade follows session changes. */
 export class SessionApi {
   #plugin: Plugin
 
@@ -27,38 +28,52 @@ export class SessionApi {
     return this.#plugin.agent.session
   }
 
+  /** The current session's unique ID. */
   get id(): string {
     return this.#session.id
   }
 
+  /** The session's directory, distinct from its associated workspace. */
   get dir(): string {
     return this.#session.dir
   }
 
+  /** The session history file path, if assigned. */
   get path(): string | undefined {
     return this.#session.path
   }
 
-  /** Directory this session is associated with for listing and discovery.
-   * Does not load configuration/resources from it or change the current cwd. */
+  /**
+   * Directory associated with the session for listing and discovery. This does
+   * not load its configuration or resources, or change the current cwd.
+   */
   get workspace(): string {
     return this.#session.settings.workspace ?? this.#plugin.config.paths.cwd
   }
 
+  /** The current branch head's node ID, or `undefined` if the session has no nodes. */
   get head(): string | undefined {
     return this.#session.head
   }
 
-  /** Search migrated nodes newest-first. Defaults to the active compaction window. */
+  /**
+   * Search migrated nodes newest-first. Scope defaults to the `active`
+   * compaction window; use `branch` for branch history or `full` for all nodes.
+   * An explicit `head` is only supported with `branch`.
+   */
   async nodes(opts: Parameters<Session["nodes"]>[0] = {}): Promise<SessionNode[]> {
     return this.#session.nodes(opts)
   }
 
-  /** Effective branch-relative state; built-in kinds may be read but not overwritten. */
+  /** Read a detached snapshot of branch-relative state, including built-in kinds. */
   getState(kind: string): Record<string, unknown> | undefined {
     return this.#session.getState(kind)
   }
 
+  /**
+   * Replace branch-relative state for a kind and return the new node ID.
+   * Kinds are shared across plugins; built-in kinds cannot be overwritten.
+   */
   async setState(kind: string, data: Record<string, unknown>): Promise<string> {
     this.#plugin.assertActive()
     if (Object.values(BUILTIN_STATE).some((value) => value === kind)) {
@@ -67,7 +82,7 @@ export class SessionApi {
     return this.#session.setState(kind, data)
   }
 
-  /** Append ordered user-only data. Kinds are shared, not plugin-namespaced. */
+  /** Append a timeline node outside model context and return its ID. Kinds are shared. */
   async addCustom(entry: CustomEntry): Promise<string> {
     this.#plugin.assertActive()
     return this.#session.addCustom(entry)
@@ -85,7 +100,7 @@ export class SessionApi {
     return this.#activate({ workspace: opts.workspace ?? this.workspace })
   }
 
-  /** Activate an existing session without taking ownership away from the host. */
+  /** Activate an existing session by path. Returns `false` if the host switch hook cancels. */
   async switch(target: SessionTarget): Promise<boolean> {
     this.#plugin.assertActive()
     const path = normPath(target.path)
@@ -108,7 +123,7 @@ export class SessionApi {
     return host.switchSession(session)
   }
 
-  /** Activate another node in this session through the host's cancellable replay path. */
+  /** Check out a node through the host's replay path. Returns `false` if the switch hook cancels. */
   async checkout(head: string): Promise<boolean> {
     this.#plugin.assertActive()
     return this.#plugin.host.switchSession(this.#session, { head })

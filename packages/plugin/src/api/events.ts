@@ -63,49 +63,132 @@ const sessionEvent = eventSource<SessionEvents>("session")
 const taskEvent = eventSource<TasksEvents>("tasks")
 
 const events = {
+  /**
+   * Once the plugin has activated successfully and an agent is attached. Register during
+   * activation; the agent need not be initialized.
+   */
   "agent:attach": eventSource<{ attach: {} }>("local")("attach"),
+  /**
+   * Awaited before the model request. Mutate or replace `prompt`, `tools`, or `messages` for
+   * this request; stored messages are unaffected.
+   */
   "agent:context": agentEvent("context", { mutable: true }),
+  /** Reports the new and previous working directories. Not awaited. */
   "agent:cwd": contextEvent("cwd"),
+  /**
+   * Reports the stop kind, usage, and final status after a run ends. Not awaited and cannot
+   * extend the run.
+   */
   "agent:end": agentEvent("stop"),
+  /** One-time agent initialization hook, awaited before the first run starts. */
   "agent:init": agentEvent("init", { event: () => ({}) }),
+  /**
+   * Awaited before queued messages and tool-result batches are persisted. For a successful
+   * provider response, runs before tool-call hooks and any persistence. Edit or replace
+   * `message`, preserving its role and required metadata. Not abortable.
+   */
   "agent:message-end": agentEvent("message-end", { mutable: true }),
+  /**
+   * Awaited before processing a queued message, tool-result batch, or provider response.
+   * Carries a detached snapshot; provider responses start empty.
+   */
   "agent:message-start": agentEvent("message-start", {
     event: (data: AgentEvents["message-start"]) => ({ message: structuredClone(data.message) }),
   }),
+  /**
+   * Detached assembled response snapshots during streaming. Listeners do not hold up the
+   * stream, but finish before successful message finalization.
+   */
   "agent:message-update": agentEvent("message-update", {
     event: (data: AgentEvents["message-update"]) => ({ message: structuredClone(data.message) }),
   }),
+  /** Reports the new and previous model after the agent context changes. Not awaited. */
   "agent:model": contextEvent("model"),
+  /** Reports changes to effective reasoning effort, including on model switches. Not awaited. */
   "agent:reasoning": contextEvent("reasoning"),
+  /** Awaited once per run after initialization and before the first turn. */
   "agent:start": agentEvent("start", { event: () => ({}) }),
+  /** Reports the new agent status after a transition. Not awaited. */
   "agent:status": agentEvent("status"),
+  /** Awaited after a step returns its outcome, before the turn decides what to do next. */
   "agent:step-end": agentEvent("step-end"),
+  /** Awaited before the turn attempts a step (one model request and any tool processing). */
   "agent:step-start": agentEvent("step-start"),
+  /**
+   * Detached final task snapshot on settlement, including queued cancellation without a start
+   * event. Not awaited.
+   */
   "agent:task-end": taskEvent("task-settled", {
     event: (data: TasksEvents["task-settled"]) => ({ task: structuredClone(data.task) }),
   }),
+  /**
+   * Detached task snapshot when execution starts after validation and preflight. Not awaited.
+   */
   "agent:task-start": taskEvent("task-start", {
     event: (data: TasksEvents["task-start"]) => ({ task: structuredClone(data.task) }),
   }),
+  /**
+   * Detached non-final task snapshot on progress, including renderer-only updates. Not awaited.
+   */
   "agent:task-update": taskEvent("task-progress", {
     event: (data: TasksEvents["task-progress"]) => ({ task: structuredClone(data.task) }),
   }),
+  /**
+   * Awaited before a validated tool call is persisted. Changed `params` are revalidated;
+   * aborting or throwing blocks execution.
+   */
   "agent:tool-call": agentEvent("tool-call", {
     abortOnError: true,
     abortable: true,
     desc: "Tool call",
     mutable: true,
   }),
+  /**
+   * Awaited before each model-facing result delivery, including polls and background
+   * completions. Changes to `result` affect only delivery; the original `partial` flag is
+   * preserved. Not abortable.
+   */
   "agent:tool-result": agentEvent("tool-result-before", { mutable: true }),
+  /**
+   * Awaited after a turn finishes, before the run decides whether to continue. `continue` is a
+   * live read-only prediction, not a way to request continuation.
+   */
   "agent:turn-end": agentEvent("turn-end"),
+  /** Awaited at the start of each turn, before it attempts any steps. */
   "agent:turn-start": agentEvent("turn-start"),
+  /**
+   * Awaited notification after the session is selected and its model and reasoning are applied.
+   * Session listeners already follow the selected session.
+   */
   session: contextEvent("session"),
+  /** Awaited after the current session's store closes. Cannot cancel closing. */
   "session:close": sessionEvent("close"),
+  /**
+   * Reports the committed compaction node after the active message view is rebuilt. Not
+   * awaited.
+   */
   "session:compact": sessionEvent("compact"),
+  /**
+   * Awaited before agent compaction generates or commits a summary. Edit `messages` or
+   * `instructions`, supply a `summary`, or abort to skip compaction.
+   */
   "session:compact-before": agentEvent("compact-before", { abortable: true, mutable: true }),
+  /**
+   * Reports the head and projected messages after checkout on the attached session. Not
+   * awaited.
+   */
   "session:navigate": sessionEvent("navigate"),
+  /** Reports a newly committed node, not historical nodes. Not awaited. */
   "session:node": sessionEvent("node"),
+  /**
+   * Reports the first start marker written by this Session instance with action `new`,
+   * `resume`, or `checkout`. Not awaited.
+   */
   "session:start": sessionEvent("start"),
+  /**
+   * Awaited before an explicit session switch or checkout, not initial startup. Change
+   * `session` or `head`, or abort to leave the current state intact.
+   */
   "session:switch": contextEvent("switch-session", {
     abortable: true,
     desc: "Switch session",
@@ -159,6 +242,7 @@ type WrappedListener<T extends ApiEventType> = (
 
 const ANY = Symbol("any")
 
+/** Subscribe to live host events and exchange transient custom events with other plugins. */
 export class EventsApi {
   #emitter: Events = new Emitter<PluginEvents>()
   #plugin: Plugin
@@ -251,7 +335,10 @@ export class EventsApi {
     )
   }
 
-  /** Broadcast a transient notification to all active plugins, including this one. */
+  /**
+   * Broadcast a transient `custom:` event and await all listeners, including this plugin's.
+   * `data` defaults to `{}` and is shared by reference. Host events cannot be emitted here.
+   */
   async emit(name: `custom:${string}`, data: unknown = {}): Promise<void> {
     this.#plugin.assertActive()
     if (!name.startsWith("custom:")) throw new Error("Plugins can only emit custom: events")
@@ -355,30 +442,45 @@ export class EventsApi {
     return signal ? AbortSignal.any([this.#plugin.signal, signal]) : this.#plugin.signal
   }
 
+  /**
+   * Subscribe to a named event. The callback receives the event and this plugin's API.
+   * Plugin unload or `opts.signal` abort removes the listener without interrupting its callback.
+   */
   on<K extends ApiEventType>(type: K, fn: Listener<K>, opts: ListenerOpts = {}): this {
     this.#plugin.assertActive()
     this.#emitter.on(type, this.#wrap(type, fn), { signal: this.#signal(opts.signal) })
     return this
   }
 
+  /**
+   * Subscribe to all events, including `custom:` events. Narrow the payload using `event.type`.
+   * Runs after this plugin's named listeners start (or finish for serial hooks).
+   * The same lifetime rules as `on` apply.
+   */
   onAny(fn: Listener<ApiEventType>, opts: ListenerOpts = {}): this {
     this.#plugin.assertActive()
     this.#emitter.onAny(this.#wrap(ANY, fn), { signal: this.#signal(opts.signal) })
     return this
   }
 
+  /** Remove a wildcard subscription using the same callback passed to `onAny`. */
   offAny(fn: Listener<ApiEventType>): this {
     const wrapped = this.#wrapped.get(ANY)?.get(fn)
     if (wrapped) this.#emitter.offAny(wrapped)
     return this
   }
 
+  /**
+   * Subscribe to the next dispatch of a named event. The listener is removed before it runs;
+   * the same lifetime rules as `on` apply.
+   */
   once<K extends ApiEventType>(type: K, fn: Listener<K>, opts: ListenerOpts = {}): this {
     this.#plugin.assertActive()
     this.#emitter.once(type, this.#wrap(type, fn), { signal: this.#signal(opts.signal) })
     return this
   }
 
+  /** Remove a named subscription using the original event name and callback. */
   off<K extends ApiEventType>(type: K, fn: Listener<K>): this {
     const wrapped = this.#wrapped.get(type)?.get(fn)
     if (wrapped) this.#emitter.off(type, wrapped as WrappedListener<K>)

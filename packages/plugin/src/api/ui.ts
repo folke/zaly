@@ -9,6 +9,7 @@ import type { CustomWidget } from "../types.ts"
 
 import { ThemesApi } from "./themes.ts"
 
+/** Access terminal UI services and register plugin UI extensions. */
 export class UiApi {
   #plugin: Plugin
   #themesApi?: ThemesApi
@@ -17,6 +18,7 @@ export class UiApi {
     this.#plugin = plugin
   }
 
+  /** Whether the host has a terminal renderer. Check before opening a picker or prompt. */
   get interactive() {
     return !!this.#host.renderer
   }
@@ -25,36 +27,50 @@ export class UiApi {
     return this.#plugin.host
   }
 
+  /** Access the theme catalog to list, load, or register themes. */
   get themes(): ThemesApi {
     return (this.#themesApi ??= new ThemesApi(this.#plugin))
   }
 
+  /** The current shared UI theme. */
   get theme(): Theme {
     this.#plugin.assertLoaded()
     return this.#plugin.host.themes.active
   }
 
+  /** Apply a shared UI theme. Requires an active plugin and is not rolled back on unload. */
   set theme(theme: Theme) {
     this.#plugin.assertActive()
     this.#plugin.host.themes.active = theme
   }
 
+  /** Open a picker and return the selected option, or `undefined` if dismissed. */
   async pick<T extends Option = Option>(opts: PickOpts<T>): Promise<T | undefined> {
     return this.#host.pick(opts)
   }
 
+  /** Prompt for text and return the submitted value, or `undefined` if dismissed. */
   async input(opts: string | InputProps): Promise<string | undefined> {
     return this.#host.input(opts)
   }
 
+  /** Prompt for confirmation: `true` for yes, `false` for no, or `undefined` if dismissed. */
   async confirm(opts: string | ConfirmProps): Promise<boolean | undefined> {
     return this.#host.confirm(opts)
   }
 
+  /**
+   * Send a notification titled `Plugin <name>` unless a title is supplied.
+   * Returns an overlay when displayed in the UI, or nothing when logged instead.
+   */
   notify(msg: string, opts?: NotifProps): Overlay | void {
     return this.#host.notify(msg, { title: `Plugin ${this.#plugin.name}`, ...opts })
   }
 
+  /**
+   * Register a key binding until plugin unload, returning a function to remove
+   * it early. Requires an active plugin. Without a renderer, returns a no-op.
+   */
   bind(binding: KeyBinding): () => void {
     this.#plugin.assertActive()
     if (!this.#host.renderer) return () => {}
@@ -63,6 +79,10 @@ export class UiApi {
     return off
   }
 
+  /**
+   * Register actions until plugin unload, returning a function to remove them
+   * early. Requires an active plugin. Without a renderer, returns a no-op.
+   */
   registerActions(...action: Action[]): () => void {
     this.#plugin.assertActive()
     if (!this.#host.renderer) return () => {}
@@ -71,6 +91,11 @@ export class UiApi {
     return off
   }
 
+  /**
+   * Register a custom renderer for a widget type and kind, even without an
+   * attached terminal renderer. Requires an active plugin. The returned
+   * function unregisters it early; otherwise it is removed on unload.
+   */
   registerWidget(widget: CustomWidget): () => void {
     this.#plugin.assertActive()
     const off = this.#host.widgets.register(widget)

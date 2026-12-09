@@ -26,8 +26,8 @@ Plugins can provide behavior through the public plugin API. They execute locally
 with the application's privileges: keep them small, review their source and
 dependencies, and avoid logging secrets or entire contexts.
 
-For API details, follow the package links on the [Developer page](../developer.md)
-rather than treating this user guide as the full embedding reference.
+For lifecycle guidance, examples, and the complete author-facing API, see the
+[Plugin API reference](../reference/plugin-api.md).
 
 ## Transcript widgets
 

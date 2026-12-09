@@ -13,6 +13,7 @@ import { TasksApi } from "./tasks.ts"
 import { ToolsApi } from "./tools.ts"
 import { UiApi } from "./ui.ts"
 
+/** The host API passed to a plugin's factory. */
 export class PluginApi {
   #plugin: Plugin
   #events?: EventsApi
@@ -36,71 +37,87 @@ export class PluginApi {
     return structuredClone(this.#plugin.config.$)
   }
 
+  /** Inspect and navigate the current session. A cached facade follows session changes. */
   get session() {
     this.#plugin.assertLoaded()
     return (this.#session ??= new SessionApi(this.#plugin))
   }
 
+  /** Persist plugin-scoped data independently of the session's branch history. */
   get state() {
     this.#plugin.assertLoaded()
     return (this.#state ??= new StateApi(this.#plugin))
   }
 
+  /** Subscribe to host and custom events, or broadcast a custom event. */
   get events() {
     this.#plugin.assertLoaded()
     return (this.#events ??= new EventsApi(this.#plugin))
   }
 
+  /** Register, select, and render system prompts. */
   get prompts() {
     this.#plugin.assertLoaded()
     return (this.#prompts ??= new PromptsApi(this.#plugin))
   }
 
+  /** Inspect and control the agent; check `agent.loaded` before sending messages. */
   get agent() {
     this.#plugin.assertLoaded()
     return (this.#agent ??= new AgentApi(this.#plugin))
   }
 
+  /** Discover and load models or register a model provider. */
   get models() {
     this.#plugin.assertLoaded()
     return (this.#models ??= new ModelsApi(this.#plugin))
   }
 
+  /** Interact with the host UI and register UI extensions. */
   get ui() {
     this.#plugin.assertLoaded()
     return (this.#ui ??= new UiApi(this.#plugin))
   }
 
+  /** Inspect current agent tasks and request their cancellation. */
   get tasks() {
     this.#plugin.assertLoaded()
     return (this.#tasks ??= new TasksApi(this.#plugin))
   }
 
+  /** Discover, load, and register tools. Use `agent.tools` to change the selection. */
   get tools() {
     this.#plugin.assertLoaded()
     return (this.#tools ??= new ToolsApi(this.#plugin))
   }
 
+  /** Register a backend for the host's search tool. */
   get search() {
     this.#plugin.assertLoaded()
     return (this.#search ??= new SearchApi(this.#plugin))
   }
 
+  /** The host logger scoped to this plugin. */
   get log() {
     this.#plugin.assertLoaded()
     return this.#plugin.logger
   }
 
-  /** Register awaited cleanup, run in reverse order when the plugin unloads. */
+  /**
+   * Register cleanup before unloading starts. Callbacks are awaited in reverse
+   * registration order, and all are attempted even if one fails.
+   */
   onDispose(fn: () => MaybePromise): void {
     this.#plugin.assertActive()
     this.#plugin.cleanup(fn)
   }
 
+  /** Becomes `true` as soon as unloading starts, before cleanup callbacks run. */
   get exiting(): boolean {
     return this.#plugin.exiting
   }
 
+  /** Plugin lifetime signal. Aborts after cleanup finishes, not when unloading starts. */
   get signal() {
     return this.#plugin.signal
   }

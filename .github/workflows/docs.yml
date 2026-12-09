@@ -49,6 +49,7 @@ jobs:
             docs/reference/cli.md
             docs/reference/commands.md
             docs/reference/keybindings.md
+            docs/reference/plugin-api.md
             docs/reference/settings.md
             docs/reference/tools.md
       - name: Upload site
@@ -94,6 +95,7 @@ jobs:
             docs/reference/cli.md
             docs/reference/commands.md
             docs/reference/keybindings.md
+            docs/reference/plugin-api.md
             docs/reference/settings.md
             docs/reference/tools.md
 

@@ -12,12 +12,14 @@ import { modelsCommand } from "../../cli/src/commands/models.ts"
 import ConfigSchema from "../../config/assets/schemas/config.schema.json" with { type: "json" }
 import { defaultSettings } from "../../config/src/defaults.ts"
 import { defaultActions } from "../../tui/src/input/defaults.ts"
+import { pluginReference } from "./docs-plugin.ts"
 import { workspace } from "./utils.ts"
 
 export const referenceRegions: Record<string, string> = {
   "cli.md": "cli",
   "commands.md": "commands",
   "keybindings.md": "keys",
+  "plugin-api.md": "plugin-api",
   "settings.md": "settings",
   "tools.md": "tools",
 }
@@ -156,6 +158,7 @@ export async function referencePages(): Promise<Record<string, string>> {
     "cli.md": flags.join("\n"),
     "commands.md": commands.join("\n"),
     "keybindings.md": keys.join("\n"),
+    "plugin-api.md": pluginReference(),
     "settings.md": settingsReference(),
     "tools.md": tools.join("\n"),
   }
