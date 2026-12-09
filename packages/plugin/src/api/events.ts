@@ -101,6 +101,7 @@ const events = {
   session: contextEvent("session"),
   "session:close": sessionEvent("close"),
   "session:compact": sessionEvent("compact"),
+  "session:compact-before": agentEvent("compact-before", { abortable: true, mutable: true }),
   "session:navigate": sessionEvent("navigate"),
   "session:node": sessionEvent("node"),
   "session:start": sessionEvent("start"),

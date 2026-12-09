@@ -2095,6 +2095,50 @@ describe("PluginApi", () => {
     }
   })
 
+  test.each(["summary", "abort"] as const)(
+    "a plugin can %s compaction before the summarizer runs",
+    async (mode) => {
+      const model = mockModel([])
+      const stream = vi.spyOn(model.provider, "stream")
+      const agent = await createAgent({ model, notify: false, mask: { enabled: false } })
+      const h = host()
+      h.agent = agent
+      const result = await loadPlugin(moduleFile("export default () => {}"), h)
+      if (!result.ok) throw result.error
+      const { plugin } = result
+      const applied = vi.fn()
+      const later = vi.fn()
+      try {
+        await agent.session.add({ role: "user", content: "original" })
+        const head = agent.session.head
+        plugin.api.events.on("session:compact-before", async (event) => {
+          await Promise.resolve()
+          if (mode === "abort") event.abort("keep history")
+          else event.summary = "custom checkpoint"
+        })
+        plugin.api.events.on("session:compact-before", later)
+        plugin.api.events.on("session:compact", applied)
+        await agent.compact()
+        expect(stream).not.toHaveBeenCalled()
+        if (mode === "abort") {
+          expect(later).not.toHaveBeenCalled()
+          expect(applied).not.toHaveBeenCalled()
+          expect(agent.session.head).toBe(head)
+        } else {
+          expect(later).toHaveBeenCalledOnce()
+          expect(applied).toHaveBeenCalledOnce()
+          expect(agent.session.root).toMatchObject({ type: "compact", to: head })
+          expect(justText(agent.messages[0].content)).toContain("custom checkpoint")
+        }
+        expect(plugin.logger.error).not.toHaveBeenCalled()
+      } finally {
+        await plugin.dispose()
+        await agent.dispose()
+        await agent.session.close()
+      }
+    }
+  )
+
   test("session event mapping exposes lifecycle and compaction but filters internal events", async () => {
     const { api, plugin, ctx } = await loadEventApi()
     const session = await Session.load()

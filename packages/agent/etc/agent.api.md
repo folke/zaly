@@ -266,6 +266,19 @@ export type AgentEvents = {
     pending: {
         messages: Message[];
     };
+    "compact-before": {
+        messages: Message[];
+        contextSize: number;
+        instructions?: string;
+        summary?: string;
+        readonly active: readonly Message[];
+        readonly nodes: readonly SessionNode[];
+        readonly bashUsage: readonly BashUsage[];
+        readonly fileUsage: readonly FileUsage[];
+        readonly signal?: AbortSignal;
+        readonly trigger: "auto" | "manual";
+        readonly background: boolean;
+    };
 };
 
 // @public

@@ -64,6 +64,54 @@ async function setup(opts: { backgroundEnabled?: boolean; enabled?: boolean } = 
 const isSummary = (request: ProviderRequest) =>
   request.ctx.prompt?.some((p) => p.includes("structured context checkpoint"))
 
+describe("compaction preparation", () => {
+  test.each(["selected", "synthetic-only"] as const)(
+    "uses replacement messages and commits at the %s cut",
+    async (mode) => {
+      const { agent, pending } = await setup()
+      const first = agent.messages[0]
+      if (first.role !== "user") throw new Error("Expected the original user message")
+      const last = await agent.session.add({ role: "user", content: "other original message" })
+      const before = vi.fn()
+      agent.on("compact-before", (event) => {
+        before(event.active.map((message) => message.id))
+        event.messages = [{ role: "user", id: "synthetic-id", content: "synthetic context" }]
+        if (mode === "selected")
+          event.messages.unshift({ ...first, content: "edited first message" })
+        event.instructions = "Preserve the synthetic context."
+        event.contextSize = 42
+      })
+      try {
+        const done = agent.compact()
+        const summary = await pending.next()
+        summary.finish()
+        await done
+        expect(before).toHaveBeenCalledExactlyOnceWith([first.id, last])
+        const message = summary.request.ctx.messages[0]
+        if (message.role !== "user") throw new Error("Expected a compaction request")
+        const request = stringifyContent(message.content)
+        expect(request).toContain("synthetic context")
+        expect(request).toContain(
+          "Additional compaction instructions:\nPreserve the synthetic context."
+        )
+        expect(request.endsWith("Output only the summary.")).toBe(true)
+        expect(request).not.toContain("other original message")
+        if (mode === "selected") expect(request).toContain("edited first message")
+        expect(agent.session.root).toMatchObject({
+          type: "compact",
+          from: first.id,
+          to: mode === "selected" ? first.id : last,
+          preTokens: 42,
+          tail: mode === "selected" ? 1 : 0,
+        })
+      } finally {
+        await agent.dispose()
+        await agent.session.close()
+      }
+    }
+  )
+})
+
 describe("background compaction", () => {
   test("returns immediately, preserves status, and applies while idle", async () => {
     const { agent, pending } = await setup()

@@ -1,4 +1,6 @@
 import type { Message, StreamEvent, TokenCount, Tool, ToolCallPart, ToolResult } from "@zaly/ai"
+import type { BashUsage, FileUsage } from "./compaction/utils.ts"
+import type { SessionNode } from "./session/types.ts"
 
 // ── Agent event map ──────────────────────────────────────────────────────
 
@@ -88,4 +90,18 @@ export type AgentEvents = {
     signal: AbortSignal
   }
   pending: { messages: Message[] }
+  "compact-before": {
+    messages: Message[]
+    contextSize: number
+    /** Additional guidance for the default summarizer. */
+    instructions?: string
+    summary?: string
+    readonly active: readonly Message[]
+    readonly nodes: readonly SessionNode[]
+    readonly bashUsage: readonly BashUsage[]
+    readonly fileUsage: readonly FileUsage[]
+    readonly signal?: AbortSignal
+    readonly trigger: "auto" | "manual"
+    readonly background: boolean
+  }
 }

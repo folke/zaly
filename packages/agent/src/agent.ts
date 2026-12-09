@@ -760,6 +760,7 @@ export class Agent extends Emitter<AgentEvents> {
             : controller.signal
           const compactor = new Compaction(this, {
             ...config,
+            background: opts.background ?? false,
             signal,
             trigger: opts.trigger ?? config?.trigger ?? "manual",
           })
