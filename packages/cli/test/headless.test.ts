@@ -83,7 +83,7 @@ async function runPrompt(model: Model, flags: string[] = []) {
     ).then(() => undefined, toError)
     // Once before plugin loading, once on command cleanup.
     expect(disposePlugins).toHaveBeenCalledTimes(2)
-    expect(session).toHaveBeenCalledExactlyOnceWith({})
+    expect(session.mock.calls).toEqual([[{}]])
     expect(ctx.agent.session.path).toBeUndefined()
     expect(ctx.agent.cwd).toBe(config.paths.cwd)
     expect(ctx.agent.cwd).toBe(process.cwd())

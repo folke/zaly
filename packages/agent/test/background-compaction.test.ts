@@ -86,7 +86,7 @@ describe("compaction preparation", () => {
         const summary = await pending.next()
         summary.finish()
         await done
-        expect(before).toHaveBeenCalledExactlyOnceWith([first.id, last])
+        expect(before.mock.calls).toEqual([[[first.id, last]]])
         const message = summary.request.ctx.messages[0]
         if (message.role !== "user") throw new Error("Expected a compaction request")
         const request = stringifyContent(message.content)

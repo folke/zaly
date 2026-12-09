@@ -350,12 +350,12 @@ export class CliContext extends BaseLogger {
     this.logger.detach("tui")
     await attempt(() => this.#agent?.stop({ reason: "CLI exiting" }))
     await this.#plugins?.loading.catch(() => {})
-    await attempt(() => this.#plugins?.dispose())
     await attempt(() => this.#agent?.dispose())
     await attempt(async () => {
       const session = this.#agent?.session ?? (await this.#cache.get("session"))
       await session?.close()
     })
+    await attempt(() => this.#plugins?.dispose())
     await attempt(() => this.flush())
     await Promise.all(this.#dispose.map(attempt))
     if (errors.length === 1) throw errors[0]

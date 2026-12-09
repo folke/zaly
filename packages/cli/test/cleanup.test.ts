@@ -1,3 +1,4 @@
+import { createAgent } from "@zaly/agent"
 import { Session } from "@zaly/agent/session"
 import { runCommand } from "citty"
 import { expect, test, vi } from "vitest"
@@ -23,10 +24,30 @@ test("exit is only a request; cleanup closes any session opened during startup o
   await cleanup
   expect(dispose).toHaveBeenCalledOnce()
   expect(close).toHaveBeenCalledOnce()
-  expect(flush).toHaveBeenCalledAfter(close)
+  expect(flush.mock.invocationCallOrder[0]).toBeGreaterThan(close.mock.invocationCallOrder[0])
 })
 
-test("failed plugin cleanup still closes the session and flushes logs", async () => {
+test("cleanup disposes the agent before closing the session and unloading plugins", async () => {
+  const ctx = new CliContext()
+  const agent = await createAgent({ notify: false })
+  ctx.agent = agent
+  const order: string[] = []
+  agent.on("dispose", async () => {
+    await Promise.resolve()
+    order.push("agent disposed")
+  })
+  agent.session.on("close", () => {
+    order.push("session closed")
+  })
+  vi.spyOn(ctx.plugins, "dispose").mockImplementation(async () => {
+    order.push("plugins disposed")
+  })
+
+  await ctx.cleanup()
+  expect(order).toEqual(["agent disposed", "session closed", "plugins disposed"])
+})
+
+test("failed plugin cleanup still flushes logs after closing the session", async () => {
   const ctx = new CliContext()
   const session = await Session.load()
   await ctx.session(session)
@@ -37,7 +58,7 @@ test("failed plugin cleanup still closes the session and flushes logs", async ()
   await expect(ctx.cleanup()).rejects.toThrow("plugin cleanup failed")
   expect(error).toHaveBeenCalledOnce()
   expect(close).toHaveBeenCalledOnce()
-  expect(flush).toHaveBeenCalledAfter(close)
+  expect(flush.mock.invocationCallOrder[0]).toBeGreaterThan(close.mock.invocationCallOrder[0])
 })
 
 test("the root cleanup hook disposes plugins after the models subcommand", async () => {
@@ -62,7 +83,7 @@ test("the root cleanup hook disposes plugins after the models subcommand", async
     )
     expect(load).toHaveBeenCalledOnce()
     expect(dispose).toHaveBeenCalledOnce()
-    expect(dispose).toHaveBeenCalledAfter(load)
+    expect(dispose.mock.invocationCallOrder[0]).toBeGreaterThan(load.mock.invocationCallOrder[0])
   } finally {
     stdout.mockRestore()
   }
