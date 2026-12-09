@@ -18,9 +18,13 @@ export default function plugin(zaly: PluginApi) {
 }
 ```
 
-Use `/reload` after changes. Plugins can provide behavior through the public plugin
-API. They execute locally with the application's privileges: keep them small,
-review their source/dependencies, and avoid logging secrets or entire contexts.
+Use `/reload` after changes to `.ts` or `.mts` plugins and their local TypeScript
+helpers. Restart zaly after changing a `.js` or `.mjs` entry or helper: the runtime
+may reuse cached JavaScript even when the plugin entry is TypeScript.
+
+Plugins can provide behavior through the public plugin API. They execute locally
+with the application's privileges: keep them small, review their source and
+dependencies, and avoid logging secrets or entire contexts.
 
 For API details, follow the package links on the [Developer page](../developer.md)
 rather than treating this user guide as the full embedding reference.

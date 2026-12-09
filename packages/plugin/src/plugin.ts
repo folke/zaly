@@ -38,7 +38,12 @@ class Plugin {
     const { PluginApi } = await import("./api/api.ts")
     plugin.#api = new PluginApi(plugin)
     try {
-      const loader = await getPluginLoader(plugin.path)
+      const loader = await getPluginLoader(plugin.path, () => {
+        host.notify(
+          "Reload may reuse cached code. Restart zaly to pick up changes, or use `.ts` or `.mts` for the plugin entry and its local helpers.",
+          { level: "warn", title: `Plugin ${plugin.name}` }
+        )
+      })
       await loader(plugin.api)
       return { ok: true, plugin }
     } catch (error) {

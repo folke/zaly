@@ -2,7 +2,6 @@ import type { Jiti } from "jiti"
 import type { PluginApi } from "./api/api.ts"
 
 import { normPath } from "@zaly/shared"
-import { readFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
@@ -180,27 +179,22 @@ async function loadJiti(path: string) {
     })
   )
   const jiti = await $jiti
-  if (path.endsWith(".mjs")) {
-    // Jiti otherwise delegates .mjs to native import, which can return a cached entry.
-    const source = await readFile(path, "utf8")
-    const mod = (await jiti.evalModule(source, {
-      async: true,
-      filename: path,
-      forceTranspile: true,
-    })) as { default?: unknown } | undefined
-    return mod?.default
-  }
   return jiti.import(path, { default: true })
 }
 
-export async function getPluginLoader(path: string): Promise<PluginLoader> {
+export async function getPluginLoader(
+  path: string,
+  onCachedReload?: () => void
+): Promise<PluginLoader> {
   path = normPath(path)
-  // Native module caches are retained; Jiti reloads plugin code while sharing host exports.
+  const reload = loaded.has(path)
+  const isTypeScript = /\.(?:ts|mts)$/.test(path)
+  if (reload && !isTypeScript) onCachedReload?.()
   let mod: unknown
   try {
-    mod = await (loaded.has(path) ? loadJiti(path) : loadNative(path))
+    mod = await (reload && isTypeScript ? loadJiti(path) : loadNative(path))
   } finally {
-    // Failed native imports are cached too; a later load must be allowed to recover.
+    // Failed native imports are cached too; TypeScript can retry through Jiti.
     loaded.add(path)
   }
   if (typeof mod !== "function")

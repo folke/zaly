@@ -42,19 +42,41 @@ async function run(runtime: string, files: Record<string, string>, script: strin
 }
 
 for (const runtime of ["node", "bun"]) {
-  test(`${runtime}: loads and reloads explicit ESM plugin entries`, async () => {
+  test(`${runtime}: reloads .mts entries in CommonJS packages`, async () => {
     await run(
       runtime,
       { "package.json": '{"type":"commonjs"}' },
       `
-      for (const ext of ['mts', 'mjs']) {
+      const entry = join(dir, 'plugin.mts')
+      const warn = () => assert.fail('Unexpected reload warning for .mts')
+      for (const expected of [1, 2]) {
+        writeFileSync(entry, 'export default (capture) => capture(' + expected + ')')
+        let actual
+        await (await getPluginLoader(entry, warn))(value => actual = value)
+        assert.equal(actual, expected)
+      }
+      `
+    )
+  })
+
+  test(`${runtime}: loads JavaScript entries and warns only on reload`, async () => {
+    await run(
+      runtime,
+      {},
+      `
+      for (const ext of ['js', 'mjs']) {
         const entry = join(dir, 'plugin.' + ext)
-        for (const expected of [1, 2]) {
-          writeFileSync(entry, 'export default (capture) => capture(' + expected + ')')
-          let actual
-          await (await getPluginLoader(entry))(value => actual = value)
-          assert.equal(actual, expected)
-        }
+        let warnings = 0
+        const warn = () => warnings++
+        let actual
+        writeFileSync(entry, 'export default (capture) => capture(1)')
+        await (await getPluginLoader(entry, warn))(value => actual = value)
+        assert.equal(actual, 1)
+        assert.equal(warnings, 0)
+        writeFileSync(entry, 'export default (capture) => capture(2)')
+        await (await getPluginLoader(entry, warn))(value => actual = value)
+        assert.equal(actual, 1)
+        assert.equal(warnings, 1)
       }
       `
     )
