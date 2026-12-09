@@ -1,6 +1,6 @@
 import type { Session, SessionInfo } from "@zaly/agent/session"
 // oxlint-disable unicorn/no-await-expression-member
-import type { PluginHost } from "../src/types.ts"
+import type { PluginHost } from "../src/host/types.ts"
 
 import { createAgent } from "@zaly/agent"
 import { BUILTIN_STATE, loadSession } from "@zaly/agent/session"
@@ -11,7 +11,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest"
 import { mockModel } from "../../agent/test/helpers.ts"
-import { loadPlugin } from "../src/plugin.ts"
+import { loadPlugin } from "../src/host/plugin.ts"
 
 let root: string
 let previousRoot: string | undefined

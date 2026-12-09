@@ -1,6 +1,6 @@
 import type { AnyPrompt, Prompt, PromptCollection } from "@zaly/agent"
 import type { Collection } from "@zaly/shared/collection"
-import type { Plugin } from "../plugin.ts"
+import type { Plugin } from "../host/plugin.ts"
 
 export class PromptsApi implements Collection<AnyPrompt[], Prompt[], Prompt> {
   #plugin: Plugin

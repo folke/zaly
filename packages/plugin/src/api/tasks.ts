@@ -1,5 +1,5 @@
 import type { TaskInfo } from "@zaly/agent"
-import type { Plugin } from "../plugin.ts"
+import type { Plugin } from "../host/plugin.ts"
 
 /** Read-only task snapshots and cooperative cancellation; no delivery or registry mutation. */
 export class TasksApi {

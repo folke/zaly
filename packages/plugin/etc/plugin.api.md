@@ -208,9 +208,6 @@ export type FooterProps = {
 export type Listener<T extends ApiEventType> = (event: ApiEvent<T>, ctx: PluginApi) => void | Promise<void>;
 
 // @public (undocumented)
-export function loadPlugin(path: string, host: PluginHost): Promise<PluginLoadResult>;
-
-// @public (undocumented)
 export class ModelsApi {
     constructor(plugin: Plugin);
     // (undocumented)
@@ -219,42 +216,6 @@ export class ModelsApi {
     load(opts: ModelOpts): Promise<Model>;
     // (undocumented)
     register(provider: ModelProvider): () => void;
-}
-
-// @public (undocumented)
-export class Plugin {
-    protected constructor(path: string, host: PluginHost);
-    get activating(): Promise<boolean> | undefined;
-    // (undocumented)
-    get agent(): Agent | undefined;
-    // (undocumented)
-    get api(): PluginApi;
-    assertActive(): void;
-    assertLoaded(): void;
-    // (undocumented)
-    cleanup<T extends () => MaybePromise>(fn: T): T;
-    // (undocumented)
-    get config(): ConfigManager;
-    // (undocumented)
-    get ctx(): AgentContext | undefined;
-    // (undocumented)
-    dispose(): Promise<void>;
-    // (undocumented)
-    get exiting(): boolean;
-    // (undocumented)
-    get host(): PluginHost;
-    // (undocumented)
-    static load(path: string, host: PluginHost): Promise<PluginLoadResult>;
-    // (undocumented)
-    get logger(): Logger<LogMeta<    {}>>;
-    // (undocumented)
-    get name(): string;
-    // (undocumented)
-    get path(): string;
-    // (undocumented)
-    get running(): boolean;
-    // (undocumented)
-    get signal(): AbortSignal;
 }
 
 // @public (undocumented)
@@ -295,45 +256,6 @@ export type PluginEvents = { [K in BuiltinEventType]: PayloadOf<(typeof events)[
     data: unknown;
 }>;
 
-// @public
-export type PluginHost = {
-    agent?: Agent;
-    config: ConfigManager;
-    events: Emitter<PluginHostEvents>;
-    switchSession: (session: Session, opts?: {
-        head?: string;
-    }) => Promise<boolean>;
-    logger: Logger;
-    log: LogApi;
-    renderer?: Renderer;
-    pick: Picker["pick"];
-    notify: (msg: Reactive<string>, opts?: NotifProps) => Overlay | void;
-    input: Prompt["input"];
-    confirm: Prompt["confirm"];
-    tools: ToolCollection;
-    model: ModelCollection;
-    prompts: PromptCollection;
-    themes: ThemeCollection;
-    widgets: WidgetCollection;
-};
-
-// @public (undocumented)
-export type PluginHostEvents = {
-    agent: {
-        agent: Agent;
-    };
-};
-
-// @public (undocumented)
-export type PluginLoadResult = {
-    ok: true;
-    plugin: Plugin;
-} | {
-    ok: false;
-    error: Error;
-    plugin: Plugin;
-};
-
 // @public (undocumented)
 export type PluginState = JsonObject;
 
@@ -357,7 +279,7 @@ export class PromptsApi implements Collection<AnyPrompt[], Prompt_2[], Prompt_2>
 // @public (undocumented)
 export class SearchApi {
     constructor(plugin: Plugin);
-    register(name: string, backend: SearchProvider): void;
+    register(name: string, backend: SearchProvider): () => void;
 }
 
 // @public (undocumented)

@@ -27,6 +27,10 @@
       "bun": "./src/index.ts",
       "default": "./dist/index.mjs"
     },
+    "./host": {
+      "bun": "./src/host/index.ts",
+      "default": "./dist/host.mjs"
+    },
     "./widgets": {
       "bun": "./src/widgets.ts",
       "default": "./dist/widgets.mjs"
@@ -36,6 +40,7 @@
   "publishConfig": {
     "exports": {
       ".": "./dist/index.mjs",
+      "./host": "./dist/host.mjs",
       "./widgets": "./dist/widgets.mjs",
       "./package.json": "./package.json"
     },

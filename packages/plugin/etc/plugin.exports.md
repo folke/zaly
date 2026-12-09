@@ -1,15 +1,10 @@
-# @zaly/plugin (32)
+# @zaly/plugin (28)
 
-## Functions (1)
-
-- loadPlugin
-
-## Types Classes (13)
+## Types Classes (12)
 
 - AgentApi
 - EventsApi
 - ModelsApi
-- Plugin
 - PluginApi
 - PromptsApi
 - SearchApi
@@ -20,7 +15,7 @@
 - ToolsApi
 - UiApi
 
-## Types (18)
+## Types (16)
 
 - AbortableEventType
 - ApiEvent
@@ -34,8 +29,6 @@
 - FooterProps
 - Listener
 - PluginEvents
-- PluginHost
-- PluginLoadResult
 - PluginState
 - PluginStateScope
 - SessionTarget

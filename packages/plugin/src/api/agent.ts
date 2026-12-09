@@ -1,6 +1,6 @@
 import type { AgentStatus, AgentStop, AnyTool, SendMode } from "@zaly/agent"
 import type { Content, Message, Model, ReasoningEffort } from "@zaly/ai"
-import type { Plugin } from "../plugin.ts"
+import type { Plugin } from "../host/plugin.ts"
 
 import { TokenUsage } from "@zaly/agent"
 

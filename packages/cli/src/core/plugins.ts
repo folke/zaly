@@ -1,8 +1,8 @@
-import type { Plugin, PluginHost, PluginHostEvents } from "@zaly/plugin"
+import type { Plugin, PluginHost, PluginHostEvents } from "@zaly/plugin/host"
 import type { CliContext } from "./ctx.ts"
 import type { Span } from "./timings.ts"
 
-import { loadPlugin } from "@zaly/plugin"
+import { loadPlugin } from "@zaly/plugin/host"
 import { Emitter, prettyPath } from "@zaly/shared"
 
 export class PluginManager {

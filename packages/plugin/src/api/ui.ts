@@ -4,7 +4,7 @@ import type { PickOpts } from "@zaly/tui/services/picker"
 import type { ConfirmProps, InputProps } from "@zaly/tui/services/prompt"
 import type { Overlay } from "@zaly/tui/widgets/overlay"
 import type { Option } from "@zaly/tui/widgets/select"
-import type { Plugin } from "../plugin.ts"
+import type { Plugin } from "../host/plugin.ts"
 import type { CustomWidget } from "../types.ts"
 
 import { ThemesApi } from "./themes.ts"

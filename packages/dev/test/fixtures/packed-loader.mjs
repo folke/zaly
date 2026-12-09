@@ -1,4 +1,4 @@
-import { loadPlugin } from "@zaly/plugin"
+import { loadPlugin } from "@zaly/plugin/host"
 import { WidgetCollection } from "@zaly/plugin/widgets"
 import { Logger } from "@zaly/shared/logger"
 import { effect, signal } from "@zaly/tui"

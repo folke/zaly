@@ -215,7 +215,7 @@ const main = defineCommand({
           const target = args.pattern ?? (pkgs.length === 1 ? pkgs[0]!.name : undefined)
           if (!target)
             throw new Error(
-              "Specify a module, e.g. bun z bench --graph packages/plugin/src/plugin.ts"
+              "Specify a module, e.g. bun z bench --graph @zaly/plugin/host"
             )
           const pkg = pkgs.find(
             (candidate) => target === candidate.name || target.startsWith(`${candidate.name}/`)

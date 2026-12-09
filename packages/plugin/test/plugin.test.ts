@@ -1,6 +1,7 @@
 import type { AgentContextEvents, AgentEvents, TaskMeta } from "@zaly/agent"
 import type { StreamEvent, ToolContext } from "@zaly/ai"
-import type { CustomWidget, PluginHost } from "../src/types.ts"
+import type { PluginHost } from "../src/host/types.ts"
+import type { CustomWidget } from "../src/types.ts"
 
 import { createAgent, searchRegistry } from "@zaly/agent"
 import { Session } from "@zaly/agent/session"
@@ -18,8 +19,8 @@ import { afterEach, describe, expect, test, vi } from "vitest"
 import { Tasks } from "../../agent/src/tasks.ts"
 import { taskPollTool } from "../../agent/src/tools/tasks.ts"
 import { mockModel } from "../../agent/test/helpers.ts"
-import { getPluginLoader } from "../src/loader.ts"
-import { loadPlugin } from "../src/plugin.ts"
+import { getPluginLoader } from "../src/host/loader.ts"
+import { loadPlugin } from "../src/host/plugin.ts"
 import { WidgetCollection } from "../src/widgets.ts"
 
 let dirs: string[] = []

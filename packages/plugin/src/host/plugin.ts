@@ -1,6 +1,6 @@
 import type { MaybePromise } from "@zaly/shared"
 import type { Logger } from "@zaly/shared/logger"
-import type { PluginApi } from "./api/api.ts"
+import type { PluginApi } from "../api/api.ts"
 import type { PluginHost } from "./types.ts"
 
 import { normPath, toError } from "@zaly/shared"
@@ -36,7 +36,7 @@ class Plugin {
   static async load(path: string, host: PluginHost): Promise<PluginLoadResult> {
     const plugin = new Plugin(path, host)
     const { getPluginLoader } = await import("./loader.ts")
-    const { PluginApi } = await import("./api/api.ts")
+    const { PluginApi } = await import("../api/api.ts")
     plugin.#api = new PluginApi(plugin)
     const activation = Promise.withResolvers<boolean>()
     plugin.#activation = activation.promise

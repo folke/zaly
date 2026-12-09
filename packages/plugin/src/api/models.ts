@@ -1,5 +1,5 @@
 import type { Model, ModelFilter, ModelOpts, ModelProvider, ModelSpec } from "@zaly/ai"
-import type { Plugin } from "../plugin.ts"
+import type { Plugin } from "../host/plugin.ts"
 
 export class ModelsApi {
   #plugin: Plugin

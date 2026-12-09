@@ -1,7 +1,7 @@
 import type { AnyTool, ToolCollection } from "@zaly/agent"
 import type { Tool, ToolDef, ToolReturn } from "@zaly/ai"
 import type { TObject } from "typebox/type"
-import type { Plugin } from "../plugin.ts"
+import type { Plugin } from "../host/plugin.ts"
 
 import { defineTool } from "@zaly/ai"
 

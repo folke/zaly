@@ -7,7 +7,7 @@ import { promisify } from "node:util"
 import { afterEach, test } from "vitest"
 
 const exec = promisify(execFile)
-const loader = new URL("../src/loader.ts", import.meta.url).href
+const loader = new URL("../src/host/loader.ts", import.meta.url).href
 const cwd = fileURLToPath(new URL("../src/", import.meta.url))
 const dirs: string[] = []
 afterEach(() => {

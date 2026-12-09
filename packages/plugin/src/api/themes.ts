@@ -1,6 +1,6 @@
 import type { Theme } from "@zaly/tui"
 import type { CustomTheme, ThemeCollection } from "@zaly/tui/themes"
-import type { Plugin } from "../plugin.ts"
+import type { Plugin } from "../host/plugin.ts"
 
 export class ThemesApi {
   #plugin: Plugin

@@ -5,7 +5,7 @@ import type {
   SessionListOpts,
   SessionNode,
 } from "@zaly/agent/session"
-import type { Plugin } from "../plugin.ts"
+import type { Plugin } from "../host/plugin.ts"
 
 import { BUILTIN_STATE, listSessions, loadSession } from "@zaly/agent/session"
 import { normPath, safeStatAsync } from "@zaly/shared"

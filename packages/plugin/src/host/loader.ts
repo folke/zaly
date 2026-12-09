@@ -1,5 +1,5 @@
 import type { Jiti } from "jiti"
-import type { PluginApi } from "./api/api.ts"
+import type { PluginApi } from "../api/api.ts"
 
 import { normPath } from "@zaly/shared"
 import { createRequire } from "node:module"

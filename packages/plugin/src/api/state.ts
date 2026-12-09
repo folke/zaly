@@ -1,5 +1,5 @@
 import type { JsonObject } from "@zaly/shared/json"
-import type { Plugin } from "../plugin.ts"
+import type { Plugin } from "../host/plugin.ts"
 
 import { merge } from "@zaly/config"
 

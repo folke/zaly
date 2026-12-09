@@ -1,6 +1,6 @@
 import type { ResolvedConfig } from "@zaly/config"
 import type { MaybePromise } from "@zaly/shared"
-import type { Plugin } from "../plugin.ts"
+import type { Plugin } from "../host/plugin.ts"
 
 import { AgentApi } from "./agent.ts"
 import { EventsApi } from "./events.ts"

@@ -9,7 +9,7 @@ import type {
   ListenerOpts,
 } from "@zaly/shared"
 import type { LogLevel } from "@zaly/shared/logger"
-import type { Plugin } from "../plugin.ts"
+import type { Plugin } from "../host/plugin.ts"
 import type { PluginApi } from "./api.ts"
 
 import { Emitter, toError } from "@zaly/shared"

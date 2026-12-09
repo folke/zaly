@@ -171,7 +171,7 @@ patchDiff.unmount()
 fullDiff.unmount()
 const { input } = await import("@zaly/tui/widgets/input")
 const { Emitter } = await import("@zaly/shared")
-const { loadPlugin } = await import("@zaly/plugin")
+const { loadPlugin } = await import("@zaly/plugin/host")
 const pluginRequire = createRequire(import.meta.resolve("@zaly/plugin"))
 const { Type } = pluginRequire("typebox")
 const { Check } = pluginRequire("typebox/value")
@@ -217,7 +217,7 @@ try {
       import { toolRegistry } from '@zaly/agent'
       import { runTool } from '@zaly/ai'
       import { Emitter } from '@zaly/shared'
-      import { loadPlugin } from '@zaly/plugin'
+      import { loadPlugin } from '@zaly/plugin/host'
       import { WidgetCollection } from '@zaly/plugin/widgets'
       import type { CustomMessage } from '@zaly/plugin'
       import { Type } from 'typebox'
