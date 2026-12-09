@@ -1,4 +1,4 @@
-import type { AgentContextEvents, AgentEvents, TasksEvents } from "@zaly/agent"
+import type { Agent, AgentContextEvents, AgentEvents, TasksEvents } from "@zaly/agent"
 import type { Session, SessionEvents } from "@zaly/agent/session"
 import type {
   EmitArgs,
@@ -169,11 +169,24 @@ export class EventsApi {
     plugin.assertActive()
     this.#plugin = plugin
     this.#emitter.onEmitError = (error) => plugin.logger.error("Error in event listener:", error)
-    this.#attach(plugin.ctx.agent, "agent")
-    this.#attach(plugin.ctx.agent.tasks, "tasks")
-    this.#attach(plugin.ctx, "context")
-    this.#attachSession()
+
+    if (this.#plugin.host.agent) this.#attachAgent(this.#plugin.host.agent)
+    else
+      this.#plugin.host.events.on("agent", ({ agent }) => this.#attachAgent(agent), {
+        signal: this.#plugin.signal,
+      })
+
     this.#attach(custom, "custom")
+  }
+
+  #attachAgent(agent: Agent) {
+    this.#attach(agent, "agent")
+    this.#attach(agent.tasks, "tasks")
+    this.#attach(agent.ctx, "context")
+    this.#attachSession(agent.ctx.session)
+    agent.ctx.on("session", ({ session }) => this.#attachSession(session), {
+      signal: this.#plugin.signal,
+    })
   }
 
   #attach<M extends EventMap>(
@@ -192,7 +205,6 @@ export class EventsApi {
     emitter.onAny(
       (data, _, ctx) => {
         if (signal.aborted) return
-        if (source === "context" && data.type === "session") this.#attachSession()
         if (source === "custom") {
           const event = data as EventOf<CustomEvents, "custom">
           return this.#forward(event.name, { data: event.data }, ctx)
@@ -210,8 +222,7 @@ export class EventsApi {
     )
   }
 
-  #attachSession() {
-    const session = this.#plugin.ctx.session
+  #attachSession(session: Session) {
     if (session === this.#session) return
     this.#sessionController?.abort()
     this.#session = session

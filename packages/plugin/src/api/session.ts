@@ -23,7 +23,8 @@ export class SessionApi {
 
   get #session(): Session {
     this.#plugin.assertLoaded()
-    return this.#plugin.ctx.session
+    if (!this.#plugin.agent) throw new Error("No active agent")
+    return this.#plugin.agent.session
   }
 
   get id(): string {
@@ -96,6 +97,7 @@ export class SessionApi {
   async #activate(target: Partial<SessionInfo>): Promise<boolean> {
     this.#plugin.assertActive()
     const host = this.#plugin.host
+    if (!host.agent) throw new Error("No active agent")
     const session = await loadSession(target)
     try {
       this.#plugin.assertActive()

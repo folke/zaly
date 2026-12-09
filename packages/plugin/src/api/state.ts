@@ -17,7 +17,10 @@ export class StateApi {
     const scope = opts.scope ?? "user"
     const parts = [scope, this.#plugin.path]
     if (scope === "project") parts.push(this.#plugin.config.paths.cwd)
-    else if (scope === "session") parts.push(this.#plugin.ctx.session.id)
+    else if (scope === "session") {
+      if (!this.#plugin.ctx) throw new Error("Agent not loaded yet")
+      parts.push(this.#plugin.ctx.session.id)
+    }
     return parts.join(":")
   }
 

@@ -16,6 +16,7 @@ import type {
   ToolResult,
 } from "@zaly/ai"
 import type { ConfigManager } from "@zaly/config"
+import type { Emitter } from "@zaly/shared"
 import type { LogApi, Logger } from "@zaly/shared/logger"
 import type { AnyStyle, Reactive, Renderer } from "@zaly/tui"
 import type { NotifProps } from "@zaly/tui/services/notifier"
@@ -30,8 +31,9 @@ import type { WidgetCollection } from "./widgets.ts"
  *  Never exposed directly to plugin code.
  */
 export type PluginHost = {
-  agent: Agent
+  agent?: Agent
   config: ConfigManager
+  events: Emitter<PluginHostEvents>
   /** Owns candidate cleanup, cancellable activation/checkout, and replay. */
   switchSession: (session: Session, opts?: { head?: string }) => Promise<boolean>
   logger: Logger
@@ -46,6 +48,10 @@ export type PluginHost = {
   prompts: PromptCollection
   themes: ThemeCollection
   widgets: WidgetCollection
+}
+
+export type PluginHostEvents = {
+  agent: { agent: Agent }
 }
 
 type BaseWidget<T extends string, P extends Props> = {

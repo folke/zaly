@@ -1,6 +1,8 @@
 import type { AgentStatus, AgentStop, AnyTool, SendMode } from "@zaly/agent"
-import type { Content, Message, Model, ReasoningEffort, TokenCount } from "@zaly/ai"
+import type { Content, Message, Model, ReasoningEffort } from "@zaly/ai"
 import type { Plugin } from "../plugin.ts"
+
+import { TokenUsage } from "@zaly/agent"
 
 /** Plugin-only shorthand for a kind-tagged system message. */
 export type CustomMessage = Omit<Message<"system">, "role" | "kind"> & {
@@ -30,12 +32,16 @@ export class AgentApi {
     this.#plugin = plugin
   }
 
+  get loaded(): boolean {
+    return !!this.#plugin.ctx
+  }
+
   get #ctx() {
     return this.#plugin.ctx
   }
 
   get messages(): readonly Message[] {
-    return this.#ctx.agent.messages
+    return this.#ctx?.agent.messages ?? []
   }
 
   get model(): Model | undefined {
@@ -46,37 +52,38 @@ export class AgentApi {
     this.#plugin.host.model.active = model
   }
 
-  get usage(): TokenCount {
-    return this.#ctx.agent.usage
+  get usage(): TokenUsage {
+    return this.#ctx?.agent.usage ?? new TokenUsage()
   }
 
   get contextSize(): number {
-    return this.#ctx.agent.contextSize
+    return this.#ctx?.agent.contextSize ?? 0
   }
 
   get cwd() {
-    return this.#ctx.cwd
+    return this.#ctx?.cwd ?? this.#plugin.config.paths.cwd
   }
 
   get status(): AgentStatus | undefined {
-    return this.#ctx.status
+    return this.#ctx?.status
   }
 
   get lastStop(): AgentStop | undefined {
-    return this.#ctx.agent.lastStop
+    return this.#ctx?.agent.lastStop
   }
 
   /** Current agent cancellation signal, replaced for each model request and cleared
    * when the run ends. Unlike `api.signal`, this is not the plugin lifetime. */
   get signal(): AbortSignal | undefined {
-    return this.#ctx.agent.signal
+    return this.#ctx?.agent.signal
   }
 
   get reasoning(): ReasoningEffort {
-    return this.#ctx.reasoning
+    return this.#ctx?.reasoning ?? "off"
   }
 
   set reasoning(r: ReasoningEffort) {
+    if (!this.#ctx) throw new Error("No active agent context")
     this.#ctx.reasoning = r
   }
 
@@ -90,7 +97,7 @@ export class AgentApi {
 
   /** Queued messages that can continue a run; passive batched notifications are excluded. */
   get queued(): number {
-    return this.#ctx.agent.queued
+    return this.#ctx?.agent.queued ?? 0
   }
 
   send(
@@ -98,6 +105,7 @@ export class AgentApi {
     opts: { mode?: SendMode; run?: boolean } = {}
   ): void {
     this.#plugin.assertLoaded()
+    if (!this.#ctx) throw new Error("No active agent context")
     const messages: Message[] = []
     if (typeof content === "string") messages.push({ content, role: "user" })
     else if (Array.isArray(content)) {
@@ -120,21 +128,22 @@ export class AgentApi {
 
   notify(type: string, data: Content | Record<string, unknown>): void {
     this.#plugin.assertLoaded()
+    if (!this.#ctx) throw new Error("No active agent context")
     this.#ctx.agent.notify(type, data)
   }
 
   stop(opts: { abort?: boolean; reason?: string } = {}): void {
     this.#plugin.assertLoaded()
-    this.#ctx.agent.stop(opts)
+    this.#ctx?.agent.stop(opts)
   }
 
   waitIdle(timeout?: number): Promise<AgentStatus> {
     this.#plugin.assertLoaded()
-    return this.#ctx.agent.waitIdle(timeout)
+    return this.#ctx?.agent.waitIdle(timeout) ?? Promise.resolve("idle")
   }
 
   compact(): Promise<void> {
     this.#plugin.assertLoaded()
-    return this.#ctx.agent.compact()
+    return this.#ctx?.agent.compact() ?? Promise.resolve()
   }
 }

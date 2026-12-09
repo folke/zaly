@@ -153,6 +153,7 @@ export class CliContext extends BaseLogger {
 
   set agent(agent: Agent) {
     this.#agent = agent
+    void this.events.emit("agent", { agent })
   }
 
   async session(spec?: AgentOptions["session"]): Promise<Session> {

@@ -249,6 +249,7 @@ try {
         widgets,
         logger: new Logger(),
         agent: {
+          session: facadeSession,
           ctx: {
             session: facadeSession,
             agent: {
@@ -386,7 +387,7 @@ try {
       }),
     }),
   }
-  eventHost.agent = { ctx: eventHost.ctx }
+  eventHost.agent = Object.assign(eventHost.ctx.agent, { ctx: eventHost.ctx })
   const receiver = await loadPlugin(eventReceiverPath, eventHost)
   if (!receiver.ok) throw receiver.error
   try {

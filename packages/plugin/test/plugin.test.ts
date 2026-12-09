@@ -43,6 +43,7 @@ function moduleFile(source: string, name = "plugin.mjs") {
 }
 
 type FakeHost = PluginHost & {
+  agent: NonNullable<PluginHost["agent"]>
   renderer: NonNullable<PluginHost["renderer"]>
   $agentNotify: ReturnType<typeof vi.fn>
   $cleanup: ReturnType<typeof vi.fn>[]
@@ -57,6 +58,8 @@ function host(): FakeHost {
     $agentNotify: agentNotify,
     $cleanup: cleanup,
     $notify: notify,
+    config: { paths: { cwd: "/configured" } },
+    events: new Emitter(),
     widgets: new WidgetCollection(),
     agent: Object.assign(
       Object.assign(new Emitter(), {
@@ -453,9 +456,54 @@ describe("PluginApi", () => {
     const agent = Object.assign(new Emitter<AgentEvents>(), h.agent)
     const ctx = Object.assign(new Emitter<AgentContextEvents>(), h.agent.ctx, { agent })
     Reflect.deleteProperty(ctx, "on")
-    h.agent = Object.assign(agent, { ctx }) as unknown as PluginHost["agent"]
+    Object.defineProperty(agent, "session", { get: () => ctx.session })
+    h.agent = Object.assign(agent, { ctx }) as unknown as FakeHost["agent"]
     return { ...ret, ctx }
   }
+
+  test.each(["before", "after"] as const)(
+    "pre-agent subscriptions respect disposal %s attachment",
+    async (disposeAt) => {
+      const h: PluginHost = { ...host(), agent: undefined }
+      const agent = await createAgent({ model: mockModel([]), notify: false })
+      const result = await loadPlugin(moduleFile("export default () => {}"), h)
+      if (!result.ok) throw result.error
+      const { plugin } = result
+      const { api } = plugin
+      const started = vi.fn()
+      const node = vi.fn()
+      try {
+        expect(api.agent.loaded).toBe(false)
+        expect(api.agent.cwd).toBe("/configured")
+        expect(api.agent.messages).toEqual([])
+        expect(api.tasks.list()).toEqual([])
+        await expect(api.session.new({ workspace: "/configured" })).rejects.toThrow(
+          "No active agent"
+        )
+        api.events.on("agent:start", started).on("session:node", (event) => {
+          if (event.node.type === "custom") node(event.node.kind)
+        })
+        if (disposeAt === "before") await plugin.dispose()
+        h.agent = agent
+        await h.events.emit("agent", { agent })
+        await agent.emit("start")
+        await agent.session.addCustom({ kind: "attached", data: {} })
+        const count = disposeAt === "after" ? 1 : 0
+        if (disposeAt === "after") expect(api.agent.loaded).toBe(true)
+        expect(started).toHaveBeenCalledTimes(count)
+        expect(node.mock.calls).toEqual(disposeAt === "after" ? [["attached"]] : [])
+        await plugin.dispose()
+        await agent.emit("start")
+        await agent.session.addCustom({ kind: "disposed", data: {} })
+        expect(started).toHaveBeenCalledTimes(count)
+        expect(node).toHaveBeenCalledTimes(count)
+      } finally {
+        await plugin.dispose()
+        await agent.dispose()
+        await agent.session.close()
+      }
+    }
+  )
 
   test.each(["on", "once", "onAny"] as const)(
     "%s accepts a caller subscription signal",
@@ -1235,7 +1283,7 @@ describe("PluginApi", () => {
 
   test("prompt rendering returns empty when no model is active", async () => {
     const { api, pluginHost } = await loadApi()
-    ;(pluginHost.agent.ctx as any).model = undefined
+    pluginHost.model.active = undefined
     await expect(api.prompts.render()).resolves.toEqual([])
   })
 
@@ -1244,7 +1292,7 @@ describe("PluginApi", () => {
     const source = Object.assign(new Emitter<AgentEvents>(), h.agent)
     h.agent = Object.assign(source, {
       ctx: Object.assign(h.agent.ctx, { agent: source }),
-    }) as unknown as PluginHost["agent"]
+    }) as unknown as FakeHost["agent"]
     const result = await loadPlugin(moduleFile("export default () => {}"), h)
     if (!result.ok) throw result.error
     const api = result.plugin.api
@@ -2105,7 +2153,7 @@ describe("PluginApi", () => {
     const agent = Object.assign(new Emitter(), h.agent)
     const { on: _on, ...ctxProps } = h.agent.ctx as any
     const ctx = Object.assign(new Emitter(), ctxProps, { agent })
-    h.agent = Object.assign(agent, { ctx }) as unknown as PluginHost["agent"]
+    h.agent = Object.assign(agent, { ctx }) as unknown as FakeHost["agent"]
     const result = await loadPlugin(moduleFile("export default function plugin() {}"), h)
     expect(result.ok).toBe(true)
     if (!result.ok) throw result.error

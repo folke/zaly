@@ -1,4 +1,5 @@
 import type {
+  Agent,
   AgentStatus,
   PermissionPresetName,
   PromptCollection,
@@ -19,6 +20,7 @@ import type { CliReporter } from "./core/reporter.ts"
 export type CliEvents = {
   exit: { code: number }
   plugins: { plugins: Plugin[] }
+  agent: { agent: Agent }
 }
 
 export type CliArgs = CmdArgs<typeof mainCommand>

@@ -89,6 +89,8 @@ export class AgentApi {
     // (undocumented)
     get lastStop(): AgentStop | undefined;
     // (undocumented)
+    get loaded(): boolean;
+    // (undocumented)
     get messages(): readonly Message[];
     // (undocumented)
     get model(): Model | undefined;
@@ -116,7 +118,7 @@ export class AgentApi {
     get tools(): AnyTool[];
     set tools(tools: AnyTool[]);
     // (undocumented)
-    get usage(): TokenCount;
+    get usage(): TokenUsage;
     // (undocumented)
     waitIdle(timeout?: number): Promise<AgentStatus>;
 }
@@ -220,6 +222,8 @@ export class ModelsApi {
 export class Plugin {
     protected constructor(path: string, host: PluginHost);
     // (undocumented)
+    get agent(): Agent | undefined;
+    // (undocumented)
     get api(): PluginApi;
     assertActive(): void;
     assertLoaded(): void;
@@ -228,7 +232,7 @@ export class Plugin {
     // (undocumented)
     get config(): ConfigManager;
     // (undocumented)
-    get ctx(): AgentContext;
+    get ctx(): AgentContext | undefined;
     // (undocumented)
     dispose(): Promise<void>;
     // (undocumented)
@@ -289,8 +293,9 @@ export type PluginEvents = { [K in BuiltinEventType]: PayloadOf<(typeof events)[
 
 // @public
 export type PluginHost = {
-    agent: Agent;
+    agent?: Agent;
     config: ConfigManager;
+    events: Emitter<PluginHostEvents>;
     switchSession: (session: Session, opts?: {
         head?: string;
     }) => Promise<boolean>;
@@ -306,6 +311,13 @@ export type PluginHost = {
     prompts: PromptCollection;
     themes: ThemeCollection;
     widgets: WidgetCollection;
+};
+
+// @public (undocumented)
+export type PluginHostEvents = {
+    agent: {
+        agent: Agent;
+    };
 };
 
 // @public (undocumented)

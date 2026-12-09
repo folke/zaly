@@ -1,17 +1,19 @@
-import type { Plugin, PluginHost } from "@zaly/plugin"
+import type { Plugin, PluginHost, PluginHostEvents } from "@zaly/plugin"
 import type { CliContext } from "./ctx.ts"
 import type { Span } from "./timings.ts"
 
 import { loadPlugin } from "@zaly/plugin"
-import { prettyPath } from "@zaly/shared"
+import { Emitter, prettyPath } from "@zaly/shared"
 
 export class PluginManager {
   #ctx: CliContext
   #plugins: Plugin[] = []
   #loading = Promise.resolve()
+  #events = new Emitter<PluginHostEvents>()
 
   constructor(ctx: CliContext) {
     this.#ctx = ctx
+    ctx.events.on("agent", (event) => this.#events.emit("agent", event))
   }
 
   get plugins(): readonly Plugin[] {
@@ -52,10 +54,11 @@ export class PluginManager {
 
     const host = await t.span("host", async (): Promise<PluginHost> => ({
       get agent() {
-        return ctx.agent
+        return ctx.$agent
       },
       config: ctx.config,
       confirm: ctx.confirm,
+      events: this.#events,
       input: ctx.input,
       log: ctx,
       logger: ctx.logger.child("plugin"),

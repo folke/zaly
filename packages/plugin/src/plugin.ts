@@ -98,8 +98,12 @@ class Plugin {
     return this.#ac.signal
   }
 
+  get agent() {
+    return this.#host.agent
+  }
+
   get ctx() {
-    return this.host.agent.ctx
+    return this.host.agent?.ctx
   }
 
   cleanup<T extends () => MaybePromise>(fn: T): T {

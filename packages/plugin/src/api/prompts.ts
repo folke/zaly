@@ -22,8 +22,8 @@ export class PromptsApi implements Collection<AnyPrompt[], Prompt[], Prompt> {
   }
 
   async render(prompts?: string[]): Promise<Prompt<string>[]> {
-    const model = this.#plugin.ctx.model
-    if (!model) return []
+    const model = this.#plugin.host.model.active
+    if (!model || !this.#plugin.ctx) return []
     return this.#prompts.render({
       cwd: this.#plugin.ctx.cwd,
       model,
