@@ -14,7 +14,7 @@ async function resolveConfig(args: string[]) {
     await cli.setup(parsed as unknown as CliArgsRaw)
     return cli.ctx.flags
   } finally {
-    await cli.ctx.stop()
+    await cli.cleanup()
   }
 }
 

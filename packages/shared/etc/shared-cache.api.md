@@ -9,7 +9,7 @@ export class LazyCache<T extends LazyMap = LazyMap> {
     // (undocumented)
     forget(key: keyof T): void;
     // (undocumented)
-    get<K extends keyof T>(key: K): T[K] | undefined;
+    get<K extends keyof T>(key: K): Promise<T[K]> | undefined;
     // (undocumented)
     need<K extends keyof T, L extends LazyLoader<T[K]>>(key: K, loader: L, opts?: Exclude<LazyOpt<L>, false>): Promise<LazyValue<L>>;
     // (undocumented)

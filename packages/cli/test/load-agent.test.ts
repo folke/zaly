@@ -15,9 +15,7 @@ async function withContext(run: (ctx: CliContext) => Promise<void>) {
     await ctx.loadConfig()
     await run(ctx)
   } finally {
-    await ctx.agent.dispose()
-    await ctx.agent.session.close()
-    await ctx.stop()
+    await ctx.cleanup()
   }
 }
 

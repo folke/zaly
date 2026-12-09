@@ -10,8 +10,8 @@ import type { AgentState } from "./types.ts"
  * because the session has to be loaded async first.
  */
 export async function loadAgent(ctx: CliContext, opts?: AgentOptions): Promise<{ agent: Agent }> {
-  const { createAgent, createAgentSession } = await import("@zaly/agent")
-  const session = opts?.session ? await createAgentSession(opts.session) : await ctx.session()
+  const { createAgent } = await import("@zaly/agent")
+  const session = await ctx.session(opts?.session)
   const settings = ctx.config.$
   const ss = session.settings
 

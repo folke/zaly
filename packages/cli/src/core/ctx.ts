@@ -1,4 +1,5 @@
-import type { Agent } from "@zaly/agent"
+import type { Agent, AgentOptions } from "@zaly/agent"
+import type { Session } from "@zaly/agent/session"
 import type { ModelOpts } from "@zaly/ai"
 import type { ConfigManager } from "@zaly/config"
 import type { LogEntry, LogLevel } from "@zaly/shared/logger"
@@ -31,11 +32,12 @@ export class CliContext extends BaseLogger {
   #config?: ConfigManager
   #startupLogs: LogEntry[] = []
   #agent?: Agent
+  #cleanup?: Promise<void>
   systemEnv = systemEnv
   events = new Emitter<CliEvents>()
   renderer?: Renderer
-  readonly #exitPromise = Promise.withResolvers<void>()
-  #exiting = false
+  readonly #exitPromise = Promise.withResolvers<number>()
+  #exitCode?: number
   #plugins?: PluginManager
   #widgets?: WidgetCollection
 
@@ -66,37 +68,26 @@ export class CliContext extends BaseLogger {
     })
   }
 
-  async waitExit(): Promise<unknown> {
+  waitExit(): Promise<number> {
     return this.#exitPromise.promise
   }
 
+  get exitCode(): number | undefined {
+    return this.#exitCode
+  }
+
   get exiting(): boolean {
-    return this.#exiting
+    return this.#exitCode !== undefined
   }
 
   exit(code = 0): void {
-    if (this.#exiting) return
-    this.#exiting = true
-    this.renderer?.stop()
-    void this.events.emit("exit", { code })
-    void this.#shutdown(code)
-  }
-
-  async #shutdown(code: number): Promise<void> {
-    // A stuck plugin or provider must not make quit hang indefinitely.
-    const deadline = setTimeout(() => process.exit(code), 8000)
+    if (this.exiting) return
+    this.#exitCode = code
     try {
-      await this.plugins.loading.catch(() => {})
-      await this.plugins.dispose()
-      await this.#agent?.dispose()
-      await this.#agent?.session.close()
-    } catch (error) {
-      this.logger.error(error)
+      this.renderer?.stop()
     } finally {
-      clearTimeout(deadline)
-      if (code === 0) this.#exitPromise.resolve()
-      else this.#exitPromise.reject(new Error(`Exited with code ${code}`))
-      setImmediate(() => process.exit(code))
+      void this.events.emit("exit", { code })
+      this.#exitPromise.resolve(code)
     }
   }
 
@@ -164,9 +155,14 @@ export class CliContext extends BaseLogger {
     this.#agent = agent
   }
 
-  async session() {
+  async session(spec?: AgentOptions["session"]): Promise<Session> {
+    if (spec !== undefined) this.#cache.forget("session")
     if (this.#agent) return this.#agent.session
     return this.#cache.need("session", async () => {
+      if (spec) {
+        const { createAgentSession } = await import("@zaly/agent")
+        return createAgentSession(spec)
+      }
       const { bootstrapSession } = await import("./session.ts")
       return await bootstrapSession(this.flags)
     })
@@ -335,8 +331,34 @@ export class CliContext extends BaseLogger {
     })
   }
 
-  async stop(): Promise<void> {
-    await this.flush()
-    await Promise.all(this.#dispose.map((fn) => Promise.resolve(fn())))
+  cleanup(): Promise<void> {
+    return (this.#cleanup ??= Promise.resolve().then(() => this.#disposeResources()))
+  }
+
+  async #disposeResources(): Promise<void> {
+    const errors: unknown[] = []
+    const attempt = async (fn: () => void | Promise<void>) => {
+      try {
+        await fn()
+      } catch (error) {
+        errors.push(error)
+        this.logger.error(error)
+      }
+    }
+
+    await attempt(() => this.exit())
+    this.logger.detach("tui")
+    await attempt(() => this.#agent?.stop({ reason: "CLI exiting" }))
+    await this.#plugins?.loading.catch(() => {})
+    await attempt(() => this.#plugins?.dispose())
+    await attempt(() => this.#agent?.dispose())
+    await attempt(async () => {
+      const session = this.#agent?.session ?? (await this.#cache.get("session"))
+      await session?.close()
+    })
+    await attempt(() => this.flush())
+    await Promise.all(this.#dispose.map(attempt))
+    if (errors.length === 1) throw errors[0]
+    if (errors.length > 1) throw new AggregateError(errors, "CLI cleanup failed")
   }
 }

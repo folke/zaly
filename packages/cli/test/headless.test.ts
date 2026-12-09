@@ -30,7 +30,7 @@ test("slow stdin warns once without dropping input that arrives afterward", asyn
     expect(warn).toHaveBeenCalledTimes(1)
   } finally {
     stdin.destroy()
-    await ctx.stop()
+    await ctx.cleanup()
   }
 })
 
@@ -47,7 +47,7 @@ test("stdin that starts promptly is read to EOF without a warning", async () => 
     expect(warn).not.toHaveBeenCalled()
   } finally {
     stdin.destroy()
-    await ctx.stop()
+    await ctx.cleanup()
   }
 })
 
@@ -62,6 +62,7 @@ async function runPrompt(model: Model, flags: string[] = []) {
     .spyOn(process.stdin, Symbol.asyncIterator)
     .mockImplementation(() => Readable.from([])[Symbol.asyncIterator]())
   const session = vi.spyOn(ctx, "session")
+  const disposePlugins = vi.spyOn(ctx.plugins, "dispose")
   const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true)
   const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true)
   try {
@@ -75,13 +76,14 @@ async function runPrompt(model: Model, flags: string[] = []) {
       ctx.logger.info("Loading test model")
       return model
     })
-    // Setup already ran before installing mocks; flush explicitly instead of running Cli.stop.
+    // Setup already ran before installing mocks.
     const error = await runCommand(
-      { ...cmd, setup: undefined, cleanup: undefined },
+      { ...cmd, setup: undefined, cleanup: () => ctx.cleanup() },
       { rawArgs }
     ).then(() => undefined, toError)
-    await ctx.flush()
-    expect(session).not.toHaveBeenCalled()
+    // Once before plugin loading, once on command cleanup.
+    expect(disposePlugins).toHaveBeenCalledTimes(2)
+    expect(session).toHaveBeenCalledExactlyOnceWith({})
     expect(ctx.agent.session.path).toBeUndefined()
     expect(ctx.agent.cwd).toBe(config.paths.cwd)
     expect(ctx.agent.cwd).toBe(process.cwd())
@@ -95,7 +97,7 @@ async function runPrompt(model: Model, flags: string[] = []) {
     stdin.mockRestore()
     stderr.mockRestore()
     stdout.mockRestore()
-    await ctx.stop()
+    await cli.cleanup()
   }
 }
 

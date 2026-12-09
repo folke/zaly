@@ -14,6 +14,7 @@ import { PERMISSION_PRESETS, REASONING_EFFORTS } from "./types.ts"
 export class Cli {
   #ctx?: CliContext
   #errors = new Set<unknown>()
+  #removeHandlers?: () => void
 
   async setup(args: CliArgsRaw) {
     if (this.#ctx) throw new Error("Cli.setup() called more than once")
@@ -27,9 +28,17 @@ export class Cli {
       tools: tools?.length ? tools : undefined,
     }
     this.#ctx = new CliContext(flags, createTimings({ parallel: flags.debug !== true }))
-    process.on("warning", (warning) => {
-      this.#ctx?.warn(warning)
+    const onWarning = (warning: Error) => this.ctx.warn(warning)
+    process.on("warning", onWarning)
+    // Cover both TUI startup still unwinding and awaited resource cleanup.
+    let deadline: ReturnType<typeof setTimeout> | undefined
+    this.ctx.events.once("exit", ({ code }) => {
+      deadline = setTimeout(() => process.exit(code === 0 ? 1 : code), 8000)
     })
+    this.#removeHandlers = () => {
+      clearTimeout(deadline)
+      process.off("warning", onWarning)
+    }
     await this.run(() => this.ctx.loadConfig())
   }
 
@@ -51,12 +60,23 @@ export class Cli {
     }
   }
 
-  async stop(): Promise<void> {
-    await this.ctx.stop()
-    const e = console.error.bind(console)
-    console.error = (...msg: unknown[]) => {
-      if (this.#errors.has(msg[0])) return
-      e(...msg)
+  async cleanup(): Promise<void> {
+    const ctx = this.#ctx
+    if (!ctx) return
+    try {
+      await ctx.cleanup()
+    } catch (error) {
+      // A cleanup failure must not turn SIGINT/SIGTERM into Citty's status 1.
+      if (!ctx.exitCode) throw error
+    } finally {
+      this.#removeHandlers?.()
+      if (this.#errors.size) {
+        const e = console.error.bind(console)
+        console.error = (...msg: unknown[]) => {
+          if (this.#errors.has(msg[0])) return
+          e(...msg)
+        }
+      }
     }
   }
 }
@@ -184,7 +204,7 @@ export function mainCommand(cli = new Cli()) {
     },
 
     async cleanup() {
-      await cli.stop()
+      await cli.cleanup()
     },
   })
 }

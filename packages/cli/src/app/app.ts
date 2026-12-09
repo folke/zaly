@@ -19,7 +19,7 @@ import { appUi, autocompleteOverlay } from "./widgets/ui.ts"
  *   A. sync           createRenderer → mount UI → first paint
  *   B. session+agent  loadSession → replay history; buildAgent → wire
  *
- * Phase A returns from `App.start` immediately. Phase B runs in the
+ * Phase A paints the UI before Phase B runs in the
  * background; the composer's `busy` signal gates submit until Phase B
  * completes, so typing during load is fine but Enter is a no-op.
  */
@@ -105,14 +105,27 @@ export class App {
     return !this.#loading && this.#ctx.$agent !== undefined
   }
 
-  static async start(ctx: CliContext): Promise<App> {
+  static async run(ctx: CliContext): Promise<void> {
     const app = new App(ctx)
     await app.#initRenderer()
-    process.on("SIGINT", () => ctx.exit(130))
-    process.on("SIGTERM", () => ctx.exit(143))
-    process.once("exit", () => app.#renderer.stop())
-    void app.#initSessionAndAgent().catch((error) => app.#handleInitError(error))
-    return app
+    const interrupt = () => ctx.exit(130)
+    const terminate = () => ctx.exit(143)
+    const restoreTerminal = () => app.renderer.stop()
+    process.on("SIGINT", interrupt)
+    process.on("SIGTERM", terminate)
+    process.once("exit", restoreTerminal)
+    try {
+      const startup = app.#initSessionAndAgent().catch((error) => {
+        if (!ctx.exiting) app.#handleInitError(error)
+      })
+      const code = await ctx.waitExit()
+      if (code !== 0) process.exitCode = code
+      await startup
+    } finally {
+      process.off("SIGINT", interrupt)
+      process.off("SIGTERM", terminate)
+      process.off("exit", restoreTerminal)
+    }
   }
 
   isExiting(): boolean {
@@ -183,6 +196,7 @@ export class App {
     this.#notifier = new Notifier(this.#renderer.overlay)
 
     await this.#ctx.flush()
+    if (this.isExiting()) return
     this.#ctx.notify = this.notify
 
     this.#composer = createComposer(this)
@@ -284,8 +298,11 @@ export class App {
     await this.ctx.timings.span("startup", async (t) => {
       if (!this.ctx.timings.parallel) {
         const session = await t.span("session", () => this.ctx.session())
+        if (this.isExiting()) return
         await t.span("plugins", (tt) => this.ctx.plugins.load(tt))
+        if (this.isExiting()) return
         await t.span("agent", () => this.initAgent())
+        if (this.isExiting()) return
         await t.span("replay", () =>
           import("./replay.ts").then(({ replay }) => replay(session, this))
         )
@@ -295,15 +312,21 @@ export class App {
       const session = t.span("session", () => this.ctx.session())
       const plugins = t.span("plugins", (tt) => this.ctx.plugins.load(tt))
 
-      const agent = session.then(() => t.span("agent", () => this.initAgent()))
+      const agent = session.then(() => {
+        if (!this.isExiting()) return t.span("agent", () => this.initAgent())
+      })
+      const history = Promise.all([session, plugins]).then(([s]) => {
+        if (!this.isExiting())
+          return t.span("replay", () => import("./replay.ts").then(({ replay }) => replay(s, this)))
+      })
 
-      const history = Promise.all([session, plugins]).then(([s]) =>
-        t.span("replay", () => import("./replay.ts").then(({ replay }) => replay(s, this)))
-      )
-
-      await Promise.all([agent, history])
+      // A failed replay must not let shutdown miss an agent still being created.
+      for (const result of await Promise.allSettled([agent, history])) {
+        if (result.status === "rejected") throw result.reason
+      }
     })
 
+    if (this.isExiting()) return
     if (this.ctx.flags.debug) console.debug(this.ctx.timings.format())
 
     // Hand control to the status signal
@@ -321,10 +344,7 @@ export class App {
         return await allow(req, this)
       },
     })
-    if (this.isExiting()) {
-      await agent.dispose()
-      return
-    }
+    if (this.isExiting()) return
     agentState(agent, this.#state)
 
     agent.ctx.on("session", async ({ session }) => {

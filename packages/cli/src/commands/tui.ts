@@ -7,6 +7,5 @@ import { App } from "../app/app.ts"
  *  subcommands (`zaly models`, `zaly session list`) don't pay the
  *  agent + renderer import cost. */
 export async function run(ctx: CliContext): Promise<void> {
-  await App.start(ctx)
-  await ctx.waitExit()
+  await App.run(ctx)
 }
