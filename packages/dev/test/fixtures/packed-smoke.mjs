@@ -96,7 +96,7 @@ try {
   assert.equal(storedCustom.length, 1)
   assert.deepEqual(storedCustom[0].data, { passed: 42, labels: ["node", "bun"] })
   assert.equal(storedCustom[0].kind, "packed-report")
-  assert.equal(storedCustom[0].v, 2)
+  assert.equal(storedCustom[0].v, 3)
   assert.equal("settings" in storedCustom[0], false)
   const compactId = await restoredTimeline.compact({
     summary: { role: "system", kind: "compaction-summary", content: "packed summary" },
@@ -110,7 +110,7 @@ try {
   assert.equal(compacts[0].uuid, compactId)
   assert.equal(compacts[0].type, "compact", "Session.nodes projected a compaction as a message")
   assert.equal(compacts[0].summary.content, "packed summary")
-  assert.equal(compacts[0].v, 2)
+  assert.equal(compacts[0].v, 3)
   assert.equal("settings" in compacts[0], false)
   assert.equal(restoredTimeline.messages[0].content, "packed summary")
   assert.equal(compacts[0].state.find((node) => node.kind === "packed-state").uuid, stateId)
