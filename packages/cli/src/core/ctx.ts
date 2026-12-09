@@ -255,8 +255,7 @@ export class CliContext extends BaseLogger {
       })
 
       this.events.on("plugins", async () => {
-        if (!loaded) return
-        await refresh()
+        if (!loaded) await refresh(true)
       })
 
       ret.on("active:before", (event) => {
