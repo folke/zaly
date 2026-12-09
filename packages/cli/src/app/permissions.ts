@@ -22,13 +22,16 @@ export async function allow(req: PermissionRequest, app: App): Promise<boolean> 
   }
 
   const title = cleanText(req.ask)
-  const fileName = cleanText(req.access.path)
-  const url = fileUrl(fileName)
+  const reqPath = cleanText(req.access.path)
   const details = () =>
     box(
       { flexDirection: "row", gap: 1, padding: [1, 1], width: "fill" },
       spinner({ color: "warn", frames: "circle" }),
-      text((ctx) => ctx.style.mdLink(hyperlink(url, prettyPath(fileName)))),
+      text((ctx) =>
+        req.access.kind === "network"
+          ? ctx.style.accent(reqPath)
+          : ctx.style.mdLink(hyperlink(fileUrl(reqPath), prettyPath(reqPath)))
+      ),
       ...(req.desc ? [text(cleanText(req.desc), { style: "muted" })] : [])
     )
 
