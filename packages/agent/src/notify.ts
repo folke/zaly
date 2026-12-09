@@ -50,31 +50,14 @@ export class Notifier {
         opts
       )
       .on(
-        "session-resume",
-        () => {
-          agent.notify("session-resume", this.time())
-        },
+        "start",
+        ({ action }) => agent.notify("session-start", { action, time: this.time() }),
         opts
       )
-      .on(
-        "session-start",
-        () => {
-          agent.notify("session-start", this.time())
-        },
-        opts
-      )
-      .on(
-        "cwd",
-        ({ cwd }) => {
-          agent.notify("cwd-changed", { cwd })
-        },
-        opts
-      )
+      .on("cwd", ({ cwd }) => agent.notify("cwd-changed", { cwd }), opts)
       .on(
         "model",
-        ({ model, prev }) => {
-          agent.notify("model-changed", { current: model, prev })
-        },
+        ({ model, prev }) => agent.notify("model-changed", { current: model, prev }),
         opts
       )
   }

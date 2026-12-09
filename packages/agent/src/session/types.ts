@@ -15,8 +15,7 @@ type SessionN = {
   /** Wall-clock millisecond timestamp when the node was created. */
   ts: number
 } & (
-  | { type: "session-start" }
-  | { type: "session-resume" }
+  | { type: "session-start"; action: SessionAction }
   | { type: "state"; kind: string; data: Record<string, unknown> }
   | { type: "message"; message: Message }
   | { type: "mask-checkpoint"; threshold: number; messageId: string }
@@ -91,6 +90,8 @@ export type PartialNode = DistributiveOmit<SessionNode, "parentUuid" | "uuid" | 
 
 // ── Events ───────────────────────────────────────────────────────────────
 
+export type SessionAction = "new" | "resume" | "checkout"
+
 /** Events a `Session` emits when its state changes. Subscribers fire
  *  synchronously; throws are routed to `onEmitError`. */
 export type SessionEvents = {
@@ -102,8 +103,7 @@ export type SessionEvents = {
   model: { model: string; prev?: string }
   reasoning: { effort: ReasoningEffort; prev?: ReasoningEffort }
 
-  "session-start": {}
-  "session-resume": {}
+  start: { action: SessionAction }
   close: {}
 }
 

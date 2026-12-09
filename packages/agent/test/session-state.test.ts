@@ -51,7 +51,7 @@ describe("Session state", () => {
         type: "state",
         kind: "review",
         uuid: second,
-        v: 2,
+        v: 3,
       })
       expect(session.messages).toEqual([])
       expect(await session.branch()).toEqual([])
@@ -338,7 +338,10 @@ describe("Session state", () => {
         extra: "kept",
       } as unknown as SessionNode
       const session = await Session.load({
-        store: new MemoryStore([{ type: "session-start", uuid: "start", ts: 1 }, legacy]),
+        store: new MemoryStore([
+          { type: "session-start", action: "new", uuid: "start", ts: 1 },
+          legacy,
+        ]),
       })
       try {
         expect(session.id).toBe("legacy-id")
@@ -352,7 +355,7 @@ describe("Session state", () => {
           uuid: "settings",
           parentUuid: "start",
           ts: 2,
-          v: 2,
+          v: 3,
           extra: "kept",
         })
         expect((await session.nodes())[0]).not.toHaveProperty("settings")
@@ -371,7 +374,7 @@ describe("Session state", () => {
     }
     const session = await Session.load({
       store: new LegacyStore([
-        { type: "session-start", uuid: "start", ts: 0 },
+        { type: "session-start", action: "new", uuid: "start", ts: 0 },
         {
           type: "state",
           uuid: "settings",
@@ -419,7 +422,7 @@ describe("Session state", () => {
           uuid: "compact",
           parentUuid: "cutoff",
           ts: 2,
-          v: 2,
+          v: 3,
           trigger: "manual",
           tail: 0,
           state: [nested],
@@ -433,7 +436,7 @@ describe("Session state", () => {
         uuid: "settings",
         type: "state",
         kind: "session-settings",
-        v: 2,
+        v: 3,
         data: { modelId: "nested" },
       })
       expect(

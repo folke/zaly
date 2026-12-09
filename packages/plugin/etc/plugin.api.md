@@ -53,6 +53,7 @@ import { ResolvedConfig } from '@zaly/config';
 import { SearchProvider } from '@zaly/agent';
 import { SendMode } from '@zaly/agent';
 import { Session } from '@zaly/agent/session';
+import { SessionAction } from '@zaly/agent/session';
 import { SessionInfo } from '@zaly/agent/session';
 import { SessionListOpts } from '@zaly/agent/session';
 import { SessionNode } from '@zaly/agent/session';

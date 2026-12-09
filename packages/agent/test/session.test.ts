@@ -83,22 +83,18 @@ describe("Session — basics", () => {
 
   test("start() on an already-started session is idempotent (no extra marker)", async () => {
     // Autostart fires at most once per Session instance — subsequent
-    // start() calls just flow the meta through `update()`. Hydrated
-    // sessions get session-resume on their first commit; explicit
-    // resume markers only appear when a new Session instance is
-    // constructed against a non-empty store.
+    // start() calls only update settings. A resume marker requires a new
+    // Session instance against a non-empty store.
     const s = await newSession()
     await s.start({ modelId: "first" })
     const before = (await allNodes(s)).length
     await s.start({ modelId: "second" })
     expect(s.settings.modelId).toBe("second")
-    // Only the meta-change session-meta landed — no fresh session-start
-    // / session-resume marker.
+    // Only the settings change landed — no additional start marker.
     const after = (await allNodes(s)).length
     expect(after - before).toBe(1)
     const nodes = await allNodes(s)
     expect(nodes.filter((n) => n.type === "session-start")).toHaveLength(1)
-    expect(nodes.filter((n) => n.type === "session-resume")).toHaveLength(0)
   })
 
   test("messages added in order with intact parent chain", async () => {
@@ -630,7 +626,8 @@ describe("Session — JSONL persistence", () => {
 
     const loaded = await Session.load({ path: file })
     const branches = (await allNodes(loaded)).filter(
-      (node) => node.type === "session-resume" && node.parentUuid === parentUuid
+      (node) =>
+        node.type === "session-start" && node.action === "resume" && node.parentUuid === parentUuid
     )
     expect(branches).toHaveLength(2)
     await loaded.checkout(leftId)
@@ -773,10 +770,40 @@ describe("Session — custom timeline entries", () => {
 })
 
 describe("Session — versioned migrations", () => {
+  test("normalizes legacy start and resume markers without rewriting the log", async () => {
+    const file = tmpPath("start-migration")
+    const fs = await import("node:fs/promises")
+    const start = { type: "session-start", uuid: "start", ts: 1 }
+    const message = {
+      type: "message",
+      uuid: "message",
+      parentUuid: "start",
+      ts: 2,
+      message: u("hi"),
+    }
+    const resume = { type: "session-resume", uuid: "resume", parentUuid: "message", ts: 3, v: 2 }
+    const original = `${[start, message, resume].map((node) => JSON.stringify(node)).join("\n")}\n`
+    await fs.writeFile(file, original)
+    const session = await Session.load({ path: file })
+    try {
+      expect(bare(session.messages)).toEqual([u("hi")])
+      expect(
+        await session.nodes({ scope: "full", filter: (node) => node.type === "session-start" })
+      ).toEqual([
+        { ...resume, type: "session-start", action: "resume", v: 3 },
+        { ...start, action: "new", v: 3 },
+      ])
+      expect(await fs.readFile(file, "utf8")).toBe(original)
+    } finally {
+      await session.close()
+      await fs.rm(file, { force: true })
+    }
+  })
+
   async function loadLegacy(message: Message, version?: number, compact = false, v?: number) {
     const settings = { modelId: "legacy", version }
     const nodes: SessionNode[] = [
-      { type: "session-start", uuid: "start", ts: 1 },
+      { type: "session-start", action: "new", uuid: "start", ts: 1 },
       {
         type: "session-settings",
         uuid: "settings",
@@ -818,7 +845,7 @@ describe("Session — versioned migrations", () => {
           expect(session.messages[0].meta).toMatchObject({ visible: expected, custom: "kept" })
           expect(session.messages[0]).not.toHaveProperty("hidden")
           expect(session.messages[0].meta).not.toHaveProperty("hidden")
-          expect((await session.node("entry"))?.v).toBe(2)
+          expect((await session.node("entry"))?.v).toBe(3)
           expect(session.settings).not.toHaveProperty("version")
         } finally {
           await session.close()
@@ -967,7 +994,7 @@ describe("Session — versioned migrations", () => {
     const file = tmpPath("kind-migration")
     const fs = await import("node:fs/promises")
     const nodes: SessionNode[] = [
-      { type: "session-start", uuid: "start", ts: 1 },
+      { type: "session-start", action: "new", uuid: "start", ts: 1 },
       {
         type: "session-settings",
         uuid: "settings",
@@ -1049,7 +1076,7 @@ describe("Session — versioned migrations", () => {
     }
   )
 
-  test.each([2, 3, 99])("does not rerun or downgrade node version %s", async (version) => {
+  test.each([3, 99])("does not rerun or downgrade node version %s", async (version) => {
     const message = {
       role: "user" as const,
       content: "current",
@@ -1082,7 +1109,7 @@ describe("Session — meta on disk", () => {
 
     // session-start is a pure marker — no meta field
     expect(records[0].type).toBe("session-start")
-    expect(records.every((node) => node.v === 2)).toBe(true)
+    expect(records.every((node) => node.v === 3)).toBe(true)
     expect((records[0] as { meta?: unknown }).meta).toBeUndefined()
 
     // session-settings carries full snapshot including internals
@@ -1093,7 +1120,7 @@ describe("Session — meta on disk", () => {
     for (const m of metas) {
       expect(m.data.cwd).toBe("/foo")
       expect(m.data.sessionId).toBe(s.id)
-      expect(m.v).toBe(2)
+      expect(m.v).toBe(3)
       expect(m.data).not.toHaveProperty("version")
     }
     // The latest session-meta carries the most recent modelId

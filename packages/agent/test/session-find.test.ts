@@ -24,7 +24,7 @@ describe("Session.nodes", () => {
         const nodes = await session.nodes({ scope, filter })
         expect(ids(nodes)).toEqual([second, first])
         for (const node of nodes) {
-          expect(node.v).toBe(2)
+          expect(node.v).toBe(3)
           expect(node).not.toHaveProperty("settings")
         }
         expect(ids(await session.nodes({ scope, filter, limit: 1 }))).toEqual([second])
@@ -80,7 +80,7 @@ describe("Session.nodes", () => {
       for (const scope of ["active", "branch", "full"] as const) {
         const nodes = await session.nodes({ scope })
         const result = nodes.find((node) => node.uuid === compact)
-        expect(result).toMatchObject({ type: "compact", v: 2, summary: { content: "summary" } })
+        expect(result).toMatchObject({ type: "compact", v: 3, summary: { content: "summary" } })
         expect(result).not.toHaveProperty("message")
         expect(result).not.toHaveProperty("settings")
         expect(nodes.filter((node) => node.type === "message").map((node) => node.uuid)).toEqual(
@@ -128,7 +128,7 @@ describe("Session.nodes", () => {
   test("cached active message payloads agree with storage after legacy message normalization", async () => {
     const session = await Session.load({
       store: new MemoryStore([
-        { type: "session-start", uuid: "start", ts: 1 },
+        { type: "session-start", action: "new", uuid: "start", ts: 1 },
         {
           type: "session-settings",
           uuid: "settings",
@@ -160,7 +160,7 @@ describe("Session.nodes", () => {
 
   test("migrates inactive unversioned branches before filtering without settings ancestors", async () => {
     const nodes: SessionNode[] = [
-      { type: "session-start", uuid: "start", ts: 0 },
+      { type: "session-start", action: "new", uuid: "start", ts: 0 },
       {
         type: "message",
         uuid: "left",
@@ -206,7 +206,7 @@ describe("Session.nodes", () => {
       })
       expect(ids(results)).toEqual(["right", "left"])
       for (const node of results) {
-        expect(node.v).toBe(2)
+        expect(node.v).toBe(3)
         expect(node).not.toHaveProperty("settings")
         if (node.type !== "message") throw new Error("expected message")
         expect(node.message).not.toHaveProperty("hidden")
@@ -265,7 +265,7 @@ describe("Session.nodes", () => {
         return super.get(id)
       }
     }
-    const nodes: SessionNode[] = [{ type: "session-start", uuid: "start", ts: 0 }]
+    const nodes: SessionNode[] = [{ type: "session-start", action: "new", uuid: "start", ts: 0 }]
     for (let i = 0; i < 1000; i++)
       nodes.push({
         type: "custom",
@@ -301,7 +301,7 @@ describe("Session.nodes", () => {
     const dir = await mkdtemp(join(tmpdir(), "zaly-session-find-local-"))
     const path = join(dir, "session.jsonl")
     const nodes: SessionNode[] = [
-      { type: "session-start", uuid: "start", ts: 0 },
+      { type: "session-start", action: "new", uuid: "start", ts: 0 },
       {
         type: "custom",
         uuid: "padding",
@@ -364,7 +364,7 @@ describe("Session.nodes", () => {
         filter: (node) => node.type === "message" && node.message.kind === "report",
       })
       expect(ids(results)).toEqual(["old-branch"])
-      expect(results[0]?.v).toBe(2)
+      expect(results[0]?.v).toBe(3)
       expect(results[0]).not.toHaveProperty("settings")
     } finally {
       await session.close()

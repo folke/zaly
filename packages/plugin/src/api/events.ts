@@ -99,11 +99,11 @@ const events = {
   "agent:turn-end": agentEvent("turn-end"),
   "agent:turn-start": agentEvent("turn-start"),
   session: contextEvent("session"),
+  "session:close": sessionEvent("close"),
   "session:compact": sessionEvent("compact"),
   "session:navigate": sessionEvent("navigate"),
   "session:node": sessionEvent("node"),
-  "session:resume": sessionEvent("session-resume"),
-  "session:start": sessionEvent("session-start"),
+  "session:start": sessionEvent("start"),
   "session:switch": contextEvent("switch-session", {
     abortable: true,
     desc: "Switch session",

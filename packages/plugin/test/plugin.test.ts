@@ -2104,13 +2104,13 @@ describe("PluginApi", () => {
       api.events.onAny((event) => {
         types.push(event.type)
       })
-      await session.emit("session-start")
-      await session.emit("session-resume")
+      await session.emit("start", { action: "resume" })
+      await session.emit("close")
       const compact = { type: "compact" as const, uuid: "compact" }
       await session.emit("compact", { node: compact as never })
       await session.emit("model", { model: "not-a-context-change" })
       await session.emit("reasoning", { effort: "off" })
-      expect(types).toEqual(["session:start", "session:resume", "session:compact"])
+      expect(types).toEqual(["session:start", "session:close", "session:compact"])
       expect(plugin.logger.error).not.toHaveBeenCalled()
     } finally {
       await plugin.dispose()

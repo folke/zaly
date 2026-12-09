@@ -139,6 +139,9 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
     }): Promise<string>;
 }
 
+// @public (undocumented)
+export type SessionAction = "new" | "resume" | "checkout";
+
 // @public
 export type SessionEvents = {
     node: {
@@ -163,8 +166,9 @@ export type SessionEvents = {
         effort: ReasoningEffort;
         prev?: ReasoningEffort;
     };
-    "session-start": {};
-    "session-resume": {};
+    start: {
+        action: SessionAction;
+    };
     close: {};
 };
 
