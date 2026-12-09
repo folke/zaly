@@ -461,6 +461,45 @@ describe("PluginApi", () => {
     return { ...ret, ctx }
   }
 
+  test.each(["existing", "during", "failed"] as const)(
+    "agent:attach waits for successful factory completion (%s)",
+    async (mode) => {
+      const h = host()
+      const agent = h.agent
+      const path = moduleFile(`
+        export default async function (api) {
+          api.events.on("agent:attach", (event) => api.ui.notify(Object.keys(event).join(",")))
+          await api.ui.confirm("continue activation?")
+          api.events.on("agent:attach", () => api.ui.notify(String(api.agent.loaded)))
+          if (${mode === "failed"}) throw new Error("activation failed")
+        }
+      `)
+      const pluginHost: PluginHost = {
+        ...h,
+        agent: mode === "existing" ? agent : undefined,
+        confirm: async () => {
+          if (!pluginHost.agent) {
+            pluginHost.agent = agent
+            await pluginHost.events.emit("agent", { agent })
+          }
+          expect(h.$notify).not.toHaveBeenCalled()
+          return true
+        },
+      }
+      const result = await loadPlugin(path, pluginHost)
+      try {
+        expect(result.ok).toBe(mode !== "failed")
+        if (!result.ok) expect(result.error.message).toBe("activation failed")
+        await pluginHost.events.emit("agent", { agent })
+        expect(h.$notify.mock.calls.map(([message]) => message)).toEqual(
+          mode === "failed" ? [] : ["type", "true"]
+        )
+      } finally {
+        await result.plugin.dispose()
+      }
+    }
+  )
+
   test.each(["before", "after"] as const)(
     "pre-agent subscriptions respect disposal %s attachment",
     async (disposeAt) => {
@@ -470,6 +509,7 @@ describe("PluginApi", () => {
       if (!result.ok) throw result.error
       const { plugin } = result
       const { api } = plugin
+      const attached = vi.fn()
       const started = vi.fn()
       const node = vi.fn()
       try {
@@ -480,16 +520,21 @@ describe("PluginApi", () => {
         await expect(api.session.new({ workspace: "/configured" })).rejects.toThrow(
           "No active agent"
         )
-        api.events.on("agent:start", started).on("session:node", (event) => {
-          if (event.node.type === "custom") node(event.node.kind)
-        })
+        api.events
+          .on("agent:attach", attached)
+          .on("agent:start", started)
+          .on("session:node", (event) => {
+            if (event.node.type === "custom") node(event.node.kind)
+          })
         if (disposeAt === "before") await plugin.dispose()
         h.agent = agent
+        await h.events.emit("agent", { agent })
         await h.events.emit("agent", { agent })
         await agent.emit("start")
         await agent.session.addCustom({ kind: "attached", data: {} })
         const count = disposeAt === "after" ? 1 : 0
         if (disposeAt === "after") expect(api.agent.loaded).toBe(true)
+        expect(attached).toHaveBeenCalledTimes(count)
         expect(started).toHaveBeenCalledTimes(count)
         expect(node.mock.calls).toEqual(disposeAt === "after" ? [["attached"]] : [])
         await plugin.dispose()

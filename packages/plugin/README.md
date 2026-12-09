@@ -61,6 +61,11 @@ cleanup callbacks until disposal completes.
 
 ## Agent lifecycle
 
+`agent:attach` fires once for a plugin when its factory has completed and an agent
+is available, including when a plugin loads against an existing agent on reload.
+Register during activation. This notification does not imply the model is loaded,
+the agent has initialized, or other plugins have finished loading.
+
 `agent:init` is one-time Agent initialization (formerly `agent:start`). The core
 method/getter are `init()` / `initialized`. `agent:start` now fires once per run;
 `agent:end` remains the final run notification. Events are not replayed for late

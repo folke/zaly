@@ -29,7 +29,7 @@ type Payload<M extends EventMap, E extends EventType<M>, O> = O extends {
   ? T
   : M[E]
 
-type Source = "agent" | "context" | "session" | "tasks" | "custom"
+type Source = "agent" | "context" | "session" | "tasks" | "custom" | "local"
 
 type EventDefinition<P extends object> = {
   source: Source
@@ -63,6 +63,7 @@ const sessionEvent = eventSource<SessionEvents>("session")
 const taskEvent = eventSource<TasksEvents>("tasks")
 
 const events = {
+  "agent:attach": eventSource<{ attach: {} }>("local")("attach"),
   "agent:context": agentEvent("context", { mutable: true }),
   "agent:cwd": contextEvent("cwd"),
   "agent:end": agentEvent("stop"),
@@ -171,13 +172,28 @@ export class EventsApi {
     this.#plugin = plugin
     this.#emitter.onEmitError = (error) => plugin.logger.error("Error in event listener:", error)
 
-    if (this.#plugin.host.agent) this.#attachAgent(this.#plugin.host.agent)
-    else
-      this.#plugin.host.events.on("agent", ({ agent }) => this.#attachAgent(agent), {
-        signal: this.#plugin.signal,
-      })
+    const { agent, events: hostEvents } = plugin.host
+    if (agent) {
+      this.#attachAgent(agent)
+      if (plugin.activating) void this.#notifyAttach()
+    } else {
+      hostEvents.once(
+        "agent",
+        ({ agent: attached }) => {
+          this.#attachAgent(attached)
+          void this.#notifyAttach()
+        },
+        { signal: plugin.signal }
+      )
+    }
 
     this.#attach(custom, "custom")
+  }
+
+  async #notifyAttach(): Promise<void> {
+    const activation = this.#plugin.activating
+    if (activation && !(await activation)) return
+    if (!this.#plugin.exiting) await this.#emitter.emit("agent:attach")
   }
 
   #attachAgent(agent: Agent) {

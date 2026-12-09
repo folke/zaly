@@ -224,6 +224,7 @@ export class ModelsApi {
 // @public (undocumented)
 export class Plugin {
     protected constructor(path: string, host: PluginHost);
+    get activating(): Promise<boolean> | undefined;
     // (undocumented)
     get agent(): Agent | undefined;
     // (undocumented)
