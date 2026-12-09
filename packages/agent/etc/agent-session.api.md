@@ -99,6 +99,9 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
     }): Promise<string>;
     // (undocumented)
     get dir(): string;
+    fork(target: Session, opts?: {
+        head?: string;
+    }): Promise<void>;
     getState(kind: string): Record<string, unknown> | undefined;
     get head(): string | undefined;
     // (undocumented)
@@ -121,6 +124,7 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
     }) | undefined>;
     nodes(opts?: {
         scope?: "active" | "branch" | "full";
+        head?: string;
         filter?: (node: SessionNode) => boolean;
         limit?: number;
     }): Promise<SessionNode[]>;

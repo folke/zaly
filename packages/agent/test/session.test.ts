@@ -511,6 +511,69 @@ function tmpPath(name: string): string {
   return `${process.env.TMPDIR ?? "/tmp"}/zaly-session-${Date.now()}-${Math.random().toString(36).slice(2)}-${name}.jsonl`
 }
 
+describe("Session — fork", () => {
+  test("copies the selected history with its compaction intact and adopts destination settings", async () => {
+    const source = await startedSession()
+    const old = await source.add(u("summarized"))
+    const kept = await source.add(a("kept"))
+    const head = await compactStub(source, { from: old, to: old })
+    await source.add(u("not in the fork"))
+    const file = tmpPath("fork")
+    const target = await Session.load({ defaults: { workspace: "/destination" }, path: file })
+    const id = target.id
+    let events = 0
+    target.on("node", () => {
+      events++
+    })
+    try {
+      await source.fork(target, { head })
+      expect(events).toBe(0)
+      expect(target.started).toBe(false)
+      expect(bare(target.messages)).toEqual([stubSummary, a("kept")])
+      const [settings, ...copied] = await target.nodes({ scope: "branch" })
+      expect(settings).toMatchObject({
+        parentUuid: head,
+        data: { sessionId: id, workspace: "/destination" },
+      })
+      expect(copied).toEqual(await source.nodes({ head, scope: "branch" }))
+      await target.close()
+
+      const reopened = await Session.load({ path: file })
+      try {
+        expect(reopened.id).toBe(id)
+        expect(bare(reopened.messages)).toEqual([stubSummary, a("kept")])
+        await reopened.checkout(kept)
+        expect(reopened.id).toBe(id)
+        expect(bare(reopened.messages)).toEqual([u("summarized"), a("kept")])
+      } finally {
+        await reopened.close()
+      }
+    } finally {
+      await source.close()
+      await target.close()
+      await (await import("node:fs/promises")).rm(file, { force: true })
+    }
+  })
+
+  test("rejects unknown heads and nonempty destinations without writing", async () => {
+    const source = await startedSession([u("source")])
+    const target = await newSession()
+    try {
+      await expect(source.fork(target, { head: "missing" })).rejects.toThrow(
+        "Session node not found"
+      )
+      expect(target.root).toBeUndefined()
+      await target.add(u("destination"))
+      const head = target.head
+      await expect(source.fork(target)).rejects.toThrow("Fork target must be empty")
+      expect(target.head).toBe(head)
+    } finally {
+      await source.close()
+      await target.close()
+    }
+  })
+})
+
 describe("Session — JSONL persistence", () => {
   test("writes one record per node and round-trips via load", async () => {
     const file = tmpPath("roundtrip")
