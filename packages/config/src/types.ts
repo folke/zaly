@@ -1,4 +1,4 @@
-import type { AnyTool, PathRules, PermissionPresetName, SearchOptions } from "@zaly/agent"
+import type { PathRules, PermissionPresetName, SearchOptions } from "@zaly/agent"
 import type { ReasoningEffort } from "@zaly/ai"
 import type { DeepPartial, Simplify } from "@zaly/shared"
 import type { JsonObject } from "@zaly/shared/json"
@@ -41,7 +41,7 @@ export type ResolvedConfig = {
     mode: "scrollback" | "fullscreen"
     copyOnSelect: boolean
     /** Tools whose result body should be hidden in the UI. */
-    collapsedTools: AnyTool[]
+    collapsedTools: string[]
     /** Render images, if supported by the terminal */
     images: boolean
     /** Maximum number of visible rows in selection lists, like pickers and autocomplete. */

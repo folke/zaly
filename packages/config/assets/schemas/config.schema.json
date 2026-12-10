@@ -2,41 +2,6 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
   "definitions": {
-    "AnyKey<BuiltinTool>": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/BuiltinTool"
-        },
-        {
-          "type": "string"
-        }
-      ]
-    },
-    "AnyTool": {
-      "$ref": "#/definitions/AnyKey%3CBuiltinTool%3E"
-    },
-    "BuiltinTool": {
-      "enum": [
-        "agent_send",
-        "agent_spawn",
-        "bash",
-        "edit",
-        "fetch",
-        "find",
-        "grep",
-        "read",
-        "request_permission",
-        "search",
-        "session_search",
-        "subagent",
-        "task_list",
-        "task_poll",
-        "task_stop",
-        "wakeup",
-        "write"
-      ],
-      "type": "string"
-    },
     "PathRules": {
       "additionalProperties": false,
       "properties": {
@@ -451,7 +416,7 @@
         "collapsedTools": {
           "description": "Tools whose result body should be hidden in the UI.",
           "items": {
-            "$ref": "#/definitions/AnyTool"
+            "type": "string"
           },
           "type": "array"
         },
