@@ -79,7 +79,7 @@
   },
   "inlinedDependencies": {
     "@joplin/turndown-plugin-gfm": "1.0.71",
-    "@mixmark-io/domino": "2.2.0",
+    "@mixmark-io/domino": "2.3.0",
     "@mozilla/readability": "0.6.0",
     "boolbase": "2.0.0",
     "css-select": "7.0.0",
