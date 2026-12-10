@@ -1,23 +1,47 @@
 import type {
   CustomEntry,
   Session,
-  SessionInfo,
   SessionListOpts,
   SessionNode,
+  SessionNodesOpts,
 } from "@zaly/agent/session"
+import type { Simplify } from "@zaly/shared"
 import type { Plugin } from "../host/plugin.ts"
 
 import { BUILTIN_STATE, listSessions, loadSession } from "@zaly/agent/session"
 import { normPath, safeStatAsync } from "@zaly/shared"
 
+export type SessionInfo = {
+  /** uuidv7 session id. Absent for non-managed external paths until the
+   *  session is loaded — the file's session-start node carries the
+   *  authoritative id. */
+  id: string
+  /** Absolute path to the session file. Typically within `zalyPaths.sessions`. */
+  path: string
+  /** Data directory used for session artifacts */
+  dir: string
+  /** The session's workspace containing its .zaly/ resources */
+  workspace: string
+}
+
+export type SessionSnapshot = Readonly<
+  Simplify<
+    Omit<SessionInfo, "path" | "workspace"> & {
+      head?: string
+      path?: string
+      workspace?: string
+    }
+  >
+>
+
 /** Location accepted when switching; complete SessionInfo values can be passed directly. */
-export type SessionTarget = Pick<SessionInfo, "path"> &
-  Partial<Pick<SessionInfo, "id" | "dir" | "workspace">>
+export type SessionTarget = Simplify<Pick<SessionInfo, "path"> & Partial<SessionInfo>>
 
 /** Inspect and navigate the current session. A cached facade follows session changes. */
 export class SessionApi {
   #plugin: Plugin
 
+  /** @internal */
   constructor(plugin: Plugin) {
     this.#plugin = plugin
   }
@@ -61,7 +85,7 @@ export class SessionApi {
    * compaction window; use `branch` for branch history or `full` for all nodes.
    * An explicit `head` is only supported with `branch`.
    */
-  async nodes(opts: Parameters<Session["nodes"]>[0] = {}): Promise<SessionNode[]> {
+  async nodes(opts: SessionNodesOpts = {}): Promise<SessionNode[]> {
     return this.#session.nodes(opts)
   }
 

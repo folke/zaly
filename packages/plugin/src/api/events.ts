@@ -12,6 +12,7 @@ import type { LogLevel } from "@zaly/shared/logger"
 import type { Plugin } from "../host/plugin.ts"
 import type { PluginHostEvents } from "../host/types.ts"
 import type { PluginApi } from "./api.ts"
+import type { SessionSnapshot } from "./session.ts"
 
 import { Emitter, toError } from "@zaly/shared"
 
@@ -63,6 +64,16 @@ const contextEvent = eventSource<AgentContextEvents>("context")
 const sessionEvent = eventSource<SessionEvents>("session")
 const taskEvent = eventSource<TasksEvents>("tasks")
 const hostEvent = eventSource<PluginHostEvents>("host")
+
+function sessionSnapshot(session: Session): SessionSnapshot {
+  return Object.freeze({
+    dir: session.dir,
+    head: session.head,
+    id: session.id,
+    path: session.path,
+    workspace: session.settings.workspace,
+  })
+}
 
 const events = {
   /**
@@ -182,13 +193,17 @@ const events = {
         } => data,
   }),
   /**
-   * Awaited before an explicit session switch or checkout, not initial startup. Change
-   * `session` or `head`, or abort to leave the current state intact.
+   * Awaited before an explicit session switch or checkout, not initial startup.
+   * Inspect read-only session snapshots, or abort to leave the current state intact.
    */
   "session:switch": contextEvent("switch-session", {
     abortable: true,
     desc: "Switch session",
-    mutable: true,
+    event: ({ head, prev, session }: AgentContextEvents["switch-session"]) => ({
+      head,
+      prev: prev ? sessionSnapshot(prev) : undefined,
+      session: sessionSnapshot(session),
+    }),
   }),
 }
 
@@ -247,6 +262,7 @@ export class EventsApi {
   #sources = new WeakMap<object, ListenerCtx>()
   #wrapped = new Map<ApiEventType | typeof ANY, WeakMap<Listener<any>, WrappedListener<any>>>()
 
+  /** @internal */
   constructor(plugin: Plugin) {
     plugin.assertActive()
     this.#plugin = plugin

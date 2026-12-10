@@ -9,6 +9,7 @@ import type {
   SessionInit,
   SessionMessage,
   SessionNode,
+  SessionNodesOpts,
   SessionNodeView,
   SessionOptions,
   SessionSettings,
@@ -244,15 +245,7 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
   }
 
   /** Search actual DAG nodes newest-first. Filters see migrated nodes without settings decoration. */
-  async nodes(
-    opts: {
-      scope?: "active" | "branch" | "full"
-      head?: string
-      timeline?: boolean
-      filter?: (node: SessionNode) => boolean
-      limit?: number
-    } = {}
-  ): Promise<SessionNode[]> {
+  async nodes(opts: SessionNodesOpts = {}): Promise<SessionNode[]> {
     const limit = opts.limit ?? Infinity
     if (limit <= 0) return []
     const ret: SessionNode[] = []

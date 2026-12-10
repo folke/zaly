@@ -131,3 +131,11 @@ export type SessionInit<T extends SessionStore = SessionStore> = SessionOptions 
    *  store based on options; direct construction passes one explicitly. */
   store: T
 }
+
+export type SessionNodesOpts = {
+  scope?: "active" | "branch" | "full"
+  head?: string
+  timeline?: boolean
+  filter?: (node: SessionNode) => boolean
+  limit?: number
+}
