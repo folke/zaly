@@ -44,8 +44,10 @@ function configFor(pkgDir: string, pkgName: string, subpath: string, dts: string
       reportFileName: reportName(pkgName, subpath),
       reportFolder: "<projectFolder>/etc/",
       reportTempFolder: "<projectFolder>/temp/",
+      reportVariants: ["public"],
     },
     newlineKind: "lf",
+    trimUnusedImports: true,
     docModel: { enabled: false },
     dtsRollup: { enabled: false },
     tsdocMetadata: { enabled: false },
@@ -87,6 +89,8 @@ function reportForPackage(pkg: Pkg, check: boolean): boolean {
     let dts = out.endsWith(".mjs") ? mjsToDts(out) : undefined
     dts ??= out.endsWith(".d.mts") ? out : undefined
     if (!dts) continue
+
+    console.log(`  - ${subpath} → ${dts}`)
 
     const config = ExtractorConfig.prepare({
       configObject: configFor(pkgDir, pkg.name, subpath, dts),

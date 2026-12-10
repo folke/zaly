@@ -218,7 +218,7 @@ export type PluginEvents = { [K in BuiltinEventType]: PayloadOf<(typeof events)[
   `custom:${string}`,
   { data: unknown }
 >
-export type Events = Emitter<PluginEvents>
+type Events = Emitter<PluginEvents>
 export type ApiEventType = keyof PluginEvents
 export type AbortableEventType = {
   [K in BuiltinEventType]: (typeof events)[K] extends { abortable: true } ? K : never

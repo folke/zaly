@@ -66,6 +66,6 @@
     "node": ">=22.18.0"
   },
   "patchedDependencies": {
-    "@microsoft/api-extractor@7.60.2": "patches/@microsoft%2Fapi-extractor@7.60.2.patch"
+    "@microsoft/api-extractor@7.61.0": "patches/@microsoft%2Fapi-extractor@7.61.0.patch"
   }
 }

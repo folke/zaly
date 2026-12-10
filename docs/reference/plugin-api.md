@@ -229,8 +229,10 @@ recursively frozen.
 
 `session:switch` is an awaited, serial, cancellable hook for explicit session
 switches and branch checkouts, before session, model, reasoning, or branch-head
-changes. It does not fire during initial startup or delay initial replay. It provides the proposed `session`, the `prev`
-session, an optional checkout `head`, and `abort(reason?: string)` / `signal`. Cancellation
+changes. It does not fire during initial startup. `session` and `prev` are
+read-only snapshots with `id`, `dir`, `path`, `workspace`, and `head`; they are not
+live session handles. The event’s top-level `head` is the requested checkout point.
+Use `abort(reason?: string)` to veto the request. Cancellation
 leaves the current state and CLI replay untouched. The subsequent `session:ready` event
 is a post-change notification and cannot cancel the completed transition.
 Other notifications such as `agent:model`, `agent:cwd`, `agent:reasoning`, and
@@ -1091,5 +1093,5 @@ Use `ApiEvent<"event:name">` from `@zaly/plugin` for the event's typed payload.
 | `session:compact-before` | Yes | Yes | Awaited before agent compaction generates or commits a summary. Edit `messages` or `instructions`, supply a `summary`, or abort to skip compaction. |
 | `session:node` | No | No | Reports a newly committed node, not historical nodes. Not awaited. |
 | `session:ready` | No | No | The active session and branch are available through `api.session`. Fires on startup, plugin reload, and successful session switches or checkouts, after listeners are bound. Does not imply model readiness or completed replay. |
-| `session:switch` | Yes | Yes | Awaited before an explicit session switch or checkout, not initial startup. Change `session` or `head`, or abort to leave the current state intact. |
+| `session:switch` | No | Yes | Awaited before an explicit session switch or checkout, not initial startup. Inspect read-only session snapshots, or abort to leave the current state intact. |
 <!-- plugin-api:end -->
