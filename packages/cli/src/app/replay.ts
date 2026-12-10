@@ -9,7 +9,7 @@ const STICKY_TAIL = 20
 
 /** Replay the conversation history for the current session, up to a certain limit. */
 export async function replay(session: Session, app: App) {
-  const history = await session.nodes()
+  const history = await session.nodes({ timeline: true })
   const records = history.toReversed()
   const messages = session.messages.filter((m) => m.meta?.visible !== false).slice(-REPLAY_LIMIT)
 

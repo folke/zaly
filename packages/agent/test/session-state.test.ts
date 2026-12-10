@@ -137,6 +137,13 @@ describe("Session state", () => {
           .filter((node) => node.kind === "review")
           .map((node) => node.uuid)
       ).toEqual([trailing, inTail, baseline])
+      const timeline = await session.nodes({ timeline: true })
+      expect(
+        states(timeline)
+          .filter((node) => node.kind === "review")
+          .map((node) => node.uuid)
+      ).toEqual([trailing, inTail])
+      expect(timeline.every((node) => !("timeline" in node))).toBe(true)
       expect(states(await session.nodes({ scope: "full" })).map((node) => node.uuid)).toEqual(
         before
       )
@@ -217,7 +224,13 @@ describe("Session state", () => {
           ?.filter((node) => node.kind !== "session-settings")
           .map((node) => node.uuid)
       ).toEqual([untouched, updated])
-      expect(states(await session.nodes()).map((node) => node.uuid)).toHaveLength(3)
+      expect(
+        compactNode.state?.every((node) => !("timeline" in node) && !("settings" in node))
+      ).toBe(true)
+      const active = await session.nodes()
+      expect(active.every((node) => !("timeline" in node))).toBe(true)
+      expect(states(active)).toHaveLength(3)
+      expect(states(await session.nodes({ timeline: true }))).toEqual([])
       await session.checkout(first)
       expect(session.getState("review")).toEqual({ count: 0 })
       await session.setState("review", { count: 99 })

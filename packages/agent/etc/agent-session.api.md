@@ -125,6 +125,7 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
     nodes(opts?: {
         scope?: "active" | "branch" | "full";
         head?: string;
+        timeline?: boolean;
         filter?: (node: SessionNode) => boolean;
         limit?: number;
     }): Promise<SessionNode[]>;
@@ -221,6 +222,7 @@ export type SessionNode<T extends SessionNodeType = SessionNodeType> = Extract<S
 // @public
 export type SessionNodeView = SessionNode & {
     settings: SessionSettings;
+    timeline?: boolean;
 };
 
 // @public (undocumented)

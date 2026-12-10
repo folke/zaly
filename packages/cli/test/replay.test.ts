@@ -245,6 +245,48 @@ test("completed tail tools stay sticky and expanded until replay releases them",
   expect(frames[1].output).toContain("finished body")
 })
 
+test("replay renders retained state records, not state carried by a compaction checkpoint", async () => {
+  const session = await Session.load()
+  const rendered = vi.fn()
+  const widgets = new WidgetCollection()
+  widgets.register({
+    type: "session:state",
+    kind: "review",
+    render: ({ node }) => {
+      rendered(node.data.label)
+      return String(node.data.label)
+    },
+  })
+  try {
+    await session.setState("review", { label: "checkpoint only" })
+    const cut = await session.add({ role: "user", content: "old" })
+    await session.add({ role: "user", content: "kept" })
+    await session.setState("review", { label: "retained state" })
+    await session.compact({ to: cut, summary: { role: "system", content: "summary" } })
+    const nodes: Node[] = []
+    const ctx = await createCtx({ width: 100 })
+    const app = {
+      $: { ui: { reasoning: false, collapsedTools: [] } },
+      ctx: { widgets },
+      config: { paths: { cwd: process.cwd() } },
+      renderer: {
+        render: async () => {
+          await Promise.all(nodes.map((node) => node.render(ctx)))
+        },
+        stream: {
+          append: (create: () => Node) => nodes.push(create()),
+          waitIdle: async () => {},
+        },
+      },
+    } as unknown as App
+    await replay(session, app)
+    expect(rendered).toHaveBeenCalledWith("retained state")
+    expect(rendered).not.toHaveBeenCalledWith("checkpoint only")
+  } finally {
+    await session.close()
+  }
+})
+
 test.each([false, true])(
   "replay uses historical cwd without synthetic summary nodes (compacted: %s)",
   async (compacted) => {
