@@ -106,12 +106,12 @@ test("replay renders sessions with no model messages", async () => {
 test("replay limits visible timeline entries and retains a sticky tail for bare plugin nodes", async () => {
   const session = await Session.load()
   try {
-    for (let i = 0; i < 125; i++)
+    for (let i = 0; i < 225; i++)
       await session.addCustom({ kind: "plain", data: { label: `entry-${i}` } })
     const result = await renderSession(session)
-    expect(result.output).toHaveLength(100)
+    expect(result.output).toHaveLength(200)
     expect(new Set(result.output)).toEqual(
-      new Set(Array.from({ length: 100 }, (_, i) => `● entry-${i + 25}`))
+      new Set(Array.from({ length: 200 }, (_, i) => `● entry-${i + 25}`))
     )
     expect(result.sticky).toEqual([20, 0])
     expect(result.pending).toBe(false)
@@ -134,7 +134,7 @@ test("replay excludes custom records on inactive branches", async () => {
   }
 })
 
-test("replay projects compaction summaries before the tail and restores state checkpoints once", async () => {
+test("replay projects compaction summaries before the tail without rendering checkpoint state", async () => {
   const session = await Session.load()
   try {
     await session.setState("plain", { label: "baseline" })
@@ -147,7 +147,7 @@ test("replay projects compaction summaries before the tail and restores state ch
     await session.addCustom({ kind: "plain", data: { label: "after" } })
     await session.setState("plain", { label: "updated" })
     const result = await renderSession(session)
-    expect(result.output).toEqual(["● summary", "● baseline", "● retained", "● after", "● updated"])
+    expect(result.output).toEqual(["● summary", "● retained", "● after", "● updated"])
   } finally {
     await session.close()
   }
