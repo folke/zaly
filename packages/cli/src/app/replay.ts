@@ -4,7 +4,7 @@ import type { MessageWidgets } from "./message.ts"
 
 import { messageWidgets, sessionNodeWidgets } from "./message.ts"
 
-const REPLAY_LIMIT = 100
+const REPLAY_LIMIT = 200
 const STICKY_TAIL = 20
 
 /** Replay the conversation history for the current session, up to a certain limit. */
