@@ -54,6 +54,18 @@ describe("tool returns", () => {
     typed<string>(result.result.total)
   })
 
+  test.each([
+    { result: [] },
+    { result: [{ text: "data, not a content part", type: "text" }] },
+    { result: { text: "data, not a content part", type: "text" } },
+  ])("always serializes a structured result as JSON: %j", ({ result }) => {
+    const normalized = toToolResult({ result })
+    expect(normalized.result).toEqual(result)
+    expect(normalized.content).toEqual([
+      { format: "json", text: JSON.stringify(result), type: "text" },
+    ])
+  })
+
   test("supports explicit content with inferred metadata", async () => {
     const tool = defineTool({
       call: () => ({ content: "done", meta: { count: 2 } }),

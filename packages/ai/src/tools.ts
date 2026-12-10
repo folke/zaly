@@ -13,8 +13,7 @@ import type {
   ToolResultPart,
 } from "./types.ts"
 
-import { safeParseJson } from "@zaly/shared"
-import { toContent } from "./content/format.ts"
+import { safeParseJson, safeStringify } from "@zaly/shared"
 import { toErrorPart } from "./content/part.ts"
 import { Validator } from "./validate/validate.ts"
 
@@ -134,7 +133,10 @@ export function toToolResult(raw: ToolUpdate): ToolResult {
     return { ...toErrorResult(value.error), meta: value.meta }
   }
   return {
-    content: value.result === undefined ? (value.content ?? "") : toContent(value.result),
+    content:
+      value.result === undefined
+        ? (value.content ?? "")
+        : [{ format: "json", text: safeStringify(value.result), type: "text" }],
     isError: false,
     meta: value.meta,
     result: value.result,

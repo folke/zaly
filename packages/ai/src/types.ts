@@ -11,7 +11,7 @@
  */
 
 import type { MaybePromise, Simplify } from "@zaly/shared"
-import type { JsonObject } from "@zaly/shared/json"
+import type { JsonArray, JsonObject } from "@zaly/shared/json"
 import type { Static, TObject } from "typebox/type"
 import type { ApiKey } from "./auth/manager.ts"
 import type { OAuthOptions } from "./auth/oauth/types.ts"
@@ -138,6 +138,9 @@ export type ErrorPart = ErrorInfo & {
 export type ContentPart = TextPart | MetaPart | Attachment | ErrorPart
 export type Content = string | ContentPart[]
 
+/** Structured JSON payload returned by a tool. */
+export type JsonResult = JsonObject | JsonArray
+
 /** Tool response carried on a `tool`-role message. `content` mirrors
  *  user-message shape: a string for the common stringified case, or
  *  an ordered array for rich results that mix text with image / pdf /
@@ -160,7 +163,7 @@ export type ToolResultPart<N extends string = string, M extends object = object>
   content: Content
   isError?: boolean
   /** Structured result retained alongside its model-facing JSON content. */
-  result?: JsonObject
+  result?: JsonResult
   /** True for a non-final execution snapshot. */
   partial?: boolean
   /** Set when `isError: true` and a structured `AiError` was caught.
@@ -386,7 +389,7 @@ export type ToolReturn<Meta extends object = object> =
   | Content
   | ({ meta?: Meta } & (
       | { content: Content; result?: never; error?: never }
-      | { result: JsonObject; content?: never; error?: never }
+      | { result: JsonResult; content?: never; error?: never }
       | { error: ErrorInfo | AiError; content?: never; result?: never }
     ))
 
