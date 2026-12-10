@@ -7,6 +7,7 @@ import { searchRegistry } from "@zaly/agent"
 export class SearchApi {
   #plugin: Plugin
 
+  /** @internal */
   constructor(plugin: Plugin) {
     this.#plugin = plugin
   }

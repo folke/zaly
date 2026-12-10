@@ -29,6 +29,7 @@ function isMessage(obj: unknown): obj is MessageInput {
 export class AgentApi {
   #plugin: Plugin
 
+  /** @internal */
   constructor(plugin: Plugin) {
     this.#plugin = plugin
   }

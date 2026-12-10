@@ -80,7 +80,7 @@ function host(): FakeHost {
           cwd: "/repo",
           model: { id: "mock/model" },
           reasoning: "medium",
-          session: new Emitter(),
+          session: Object.assign(new Emitter(), { settings: {} }),
           status: { phase: "idle" },
         }),
       }
@@ -784,7 +784,7 @@ describe("PluginApi", () => {
     const afterPlugin = vi.fn()
     ctx.onAny(afterPlugin)
     try {
-      expect(await ctx.emitSerial("switch-session", { session: {} as never })).toBe(false)
+      expect(await ctx.emitSerial("switch-session", { session: ctx.session })).toBe(false)
       expect(abortSignal?.aborted).toBe(true)
       expect(abortSignal?.reason).toEqual(reason ?? expect.any(DOMException))
       expect(typed).toHaveBeenCalledOnce()
@@ -812,7 +812,10 @@ describe("PluginApi", () => {
     b.plugin.api.events.on("session:switch", (event) => event.abort("second veto"))
     try {
       expect(
-        await a.ctx.emit("switch-session", { session: {} as never, signal: outer.signal } as never)
+        await a.ctx.emit("switch-session", {
+          session: a.ctx.session,
+          signal: outer.signal,
+        } as never)
       ).toBe(false)
       expect(a.pluginHost.$notify).toHaveBeenCalledOnce()
       expect(a.pluginHost.$notify).toHaveBeenCalledWith(
@@ -842,7 +845,7 @@ describe("PluginApi", () => {
     const later = vi.fn()
     api.events.on("session:switch", later)
     try {
-      expect(await ctx.emitSerial("switch-session", { session: {} as never })).toBe(false)
+      expect(await ctx.emitSerial("switch-session", { session: ctx.session })).toBe(false)
       expect(pluginHost.$notify).not.toHaveBeenCalled()
       expect(later).not.toHaveBeenCalled()
     } finally {
@@ -2023,8 +2026,10 @@ describe("PluginApi", () => {
     const release = Promise.withResolvers<void>()
     const changed = vi.fn()
     const reasoning = agent.ctx.reasoning
+    const observed = vi.fn()
     result.plugin.api.events.onAny(async (event) => {
       if (event.type !== "session:switch") return
+      observed(event.session, event.prev, Reflect.set(event, "head", "other"))
       entered.resolve()
       await release.promise
       event.abort("stay")
@@ -2033,6 +2038,27 @@ describe("PluginApi", () => {
     try {
       const switching = agent.ctx.switchSession(next)
       await entered.promise
+      expect(observed.mock.calls).toEqual([
+        [
+          {
+            dir: next.dir,
+            head: next.head,
+            id: next.id,
+            path: next.path,
+            workspace: next.settings.workspace,
+          },
+          {
+            dir: previous.dir,
+            head: previous.head,
+            id: previous.id,
+            path: previous.path,
+            workspace: previous.settings.workspace,
+          },
+          false,
+        ],
+      ])
+      expect(Object.isFrozen(observed.mock.calls[0][0])).toBe(true)
+      expect(Object.isFrozen(observed.mock.calls[0][1])).toBe(true)
       expect(agent.session).toBe(previous)
       release.resolve()
       expect(await switching).toBe(false)
@@ -2272,7 +2298,7 @@ describe("PluginApi", () => {
     )
     expect(once).toHaveBeenCalledTimes(1)
 
-    await (ctx as any).emitSerial("switch-session", { session: {} })
+    await (ctx as any).emitSerial("switch-session", { session: ctx.session })
     expect(session).toHaveBeenCalledWith(
       expect.objectContaining({
         abort: expect.any(Function),

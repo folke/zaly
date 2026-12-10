@@ -6,6 +6,7 @@ import type { Plugin } from "../host/plugin.ts"
 export class PromptsApi implements Collection<AnyPrompt[], Prompt[], Prompt> {
   #plugin: Plugin
 
+  /** @internal */
   constructor(plugin: Plugin) {
     this.#plugin = plugin
   }

@@ -12,6 +12,7 @@ export type PluginStateScope = "user" | "project" | "session"
 export class StateApi {
   #plugin: Plugin
 
+  /** @internal */
   constructor(plugin: Plugin) {
     this.#plugin = plugin
   }

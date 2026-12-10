@@ -14,6 +14,7 @@ export class UiApi {
   #plugin: Plugin
   #themesApi?: ThemesApi
 
+  /** @internal */
   constructor(plugin: Plugin) {
     this.#plugin = plugin
   }

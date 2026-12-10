@@ -9,6 +9,7 @@ import { defineTool } from "@zaly/ai"
 export class ToolsApi {
   #plugin: Plugin
 
+  /** @internal */
   constructor(plugin: Plugin) {
     this.#plugin = plugin
   }

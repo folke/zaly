@@ -27,6 +27,7 @@ export class PluginApi {
   #session?: SessionApi
   #ui?: UiApi
 
+  /** @internal */
   constructor(plugin: Plugin) {
     this.#plugin = plugin
   }

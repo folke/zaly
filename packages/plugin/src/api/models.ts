@@ -5,6 +5,7 @@ import type { Plugin } from "../host/plugin.ts"
 export class ModelsApi {
   #plugin: Plugin
 
+  /** @internal */
   constructor(plugin: Plugin) {
     this.#plugin = plugin
   }
