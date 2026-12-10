@@ -10,6 +10,7 @@ import type {
 } from "@zaly/shared"
 import type { LogLevel } from "@zaly/shared/logger"
 import type { Plugin } from "../host/plugin.ts"
+import type { PluginHostEvents } from "../host/types.ts"
 import type { PluginApi } from "./api.ts"
 
 import { Emitter, toError } from "@zaly/shared"
@@ -29,7 +30,7 @@ type Payload<M extends EventMap, E extends EventType<M>, O> = O extends {
   ? T
   : M[E]
 
-type Source = "agent" | "context" | "session" | "tasks" | "custom" | "local"
+type Source = "agent" | "context" | "session" | "tasks" | "custom" | "host"
 
 type EventDefinition<P extends object> = {
   source: Source
@@ -61,13 +62,9 @@ const agentEvent = eventSource<AgentEvents>("agent")
 const contextEvent = eventSource<AgentContextEvents>("context")
 const sessionEvent = eventSource<SessionEvents>("session")
 const taskEvent = eventSource<TasksEvents>("tasks")
+const hostEvent = eventSource<PluginHostEvents>("host")
 
 const events = {
-  /**
-   * Once the plugin has activated successfully and an agent is attached. Register during
-   * activation; the agent need not be initialized.
-   */
-  "agent:attach": eventSource<{ attach: {} }>("local")("attach"),
   /**
    * Awaited before the model request. Mutate or replace `prompt`, `tools`, or `messages` for
    * this request; stored messages are unaffected.
@@ -80,8 +77,6 @@ const events = {
    * extend the run.
    */
   "agent:end": agentEvent("stop"),
-  /** One-time agent initialization hook, awaited before the first run starts. */
-  "agent:init": agentEvent("init", { event: () => ({}) }),
   /**
    * Awaited before queued messages and tool-result batches are persisted. For a successful
    * provider response, runs before tool-call hooks and any persistence. Edit or replace
@@ -107,7 +102,7 @@ const events = {
   /** Reports changes to effective reasoning effort, including on model switches. Not awaited. */
   "agent:reasoning": contextEvent("reasoning"),
   /** Awaited once per run after initialization and before the first turn. */
-  "agent:start": agentEvent("start", { event: () => ({}) }),
+  "agent:start": agentEvent("start"),
   /** Reports the new agent status after a transition. Not awaited. */
   "agent:status": agentEvent("status"),
   /** Awaited after a step returns its outcome, before the turn decides what to do next. */
@@ -156,11 +151,6 @@ const events = {
   "agent:turn-end": agentEvent("turn-end"),
   /** Awaited at the start of each turn, before it attempts any steps. */
   "agent:turn-start": agentEvent("turn-start"),
-  /**
-   * Awaited notification after the session is selected and its model and reasoning are applied.
-   * Session listeners already follow the selected session.
-   */
-  session: contextEvent("session"),
   /** Awaited after the current session's store closes. Cannot cancel closing. */
   "session:close": sessionEvent("close"),
   /**
@@ -173,18 +163,24 @@ const events = {
    * `instructions`, supply a `summary`, or abort to skip compaction.
    */
   "session:compact-before": agentEvent("compact-before", { abortable: true, mutable: true }),
-  /**
-   * Reports the head and projected messages after checkout on the attached session. Not
-   * awaited.
-   */
-  "session:navigate": sessionEvent("navigate"),
   /** Reports a newly committed node, not historical nodes. Not awaited. */
   "session:node": sessionEvent("node"),
   /**
-   * Reports the first start marker written by this Session instance with action `new`,
-   * `resume`, or `checkout`. Not awaited.
+   * The active session and branch are available through `api.session`. Fires on startup,
+   * plugin reload, and successful session switches or checkouts, after listeners are bound.
+   * Does not imply model readiness or completed replay.
    */
-  "session:start": sessionEvent("start"),
+  "session:ready": hostEvent("session:ready", {
+    event: (
+      data: PluginHostEvents["session:ready"]
+    ):
+      | PluginHostEvents["session:ready"]
+      | {
+          trigger: "switch"
+          action: AgentContextEvents["session"]["action"]
+          signal: AbortSignal
+        } => data,
+  }),
   /**
    * Awaited before an explicit session switch or checkout, not initial startup. Change
    * `session` or `head`, or abort to leave the current state intact.
@@ -256,28 +252,16 @@ export class EventsApi {
     this.#plugin = plugin
     this.#emitter.onEmitError = (error) => plugin.logger.error("Error in event listener:", error)
 
-    const { agent, events: hostEvents } = plugin.host
-    if (agent) {
-      this.#attachAgent(agent)
-      if (plugin.activating) void this.#notifyAttach()
+    if (plugin.agent) {
+      this.#attachAgent(plugin.agent)
     } else {
-      hostEvents.once(
-        "agent",
-        ({ agent: attached }) => {
-          this.#attachAgent(attached)
-          void this.#notifyAttach()
-        },
-        { signal: plugin.signal }
-      )
+      plugin.host.events.once("agent", ({ agent }) => this.#attachAgent(agent), {
+        signal: plugin.signal,
+      })
     }
 
     this.#attach(custom, "custom")
-  }
-
-  async #notifyAttach(): Promise<void> {
-    const activation = this.#plugin.activating
-    if (activation && !(await activation)) return
-    if (!this.#plugin.exiting) await this.#emitter.emit("agent:attach")
+    this.#attach(plugin.host.events, "host")
   }
 
   #attachAgent(agent: Agent) {
@@ -285,9 +269,14 @@ export class EventsApi {
     this.#attach(agent.tasks, "tasks")
     this.#attach(agent.ctx, "context")
     this.#attachSession(agent.ctx.session)
-    agent.ctx.on("session", ({ session }) => this.#attachSession(session), {
-      signal: this.#plugin.signal,
-    })
+    agent.ctx.on(
+      "session",
+      ({ action, session }, _, { signal }) => {
+        this.#attachSession(session)
+        return this.#emitter.emit("session:ready", { action, signal, trigger: "switch" })
+      },
+      { signal: this.#plugin.signal }
+    )
   }
 
   #attach<M extends EventMap>(

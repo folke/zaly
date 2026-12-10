@@ -6,6 +6,7 @@ import type { Notifier, NotifyOptions } from "./notify.ts"
 import type { PermissionManager } from "./permissions/manager.ts"
 import type { PermissionOptions } from "./permissions/types.ts"
 import type { Session } from "./session/session.ts"
+import type { SessionAction } from "./session/types.ts"
 import type { Skills } from "./skills.ts"
 import type { Swarm } from "./swarm.ts"
 import type { AgentOptions } from "./types.ts"
@@ -27,7 +28,7 @@ export type AgentContextEvents = {
   model: { model?: Model; prev?: Model }
   reasoning: { reasoning: ReasoningEffort; prev?: ReasoningEffort }
   "switch-session": { session: Session; prev?: Session; head?: string }
-  session: { session: Session; prev?: Session }
+  session: { action: SessionAction; session: Session; prev?: Session }
   cwd: { cwd: string; prev?: string }
   skills: { skills?: Skills }
 }
@@ -153,7 +154,11 @@ export class AgentContext extends Emitter<AgentContextEvents> {
     if (!(await this.emitSerial("switch-session", change))) return false
     const prev = this.#session
     s = change.session
-    if (change.head) await s.checkout(change.head)
+    let action: SessionAction = s.head ? "resume" : "new"
+    if (change.head) {
+      await s.checkout(change.head)
+      action = "checkout"
+    }
     if (prev !== s) await prev.close()
     this.#session = s
     const modelId = s.settings.modelId
@@ -166,7 +171,7 @@ export class AgentContext extends Emitter<AgentContextEvents> {
       }
     }
     this.reasoning = s.settings.reasoning ?? this.reasoning
-    await this.emit("session", { prev, session: s })
+    await this.emit("session", { action, prev, session: s })
     if (this.#agent?.initialized)
       await s.start({
         cwd: this.cwd,

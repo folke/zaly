@@ -80,8 +80,9 @@ footer or relevant sidebars rather than becoming more top-level sections.
 - `extend/skills.md` — skill layout, metadata, activation, and bundled files.
 - `extend/packs.md` — bundling/distributing reusable resources and controlling
   which ones are enabled.
-- `extend/plugins.md` — a minimal plugin, installation/loading, events, and links
-  to the public plugin API. Start with a usable example, not an API dump.
+- `extend/plugins.md` — Using Plugins: installation, updates, and resource packs.
+- `reference/plugin-api.md` — Building Plugins: local development, lifecycle,
+  examples, and the generated API reference.
 - `extend/themes.md` — creating a theme, semantic styles, and testing it.
 
 ## Reference

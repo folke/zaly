@@ -19,7 +19,6 @@ export function loadPlugin(path: string, host: PluginHost): Promise<PluginLoadRe
 class Plugin {
   #cleanup: (() => MaybePromise)[] = []
   #disposal?: Promise<void>
-  #activation?: Promise<boolean>
   #exiting = false
   #path: string
   #api!: PluginApi
@@ -38,8 +37,6 @@ class Plugin {
     const { getPluginLoader } = await import("./loader.ts")
     const { PluginApi } = await import("../api/api.ts")
     plugin.#api = new PluginApi(plugin)
-    const activation = Promise.withResolvers<boolean>()
-    plugin.#activation = activation.promise
     try {
       const loader = await getPluginLoader(plugin.path, () => {
         host.notify(
@@ -48,14 +45,10 @@ class Plugin {
         )
       })
       await loader(plugin.api)
-      activation.resolve(true)
       return { ok: true, plugin }
     } catch (error) {
-      activation.resolve(false)
       await plugin.dispose().catch((cleanupError: unknown) => plugin.logger.error(cleanupError))
       return { error: toError(error), ok: false, plugin }
-    } finally {
-      plugin.#activation = undefined
     }
   }
 
@@ -73,11 +66,6 @@ class Plugin {
   assertActive(): void {
     this.assertLoaded()
     if (this.#exiting) throw new Error(`Plugin ${this.#path} is exiting`)
-  }
-
-  /** The pending plugin factory, if activation is still in progress. */
-  get activating(): Promise<boolean> | undefined {
-    return this.#activation
   }
 
   get exiting(): boolean {

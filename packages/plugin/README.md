@@ -2,8 +2,8 @@
 
 Plugin-facing API and loader helpers for zaly.
 
-See the [plugin quickstart](https://zaly.dev/extend/plugins) and
-[Plugin API reference](https://zaly.dev/reference/plugin-api) on zaly.dev.
+See [Using Plugins](https://zaly.dev/extend/plugins) for installation and
+[Building Plugins](https://zaly.dev/reference/plugin-api) for development and API reference.
 Plugin authors import `PluginApi` as a type from `@zaly/plugin`. The host uses
 `@zaly/plugin/host` to load and dispose plugin modules.
 
@@ -30,8 +30,8 @@ Most users should install [`@zaly/cli`](../cli) instead.
 ```ts
 import type { PluginApi } from "@zaly/plugin"
 
-export default function plugin(zaly: PluginApi) {
-  zaly.events.on("agent:start", () => {
+export default function plugin(api: PluginApi) {
+  api.events.on("agent:start", () => {
     // plugin logic
   })
 }

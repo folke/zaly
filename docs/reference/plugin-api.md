@@ -2,52 +2,90 @@
 outline: 2
 ---
 
-# Plugin API
+# Building Plugins
 
-Zaly passes `PluginApi` to your plugin’s default export. Import it as a type from
-`@zaly/plugin`; you don’t construct it yourself. See [Plugins and resource packs](../extend/plugins.md)
-for installation, local development, and reload. `@zaly/plugin/host` is for the
-host, not the plugin author API.
+This page covers writing plugins and using the plugin API. For installing or
+managing existing plugins, see [Using Plugins](../extend/plugins.md).
+
+## Create a local plugin
+
+Place a plugin in `.zaly/plugins/hello.ts` (project) or the user configuration's
+`plugins/` directory. Zaly discovers `.ts`, `.js`, `.mts`, and `.mjs` files, as
+well as `index` files with those extensions in immediate subdirectories. Use
+`.mts` or `.mjs` to explicitly mark a standalone plugin as ESM, so Node doesn't
+need to detect its module type. A minimal plugin exports a function:
+
+```ts
+import type { PluginApi } from "@zaly/plugin"
+
+export default function plugin(api: PluginApi) {
+  api.events.on("agent:start", () => {
+    // React to the agent starting a run.
+  })
+}
+```
+
+Use `/reload` after changes to `.ts` or `.mts` plugins and their local TypeScript
+helpers. Restart zaly after changing a `.js` or `.mjs` entry or helper: the runtime
+may reuse cached JavaScript even when the plugin entry is TypeScript.
+
+Plugins run with zaly’s privileges. Avoid logging secrets or entire conversations.
 
 ## Activation and agent lifecycle
 
 Register tools, prompts, widgets, and event handlers in your plugin factory. It
 can be async and may run before an agent or interactive UI exists.
 
-`agent:attach` fires once for a plugin when its factory has completed and an agent
-is available, including when a plugin loads against an existing agent on reload.
-Register during activation. This notification does not imply the model is loaded,
-the agent has initialized, or other plugins have finished loading.
+Subscribe to `session:ready` in your factory to initialize against the active
+session. It fires after plugin loading on startup and reload, and after a
+successful session switch or checkout. Read `api.session` in the handler.
+Readiness means the session and branch are available, not that the model has
+loaded or transcript replay is complete. Startup and reload do not wait for
+these handlers; explicit session changes wait for them before returning.
+
+| When | `event.trigger` | `event.action` |
+| --- | --- | --- |
+| Startup | `startup` | `new` for an empty session, `resume` for a session with history |
+| Plugin reload | `reload` | Not set |
+| Session switch | `switch` | `new` for an empty session, `resume` for a session with history |
+| Branch checkout | `switch` | `checkout` |
 
 ```ts
 import type { PluginApi } from "@zaly/plugin"
 
 export default function plugin(api: PluginApi) {
-  api.events.on("agent:attach", () => {
-    api.log.info(`Agent attached in ${api.agent.cwd}`)
+  api.events.on("session:ready", () => {
+    api.log.info(`Active session: ${api.session.id}`)
   })
 }
 ```
 
-`agent:init` is one-time Agent initialization (formerly `agent:start`). The core
-method/getter are `init()` / `initialized`. `agent:start` now fires once per run;
-`agent:end` remains the final run notification. Events are not replayed for late
-subscribers.
+Use `agent:start` for awaited work at the start of every run and `agent:end`
+to observe a completed run. Register listeners before the events you need;
+zaly does not replay them for late subscribers.
 
-A run drains queued work across turns. A turn performs steps until a natural stop
-or hard exit; a step is one provider request plus its response/tool processing.
-Initialization, run start, and turn/step start/end await handlers in order, so async
-end handlers can use `api.agent.send()` before the next continuation decision.
-Do not wait for that same run to become idle from one of its awaited handlers.
+A run drains queued work across turns. A turn performs steps until it finishes
+naturally or is interrupted. A step is one model request and its response and
+tool processing. Run start and turn/step boundaries await their
+handlers. Don’t wait for the current run to become idle from one of those
+handlers. `agent:end` does not wait for handlers or extend the run.
 
-`agent:turn-end.continue` is a read-only live getter, not a continuation request.
-It reflects whether a natural turn will continue with queued work; it changes when
-handlers send messages or stop the run. `api.agent.queued` counts inject/append
-messages, excluding passive `notify()` items that piggyback on other work. Queued
-messages cannot automatically override pauses, aborts, errors, or stop-policy exits.
-The final `agent:end` event remains observational, not an awaited continuation hook.
-Request context messages are deep-cloned; modifying them in `agent:context` does
-not rewrite existing persisted messages.
+In an `agent:turn-end` handler, read `event.continue` to see whether another turn
+is currently expected. It’s read-only, and its value can change if the handler
+queues a message or stops the run:
+
+```ts
+api.events.on("agent:turn-end", (event) => {
+  api.log.info(`Another turn expected: ${event.continue}`)
+})
+```
+
+To request follow-up work, call `api.agent.send()`. To check how many messages
+are waiting, use `api.agent.queued`. That count excludes passive notifications
+sent through `api.agent.notify()`. Queued messages do not override pauses,
+abort requests, errors, or stop policies.
+
+Changes to messages in `agent:context` affect the request, not stored history.
 
 ### Messages
 
@@ -55,14 +93,13 @@ not rewrite existing persisted messages.
 provider-generated assistant responses, and completed tool-result batches. Queued messages, including kind-tagged
 custom messages, emit start/end when processed, not when merely enqueued. Their
 start payload is complete; generated assistant messages start with empty content.
-Historical messages are not replayed through these hooks. Tool-result batches emit
-start/end after `agent:tool-result` delivery hooks and before persistence; `StepResult.toolMessage`
-contains the final replacement.
+Historical messages are not replayed through these hooks. For tool-result batches,
+start/end run after `agent:tool-result` and before persistence.
 
 `agent:message-update` carries detached assembled provider-response snapshots, with
 a separate copy for each plugin. Updates do not apply stream backpressure, but
-async handlers finish before end. Existing `AgentOptions.onUpdate` callbacks still
-run. Updates cover text/reasoning deltas and completed tool calls, not partial
+async handlers finish before `agent:message-end`. Updates cover text/reasoning
+deltas and completed tool calls, not partial
 tool-call argument deltas or finish-only metadata. Complete queued messages have
 no update events; empty generated responses have start/end only.
 
@@ -70,7 +107,7 @@ no update events; empty generated responses have start/end only.
 replace it while preserving its role. Queued messages need only their role's normal
 message fields; provider responses must retain their required assistant metadata.
 Later handlers see earlier changes. Queued-message and tool-result replacements are persisted;
-provider-response finalization runs inside collection, before tool-call hooks,
+provider responses are finalized before tool-call hooks,
 usage accounting, overflow checks, and persistence if accepted. This is not a
 post-commit notification; use `session:node` to observe persistence. Failed or
 cancelled streams have no successful end event. Start/update are read-only and
@@ -194,7 +231,7 @@ recursively frozen.
 switches and branch checkouts, before session, model, reasoning, or branch-head
 changes. It does not fire during initial startup or delay initial replay. It provides the proposed `session`, the `prev`
 session, an optional checkout `head`, and `abort(reason?: string)` / `signal`. Cancellation
-leaves the current state and CLI replay untouched. The subsequent `session` event
+leaves the current state and CLI replay untouched. The subsequent `session:ready` event
 is a post-change notification and cannot cancel the completed transition.
 Other notifications such as `agent:model`, `agent:cwd`, `agent:reasoning`, and
 `agent:status` report changes that already happened; `agent:reasoning` carries
@@ -217,20 +254,26 @@ host emitter; the core emitter still accepts arbitrary reason values.
 
 ### Current-session notifications
 
-`session:node`, `session:navigate`, `session:compact`, `session:start`, and
-`session:close` report activity from the current session. `session:start` carries
-an `action` of `new`, `resume`, or `checkout`. `session:close` observes an
-already-closed store; do not write session state from this handler. Their subscriptions
-follow successful activation: the old source is detached and the new source is
-attached before plugin `session` listeners run. Same-session checkout retains the
-attachment without duplicating listeners; cancelled switches do not rebind.
+`session:node`, `session:compact`, and `session:close` report
+activity from the current session. To observe a newly written start marker,
+subscribe to `session:node` and filter for `node.type === "session-start"`.
+`session:close` observes an already-closed store; do not write session state from
+this handler.
+
+**Subscribe to session events once in your plugin factory.** Zaly forwards them from
+the active session for the lifetime of the plugin. Use `session:ready`
+to refresh session- or branch-specific state, not to register more listeners.
+Subscribing with a new callback in each `session:ready` handler can register the
+same logic multiple times. On a successful switch, zaly rebinds the event source
+before `session:ready` runs. Checkout within the same session keeps the existing
+binding, and a cancelled switch leaves it untouched.
+
 Session-local cwd/model/reasoning events are not forwarded separately from the
 existing context notifications.
 
-These are live notifications, not a replay of startup or history. `session:navigate`
-reports a completed checkout with its head and model-message projection. A checkout
-on another session before activation is not observed; use the context `session`
-notification to observe the completed activation itself.
+These are live notifications, not a replay of startup or history. To react to
+a completed checkout, listen for `session:ready` and check `event.action ===
+"checkout"`. Read `api.session.head` for the selected head.
 
 ## Custom events
 
@@ -290,13 +333,53 @@ The last input message whose ID matches the active snapshot sets the cut. Inputs
 with only synthetic messages keep the default cut; an empty selection skips
 compaction. `session:compact` observes the committed node.
 
-## Extending the host
+## Transcript widgets
 
-For [custom transcript widgets](../extend/plugins.md#transcript-widgets), match a
-message or record’s `kind`. For [search backends](../extend/plugins.md#search-providers),
-register a provider with `api.search.register()`. Keep headless use in mind:
-check `api.ui.interactive` before opening dialogs, and prefer `api.log` for logs
-that don’t require an interactive UI.
+Register a renderer with `api.ui.registerWidget()`. Message renderers match
+`message.kind`, independently of the message's role:
+
+```ts
+api.ui.registerWidget({
+  type: "message",
+  kind: "notice",
+  render: ({ message }, { style }) =>
+    style.info(typeof message.content === "string" ? message.content : "Notice"),
+})
+```
+
+A matching renderer replaces the whole message's default presentation.
+`message.meta.visible: false` still hides it. Read `props.message` inside render
+callbacks to observe pending messages being replaced with their committed values.
+The host handles pending/sticky state; renderers do not subscribe to token deltas.
+
+Use `type: "session:custom"` or `type: "session:state"` to render records written
+through `api.session.addCustom()` or `api.session.setState()`. These renderers
+match the record's `kind` and receive `{ node }`. State records render as
+individual timeline entries, not one continually replaced widget per kind.
+Unregistered record kinds stay hidden.
+
+Live records and session replay use the same renderers. Replay currently uses
+renderers already registered when it starts; late plugin registration does not
+retroactively replace history.
+
+## Search providers
+
+Register a provider with `api.search.register(name, provider)`. A `SearchProvider`
+from `@zaly/agent` supplies a `search(request, signal)` method that returns URLs,
+optional titles and dates, and snippets. Zaly formats the results, removes duplicate
+snippets, and limits excerpt length.
+
+The provider appears in the **Search Backend** picker and can be selected via
+`search.provider`. API keys are required by default. List supported environment
+variables in `env`; Zaly passes the resolved key as `request.apiKey`. Set
+`needApiKey: false` for a keyless provider. Handle provider-specific errors in
+`search()`; Zaly doesn't probe providers before selection.
+
+In `auto` mode, plugin providers can receive queries if no built-in has usable
+credentials. Zaly unregisters a provider when its plugin unloads. `auto` is reserved.
+
+Check `api.ui.interactive` before opening dialogs in a plugin that also runs
+headless. Use `api.log` for messages that don’t require an interactive UI.
 
 <!-- plugin-api:start -->
 ## api
@@ -984,11 +1067,9 @@ Use `ApiEvent<"event:name">` from `@zaly/plugin` for the event's typed payload.
 
 | Event | Mutable | Abortable | Description |
 | --- | --- | --- | --- |
-| `agent:attach` | No | No | Once the plugin has activated successfully and an agent is attached. Register during activation; the agent need not be initialized. |
 | `agent:context` | Yes | No | Awaited before the model request. Mutate or replace `prompt`, `tools`, or `messages` for this request; stored messages are unaffected. |
 | `agent:cwd` | No | No | Reports the new and previous working directories. Not awaited. |
 | `agent:end` | No | No | Reports the stop kind, usage, and final status after a run ends. Not awaited and cannot extend the run. |
-| `agent:init` | No | No | One-time agent initialization hook, awaited before the first run starts. |
 | `agent:message-end` | Yes | No | Awaited before queued messages and tool-result batches are persisted. For a successful provider response, runs before tool-call hooks and any persistence. Edit or replace `message`, preserving its role and required metadata. Not abortable. |
 | `agent:message-start` | No | No | Awaited before processing a queued message, tool-result batch, or provider response. Carries a detached snapshot; provider responses start empty. |
 | `agent:message-update` | No | No | Detached assembled response snapshots during streaming. Listeners do not hold up the stream, but finish before successful message finalization. |
@@ -1005,12 +1086,10 @@ Use `ApiEvent<"event:name">` from `@zaly/plugin` for the event's typed payload.
 | `agent:tool-result` | Yes | No | Awaited before each model-facing result delivery, including polls and background completions. Changes to `result` affect only delivery; the original `partial` flag is preserved. Not abortable. |
 | `agent:turn-end` | No | No | Awaited after a turn finishes, before the run decides whether to continue. `continue` is a live read-only prediction, not a way to request continuation. |
 | `agent:turn-start` | No | No | Awaited at the start of each turn, before it attempts any steps. |
-| `session` | No | No | Awaited notification after the session is selected and its model and reasoning are applied. Session listeners already follow the selected session. |
 | `session:close` | No | No | Awaited after the current session's store closes. Cannot cancel closing. |
 | `session:compact` | No | No | Reports the committed compaction node after the active message view is rebuilt. Not awaited. |
 | `session:compact-before` | Yes | Yes | Awaited before agent compaction generates or commits a summary. Edit `messages` or `instructions`, supply a `summary`, or abort to skip compaction. |
-| `session:navigate` | No | No | Reports the head and projected messages after checkout on the attached session. Not awaited. |
 | `session:node` | No | No | Reports a newly committed node, not historical nodes. Not awaited. |
-| `session:start` | No | No | Reports the first start marker written by this Session instance with action `new`, `resume`, or `checkout`. Not awaited. |
+| `session:ready` | No | No | The active session and branch are available through `api.session`. Fires on startup, plugin reload, and successful session switches or checkouts, after listeners are bound. Does not imply model readiness or completed replay. |
 | `session:switch` | Yes | Yes | Awaited before an explicit session switch or checkout, not initial startup. Change `session` or `head`, or abort to leave the current state intact. |
 <!-- plugin-api:end -->

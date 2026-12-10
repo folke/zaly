@@ -9,7 +9,9 @@ export class PluginManager {
   #ctx: CliContext
   #plugins: Plugin[] = []
   #loading = Promise.resolve()
+  #loadRequested = false
   #events = new Emitter<PluginHostEvents>()
+  #ac = new AbortController()
 
   constructor(ctx: CliContext) {
     this.#ctx = ctx
@@ -21,6 +23,7 @@ export class PluginManager {
   }
 
   async dispose(plugins = [...this.#plugins]): Promise<void> {
+    this.#ac.abort()
     this.#plugins = []
     for (const plugin of plugins) {
       try {
@@ -39,14 +42,19 @@ export class PluginManager {
   }
 
   async load(span?: Span): Promise<void> {
-    const run = () => this.#load(span)
+    const trigger = this.#loadRequested ? "reload" : "startup"
+    this.#loadRequested = true
+    const run = () => this.#load(span, trigger)
     this.#loading = this.#loading.then(run, run)
     await this.#loading
+
     void this.#ctx.events.emit("plugins", { plugins: this.#plugins })
   }
 
-  async #load(span?: Span): Promise<void> {
+  async #load(span: Span | undefined, trigger: "startup" | "reload"): Promise<void> {
     await this.dispose()
+    this.#ac = new AbortController()
+    const ac = this.#ac
 
     const ctx = this.#ctx
     if (ctx.exiting) return
@@ -87,6 +95,7 @@ export class PluginManager {
       await this.dispose(results.flatMap((result) => (result.ok ? [result.plugin] : [])))
       return
     }
+
     for (const result of results) {
       if (result.ok) this.#plugins.push(result.plugin)
       else
@@ -95,5 +104,15 @@ export class PluginManager {
           title: `Plugin ${result.plugin.name}`,
         })
     }
+
+    const sessionReady = () =>
+      this.#events.emit(
+        "session:ready",
+        trigger === "reload"
+          ? { signal: ac.signal, trigger }
+          : { action: ctx.agent.session.head ? "resume" : "new", signal: ac.signal, trigger }
+      )
+    if (ctx.$agent) void sessionReady()
+    else ctx.events.once("agent", sessionReady, { signal: ac.signal })
   }
 }

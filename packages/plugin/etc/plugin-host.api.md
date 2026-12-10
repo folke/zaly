@@ -7,6 +7,7 @@
 import { Action } from '@zaly/tui';
 import { Agent } from '@zaly/agent';
 import { AgentContext } from '@zaly/agent';
+import { AgentContextEvents } from '@zaly/agent';
 import { AgentEvents } from '@zaly/agent';
 import { AgentStatus } from '@zaly/agent';
 import { AgentStop } from '@zaly/agent';
@@ -55,7 +56,6 @@ import { ResolvedConfig } from '@zaly/config';
 import { SearchProvider } from '@zaly/agent';
 import { SendMode } from '@zaly/agent';
 import { Session } from '@zaly/agent/session';
-import { SessionAction } from '@zaly/agent/session';
 import { SessionInfo } from '@zaly/agent/session';
 import { SessionListOpts } from '@zaly/agent/session';
 import { SessionNode } from '@zaly/agent/session';
@@ -81,7 +81,6 @@ export function loadPlugin(path: string, host: PluginHost): Promise<PluginLoadRe
 // @public (undocumented)
 export class Plugin {
     protected constructor(path: string, host: PluginHost);
-    get activating(): Promise<boolean> | undefined;
     // (undocumented)
     get agent(): Agent | undefined;
     // (undocumented)
@@ -141,6 +140,15 @@ export type PluginHostEvents = {
     agent: {
         agent: Agent;
     };
+    "session:ready": {
+        signal: AbortSignal;
+    } & ({
+        trigger: "startup";
+        action: "new" | "resume";
+    } | {
+        trigger: "reload";
+        action?: never;
+    });
 };
 
 // @public (undocumented)

@@ -37,4 +37,8 @@ export type PluginHost = {
 
 export type PluginHostEvents = {
   agent: { agent: Agent }
+  "session:ready": { signal: AbortSignal } & (
+    | { trigger: "startup"; action: "new" | "resume" }
+    | { trigger: "reload"; action?: never }
+  )
 }

@@ -77,7 +77,8 @@ export default defineConfig({
           { text: "Custom commands", link: "/extend/commands" },
           { text: "Templates", link: "/extend/templates" },
           { text: "Skills", link: "/extend/skills" },
-          { text: "Plugins & packs", link: "/extend/plugins" },
+          { text: "Using Plugins", link: "/extend/plugins" },
+          { text: "Building Plugins", link: "/reference/plugin-api" },
         ],
       },
       {
@@ -88,7 +89,6 @@ export default defineConfig({
           { text: "Keybindings", link: "/reference/keybindings" },
           { text: "Settings", link: "/reference/settings" },
           { text: "Tools", link: "/reference/tools" },
-          { text: "Plugin API", link: "/reference/plugin-api" },
           { text: "Paths & environment", link: "/reference/paths" },
         ],
       },

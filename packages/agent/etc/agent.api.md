@@ -182,6 +182,7 @@ export type AgentContextEvents = {
         head?: string;
     };
     session: {
+        action: SessionAction;
         session: Session;
         prev?: Session;
     };

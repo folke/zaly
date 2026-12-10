@@ -4,6 +4,7 @@ import type { PluginHost } from "../src/host/types.ts"
 
 import { createAgent } from "@zaly/agent"
 import { BUILTIN_STATE, loadSession } from "@zaly/agent/session"
+import { Emitter } from "@zaly/shared"
 import { Logger } from "@zaly/shared/logger"
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { rm } from "node:fs/promises"
@@ -42,6 +43,7 @@ async function setup() {
   const host = {
     agent,
     config: { paths: { cwd: workspace } },
+    events: new Emitter(),
     logger: new Logger(),
     notify: vi.fn(),
     switchSession,
@@ -184,6 +186,10 @@ describe("SessionApi", () => {
     try {
       const first = await h.agent.session.add({ role: "user", content: "first" })
       const second = await h.agent.session.add({ role: "user", content: "second" })
+      const ready = vi.fn()
+      h.plugin.api.events.on("session:ready", (event) => {
+        ready(event.trigger, event.action, h.api.head)
+      })
       expect(await h.api.checkout(first)).toBe(true)
       expect(h.api.head).toBe(first)
       await expect(h.api.checkout("missing-node")).rejects.toThrow("not found")
@@ -192,6 +198,7 @@ describe("SessionApi", () => {
       expect(await h.api.checkout(second)).toBe(false)
       expect(h.api.head).toBe(first)
       expect(h.agent.session.started).toBe(true)
+      expect(ready.mock.calls).toEqual([["switch", "checkout", first]])
     } finally {
       await h.close()
     }

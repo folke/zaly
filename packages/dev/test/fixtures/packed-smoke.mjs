@@ -375,6 +375,7 @@ try {
   const customNotifications = []
   const sessionNotifications = []
   const eventHost = {
+    events: new Emitter(),
     logger: new Logger(),
     ctx: Object.assign(new Emitter(), {
       session: new Emitter(),
@@ -403,7 +404,7 @@ try {
       await previousSession.emit("node", { node: { kind: "before" } })
       const nextSession = new Emitter()
       eventHost.ctx.session = nextSession
-      await eventHost.ctx.emit("session", { prev: previousSession, session: nextSession })
+      await eventHost.ctx.emit("session", { action: "new", prev: previousSession, session: nextSession })
       await previousSession.emit("node", { node: { kind: "detached" } })
       await nextSession.emit("node", { node: { kind: "after" } })
       assert.deepEqual(
