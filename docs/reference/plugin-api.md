@@ -786,7 +786,7 @@ The current branch head's node ID, or `undefined` if the session has no nodes.
 ### api.session.nodes
 
 ```ts
-nodes(opts?: Parameters<Session["nodes"]>[0]): Promise<SessionNode[]>
+nodes(opts?: SessionNodesOpts): Promise<SessionNode[]>
 ```
 
 Search migrated nodes newest-first. Scope defaults to the `active`
