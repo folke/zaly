@@ -1,5 +1,5 @@
-import { replacePlugin } from "rolldown/plugins"
 import { defineConfig } from "tsdown"
+import replacePlugin from "unplugin-replace/vite"
 import pkg from "./package.json" with { type: "json" }
 
 export default defineConfig({
