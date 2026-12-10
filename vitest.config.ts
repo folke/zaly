@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { defineConfig } from "vitest/config"
@@ -8,18 +8,31 @@ const packages = readdirSync(pkgDir, { withFileTypes: true })
   .filter((d) => d.isDirectory())
   .map((d) => d.name)
 
+// Use workspace sources in Vitest without advertising the `bun` runtime to Node.
+// Vitest forwards SSR conditions as CLI flags, which native workers inherit.
+const sourceAliases = packages.flatMap((pkg) => {
+  const dir = join(pkgDir, pkg)
+  const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
+    name: string
+    exports?: Record<string, string | { bun?: string }>
+  }
+  return Object.entries(manifest.exports ?? {}).flatMap(([key, target]) => {
+    if (typeof target === "string" || !target.bun) return []
+    const id = key === "." ? manifest.name : `${manifest.name}${key.slice(1)}`
+    // A string alias would also match subpaths of this export.
+    const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
+    return [{ find: new RegExp(`^${escaped}$`), replacement: join(dir, target.bun) }]
+  })
+})
+
 export default defineConfig({
-  ssr: {
-    resolve: {
-      conditions: ["bun", "import", "module", "default"],
-    },
-  },
   test: {
-    alias: {
-      "#md": join(pkgDir, "tui/src/runtime/md.node.ts"),
-      "#ansi": join(pkgDir, "shared/src/runtime/ansi.node.ts"),
-      "#glob": join(pkgDir, "shared/src/runtime/glob.node.ts"),
-    },
+    alias: [
+      ...sourceAliases,
+      { find: "#md", replacement: join(pkgDir, "tui/src/runtime/md.node.ts") },
+      { find: "#ansi", replacement: join(pkgDir, "shared/src/runtime/ansi.node.ts") },
+      { find: "#glob", replacement: join(pkgDir, "shared/src/runtime/glob.node.ts") },
+    ],
     environment: "node",
     update: "new",
     coverage: {

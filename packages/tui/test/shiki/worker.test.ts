@@ -1,8 +1,36 @@
+import type { ShikiWorkerMessage, ShikiWorkerRequest } from "../../src/shiki/types.ts"
+
 import { spawnSync } from "node:child_process"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { stripVTControlCharacters } from "node:util"
 import { expect, test } from "vitest"
+import { createWorker } from "../../src/shiki/worker.ts"
+
+test("highlights in a native worker started from the test runner", async () => {
+  const worker = await createWorker<ShikiWorkerRequest, ShikiWorkerMessage>()
+  const code = "const answer = 42"
+  try {
+    const result = await new Promise<Extract<ShikiWorkerMessage, { type: "result" }>>(
+      (resolve, reject) => {
+        worker.on("error", reject)
+        worker.on("message", (message) => {
+          if (message.type === "ready") {
+            // oxlint-disable-next-line unicorn/require-post-message-target-origin
+            worker.postMessage({ id: 1, key: "test", code, lang: "typescript" })
+          } else resolve(message)
+        })
+      }
+    )
+    expect(result).toMatchObject({ type: "result", id: 1 })
+    expect(result.error).toBeUndefined()
+    expect(result.value).not.toBe(code)
+    expect(stripVTControlCharacters(result.value)).toBe(code)
+  } finally {
+    worker.terminate()
+  }
+})
 
 test("completes highlighting and exits with an idle worker under Node", () => {
   const clientURL = new URL("../../src/shiki/client.ts", import.meta.url).href

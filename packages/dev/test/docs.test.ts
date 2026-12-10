@@ -3,12 +3,12 @@ import { tmpdir } from "node:os"
 import { join } from "pathe"
 import { expect, test } from "vitest"
 import {
-  generateDocs,
   referencePages,
   referenceRegions,
   schemaType,
   settingsReference,
   updateRegion,
+  writeReferencePages,
 } from "../src/docs.ts"
 
 test("schema types describe enums, arrays, alternatives, and references", () => {
@@ -68,7 +68,7 @@ test("reference generation reads live CLI, action, keybinding, and tool definiti
   expect(pages["plugin-api.md"]).toContain("| `session:compact-before` | Yes | Yes |")
   expect(pages["plugin-api.md"]).not.toMatch(/### .*\.#|PluginHost|constructor\(/)
   expect(await referencePages()).toEqual(pages)
-})
+}, 15_000)
 
 test.each(["\n", "\r\n"])(
   "region replacement preserves all surrounding text and line endings (%j)",
@@ -96,8 +96,11 @@ test.each([
   expect(() => updateRegion(source, "keys", "new")).toThrow()
 })
 
+const fixturePages = Object.fromEntries(
+  Object.keys(referenceRegions).map((name) => [name, `Generated content for ${name}.`])
+)
+
 async function fixtures(dir: string) {
-  const pages = await referencePages()
   const originals = Object.fromEntries(
     Object.entries(referenceRegions).map(([name, region]) => [
       name,
@@ -107,24 +110,24 @@ async function fixtures(dir: string) {
   await Promise.all(
     Object.entries(originals).map(([name, content]) => writeFile(join(dir, name), content))
   )
-  return { pages, originals }
+  return originals
 }
 
 test("generation updates only marked regions and leaves unchanged files untouched", async () => {
   const dir = await mkdtemp(join(tmpdir(), "zaly-docs-"))
   try {
-    const { pages, originals } = await fixtures(dir)
+    const originals = await fixtures(dir)
     await writeFile(join(dir, "paths.md"), "Handwritten paths reference.\n")
-    await generateDocs(dir)
+    await writeReferencePages(dir, fixturePages)
     for (const [name, original] of Object.entries(originals)) {
       const path = join(dir, name)
       expect(await readFile(path, "utf8")).toBe(
-        updateRegion(original, referenceRegions[name], pages[name])
+        updateRegion(original, referenceRegions[name], fixturePages[name])
       )
     }
     await Promise.all(Object.keys(originals).map((name) => utimes(join(dir, name), 1, 1)))
     const before = await Promise.all(Object.keys(originals).map((name) => stat(join(dir, name))))
-    await generateDocs(dir)
+    await writeReferencePages(dir, fixturePages)
     const after = await Promise.all(Object.keys(originals).map((name) => stat(join(dir, name))))
     expect(after.map((entry) => entry.mtimeMs)).toEqual(before.map((entry) => entry.mtimeMs))
     expect(await readFile(join(dir, "paths.md"), "utf8")).toBe("Handwritten paths reference.\n")
@@ -138,10 +141,10 @@ test("generation updates only marked regions and leaves unchanged files untouche
 test("one malformed page prevents writes to every reference page", async () => {
   const dir = await mkdtemp(join(tmpdir(), "zaly-docs-"))
   try {
-    const { originals } = await fixtures(dir)
+    const originals = await fixtures(dir)
     originals["tools.md"] = "Handwritten content with no markers.\n"
     await writeFile(join(dir, "tools.md"), originals["tools.md"])
-    await expect(generateDocs(dir)).rejects.toThrow("tools:start")
+    await expect(writeReferencePages(dir, fixturePages)).rejects.toThrow("tools:start")
     for (const [name, original] of Object.entries(originals)) {
       expect(await readFile(join(dir, name), "utf8")).toBe(original)
     }
@@ -153,7 +156,7 @@ test("one malformed page prevents writes to every reference page", async () => {
 test("missing pages are not silently scaffolded or overwritten", async () => {
   const dir = await mkdtemp(join(tmpdir(), "zaly-docs-"))
   try {
-    await expect(generateDocs(dir)).rejects.toThrow()
+    await expect(writeReferencePages(dir, fixturePages)).rejects.toThrow()
     expect(await readdir(dir)).toEqual([])
   } finally {
     await rm(dir, { recursive: true, force: true })

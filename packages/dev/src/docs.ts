@@ -179,8 +179,10 @@ export function updateRegion(source: string, name: string, contents: string): st
   return `${source.slice(0, start.index + start[0].length)}${newline}${body}${newline}${source.slice(end.index)}`
 }
 
-export async function generateDocs(dir = join(workspace, "docs/reference")): Promise<void> {
-  const pages = await referencePages()
+export async function writeReferencePages(
+  dir: string,
+  pages: Record<string, string>
+): Promise<void> {
   // Validate every region before writing so malformed markers cannot cause partial updates.
   const updates = await Promise.all(
     Object.entries(pages).map(async ([name, contents]) => {
@@ -194,6 +196,10 @@ export async function generateDocs(dir = join(workspace, "docs/reference")): Pro
       .filter(({ before, after }) => before !== after)
       .map(({ path, after }) => writeFile(path, after))
   )
+}
+
+export async function generateDocs(dir = join(workspace, "docs/reference")): Promise<void> {
+  await writeReferencePages(dir, await referencePages())
 }
 
 if (import.meta.main) await generateDocs()
