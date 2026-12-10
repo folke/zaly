@@ -159,14 +159,7 @@ function estimateContent(
   ctx: MessageTokenContext
 ): TokenCount[] {
   if (typeof content === "string") return [{ tokens: estimateText(content), type: "text" }]
-  let tokens = 0
-  const children: TokenCount[] = []
-  for (const p of content) {
-    const partStats = estimatePart(p, ctx)
-    tokens += partStats.tokens
-    children.push(partStats)
-  }
-  return children
+  return content.map((p) => estimatePart(p, ctx))
 }
 
 function estimateMessage(m: Message, ctx: TokenContext): TokenCount {
