@@ -52,7 +52,7 @@ const builtin = {
           ? view.result.meta.results
               .map((s) => `# [${s.title ?? s.url}](${s.url})\n\n${s.snippet}`)
               .join("\n\n")
-          : undefined,
+          : "",
       header: (view) => {
         const meta = view.result?.meta
         if (!meta?.provider) return
