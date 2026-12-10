@@ -3,7 +3,8 @@ import type { Agent } from "../src/agent.ts"
 
 import { describe, expect, test } from "vitest"
 import { Swarm } from "../src/swarm.ts"
-import { agentSendTool, agentSpawnTool } from "../src/tools/swarm.ts"
+import { toolRegistry } from "../src/tools/registry.ts"
+import { agentListTool, agentSendTool, agentSpawnTool } from "../src/tools/swarm.ts"
 import { loadAgent, mockModel } from "./helpers.ts"
 
 const buildRoot = async (swarm?: Swarm): Promise<Agent> => {
@@ -66,6 +67,45 @@ describe("agent_spawn tool", () => {
     await expect(
       agentSpawnTool.call({ desc: "x", name: "x", prompt: "p" }, { agent: root } as ToolContext)
     ).rejects.toMatchObject({ code: "MISSING_TOOL_CONTEXT" })
+  })
+})
+
+describe("agent_list tool", () => {
+  test("discovers the root and peers by their resolved IDs", async () => {
+    const swarm = new Swarm()
+    const root = await buildRoot(swarm)
+    const ctx = { agent: root, swarm: () => Promise.resolve(swarm) }
+    try {
+      const tool = await toolRegistry.load("agent_list")
+      expect(tool.name).toBe("agent_list")
+      await agentSpawnTool.call({ desc: "review", name: "worker", prompt: "p" }, ctx)
+      await agentSpawnTool.call({ desc: "research", name: "worker", prompt: "p" }, ctx)
+      const caller = swarm.get("worker")!.agent
+      const peer = swarm.get("worker-2")!.agent
+      const peerCtx = { ...ctx, agent: caller }
+      const {
+        result: { agents },
+      } = await agentListTool.call({}, peerCtx)
+      expect(agents).toEqual([
+        { desc: "Swarm coordinator", id: "root", self: false, status: "idle" },
+        { desc: "review", id: "worker", parent: "root", self: true, status: "idle" },
+        { desc: "research", id: "worker-2", parent: "root", self: false, status: "idle" },
+      ])
+      await agentSendTool.call({ content: "peer update", to: agents[2].id }, peerCtx)
+      await peer.waitIdle()
+      expect(peer.messages).toContainEqual(
+        expect.objectContaining({
+          content: [
+            expect.objectContaining({ data: { from: "worker", id: "worker" } }),
+            { text: "peer update", type: "text" },
+          ],
+          role: "system",
+        })
+      )
+    } finally {
+      await root.dispose()
+      await root.session.close()
+    }
   })
 })
 

@@ -617,7 +617,8 @@ describe("push snapshots and execution identity", () => {
     const polled = tasks.pollOutput(id)
     expect(polled.partial).toBe(true)
     expect(polled.result).toEqual({ count: 1 })
-    polled.result!.count = 88
+    if (!polled.result || !("count" in polled.result)) throw new Error("Expected a count result")
+    polled.result.count = 88
     expect(tasks.hasNewResult(id)).toBe(false)
     update?.({ result: { count: 1 }, meta: { phase: "working" } })
     expect(tasks.hasNewResult(id)).toBe(false)

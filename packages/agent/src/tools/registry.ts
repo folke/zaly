@@ -21,6 +21,7 @@ export type AnyTool = AnyKey<BuiltinTool>
 // PERF: `import("./x")` makes TS load the full module type.
 // The `as string` erases the dynamic import type while emitting the same JS.
 const builtin = {
+  agent_list: () => import("./swarm.ts" as string).then((m) => m.agentListTool as Tool),
   agent_send: () => import("./swarm.ts" as string).then((m) => m.agentSendTool as Tool),
   agent_spawn: () => import("./swarm.ts" as string).then((m) => m.agentSpawnTool as Tool),
   bash: () => import("./bash.ts" as string).then((m) => m.bashTool as Tool),

@@ -1,28 +1,49 @@
-import type { MetaPart, TextPart } from "@zaly/ai"
+import type { MetaPart, TextPart, ToolContext } from "@zaly/ai"
 
 import { defineTool, AiError } from "@zaly/ai"
 import { Type } from "typebox"
 
-/**
- * Swarm tools — `agent_spawn` and `agent_send`.
- *
- * Both require `ctx.agent` (the running agent, set by the harness)
- * and `ctx.swarm` (the swarm registry, set when the agent was
- * constructed with one). They throw `MISSING_TOOL_CONTEXT` cleanly
- * otherwise so the model sees a useful error rather than a silent
- * no-op.
- *
- * Lifecycle: `agent_spawn` returns immediately with a small ack — no
- * streamable, no grace race. The spawned subagent runs in the
- * background; its outward messages flow back to the parent through
- * the swarm's auto-forward (a `<agent>` system message lands in the
- * parent's queue at each natural step-end). The orchestrator decides
- * what to do next when it sees those.
- *
- * `agent_send` is the back-channel: the orchestrator addresses a
- * subagent by name and the message lands as a `role: "user"` inject
- * (the orchestrator IS the user from the child's perspective).
- */
+async function requireSwarm(ctx: ToolContext, tool: string) {
+  const agent = ctx.agent
+  if (!agent)
+    throw new AiError({
+      code: "MISSING_TOOL_CONTEXT",
+      message: `${tool} requires an Agent reference on the context.`,
+    })
+  const swarm = await ctx.swarm?.()
+  if (!swarm)
+    throw new AiError({
+      code: "MISSING_TOOL_CONTEXT",
+      message: `${tool} requires a Swarm registry on the context.`,
+    })
+  if (!agent.parent) swarm.attach(agent, { desc: "Swarm coordinator", name: "root" })
+  return { agent, swarm }
+}
+
+// oxlint-disable-next-line sort-keys -- semantic field order: name, desc, params, call
+export const agentListTool = defineTool({
+  name: "agent_list",
+  desc:
+    "List addressable agents in your swarm, including peers and the root. " +
+    "Shows each agent's ID, description, parent, and current status. " +
+    "The caller is marked as self. Use the returned IDs with `agent_send`.",
+  parallel: true,
+  params: Type.Object({}),
+  async call(_, ctx) {
+    const { agent, swarm } = await requireSwarm(ctx, "agent_list")
+    return {
+      result: {
+        agents: swarm.entries.map((entry) => ({
+          desc: entry.desc,
+          id: entry.id,
+          parent: entry.agent.parent ? swarm.find(entry.agent.parent)?.id : undefined,
+          self: entry.agent === agent,
+          status: entry.agent.status,
+        })),
+      },
+    }
+  },
+})
 
 // oxlint-disable-next-line sort-keys -- semantic field order: name, desc, params, call
 export const agentSpawnTool = defineTool({
@@ -66,23 +87,8 @@ export const agentSpawnTool = defineTool({
   }),
 
   async call(args, ctx): Promise<(MetaPart | TextPart)[]> {
-    if (!ctx.agent) {
-      throw new AiError({
-        code: "MISSING_TOOL_CONTEXT",
-        message:
-          "agent_spawn requires an Agent reference on the context (set up by the agent harness).",
-      })
-    }
-    const swarm = await ctx.swarm?.()
-    if (!swarm) {
-      throw new AiError({
-        code: "MISSING_TOOL_CONTEXT",
-        message:
-          "agent_spawn requires a Swarm registry. Construct the root agent with " +
-          "`Agent.load({ swarm: new Swarm(), ... })` to enable subagent orchestration.",
-      })
-    }
-    const entry = await swarm.spawn(ctx.agent, {
+    const { agent, swarm } = await requireSwarm(ctx, "agent_spawn")
+    const entry = await swarm.spawn(agent, {
       desc: args.desc,
       name: args.name,
       prompt: args.prompt,
@@ -103,18 +109,15 @@ export const agentSpawnTool = defineTool({
 export const agentSendTool = defineTool({
   name: "agent_send",
   desc:
-    "Send a message to a subagent by name. The receiver sees it as a " +
-    "user message and runs (resuming if idle). Their reply will arrive " +
-    "in your queue as a system message at their next natural stop. " +
-    "Use this to steer a subagent mid-task or to follow up on a report.",
+    "Send a message to an agent in your swarm, including peers or the root. " +
+    "The recipient runs if idle. Messages from a parent are user input; other " +
+    "agents receive a system message identifying the sender. Use `agent_list` to find recipients.",
   parallel: true,
   // oxlint-disable-next-line sort-keys -- semantic param order
   params: Type.Object({
     to: Type.String({
       description:
-        "Name of the recipient subagent (the `name` it was given when " +
-        "spawned, including any auto-suffix). Must be a subagent in " +
-        "your swarm.",
+        "ID of the recipient in your swarm, including any auto-suffix. See `agent_list`.",
       minLength: 1,
     }),
     content: Type.String({
@@ -124,34 +127,20 @@ export const agentSendTool = defineTool({
   }),
 
   async call(args, ctx): Promise<string> {
-    if (!ctx.agent) {
-      throw new AiError({
-        code: "MISSING_TOOL_CONTEXT",
-        message: "agent_send requires an Agent reference on the context.",
-      })
-    }
-    const swarm = await ctx.swarm?.()
-    if (!swarm) {
-      throw new AiError({
-        code: "MISSING_TOOL_CONTEXT",
-        message: "agent_send requires a Swarm registry on the context.",
-      })
-    }
+    const { agent, swarm } = await requireSwarm(ctx, "agent_send")
     const target = swarm.get(args.to)
     if (!target) {
-      const known = swarm.entries
-        .map((e) => e.name)
-        .filter((n) => n !== swarm.find(ctx.agent!)?.name)
+      const known = swarm.entries.filter((entry) => entry.agent !== agent).map((entry) => entry.id)
       throw new AiError({
         code: "UNKNOWN_AGENT",
         data: { available: known, to: args.to },
         message:
           known.length === 0
-            ? `no agent named "${args.to}". No subagents are currently in the swarm.`
+            ? `no agent named "${args.to}". No other agents are currently in the swarm.`
             : `no agent named "${args.to}". Available: ${known.join(", ")}.`,
       })
     }
-    swarm.send(ctx.agent, target.agent, args.content)
+    swarm.send(agent, target.agent, args.content)
     return `sent to ${target.name}.`
   },
 })
