@@ -1,35 +1,289 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
   "additionalProperties": false,
-  "definitions": {
-    "PathRules": {
+  "properties": {
+    "keymap": {
+      "type": "object",
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "editor": {
+      "type": "string",
+      "description": "External editor command for Ctrl+G. Set in user config; defaults to $EDITOR, then $VISUAL."
+    },
+    "model": {
+      "type": "string",
+      "description": "Default model to use for the agent."
+    },
+    "reasoning": {
+      "$ref": "#/definitions/ReasoningEffort",
+      "description": "Default reasoning effort."
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "search": {
+      "$ref": "#/definitions/SearchOptions",
+      "description": "Backend configuration for the web search tool."
+    },
+    "ui": {
+      "type": "object",
       "additionalProperties": false,
       "properties": {
-        "allow": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
+        "mode": {
+          "type": "string",
+          "enum": [
+            "scrollback",
+            "fullscreen"
+          ],
+          "description": "Terminal display mode. Scrollback preserves terminal history/search; fullscreen uses an alternate screen with a fixed footer."
         },
-        "deny": {
+        "copyOnSelect": {
+          "type": "boolean"
+        },
+        "collapsedTools": {
+          "type": "array",
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "description": "Tools whose result body should be hidden in the UI."
+        },
+        "images": {
+          "type": "boolean",
+          "description": "Render images, if supported by the terminal"
+        },
+        "listHeight": {
+          "type": "number",
+          "description": "Maximum number of visible rows in selection lists, like pickers and autocomplete."
+        },
+        "reasoning": {
+          "type": "boolean",
+          "description": "Whether to show the reasoning trace in the UI."
+        },
+        "theme": {
+          "type": "string",
+          "description": "Theme name or path to custom theme file"
+        },
+        "shiki": {
+          "$ref": "#/definitions/ShikiSelection",
+          "description": "Syntax highlighting: auto uses the theme's Shiki counterpart or generates from its syntax slots; a bundled name overrides it."
+        },
+        "sessionTree": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "assistant",
+              "reasoning",
+              "tools",
+              "system"
+            ]
+          },
+          "description": "What messages to show in the session tree. Defaults to assistant, reasoning, and tools."
+        },
+        "transparent": {
+          "type": "boolean",
+          "description": "Make the background transparent. Defaults to false."
+        },
+        "treeHeight": {
+          "type": "number",
+          "description": "Maximum number of visible rows in the session tree."
+        },
+        "footer": {
+          "$ref": "#/definitions/Simplify%3CDeepPartial%3CFooterConfig%3E%3E"
         }
+      }
+    },
+    "skills": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Allow skills to be used by the agent. Defaults to true."
+        },
+        "actions": {
+          "type": "boolean",
+          "description": "Show skill actions. Defaults to true."
+        },
+        "actionPrefix": {
+          "type": "string",
+          "description": "Prefix for command actions. Defaults to `skill:`, e.g `/skill:SKILL_NAME`"
+        }
+      }
+    },
+    "commands": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "actionPrefix": {
+          "type": "string",
+          "description": "Prefix for command actions. Defaults to ``"
+        },
+        "bash": {
+          "type": "boolean",
+          "description": "Allow bash execution in commands. Defaults to true."
+        },
+        "expr": {
+          "type": "boolean",
+          "description": "Allow js expressions in command templates. Defaults to true."
+        }
+      }
+    },
+    "compaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "backgroundEnabled": {
+          "type": "boolean",
+          "description": "Start automatic compaction without pausing the foreground agent."
+        },
+        "backgroundThreshold": {
+          "type": "number",
+          "description": "Context ratio at which background compaction starts."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Enable automatic compaction when context is full"
+        },
+        "keepTokens": {
+          "type": "number",
+          "description": "Existing messages up to this many tokens will be preserved in the context"
+        },
+        "reasoning": {
+          "$ref": "#/definitions/ReasoningEffort",
+          "description": "Reasoning effort for the compaction summary"
+        },
+        "summaryTokens": {
+          "type": "number",
+          "description": "Maximum number of tokens to use for the generated summary"
+        },
+        "threshold": {
+          "type": "number",
+          "description": "Context ratio at which the agent waits for compaction before continuing."
+        }
+      }
+    },
+    "masking": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether to enable masking. Defaults to true."
+        },
+        "minTokens": {
+          "type": "number",
+          "description": "Don't mask tool-result parts whose original content is shorter than this (estimated tokens). Skips tiny \"ok\"-style success messages where the stub would be larger than the original. Doesn't apply to attachments (always worth masking)."
+        },
+        "keepTurns": {
+          "type": "number",
+          "description": "How many turns to keep in the tail of the conversation, regardless of score. Defaults to 20."
+        },
+        "delta": {
+          "type": "number",
+          "description": "How far above the target ratio to trigger a new masking pass. Defaults to 0.25 (25%)."
+        },
+        "target": {
+          "type": "number",
+          "description": "Target ratio of used/limit tokens to reach by masking. Defaults to 0.5 (50%)."
+        }
+      }
+    },
+    "permissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "preset": {
+          "$ref": "#/definitions/PermissionPresetName",
+          "description": "Permissions preset to use. Defaults to \"permissive\"."
+        },
+        "network": {
+          "$ref": "#/definitions/PathRules"
+        },
+        "read": {
+          "$ref": "#/definitions/PathRules"
+        },
+        "write": {
+          "$ref": "#/definitions/PathRules"
+        }
+      }
+    },
+    "plugins": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/ResourceFilter"
       },
-      "type": "object"
+      "description": "Resource configuration for zaly."
     },
-    "PermissionPresetName": {
-      "enum": [
-        "strict",
-        "readonly",
-        "permissive",
-        "yolo"
-      ],
+    "bash": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "env": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Additional environment variables to set when running bash commands."
+        }
+      }
+    },
+    "system": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "bash": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Command used by the bash tool."
+        },
+        "git": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Command used for git packs."
+        },
+        "npm": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Package manager command used for npm packs."
+        }
+      }
+    },
+    "$schema": {
       "type": "string"
-    },
+    }
+  },
+  "definitions": {
     "ReasoningEffort": {
+      "type": "string",
       "enum": [
         "off",
         "minimal",
@@ -38,72 +292,39 @@
         "high",
         "xhigh",
         "max"
-      ],
-      "type": "string"
-    },
-    "ResourceFilter": {
-      "additionalProperties": false,
-      "properties": {
-        "configHash": {
-          "description": "Approved revision of a project config. Managed by the resource picker.",
-          "type": "string"
-        },
-        "default": {
-          "description": "When no include list is set, whether to load resources that are not excluded. Defaults to true for user resources. Project resources require an include list.",
-          "type": "boolean"
-        },
-        "enabled": {
-          "description": "Whether the plugin is enabled. Defaults to true.",
-          "type": "boolean"
-        },
-        "exclude": {
-          "description": "When set, exclude the resources, matching these paths/globs from the plugin. Add a resource type to the exclude list to disable that resource type. For example, `[\"skills\"]` will disable all skills from the plugin. Exclude is applied after include.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "include": {
-          "description": "When set, only include the resources, matching these paths/globs from the plugin.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        }
-      },
-      "type": "object"
+      ]
     },
     "SearchOptions": {
-      "additionalProperties": false,
+      "type": "object",
       "properties": {
+        "provider": {
+          "type": "string",
+          "description": "Name of a registered search provider."
+        },
         "apiKey": {
           "anyOf": [
             {
               "type": "string"
             },
             {
+              "type": "object",
               "additionalProperties": {
                 "type": "string"
-              },
-              "type": "object"
+              }
             }
           ]
-        },
-        "provider": {
-          "description": "Name of a registered search provider.",
-          "type": "string"
         }
       },
       "required": [
         "provider"
       ],
-      "type": "object"
+      "additionalProperties": false
     },
     "ShikiSelection": {
       "anyOf": [
         {
-          "const": "auto",
-          "type": "string"
+          "type": "string",
+          "const": "auto"
         },
         {
           "$ref": "#/definitions/ShikiTheme"
@@ -111,6 +332,7 @@
       ]
     },
     "ShikiTheme": {
+      "type": "string",
       "enum": [
         "andromeeda",
         "aurora-x",
@@ -177,307 +399,85 @@
         "vitesse-black",
         "vitesse-dark",
         "vitesse-light"
-      ],
-      "type": "string"
+      ]
     },
     "Simplify<DeepPartial<FooterConfig>>": {
+      "type": "object",
       "additionalProperties": false,
-      "description": "Simplify a type by flattening its properties.",
       "properties": {
         "left": {
+          "type": "array",
           "items": {
             "type": "string"
-          },
-          "type": "array"
+          }
         },
         "right": {
+          "type": "array",
           "items": {
             "type": "string"
-          },
-          "type": "array"
-        }
-      },
-      "type": "object"
-    }
-  },
-  "properties": {
-    "$schema": {
-      "type": "string"
-    },
-    "bash": {
-      "additionalProperties": false,
-      "properties": {
-        "env": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "description": "Additional environment variables to set when running bash commands.",
-          "type": "object"
-        }
-      },
-      "type": "object"
-    },
-    "commands": {
-      "additionalProperties": false,
-      "properties": {
-        "actionPrefix": {
-          "description": "Prefix for command actions. Defaults to ``",
-          "type": "string"
-        },
-        "bash": {
-          "description": "Allow bash execution in commands. Defaults to true.",
-          "type": "boolean"
-        },
-        "expr": {
-          "description": "Allow js expressions in command templates. Defaults to true.",
-          "type": "boolean"
-        }
-      },
-      "type": "object"
-    },
-    "compaction": {
-      "additionalProperties": false,
-      "properties": {
-        "backgroundEnabled": {
-          "description": "Start automatic compaction without pausing the foreground agent.",
-          "type": "boolean"
-        },
-        "backgroundThreshold": {
-          "description": "Context ratio at which background compaction starts.",
-          "type": "number"
-        },
-        "enabled": {
-          "description": "Enable automatic compaction when context is full",
-          "type": "boolean"
-        },
-        "keepTokens": {
-          "description": "Existing messages up to this many tokens will be preserved in the context",
-          "type": "number"
-        },
-        "reasoning": {
-          "$ref": "#/definitions/ReasoningEffort",
-          "description": "Reasoning effort for the compaction summary"
-        },
-        "summaryTokens": {
-          "description": "Maximum number of tokens to use for the generated summary",
-          "type": "number"
-        },
-        "threshold": {
-          "description": "Context ratio at which the agent waits for compaction before continuing.",
-          "type": "number"
-        }
-      },
-      "type": "object"
-    },
-    "editor": {
-      "description": "External editor command for Ctrl+G. Set in user config; defaults to $EDITOR, then $VISUAL.",
-      "type": "string"
-    },
-    "keymap": {
-      "additionalProperties": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
           }
-        ]
+        }
       },
-      "type": "object"
+      "description": "Simplify a type by flattening its properties."
     },
-    "masking": {
-      "additionalProperties": false,
+    "PermissionPresetName": {
+      "type": "string",
+      "enum": [
+        "strict",
+        "readonly",
+        "permissive",
+        "yolo"
+      ]
+    },
+    "PathRules": {
+      "type": "object",
       "properties": {
-        "delta": {
-          "description": "How far above the target ratio to trigger a new masking pass. Defaults to 0.25 (25%).",
-          "type": "number"
+        "allow": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
+        "deny": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "ResourceFilter": {
+      "type": "object",
+      "properties": {
         "enabled": {
-          "description": "Whether to enable masking. Defaults to true.",
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Whether the plugin is enabled. Defaults to true."
         },
-        "keepTurns": {
-          "description": "How many turns to keep in the tail of the conversation, regardless of score. Defaults to 20.",
-          "type": "number"
-        },
-        "minTokens": {
-          "description": "Don't mask tool-result parts whose original content is shorter than this (estimated tokens). Skips tiny \"ok\"-style success messages where the stub would be larger than the original. Doesn't apply to attachments (always worth masking).",
-          "type": "number"
-        },
-        "target": {
-          "description": "Target ratio of used/limit tokens to reach by masking. Defaults to 0.5 (50%).",
-          "type": "number"
-        }
-      },
-      "type": "object"
-    },
-    "model": {
-      "description": "Default model to use for the agent.",
-      "type": "string"
-    },
-    "permissions": {
-      "additionalProperties": false,
-      "properties": {
-        "network": {
-          "$ref": "#/definitions/PathRules"
-        },
-        "preset": {
-          "$ref": "#/definitions/PermissionPresetName",
-          "description": "Permissions preset to use. Defaults to \"permissive\"."
-        },
-        "read": {
-          "$ref": "#/definitions/PathRules"
-        },
-        "write": {
-          "$ref": "#/definitions/PathRules"
-        }
-      },
-      "type": "object"
-    },
-    "plugins": {
-      "items": {
-        "type": "string"
-      },
-      "type": "array"
-    },
-    "reasoning": {
-      "$ref": "#/definitions/ReasoningEffort",
-      "description": "Default reasoning effort."
-    },
-    "resources": {
-      "additionalProperties": {
-        "$ref": "#/definitions/ResourceFilter"
-      },
-      "description": "Resource configuration for zaly.",
-      "type": "object"
-    },
-    "search": {
-      "$ref": "#/definitions/SearchOptions",
-      "description": "Backend configuration for the web search tool."
-    },
-    "skills": {
-      "additionalProperties": false,
-      "properties": {
-        "actionPrefix": {
-          "description": "Prefix for command actions. Defaults to `skill:`, e.g `/skill:SKILL_NAME`",
-          "type": "string"
-        },
-        "actions": {
-          "description": "Show skill actions. Defaults to true.",
-          "type": "boolean"
-        },
-        "enabled": {
-          "description": "Allow skills to be used by the agent. Defaults to true.",
-          "type": "boolean"
-        }
-      },
-      "type": "object"
-    },
-    "system": {
-      "additionalProperties": false,
-      "properties": {
-        "bash": {
-          "description": "Command used by the bash tool.",
+        "include": {
+          "type": "array",
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "description": "When set, only include the resources, matching these paths/globs from the plugin."
         },
-        "git": {
-          "description": "Command used for git packs.",
+        "exclude": {
+          "type": "array",
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "description": "When set, exclude the resources, matching these paths/globs from the plugin. Add a resource type to the exclude list to disable that resource type. For example, `[\"skills\"]` will disable all skills from the plugin. Exclude is applied after include."
         },
-        "npm": {
-          "description": "Package manager command used for npm packs.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
+        "default": {
+          "type": "boolean",
+          "description": "When no include list is set, whether to load resources that are not excluded. Defaults to true for user resources. Project resources require an include list."
+        },
+        "configHash": {
+          "type": "string",
+          "description": "Approved revision of a project config. Managed by the resource picker."
         }
       },
-      "type": "object"
-    },
-    "tools": {
-      "items": {
-        "type": "string"
-      },
-      "type": "array"
-    },
-    "ui": {
-      "additionalProperties": false,
-      "properties": {
-        "collapsedTools": {
-          "description": "Tools whose result body should be hidden in the UI.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "copyOnSelect": {
-          "type": "boolean"
-        },
-        "footer": {
-          "$ref": "#/definitions/Simplify%3CDeepPartial%3CFooterConfig%3E%3E"
-        },
-        "images": {
-          "description": "Render images, if supported by the terminal",
-          "type": "boolean"
-        },
-        "listHeight": {
-          "description": "Maximum number of visible rows in selection lists, like pickers and autocomplete.",
-          "type": "number"
-        },
-        "mode": {
-          "description": "Terminal display mode. Scrollback preserves terminal history/search; fullscreen uses an alternate screen with a fixed footer.",
-          "enum": [
-            "scrollback",
-            "fullscreen"
-          ],
-          "type": "string"
-        },
-        "reasoning": {
-          "description": "Whether to show the reasoning trace in the UI.",
-          "type": "boolean"
-        },
-        "sessionTree": {
-          "description": "What messages to show in the session tree. Defaults to assistant, reasoning, and tools.",
-          "items": {
-            "enum": [
-              "assistant",
-              "reasoning",
-              "tools",
-              "system"
-            ],
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "shiki": {
-          "$ref": "#/definitions/ShikiSelection",
-          "description": "Syntax highlighting: auto uses the theme's Shiki counterpart or generates from its syntax slots; a bundled name overrides it."
-        },
-        "theme": {
-          "description": "Theme name or path to custom theme file",
-          "type": "string"
-        },
-        "transparent": {
-          "description": "Make the background transparent. Defaults to false.",
-          "type": "boolean"
-        },
-        "treeHeight": {
-          "description": "Maximum number of visible rows in the session tree.",
-          "type": "number"
-        }
-      },
-      "type": "object"
+      "additionalProperties": false
     }
-  },
-  "type": "object"
+  }
 }

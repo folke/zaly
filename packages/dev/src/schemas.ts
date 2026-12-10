@@ -1,9 +1,11 @@
 // oxlint-disable no-await-in-loop
 import { Ajv } from "ajv"
 import standalone from "ajv/dist/standalone/index.js"
+import { execFile } from "node:child_process"
 import { globSync, mkdirSync, writeFileSync } from "node:fs"
+import { fileURLToPath } from "node:url"
+import { promisify } from "node:util"
 import { basename, dirname, join } from "pathe"
-import { generateSchema } from "ts-json-schema-generator"
 import { normalizeSchema } from "./schemas-normalize.ts"
 import { enrichThemeSchema } from "./schemas-theme.ts"
 
@@ -14,14 +16,22 @@ export type SchemaSource = {
   functions?: "fail" | "hide" | "comment"
 }
 
+const exec = promisify(execFile)
+const schemaWorker = fileURLToPath(new URL("schema-from-type.ts", import.meta.url))
+
 async function schemaFromType(root: string, source: SchemaSource) {
-  const schema = await generateSchema({
+  const config = {
     functions: source.functions,
     path: join(root, source.path),
     topRef: false,
     tsconfig: join(root, "tsconfig.json"),
     type: source.type,
+  }
+  // TypeScript's native sync transport relies on Node's child-process pipe handles.
+  const { stdout } = await exec("node", [schemaWorker, JSON.stringify(config)], {
+    maxBuffer: 8 * 1024 * 1024,
   })
+  const schema = JSON.parse(stdout)
   switch (source.enrich) {
     case "theme": {
       return enrichThemeSchema(schema)

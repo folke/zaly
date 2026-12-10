@@ -255,7 +255,7 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
   let errors = 0;
   if (data && typeof data == "object" && !Array.isArray(data)) {
     for (const key0 in data) {
-      if (!(key0 === "custom" || key0 === "inputHistory" || key0 === "lastModel")) {
+      if (!(key0 === "lastModel" || key0 === "inputHistory" || key0 === "custom")) {
         const err0 = { instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" };
         if (vErrors === null) {
           vErrors = [err0];
@@ -265,17 +265,9 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
         errors++;
       }
     }
-    if (data.custom !== undefined) {
-      let data0 = data.custom;
-      if (data0 && typeof data0 == "object" && !Array.isArray(data0)) {
-        for (const key1 in data0) {
-          if (!validate22(data0[key1], { instancePath: instancePath + "/custom/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), parentData: data0, parentDataProperty: key1, rootData })) {
-            vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-            errors = vErrors.length;
-          }
-        }
-      } else {
-        const err1 = { instancePath: instancePath + "/custom", schemaPath: "#/properties/custom/type", keyword: "type", params: { type: "object" }, message: "must be object" };
+    if (data.lastModel !== undefined) {
+      if (typeof data.lastModel !== "string") {
+        const err1 = { instancePath: instancePath + "/lastModel", schemaPath: "#/properties/lastModel/type", keyword: "type", params: { type: "string" }, message: "must be string" };
         if (vErrors === null) {
           vErrors = [err1];
         } else {
@@ -285,11 +277,11 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
       }
     }
     if (data.inputHistory !== undefined) {
-      let data2 = data.inputHistory;
-      if (Array.isArray(data2)) {
-        const len0 = data2.length;
+      let data1 = data.inputHistory;
+      if (Array.isArray(data1)) {
+        const len0 = data1.length;
         for (let i0 = 0;i0 < len0; i0++) {
-          if (typeof data2[i0] !== "string") {
+          if (typeof data1[i0] !== "string") {
             const err2 = { instancePath: instancePath + "/inputHistory/" + i0, schemaPath: "#/properties/inputHistory/items/type", keyword: "type", params: { type: "string" }, message: "must be string" };
             if (vErrors === null) {
               vErrors = [err2];
@@ -309,9 +301,17 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
         errors++;
       }
     }
-    if (data.lastModel !== undefined) {
-      if (typeof data.lastModel !== "string") {
-        const err4 = { instancePath: instancePath + "/lastModel", schemaPath: "#/properties/lastModel/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+    if (data.custom !== undefined) {
+      let data3 = data.custom;
+      if (data3 && typeof data3 == "object" && !Array.isArray(data3)) {
+        for (const key1 in data3) {
+          if (!validate22(data3[key1], { instancePath: instancePath + "/custom/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), parentData: data3, parentDataProperty: key1, rootData })) {
+            vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+            errors = vErrors.length;
+          }
+        }
+      } else {
+        const err4 = { instancePath: instancePath + "/custom", schemaPath: "#/properties/custom/type", keyword: "type", params: { type: "object" }, message: "must be object" };
         if (vErrors === null) {
           vErrors = [err4];
         } else {

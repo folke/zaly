@@ -1,18 +1,43 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "lastModel": {
+      "type": "string"
+    },
+    "inputHistory": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "custom": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/JsonObject"
+      }
+    }
+  },
   "additionalProperties": false,
   "definitions": {
-    "JsonArray": {
-      "items": {
-        "$ref": "#/definitions/JsonValue"
-      },
-      "type": "array"
-    },
     "JsonObject": {
+      "type": "object",
       "additionalProperties": {
         "$ref": "#/definitions/JsonValue"
-      },
-      "type": "object"
+      }
+    },
+    "JsonValue": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/JsonPrimitive"
+        },
+        {
+          "$ref": "#/definitions/JsonObject"
+        },
+        {
+          "$ref": "#/definitions/JsonArray"
+        }
+      ]
     },
     "JsonPrimitive": {
       "anyOf": [
@@ -33,36 +58,11 @@
         }
       ]
     },
-    "JsonValue": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/JsonPrimitive"
-        },
-        {
-          "$ref": "#/definitions/JsonObject"
-        },
-        {
-          "$ref": "#/definitions/JsonArray"
-        }
-      ]
-    }
-  },
-  "properties": {
-    "custom": {
-      "additionalProperties": {
-        "$ref": "#/definitions/JsonObject"
-      },
-      "type": "object"
-    },
-    "inputHistory": {
+    "JsonArray": {
+      "type": "array",
       "items": {
-        "type": "string"
-      },
-      "type": "array"
-    },
-    "lastModel": {
-      "type": "string"
+        "$ref": "#/definitions/JsonValue"
+      }
     }
-  },
-  "type": "object"
+  }
 }

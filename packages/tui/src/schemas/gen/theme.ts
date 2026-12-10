@@ -60,7 +60,7 @@ __export(exports_validator, {
 module.exports = __toCommonJS(exports_validator);
 var validate = validate21;
 var validator_default = validate21;
-var schema6 = { $schema: "http://json-schema.org/draft-07/schema#", additionalProperties: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, definitions: { "Color<false,false>": { description: "Hex color or theme slot. Hex colors and theme slots may have an integer +/- lightness adjustment.", pattern: "^(?:(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|accent|bg|border|borderTitle|code|codeTitle|comment|delim|diffAdd|diffAddNum|diffContext|diffContextNum|diffDel|diffDelNum|divider|error|fg|gutter|highlight|info|mdBold|mdCode|mdCodeBlock|mdCodeBlockTitle|mdHeading|mdHeading1|mdHeading2|mdHeading3|mdHeading4|mdHeading5|mdHeading6|mdHr|mdItalic|mdLink|mdListBullet|mdListChecked|mdListUnchecked|mdMath|mdQuote|mdStrikethrough|mdTable|mdTableHeader|mdTag|mdTagDelimiter|muted|optionActive|optionDesc|optionName|overlay|primary|prompt|quiet|selection|success|syntaxBoolean|syntaxBracket|syntaxConstant|syntaxDelimiter|syntaxField|syntaxFunction|syntaxNumber|syntaxSpecial|syntaxString|title|ui|warn)(?:[+-][0-9]+)?)$", type: "string" }, "Color<false>": { description: "Hex color or theme slot, or inherit. Hex colors and theme slots may have an integer +/- lightness adjustment.", pattern: "^(?:(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|accent|bg|border|borderTitle|code|codeTitle|comment|delim|diffAdd|diffAddNum|diffContext|diffContextNum|diffDel|diffDelNum|divider|error|fg|gutter|highlight|info|mdBold|mdCode|mdCodeBlock|mdCodeBlockTitle|mdHeading|mdHeading1|mdHeading2|mdHeading3|mdHeading4|mdHeading5|mdHeading6|mdHr|mdItalic|mdLink|mdListBullet|mdListChecked|mdListUnchecked|mdMath|mdQuote|mdStrikethrough|mdTable|mdTableHeader|mdTag|mdTagDelimiter|muted|optionActive|optionDesc|optionName|overlay|primary|prompt|quiet|selection|success|syntaxBoolean|syntaxBracket|syntaxConstant|syntaxDelimiter|syntaxField|syntaxFunction|syntaxNumber|syntaxSpecial|syntaxString|title|ui|warn)(?:[+-][0-9]+)?|inherit)$", type: "string" }, ShikiSelection: { anyOf: [{ const: "auto", type: "string" }, { $ref: "#/definitions/ShikiTheme" }] }, ShikiTheme: { enum: ["andromeeda", "aurora-x", "ayu-dark", "ayu-light", "ayu-mirage", "catppuccin-frappe", "catppuccin-latte", "catppuccin-macchiato", "catppuccin-mocha", "dark-plus", "dracula", "dracula-soft", "everforest-dark", "everforest-light", "github-dark", "github-dark-default", "github-dark-dimmed", "github-dark-high-contrast", "github-light", "github-light-default", "github-light-high-contrast", "gruvbox-dark-hard", "gruvbox-dark-medium", "gruvbox-dark-soft", "gruvbox-light-hard", "gruvbox-light-medium", "gruvbox-light-soft", "horizon", "horizon-bright", "houston", "kanagawa-dragon", "kanagawa-lotus", "kanagawa-wave", "laserwave", "light-plus", "material-theme", "material-theme-darker", "material-theme-lighter", "material-theme-ocean", "material-theme-palenight", "min-dark", "min-light", "monokai", "night-owl", "night-owl-light", "nord", "one-dark-pro", "one-light", "plastic", "poimandres", "red", "rose-pine", "rose-pine-dawn", "rose-pine-moon", "slack-dark", "slack-ochin", "snazzy-light", "solarized-dark", "solarized-light", "synthwave-84", "tokyo-night", "vesper", "vitesse-black", "vitesse-dark", "vitesse-light"], type: "string" }, "ThemeStyle<false>": { additionalProperties: false, description: "Simplify a type by flattening its properties.", properties: { bg: { $ref: "#/definitions/Color%3Cfalse%3E" }, bold: { type: "boolean" }, dim: { type: "boolean" }, fg: { $ref: "#/definitions/Color%3Cfalse%3E" }, inverse: { type: "boolean" }, italic: { type: "boolean" }, strikethrough: { type: "boolean" }, underline: { type: "boolean" } }, type: "object" }, "ThemeValue<false>": { anyOf: [{ $ref: "#/definitions/ThemeStyle%3Cfalse%3E" }, { $ref: "#/definitions/Color%3Cfalse%3E" }] } }, properties: { $schema: { type: "string" }, accent: { $ref: "#/definitions/Color%3Cfalse%3E", description: "Secondary accent — distinct hue from `primary`." }, appearance: { description: "Dark/light appearance, inferred from bg when omitted in a theme file.", enum: ["dark", "light"], type: "string" }, bg: { $ref: "#/definitions/Color%3Cfalse%2Cfalse%3E" }, border: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Structural border around panels, boxes, tables." }, borderTitle: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Title text inside a bordered region (slightly stronger than `border`)." }, code: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Code-block surface (bg + optional fg). Default for `mdCodeBlock`." }, codeTitle: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Title above a code block (e.g. file path)." }, comment: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Editor-comment tier — soft, often tinted. Used for code annotations, line-number labels, italic quotes." }, delim: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Structural separators — borders, dividers, gutter lines." }, diffAdd: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, diffAddNum: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, diffContext: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, diffContextNum: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, diffDel: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, diffDelNum: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, divider: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Separators between messages or sections." }, error: { $ref: "#/definitions/Color%3Cfalse%3E" }, fg: { $ref: "#/definitions/Color%3Cfalse%2Cfalse%3E" }, gutter: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Line-number column, diff markers." }, highlight: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Tinted region for emphasized content within the stream — user bubble bg, focused row, callout. Distinct from `code`, which is reserved for code-block bg." }, id: { type: "string" }, info: { $ref: "#/definitions/Color%3Cfalse%3E" }, mdBold: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdCode: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdCodeBlock: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdCodeBlockTitle: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdHeading: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdHeading1: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdHeading2: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdHeading3: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdHeading4: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdHeading5: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdHeading6: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdHr: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdItalic: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdLink: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdListBullet: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdListChecked: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdListUnchecked: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdMath: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdQuote: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdStrikethrough: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdTable: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdTableHeader: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdTag: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdTagDelimiter: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, muted: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Secondary text — first tier of the quietness ladder (`muted` → `quiet` → `comment`). Slightly faded but readable; good for timestamps, captions, less-prominent labels." }, name: { type: "string" }, optionActive: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Currently-highlighted entry." }, optionDesc: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, optionName: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, overlay: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Popup / modal surface. One tier above `ui`." }, primary: { $ref: "#/definitions/Color%3Cfalse%3E", description: "Brand / primary accent." }, prompt: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Main input-prompt styling." }, quiet: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "De-emphasized but still readable. Reasoning / thinking text, secondary annotations, hints." }, selection: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Highlighted text in inputs, lists, autocomplete." }, shiki: { $ref: "#/definitions/ShikiSelection", description: 'Matching bundled Shiki theme. Unset or "auto" generates highlighting from the syntax slots.' }, success: { $ref: "#/definitions/Color%3Cfalse%3E" }, syntaxBoolean: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, syntaxBracket: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, syntaxConstant: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, syntaxDelimiter: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, syntaxField: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, syntaxFunction: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, syntaxNumber: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, syntaxSpecial: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, syntaxString: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, title: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Section / panel titles. Typically `bold` + a fg color." }, ui: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Default UI surface. Bottom of the stack." }, warn: { $ref: "#/definitions/Color%3Cfalse%3E" } }, required: ["accent", "bg", "diffAdd", "diffDel", "error", "fg", "id", "info", "primary", "selection", "success", "syntaxBoolean", "syntaxConstant", "syntaxField", "syntaxFunction", "syntaxNumber", "syntaxSpecial", "syntaxString", "warn"], type: "object" };
+var schema6 = { $schema: "http://json-schema.org/draft-07/schema#", type: "object", additionalProperties: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, properties: { $schema: { type: "string" }, id: { type: "string" }, name: { type: "string" }, fg: { $ref: "#/definitions/Color%3Cfalse%2Cfalse%3E" }, bg: { $ref: "#/definitions/Color%3Cfalse%2Cfalse%3E" }, primary: { $ref: "#/definitions/Color%3Cfalse%3E", description: "Brand / primary accent." }, accent: { $ref: "#/definitions/Color%3Cfalse%3E", description: "Secondary accent — distinct hue from `primary`." }, selection: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Highlighted text in inputs, lists, autocomplete." }, success: { $ref: "#/definitions/Color%3Cfalse%3E" }, info: { $ref: "#/definitions/Color%3Cfalse%3E" }, warn: { $ref: "#/definitions/Color%3Cfalse%3E" }, error: { $ref: "#/definitions/Color%3Cfalse%3E" }, syntaxBoolean: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, syntaxConstant: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, syntaxField: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, syntaxFunction: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, syntaxNumber: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, syntaxSpecial: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, syntaxString: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, diffAdd: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, diffDel: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, appearance: { type: "string", enum: ["dark", "light"], description: "Dark/light appearance, inferred from bg when omitted in a theme file." }, shiki: { $ref: "#/definitions/ShikiSelection", description: 'Matching bundled Shiki theme. Unset or "auto" generates highlighting from the syntax slots.' }, muted: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Secondary text — first tier of the quietness ladder (`muted` → `quiet` → `comment`). Slightly faded but readable; good for timestamps, captions, less-prominent labels." }, quiet: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "De-emphasized but still readable. Reasoning / thinking text, secondary annotations, hints." }, comment: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Editor-comment tier — soft, often tinted. Used for code annotations, line-number labels, italic quotes." }, title: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Section / panel titles. Typically `bold` + a fg color." }, delim: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Structural separators — borders, dividers, gutter lines." }, ui: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Default UI surface. Bottom of the stack." }, overlay: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Popup / modal surface. One tier above `ui`." }, highlight: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Tinted region for emphasized content within the stream — user bubble bg, focused row, callout. Distinct from `code`, which is reserved for code-block bg." }, divider: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Separators between messages or sections." }, gutter: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Line-number column, diff markers." }, prompt: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Main input-prompt styling." }, border: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Structural border around panels, boxes, tables." }, borderTitle: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Title text inside a bordered region (slightly stronger than `border`)." }, code: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Code-block surface (bg + optional fg). Default for `mdCodeBlock`." }, codeTitle: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Title above a code block (e.g. file path)." }, syntaxDelimiter: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, syntaxBracket: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdBold: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdCode: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdCodeBlock: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdCodeBlockTitle: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdHeading1: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdHeading2: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdHeading3: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdHeading4: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdHeading5: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdHeading6: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdHeading: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdHr: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdItalic: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdLink: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdListBullet: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdListChecked: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdListUnchecked: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdMath: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdQuote: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdStrikethrough: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdTable: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdTableHeader: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdTag: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, mdTagDelimiter: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, optionActive: { $ref: "#/definitions/ThemeValue%3Cfalse%3E", description: "Currently-highlighted entry." }, optionDesc: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, optionName: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, diffContext: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, diffAddNum: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, diffDelNum: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" }, diffContextNum: { $ref: "#/definitions/ThemeValue%3Cfalse%3E" } }, required: ["accent", "bg", "diffAdd", "diffDel", "error", "fg", "id", "info", "primary", "selection", "success", "syntaxBoolean", "syntaxConstant", "syntaxField", "syntaxFunction", "syntaxNumber", "syntaxSpecial", "syntaxString", "warn"], definitions: { "Color<false,false>": { description: "Hex color or theme slot. Hex colors and theme slots may have an integer +/- lightness adjustment.", pattern: "^(?:(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|accent|bg|border|borderTitle|code|codeTitle|comment|delim|diffAdd|diffAddNum|diffContext|diffContextNum|diffDel|diffDelNum|divider|error|fg|gutter|highlight|info|mdBold|mdCode|mdCodeBlock|mdCodeBlockTitle|mdHeading|mdHeading1|mdHeading2|mdHeading3|mdHeading4|mdHeading5|mdHeading6|mdHr|mdItalic|mdLink|mdListBullet|mdListChecked|mdListUnchecked|mdMath|mdQuote|mdStrikethrough|mdTable|mdTableHeader|mdTag|mdTagDelimiter|muted|optionActive|optionDesc|optionName|overlay|primary|prompt|quiet|selection|success|syntaxBoolean|syntaxBracket|syntaxConstant|syntaxDelimiter|syntaxField|syntaxFunction|syntaxNumber|syntaxSpecial|syntaxString|title|ui|warn)(?:[+-][0-9]+)?)$", type: "string" }, "Color<false>": { description: "Hex color or theme slot, or inherit. Hex colors and theme slots may have an integer +/- lightness adjustment.", pattern: "^(?:(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|accent|bg|border|borderTitle|code|codeTitle|comment|delim|diffAdd|diffAddNum|diffContext|diffContextNum|diffDel|diffDelNum|divider|error|fg|gutter|highlight|info|mdBold|mdCode|mdCodeBlock|mdCodeBlockTitle|mdHeading|mdHeading1|mdHeading2|mdHeading3|mdHeading4|mdHeading5|mdHeading6|mdHr|mdItalic|mdLink|mdListBullet|mdListChecked|mdListUnchecked|mdMath|mdQuote|mdStrikethrough|mdTable|mdTableHeader|mdTag|mdTagDelimiter|muted|optionActive|optionDesc|optionName|overlay|primary|prompt|quiet|selection|success|syntaxBoolean|syntaxBracket|syntaxConstant|syntaxDelimiter|syntaxField|syntaxFunction|syntaxNumber|syntaxSpecial|syntaxString|title|ui|warn)(?:[+-][0-9]+)?|inherit)$", type: "string" }, "ThemeValue<false>": { anyOf: [{ $ref: "#/definitions/ThemeStyle%3Cfalse%3E" }, { $ref: "#/definitions/Color%3Cfalse%3E" }] }, "ThemeStyle<false>": { type: "object", additionalProperties: false, properties: { bold: { type: "boolean" }, dim: { type: "boolean" }, italic: { type: "boolean" }, underline: { type: "boolean" }, inverse: { type: "boolean" }, strikethrough: { type: "boolean" }, fg: { $ref: "#/definitions/Color%3Cfalse%3E" }, bg: { $ref: "#/definitions/Color%3Cfalse%3E" } }, description: "Simplify a type by flattening its properties." }, ShikiSelection: { anyOf: [{ type: "string", const: "auto" }, { $ref: "#/definitions/ShikiTheme" }] }, ShikiTheme: { type: "string", enum: ["andromeeda", "aurora-x", "ayu-dark", "ayu-light", "ayu-mirage", "catppuccin-frappe", "catppuccin-latte", "catppuccin-macchiato", "catppuccin-mocha", "dark-plus", "dracula", "dracula-soft", "everforest-dark", "everforest-light", "github-dark", "github-dark-default", "github-dark-dimmed", "github-dark-high-contrast", "github-light", "github-light-default", "github-light-high-contrast", "gruvbox-dark-hard", "gruvbox-dark-medium", "gruvbox-dark-soft", "gruvbox-light-hard", "gruvbox-light-medium", "gruvbox-light-soft", "horizon", "horizon-bright", "houston", "kanagawa-dragon", "kanagawa-lotus", "kanagawa-wave", "laserwave", "light-plus", "material-theme", "material-theme-darker", "material-theme-lighter", "material-theme-ocean", "material-theme-palenight", "min-dark", "min-light", "monokai", "night-owl", "night-owl-light", "nord", "one-dark-pro", "one-light", "plastic", "poimandres", "red", "rose-pine", "rose-pine-dawn", "rose-pine-moon", "slack-dark", "slack-ochin", "snazzy-light", "solarized-dark", "solarized-light", "synthwave-84", "tokyo-night", "vesper", "vitesse-black", "vitesse-dark", "vitesse-light"] } } };
 var func2 = Object.prototype.hasOwnProperty;
 var pattern0 = new RegExp("^(?:(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|accent|bg|border|borderTitle|code|codeTitle|comment|delim|diffAdd|diffAddNum|diffContext|diffContextNum|diffDel|diffDelNum|divider|error|fg|gutter|highlight|info|mdBold|mdCode|mdCodeBlock|mdCodeBlockTitle|mdHeading|mdHeading1|mdHeading2|mdHeading3|mdHeading4|mdHeading5|mdHeading6|mdHr|mdItalic|mdLink|mdListBullet|mdListChecked|mdListUnchecked|mdMath|mdQuote|mdStrikethrough|mdTable|mdTableHeader|mdTag|mdTagDelimiter|muted|optionActive|optionDesc|optionName|overlay|primary|prompt|quiet|selection|success|syntaxBoolean|syntaxBracket|syntaxConstant|syntaxDelimiter|syntaxField|syntaxFunction|syntaxNumber|syntaxSpecial|syntaxString|title|ui|warn)(?:[+-][0-9]+)?|inherit)$", "u");
 function validate24(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
@@ -93,7 +93,7 @@ function validate23(data, { instancePath = "", parentData, parentDataProperty, r
   let errors = 0;
   if (data && typeof data == "object" && !Array.isArray(data)) {
     for (const key0 in data) {
-      if (!(key0 === "bg" || key0 === "bold" || key0 === "dim" || key0 === "fg" || key0 === "inverse" || key0 === "italic" || key0 === "strikethrough" || key0 === "underline")) {
+      if (!(key0 === "bold" || key0 === "dim" || key0 === "italic" || key0 === "underline" || key0 === "inverse" || key0 === "strikethrough" || key0 === "fg" || key0 === "bg")) {
         const err0 = { instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" };
         if (vErrors === null) {
           vErrors = [err0];
@@ -101,12 +101,6 @@ function validate23(data, { instancePath = "", parentData, parentDataProperty, r
           vErrors.push(err0);
         }
         errors++;
-      }
-    }
-    if (data.bg !== undefined) {
-      if (!validate24(data.bg, { instancePath: instancePath + "/bg", parentData: data, parentDataProperty: "bg", rootData })) {
-        vErrors = vErrors === null ? validate24.errors : vErrors.concat(validate24.errors);
-        errors = vErrors.length;
       }
     }
     if (data.bold !== undefined) {
@@ -131,15 +125,9 @@ function validate23(data, { instancePath = "", parentData, parentDataProperty, r
         errors++;
       }
     }
-    if (data.fg !== undefined) {
-      if (!validate24(data.fg, { instancePath: instancePath + "/fg", parentData: data, parentDataProperty: "fg", rootData })) {
-        vErrors = vErrors === null ? validate24.errors : vErrors.concat(validate24.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.inverse !== undefined) {
-      if (typeof data.inverse !== "boolean") {
-        const err3 = { instancePath: instancePath + "/inverse", schemaPath: "#/properties/inverse/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
+    if (data.italic !== undefined) {
+      if (typeof data.italic !== "boolean") {
+        const err3 = { instancePath: instancePath + "/italic", schemaPath: "#/properties/italic/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
         if (vErrors === null) {
           vErrors = [err3];
         } else {
@@ -148,9 +136,9 @@ function validate23(data, { instancePath = "", parentData, parentDataProperty, r
         errors++;
       }
     }
-    if (data.italic !== undefined) {
-      if (typeof data.italic !== "boolean") {
-        const err4 = { instancePath: instancePath + "/italic", schemaPath: "#/properties/italic/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
+    if (data.underline !== undefined) {
+      if (typeof data.underline !== "boolean") {
+        const err4 = { instancePath: instancePath + "/underline", schemaPath: "#/properties/underline/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
         if (vErrors === null) {
           vErrors = [err4];
         } else {
@@ -159,9 +147,9 @@ function validate23(data, { instancePath = "", parentData, parentDataProperty, r
         errors++;
       }
     }
-    if (data.strikethrough !== undefined) {
-      if (typeof data.strikethrough !== "boolean") {
-        const err5 = { instancePath: instancePath + "/strikethrough", schemaPath: "#/properties/strikethrough/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
+    if (data.inverse !== undefined) {
+      if (typeof data.inverse !== "boolean") {
+        const err5 = { instancePath: instancePath + "/inverse", schemaPath: "#/properties/inverse/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
         if (vErrors === null) {
           vErrors = [err5];
         } else {
@@ -170,15 +158,27 @@ function validate23(data, { instancePath = "", parentData, parentDataProperty, r
         errors++;
       }
     }
-    if (data.underline !== undefined) {
-      if (typeof data.underline !== "boolean") {
-        const err6 = { instancePath: instancePath + "/underline", schemaPath: "#/properties/underline/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
+    if (data.strikethrough !== undefined) {
+      if (typeof data.strikethrough !== "boolean") {
+        const err6 = { instancePath: instancePath + "/strikethrough", schemaPath: "#/properties/strikethrough/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
         if (vErrors === null) {
           vErrors = [err6];
         } else {
           vErrors.push(err6);
         }
         errors++;
+      }
+    }
+    if (data.fg !== undefined) {
+      if (!validate24(data.fg, { instancePath: instancePath + "/fg", parentData: data, parentDataProperty: "fg", rootData })) {
+        vErrors = vErrors === null ? validate24.errors : vErrors.concat(validate24.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.bg !== undefined) {
+      if (!validate24(data.bg, { instancePath: instancePath + "/bg", parentData: data, parentDataProperty: "bg", rootData })) {
+        vErrors = vErrors === null ? validate24.errors : vErrors.concat(validate24.errors);
+        errors = vErrors.length;
       }
     }
   } else {
@@ -236,7 +236,7 @@ function validate22(data, { instancePath = "", parentData, parentDataProperty, r
   return errors === 0;
 }
 var pattern1 = new RegExp("^(?:(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|accent|bg|border|borderTitle|code|codeTitle|comment|delim|diffAdd|diffAddNum|diffContext|diffContextNum|diffDel|diffDelNum|divider|error|fg|gutter|highlight|info|mdBold|mdCode|mdCodeBlock|mdCodeBlockTitle|mdHeading|mdHeading1|mdHeading2|mdHeading3|mdHeading4|mdHeading5|mdHeading6|mdHr|mdItalic|mdLink|mdListBullet|mdListChecked|mdListUnchecked|mdMath|mdQuote|mdStrikethrough|mdTable|mdTableHeader|mdTag|mdTagDelimiter|muted|optionActive|optionDesc|optionName|overlay|primary|prompt|quiet|selection|success|syntaxBoolean|syntaxBracket|syntaxConstant|syntaxDelimiter|syntaxField|syntaxFunction|syntaxNumber|syntaxSpecial|syntaxString|title|ui|warn)(?:[+-][0-9]+)?)$", "u");
-function validate31(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+function validate30(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
   let vErrors = null;
   let errors = 0;
   if (typeof data === "string") {
@@ -258,11 +258,11 @@ function validate31(data, { instancePath = "", parentData, parentDataProperty, r
     }
     errors++;
   }
-  validate31.errors = vErrors;
+  validate30.errors = vErrors;
   return errors === 0;
 }
-var schema12 = { enum: ["andromeeda", "aurora-x", "ayu-dark", "ayu-light", "ayu-mirage", "catppuccin-frappe", "catppuccin-latte", "catppuccin-macchiato", "catppuccin-mocha", "dark-plus", "dracula", "dracula-soft", "everforest-dark", "everforest-light", "github-dark", "github-dark-default", "github-dark-dimmed", "github-dark-high-contrast", "github-light", "github-light-default", "github-light-high-contrast", "gruvbox-dark-hard", "gruvbox-dark-medium", "gruvbox-dark-soft", "gruvbox-light-hard", "gruvbox-light-medium", "gruvbox-light-soft", "horizon", "horizon-bright", "houston", "kanagawa-dragon", "kanagawa-lotus", "kanagawa-wave", "laserwave", "light-plus", "material-theme", "material-theme-darker", "material-theme-lighter", "material-theme-ocean", "material-theme-palenight", "min-dark", "min-light", "monokai", "night-owl", "night-owl-light", "nord", "one-dark-pro", "one-light", "plastic", "poimandres", "red", "rose-pine", "rose-pine-dawn", "rose-pine-moon", "slack-dark", "slack-ochin", "snazzy-light", "solarized-dark", "solarized-light", "synthwave-84", "tokyo-night", "vesper", "vitesse-black", "vitesse-dark", "vitesse-light"], type: "string" };
-function validate85(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+var schema12 = { type: "string", enum: ["andromeeda", "aurora-x", "ayu-dark", "ayu-light", "ayu-mirage", "catppuccin-frappe", "catppuccin-latte", "catppuccin-macchiato", "catppuccin-mocha", "dark-plus", "dracula", "dracula-soft", "everforest-dark", "everforest-light", "github-dark", "github-dark-default", "github-dark-dimmed", "github-dark-high-contrast", "github-light", "github-light-default", "github-light-high-contrast", "gruvbox-dark-hard", "gruvbox-dark-medium", "gruvbox-dark-soft", "gruvbox-light-hard", "gruvbox-light-medium", "gruvbox-light-soft", "horizon", "horizon-bright", "houston", "kanagawa-dragon", "kanagawa-lotus", "kanagawa-wave", "laserwave", "light-plus", "material-theme", "material-theme-darker", "material-theme-lighter", "material-theme-ocean", "material-theme-palenight", "min-dark", "min-light", "monokai", "night-owl", "night-owl-light", "nord", "one-dark-pro", "one-light", "plastic", "poimandres", "red", "rose-pine", "rose-pine-dawn", "rose-pine-moon", "slack-dark", "slack-ochin", "snazzy-light", "solarized-dark", "solarized-light", "synthwave-84", "tokyo-night", "vesper", "vitesse-black", "vitesse-dark", "vitesse-light"] };
+function validate50(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
   let vErrors = null;
   let errors = 0;
   if (typeof data !== "string") {
@@ -283,10 +283,10 @@ function validate85(data, { instancePath = "", parentData, parentDataProperty, r
     }
     errors++;
   }
-  validate85.errors = vErrors;
+  validate50.errors = vErrors;
   return errors === 0;
 }
-function validate84(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+function validate49(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
   let vErrors = null;
   let errors = 0;
   const _errs0 = errors;
@@ -314,8 +314,8 @@ function validate84(data, { instancePath = "", parentData, parentDataProperty, r
   valid0 = valid0 || _valid0;
   if (!valid0) {
     const _errs3 = errors;
-    if (!validate85(data, { instancePath, parentData, parentDataProperty, rootData })) {
-      vErrors = vErrors === null ? validate85.errors : vErrors.concat(validate85.errors);
+    if (!validate50(data, { instancePath, parentData, parentDataProperty, rootData })) {
+      vErrors = vErrors === null ? validate50.errors : vErrors.concat(validate50.errors);
       errors = vErrors.length;
     }
     var _valid0 = _errs3 === errors;
@@ -339,7 +339,7 @@ function validate84(data, { instancePath = "", parentData, parentDataProperty, r
       }
     }
   }
-  validate84.errors = vErrors;
+  validate49.errors = vErrors;
   return errors === 0;
 }
 function validate21(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
@@ -536,16 +536,9 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
         errors++;
       }
     }
-    if (data.accent !== undefined) {
-      if (!validate24(data.accent, { instancePath: instancePath + "/accent", parentData: data, parentDataProperty: "accent", rootData })) {
-        vErrors = vErrors === null ? validate24.errors : vErrors.concat(validate24.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.appearance !== undefined) {
-      let data3 = data.appearance;
-      if (typeof data3 !== "string") {
-        const err20 = { instancePath: instancePath + "/appearance", schemaPath: "#/properties/appearance/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+    if (data.id !== undefined) {
+      if (typeof data.id !== "string") {
+        const err20 = { instancePath: instancePath + "/id", schemaPath: "#/properties/id/type", keyword: "type", params: { type: "string" }, message: "must be string" };
         if (vErrors === null) {
           vErrors = [err20];
         } else {
@@ -553,8 +546,10 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
         }
         errors++;
       }
-      if (!(data3 === "dark" || data3 === "light")) {
-        const err21 = { instancePath: instancePath + "/appearance", schemaPath: "#/properties/appearance/enum", keyword: "enum", params: { allowedValues: schema6.properties.appearance.enum }, message: "must be equal to one of the allowed values" };
+    }
+    if (data.name !== undefined) {
+      if (typeof data.name !== "string") {
+        const err21 = { instancePath: instancePath + "/name", schemaPath: "#/properties/name/type", keyword: "type", params: { type: "string" }, message: "must be string" };
         if (vErrors === null) {
           vErrors = [err21];
         } else {
@@ -563,9 +558,204 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
         errors++;
       }
     }
+    if (data.fg !== undefined) {
+      if (!validate30(data.fg, { instancePath: instancePath + "/fg", parentData: data, parentDataProperty: "fg", rootData })) {
+        vErrors = vErrors === null ? validate30.errors : vErrors.concat(validate30.errors);
+        errors = vErrors.length;
+      }
+    }
     if (data.bg !== undefined) {
-      if (!validate31(data.bg, { instancePath: instancePath + "/bg", parentData: data, parentDataProperty: "bg", rootData })) {
-        vErrors = vErrors === null ? validate31.errors : vErrors.concat(validate31.errors);
+      if (!validate30(data.bg, { instancePath: instancePath + "/bg", parentData: data, parentDataProperty: "bg", rootData })) {
+        vErrors = vErrors === null ? validate30.errors : vErrors.concat(validate30.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.primary !== undefined) {
+      if (!validate24(data.primary, { instancePath: instancePath + "/primary", parentData: data, parentDataProperty: "primary", rootData })) {
+        vErrors = vErrors === null ? validate24.errors : vErrors.concat(validate24.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.accent !== undefined) {
+      if (!validate24(data.accent, { instancePath: instancePath + "/accent", parentData: data, parentDataProperty: "accent", rootData })) {
+        vErrors = vErrors === null ? validate24.errors : vErrors.concat(validate24.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.selection !== undefined) {
+      if (!validate22(data.selection, { instancePath: instancePath + "/selection", parentData: data, parentDataProperty: "selection", rootData })) {
+        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.success !== undefined) {
+      if (!validate24(data.success, { instancePath: instancePath + "/success", parentData: data, parentDataProperty: "success", rootData })) {
+        vErrors = vErrors === null ? validate24.errors : vErrors.concat(validate24.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.info !== undefined) {
+      if (!validate24(data.info, { instancePath: instancePath + "/info", parentData: data, parentDataProperty: "info", rootData })) {
+        vErrors = vErrors === null ? validate24.errors : vErrors.concat(validate24.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.warn !== undefined) {
+      if (!validate24(data.warn, { instancePath: instancePath + "/warn", parentData: data, parentDataProperty: "warn", rootData })) {
+        vErrors = vErrors === null ? validate24.errors : vErrors.concat(validate24.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.error !== undefined) {
+      if (!validate24(data.error, { instancePath: instancePath + "/error", parentData: data, parentDataProperty: "error", rootData })) {
+        vErrors = vErrors === null ? validate24.errors : vErrors.concat(validate24.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.syntaxBoolean !== undefined) {
+      if (!validate22(data.syntaxBoolean, { instancePath: instancePath + "/syntaxBoolean", parentData: data, parentDataProperty: "syntaxBoolean", rootData })) {
+        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.syntaxConstant !== undefined) {
+      if (!validate22(data.syntaxConstant, { instancePath: instancePath + "/syntaxConstant", parentData: data, parentDataProperty: "syntaxConstant", rootData })) {
+        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.syntaxField !== undefined) {
+      if (!validate22(data.syntaxField, { instancePath: instancePath + "/syntaxField", parentData: data, parentDataProperty: "syntaxField", rootData })) {
+        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.syntaxFunction !== undefined) {
+      if (!validate22(data.syntaxFunction, { instancePath: instancePath + "/syntaxFunction", parentData: data, parentDataProperty: "syntaxFunction", rootData })) {
+        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.syntaxNumber !== undefined) {
+      if (!validate22(data.syntaxNumber, { instancePath: instancePath + "/syntaxNumber", parentData: data, parentDataProperty: "syntaxNumber", rootData })) {
+        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.syntaxSpecial !== undefined) {
+      if (!validate22(data.syntaxSpecial, { instancePath: instancePath + "/syntaxSpecial", parentData: data, parentDataProperty: "syntaxSpecial", rootData })) {
+        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.syntaxString !== undefined) {
+      if (!validate22(data.syntaxString, { instancePath: instancePath + "/syntaxString", parentData: data, parentDataProperty: "syntaxString", rootData })) {
+        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.diffAdd !== undefined) {
+      if (!validate22(data.diffAdd, { instancePath: instancePath + "/diffAdd", parentData: data, parentDataProperty: "diffAdd", rootData })) {
+        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.diffDel !== undefined) {
+      if (!validate22(data.diffDel, { instancePath: instancePath + "/diffDel", parentData: data, parentDataProperty: "diffDel", rootData })) {
+        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.appearance !== undefined) {
+      let data22 = data.appearance;
+      if (typeof data22 !== "string") {
+        const err22 = { instancePath: instancePath + "/appearance", schemaPath: "#/properties/appearance/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+        if (vErrors === null) {
+          vErrors = [err22];
+        } else {
+          vErrors.push(err22);
+        }
+        errors++;
+      }
+      if (!(data22 === "dark" || data22 === "light")) {
+        const err23 = { instancePath: instancePath + "/appearance", schemaPath: "#/properties/appearance/enum", keyword: "enum", params: { allowedValues: schema6.properties.appearance.enum }, message: "must be equal to one of the allowed values" };
+        if (vErrors === null) {
+          vErrors = [err23];
+        } else {
+          vErrors.push(err23);
+        }
+        errors++;
+      }
+    }
+    if (data.shiki !== undefined) {
+      if (!validate49(data.shiki, { instancePath: instancePath + "/shiki", parentData: data, parentDataProperty: "shiki", rootData })) {
+        vErrors = vErrors === null ? validate49.errors : vErrors.concat(validate49.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.muted !== undefined) {
+      if (!validate22(data.muted, { instancePath: instancePath + "/muted", parentData: data, parentDataProperty: "muted", rootData })) {
+        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.quiet !== undefined) {
+      if (!validate22(data.quiet, { instancePath: instancePath + "/quiet", parentData: data, parentDataProperty: "quiet", rootData })) {
+        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.comment !== undefined) {
+      if (!validate22(data.comment, { instancePath: instancePath + "/comment", parentData: data, parentDataProperty: "comment", rootData })) {
+        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.title !== undefined) {
+      if (!validate22(data.title, { instancePath: instancePath + "/title", parentData: data, parentDataProperty: "title", rootData })) {
+        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.delim !== undefined) {
+      if (!validate22(data.delim, { instancePath: instancePath + "/delim", parentData: data, parentDataProperty: "delim", rootData })) {
+        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.ui !== undefined) {
+      if (!validate22(data.ui, { instancePath: instancePath + "/ui", parentData: data, parentDataProperty: "ui", rootData })) {
+        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.overlay !== undefined) {
+      if (!validate22(data.overlay, { instancePath: instancePath + "/overlay", parentData: data, parentDataProperty: "overlay", rootData })) {
+        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.highlight !== undefined) {
+      if (!validate22(data.highlight, { instancePath: instancePath + "/highlight", parentData: data, parentDataProperty: "highlight", rootData })) {
+        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.divider !== undefined) {
+      if (!validate22(data.divider, { instancePath: instancePath + "/divider", parentData: data, parentDataProperty: "divider", rootData })) {
+        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.gutter !== undefined) {
+      if (!validate22(data.gutter, { instancePath: instancePath + "/gutter", parentData: data, parentDataProperty: "gutter", rootData })) {
+        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.prompt !== undefined) {
+      if (!validate22(data.prompt, { instancePath: instancePath + "/prompt", parentData: data, parentDataProperty: "prompt", rootData })) {
+        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
         errors = vErrors.length;
       }
     }
@@ -593,98 +783,15 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
         errors = vErrors.length;
       }
     }
-    if (data.comment !== undefined) {
-      if (!validate22(data.comment, { instancePath: instancePath + "/comment", parentData: data, parentDataProperty: "comment", rootData })) {
+    if (data.syntaxDelimiter !== undefined) {
+      if (!validate22(data.syntaxDelimiter, { instancePath: instancePath + "/syntaxDelimiter", parentData: data, parentDataProperty: "syntaxDelimiter", rootData })) {
         vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
         errors = vErrors.length;
       }
     }
-    if (data.delim !== undefined) {
-      if (!validate22(data.delim, { instancePath: instancePath + "/delim", parentData: data, parentDataProperty: "delim", rootData })) {
+    if (data.syntaxBracket !== undefined) {
+      if (!validate22(data.syntaxBracket, { instancePath: instancePath + "/syntaxBracket", parentData: data, parentDataProperty: "syntaxBracket", rootData })) {
         vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.diffAdd !== undefined) {
-      if (!validate22(data.diffAdd, { instancePath: instancePath + "/diffAdd", parentData: data, parentDataProperty: "diffAdd", rootData })) {
-        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.diffAddNum !== undefined) {
-      if (!validate22(data.diffAddNum, { instancePath: instancePath + "/diffAddNum", parentData: data, parentDataProperty: "diffAddNum", rootData })) {
-        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.diffContext !== undefined) {
-      if (!validate22(data.diffContext, { instancePath: instancePath + "/diffContext", parentData: data, parentDataProperty: "diffContext", rootData })) {
-        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.diffContextNum !== undefined) {
-      if (!validate22(data.diffContextNum, { instancePath: instancePath + "/diffContextNum", parentData: data, parentDataProperty: "diffContextNum", rootData })) {
-        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.diffDel !== undefined) {
-      if (!validate22(data.diffDel, { instancePath: instancePath + "/diffDel", parentData: data, parentDataProperty: "diffDel", rootData })) {
-        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.diffDelNum !== undefined) {
-      if (!validate22(data.diffDelNum, { instancePath: instancePath + "/diffDelNum", parentData: data, parentDataProperty: "diffDelNum", rootData })) {
-        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.divider !== undefined) {
-      if (!validate22(data.divider, { instancePath: instancePath + "/divider", parentData: data, parentDataProperty: "divider", rootData })) {
-        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.error !== undefined) {
-      if (!validate24(data.error, { instancePath: instancePath + "/error", parentData: data, parentDataProperty: "error", rootData })) {
-        vErrors = vErrors === null ? validate24.errors : vErrors.concat(validate24.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.fg !== undefined) {
-      if (!validate31(data.fg, { instancePath: instancePath + "/fg", parentData: data, parentDataProperty: "fg", rootData })) {
-        vErrors = vErrors === null ? validate31.errors : vErrors.concat(validate31.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.gutter !== undefined) {
-      if (!validate22(data.gutter, { instancePath: instancePath + "/gutter", parentData: data, parentDataProperty: "gutter", rootData })) {
-        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.highlight !== undefined) {
-      if (!validate22(data.highlight, { instancePath: instancePath + "/highlight", parentData: data, parentDataProperty: "highlight", rootData })) {
-        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.id !== undefined) {
-      if (typeof data.id !== "string") {
-        const err22 = { instancePath: instancePath + "/id", schemaPath: "#/properties/id/type", keyword: "type", params: { type: "string" }, message: "must be string" };
-        if (vErrors === null) {
-          vErrors = [err22];
-        } else {
-          vErrors.push(err22);
-        }
-        errors++;
-      }
-    }
-    if (data.info !== undefined) {
-      if (!validate24(data.info, { instancePath: instancePath + "/info", parentData: data, parentDataProperty: "info", rootData })) {
-        vErrors = vErrors === null ? validate24.errors : vErrors.concat(validate24.errors);
         errors = vErrors.length;
       }
     }
@@ -708,12 +815,6 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
     }
     if (data.mdCodeBlockTitle !== undefined) {
       if (!validate22(data.mdCodeBlockTitle, { instancePath: instancePath + "/mdCodeBlockTitle", parentData: data, parentDataProperty: "mdCodeBlockTitle", rootData })) {
-        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.mdHeading !== undefined) {
-      if (!validate22(data.mdHeading, { instancePath: instancePath + "/mdHeading", parentData: data, parentDataProperty: "mdHeading", rootData })) {
         vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
         errors = vErrors.length;
       }
@@ -750,6 +851,12 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
     }
     if (data.mdHeading6 !== undefined) {
       if (!validate22(data.mdHeading6, { instancePath: instancePath + "/mdHeading6", parentData: data, parentDataProperty: "mdHeading6", rootData })) {
+        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.mdHeading !== undefined) {
+      if (!validate22(data.mdHeading, { instancePath: instancePath + "/mdHeading", parentData: data, parentDataProperty: "mdHeading", rootData })) {
         vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
         errors = vErrors.length;
       }
@@ -832,23 +939,6 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
         errors = vErrors.length;
       }
     }
-    if (data.muted !== undefined) {
-      if (!validate22(data.muted, { instancePath: instancePath + "/muted", parentData: data, parentDataProperty: "muted", rootData })) {
-        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.name !== undefined) {
-      if (typeof data.name !== "string") {
-        const err23 = { instancePath: instancePath + "/name", schemaPath: "#/properties/name/type", keyword: "type", params: { type: "string" }, message: "must be string" };
-        if (vErrors === null) {
-          vErrors = [err23];
-        } else {
-          vErrors.push(err23);
-        }
-        errors++;
-      }
-    }
     if (data.optionActive !== undefined) {
       if (!validate22(data.optionActive, { instancePath: instancePath + "/optionActive", parentData: data, parentDataProperty: "optionActive", rootData })) {
         vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
@@ -867,117 +957,27 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
         errors = vErrors.length;
       }
     }
-    if (data.overlay !== undefined) {
-      if (!validate22(data.overlay, { instancePath: instancePath + "/overlay", parentData: data, parentDataProperty: "overlay", rootData })) {
+    if (data.diffContext !== undefined) {
+      if (!validate22(data.diffContext, { instancePath: instancePath + "/diffContext", parentData: data, parentDataProperty: "diffContext", rootData })) {
         vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
         errors = vErrors.length;
       }
     }
-    if (data.primary !== undefined) {
-      if (!validate24(data.primary, { instancePath: instancePath + "/primary", parentData: data, parentDataProperty: "primary", rootData })) {
-        vErrors = vErrors === null ? validate24.errors : vErrors.concat(validate24.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.prompt !== undefined) {
-      if (!validate22(data.prompt, { instancePath: instancePath + "/prompt", parentData: data, parentDataProperty: "prompt", rootData })) {
+    if (data.diffAddNum !== undefined) {
+      if (!validate22(data.diffAddNum, { instancePath: instancePath + "/diffAddNum", parentData: data, parentDataProperty: "diffAddNum", rootData })) {
         vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
         errors = vErrors.length;
       }
     }
-    if (data.quiet !== undefined) {
-      if (!validate22(data.quiet, { instancePath: instancePath + "/quiet", parentData: data, parentDataProperty: "quiet", rootData })) {
+    if (data.diffDelNum !== undefined) {
+      if (!validate22(data.diffDelNum, { instancePath: instancePath + "/diffDelNum", parentData: data, parentDataProperty: "diffDelNum", rootData })) {
         vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
         errors = vErrors.length;
       }
     }
-    if (data.selection !== undefined) {
-      if (!validate22(data.selection, { instancePath: instancePath + "/selection", parentData: data, parentDataProperty: "selection", rootData })) {
+    if (data.diffContextNum !== undefined) {
+      if (!validate22(data.diffContextNum, { instancePath: instancePath + "/diffContextNum", parentData: data, parentDataProperty: "diffContextNum", rootData })) {
         vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.shiki !== undefined) {
-      if (!validate84(data.shiki, { instancePath: instancePath + "/shiki", parentData: data, parentDataProperty: "shiki", rootData })) {
-        vErrors = vErrors === null ? validate84.errors : vErrors.concat(validate84.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.success !== undefined) {
-      if (!validate24(data.success, { instancePath: instancePath + "/success", parentData: data, parentDataProperty: "success", rootData })) {
-        vErrors = vErrors === null ? validate24.errors : vErrors.concat(validate24.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.syntaxBoolean !== undefined) {
-      if (!validate22(data.syntaxBoolean, { instancePath: instancePath + "/syntaxBoolean", parentData: data, parentDataProperty: "syntaxBoolean", rootData })) {
-        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.syntaxBracket !== undefined) {
-      if (!validate22(data.syntaxBracket, { instancePath: instancePath + "/syntaxBracket", parentData: data, parentDataProperty: "syntaxBracket", rootData })) {
-        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.syntaxConstant !== undefined) {
-      if (!validate22(data.syntaxConstant, { instancePath: instancePath + "/syntaxConstant", parentData: data, parentDataProperty: "syntaxConstant", rootData })) {
-        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.syntaxDelimiter !== undefined) {
-      if (!validate22(data.syntaxDelimiter, { instancePath: instancePath + "/syntaxDelimiter", parentData: data, parentDataProperty: "syntaxDelimiter", rootData })) {
-        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.syntaxField !== undefined) {
-      if (!validate22(data.syntaxField, { instancePath: instancePath + "/syntaxField", parentData: data, parentDataProperty: "syntaxField", rootData })) {
-        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.syntaxFunction !== undefined) {
-      if (!validate22(data.syntaxFunction, { instancePath: instancePath + "/syntaxFunction", parentData: data, parentDataProperty: "syntaxFunction", rootData })) {
-        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.syntaxNumber !== undefined) {
-      if (!validate22(data.syntaxNumber, { instancePath: instancePath + "/syntaxNumber", parentData: data, parentDataProperty: "syntaxNumber", rootData })) {
-        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.syntaxSpecial !== undefined) {
-      if (!validate22(data.syntaxSpecial, { instancePath: instancePath + "/syntaxSpecial", parentData: data, parentDataProperty: "syntaxSpecial", rootData })) {
-        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.syntaxString !== undefined) {
-      if (!validate22(data.syntaxString, { instancePath: instancePath + "/syntaxString", parentData: data, parentDataProperty: "syntaxString", rootData })) {
-        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.title !== undefined) {
-      if (!validate22(data.title, { instancePath: instancePath + "/title", parentData: data, parentDataProperty: "title", rootData })) {
-        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.ui !== undefined) {
-      if (!validate22(data.ui, { instancePath: instancePath + "/ui", parentData: data, parentDataProperty: "ui", rootData })) {
-        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-        errors = vErrors.length;
-      }
-    }
-    if (data.warn !== undefined) {
-      if (!validate24(data.warn, { instancePath: instancePath + "/warn", parentData: data, parentDataProperty: "warn", rootData })) {
-        vErrors = vErrors === null ? validate24.errors : vErrors.concat(validate24.errors);
         errors = vErrors.length;
       }
     }
