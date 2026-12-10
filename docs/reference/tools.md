@@ -3,9 +3,22 @@
 Built-in tool definitions and parameter schemas. Availability depends on the `tools` setting, credentials, and plugins; this is the catalog, not the default enabled list. Skill activation tools are generated from installed skills and are not listed here. Tool calls are subject to [permissions](../configuration/permissions.md).
 
 <!-- tools:start -->
+## agent_list
+
+List addressable agents in your swarm, including peers and the root. Shows each agent's ID, description, parent, and current status. The caller is marked as self. Use the returned IDs with `agent_send`.
+
+### Parameters
+
+```json
+{
+  "type": "object",
+  "properties": {}
+}
+```
+
 ## agent_send
 
-Send a message to a subagent by name. The receiver sees it as a user message and runs (resuming if idle). Their reply will arrive in your queue as a system message at their next natural stop. Use this to steer a subagent mid-task or to follow up on a report.
+Send a message to an agent in your swarm, including peers or the root. The recipient runs if idle. Messages from a parent are user input; other agents receive a system message identifying the sender. Use `agent_list` to find recipients.
 
 ### Parameters
 
@@ -19,7 +32,7 @@ Send a message to a subagent by name. The receiver sees it as a user message and
   "properties": {
     "to": {
       "type": "string",
-      "description": "Name of the recipient subagent (the `name` it was given when spawned, including any auto-suffix). Must be a subagent in your swarm.",
+      "description": "ID of the recipient in your swarm, including any auto-suffix. See `agent_list`.",
       "minLength": 1
     },
     "content": {
@@ -657,7 +670,7 @@ List active and recently-finished tasks (running shells, subagents, any other lo
 
 ## task_poll
 
-Read the latest incremental output from a running task. Returns only what's arrived since the previous `task_poll` (or since the task's running placeholder was first surfaced). Use when a heartbeat flagged a task with `*new*`, or to peek at progress on a long command (build, test run, tail -f). Errors if the task is already done (its result was injected as a system message) or has no streaming output.
+Read the latest replacement result snapshot from a running task. Returns 'No updates.' when unchanged since the initial response or last poll. Use when a heartbeat flags a task with a new result, or to inspect progress on a long command. Metadata-only live updates are not model output. Errors if the task has completed; its final result arrives automatically.
 
 ### Parameters
 

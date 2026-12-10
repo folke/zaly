@@ -8,6 +8,7 @@ import { BaseCollection } from '@zaly/shared/collection';
 import { CompressOpts } from '@zaly/shared/image';
 import { DetectedFile } from '@zaly/shared/detect';
 import { DetectedImage } from '@zaly/shared/detect';
+import { JsonArray } from '@zaly/shared/json';
 import { JsonFile } from '@zaly/shared/json';
 import { JsonObject } from '@zaly/shared/json';
 import { Logger } from '@zaly/shared/logger';
@@ -370,6 +371,9 @@ export function isContextOverflow(check: OverflowCheck): boolean;
 
 // @public (undocumented)
 export function isErrorInfo(value: unknown): value is ErrorInfo;
+
+// @public
+export type JsonResult = JsonObject | JsonArray;
 
 // @public
 export type JsonValue = string | number | boolean | null | JsonValue[] | {
@@ -1117,7 +1121,7 @@ export type ToolResultPart<N extends string = string, M extends object = object>
     name: N;
     content: Content;
     isError?: boolean;
-    result?: JsonObject;
+    result?: JsonResult;
     partial?: boolean;
     error?: ErrorInfo;
     meta?: M;
@@ -1131,7 +1135,7 @@ export type ToolReturn<Meta extends object = object> = Content | ({
     result?: never;
     error?: never;
 } | {
-    result: JsonObject;
+    result: JsonResult;
     content?: never;
     error?: never;
 } | {

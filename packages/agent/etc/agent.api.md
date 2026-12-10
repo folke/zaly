@@ -20,7 +20,7 @@ import { Emitter } from '@zaly/shared';
 import { Envelope } from '@zaly/shared';
 import { ErrorInfo } from '@zaly/ai';
 import { FinishReason } from '@zaly/ai';
-import { JsonObject } from '@zaly/shared/json';
+import { JsonResult } from '@zaly/ai';
 import { Logger } from '@zaly/shared/logger';
 import { MaybeGetter } from '@zaly/shared';
 import { MaybePromise } from '@zaly/shared';
@@ -1140,6 +1140,7 @@ export interface ToolPermissions {
 
 // @public (undocumented)
 export const toolRegistry: Registry<ToolLoader, {
+readonly agent_list: () => Promise<Tool<unknown, unknown, object>>;
 readonly agent_send: () => Promise<Tool<unknown, unknown, object>>;
 readonly agent_spawn: () => Promise<Tool<unknown, unknown, object>>;
 readonly bash: () => Promise<Tool<unknown, unknown, object>>;

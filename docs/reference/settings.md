@@ -376,7 +376,7 @@ Package manager command used for npm packs.
 
 **Type:** `Array<string>`
 
-**Default:** `["bash","edit","read","write","fetch","find","grep","session_search","task_list","task_poll","task_stop","search"]`
+**Default:** `["*"]`
 
 ## `ui`
 
@@ -384,7 +384,7 @@ Package manager command used for npm packs.
 
 ## `ui.collapsedTools`
 
-**Type:** `Array<"agent_send" | "agent_spawn" | "bash" | "edit" | "fetch" | "find" | "grep" | "read" | "request_permission" | "search" | "session_search" | "subagent" | "task_list" | "task_poll" | "task_stop" | "wakeup" | "write" | string>`
+**Type:** `Array<"agent_list" | "agent_send" | "agent_spawn" | "bash" | "edit" | "fetch" | "find" | "grep" | "read" | "request_permission" | "search" | "session_search" | "subagent" | "task_list" | "task_poll" | "task_stop" | "wakeup" | "write" | string>`
 
 Tools whose result body should be hidden in the UI.
 

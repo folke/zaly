@@ -4,7 +4,6 @@
 
 ```ts
 
-import { AnyTool } from '@zaly/agent';
 import { DeepPartial } from '@zaly/shared';
 import { Emitter } from '@zaly/shared';
 import { EnvPaths } from '@zaly/shared/paths';
@@ -110,7 +109,7 @@ export const defaultSettings: {
     };
     reasoning: "medium";
     ui: {
-        collapsedTools: "read"[];
+        collapsedTools: string[];
         copyOnSelect: true;
         footer: {
             left: string[];
@@ -196,7 +195,7 @@ export type ResolvedConfig = {
     ui: {
         mode: "scrollback" | "fullscreen";
         copyOnSelect: boolean;
-        collapsedTools: AnyTool[];
+        collapsedTools: string[];
         images: boolean;
         listHeight: number;
         reasoning: boolean;
