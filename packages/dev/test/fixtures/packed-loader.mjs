@@ -57,7 +57,7 @@ try {
       })) {
         assert.equal(actual[name], expected, `Separate host instance: ${name}`)
       }
-      assert(host.widgets.get("footer", "loader"))
+      assert(host.widgets.get("footer", { kind: "loader" }))
       const source = actual.signal(0)
       const values = []
       const stop = effect(() => values.push(source.get()))
@@ -67,7 +67,7 @@ try {
     } finally {
       await result.plugin.dispose()
     }
-    assert.deepEqual(host.widgets.list(), [])
+    assert.deepEqual(host.widgets.list("footer"), [])
     assert.equal(globalThis.__zalyLoaderDisposed, version)
   }
 

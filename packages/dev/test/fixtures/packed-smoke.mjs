@@ -320,7 +320,7 @@ try {
         })) {
           assert.equal(captured[name], expected, `Plugin has a separate instance of ${name}`)
         }
-        const registeredWidget = widgets.get("footer", "packed-widget")
+        const registeredWidget = widgets.get("footer", { kind: "packed-widget" })
         assert(registeredWidget, "Plugin widget registration did not reach host")
         assert.equal(registeredWidget.render({}, {}), `widget-${version}`)
         assert(captured.registered, "Plugin cannot see the host's theme registration")
@@ -349,7 +349,7 @@ try {
         await facadeSession.close()
       }
       assert.equal(themes.registered.length, 0, "Plugin theme cleanup did not reach host")
-      assert.deepEqual(widgets.list(), [], "Plugin widget cleanup did not reach host")
+      assert.deepEqual(widgets.list("footer"), [], "Plugin widget cleanup did not reach host")
     }
   }
 
@@ -404,7 +404,11 @@ try {
       await previousSession.emit("node", { node: { kind: "before" } })
       const nextSession = new Emitter()
       eventHost.ctx.session = nextSession
-      await eventHost.ctx.emit("session", { action: "new", prev: previousSession, session: nextSession })
+      await eventHost.ctx.emit("session", {
+        action: "new",
+        prev: previousSession,
+        session: nextSession,
+      })
       await previousSession.emit("node", { node: { kind: "detached" } })
       await nextSession.emit("node", { node: { kind: "after" } })
       assert.deepEqual(
