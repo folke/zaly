@@ -62,7 +62,7 @@ export class PluginApi {
     return (this.#prompts ??= new PromptsApi(this.#plugin))
   }
 
-  /** Inspect and control the agent; check `agent.loaded` before sending messages. */
+  /** Inspect and control the agent; check `api.session.ready` before sending messages. */
   get agent() {
     this.#plugin.assertLoaded()
     return (this.#agent ??= new AgentApi(this.#plugin))

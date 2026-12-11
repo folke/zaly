@@ -453,15 +453,7 @@ registration order, and all are attempted even if one fails.
 
 ## api.agent
 
-Inspect and control the agent; check `agent.loaded` before sending messages.
-
-### api.agent.loaded
-
-```ts
-loaded: boolean
-```
-
-Whether an agent context is available, even if the agent has not initialized.
+Inspect and control the agent; check `api.session.ready` before sending messages.
 
 ### api.agent.messages
 
@@ -789,6 +781,17 @@ path: string | undefined
 ```
 
 The session history file path, if assigned.
+
+### api.session.ready
+
+```ts
+ready: boolean
+```
+
+Whether an active session is available to read or update. This can already
+be true during plugin activation on reload. It does not imply the model is
+ready or transcript replay is complete. Listen for `session:ready` to
+refresh session- or branch-specific state even when this flag stays true.
 
 ### api.session.workspace
 

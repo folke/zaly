@@ -491,7 +491,7 @@ describe("PluginApi", () => {
         export default async function (api) {
           api.events.on("session:ready", (event) => api.ui.notify(event.trigger + ':' + String(event.action)))
           await api.ui.confirm("continue activation?")
-          api.events.on("session:ready", () => api.ui.notify(String(api.agent.loaded)))
+          api.events.on("session:ready", () => api.ui.notify(String(api.session.ready)))
           if (${mode === "failed"}) throw new Error("activation failed")
         }
       `)
@@ -537,7 +537,7 @@ describe("PluginApi", () => {
       const started = vi.fn()
       const node = vi.fn()
       try {
-        expect(api.agent.loaded).toBe(false)
+        expect(api.session.ready).toBe(false)
         expect(api.agent.cwd).toBe("/configured")
         expect(api.agent.messages).toEqual([])
         expect(api.tasks.list()).toEqual([])
@@ -554,6 +554,7 @@ describe("PluginApi", () => {
         h.agent = agent
         await h.events.emit("agent", { agent })
         await h.events.emit("agent", { agent })
+        if (disposeAt === "after") expect(api.session.ready).toBe(true)
         await h.events.emit("session:ready", {
           action: "new",
           signal: new AbortController().signal,
@@ -562,7 +563,6 @@ describe("PluginApi", () => {
         await agent.emit("start")
         await agent.session.addCustom({ kind: "attached", data: {} })
         const count = disposeAt === "after" ? 1 : 0
-        if (disposeAt === "after") expect(api.agent.loaded).toBe(true)
         expect(attached).toHaveBeenCalledTimes(count)
         if (count)
           expect(attached).toHaveBeenCalledWith(

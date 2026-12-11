@@ -34,11 +34,6 @@ export class AgentApi {
     this.#plugin = plugin
   }
 
-  /** Whether an agent context is available, even if the agent has not initialized. */
-  get loaded(): boolean {
-    return !!this.#plugin.ctx
-  }
-
   get #ctx() {
     return this.#plugin.ctx
   }

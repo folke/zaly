@@ -69,7 +69,6 @@ export class AgentApi {
     get contextSize(): number;
     get cwd(): string;
     get lastStop(): AgentStop | undefined;
-    get loaded(): boolean;
     get messages(): readonly Message[];
     get model(): Model | undefined;
     set model(model: Model | undefined);
@@ -249,6 +248,7 @@ export class SessionApi {
     }): Promise<boolean>;
     nodes(opts?: SessionNodesOpts): Promise<SessionNode[]>;
     get path(): string | undefined;
+    get ready(): boolean;
     setState(kind: string, data: Record<string, unknown>): Promise<string>;
     switch(target: SessionTarget): Promise<boolean>;
     get workspace(): string;

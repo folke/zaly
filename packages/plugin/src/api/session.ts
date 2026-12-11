@@ -68,6 +68,16 @@ export class SessionApi {
   }
 
   /**
+   * Whether an active session is available to read or update. This can already
+   * be true during plugin activation on reload. It does not imply the model is
+   * ready or transcript replay is complete. Listen for `session:ready` to
+   * refresh session- or branch-specific state even when this flag stays true.
+   */
+  get ready(): boolean {
+    return !!this.#plugin.ctx
+  }
+
+  /**
    * Directory associated with the session for listing and discovery. This does
    * not load its configuration or resources, or change the current cwd.
    */
