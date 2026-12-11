@@ -62,7 +62,7 @@ export class Dialog {
         width: 80,
         x: 0.5,
         y: 0.5,
-        ...(state.borderTitle
+        ...(state.borderTitle !== undefined
           ? {}
           : { borderTitle: "esc", borderTitleAlign: "right", borderTitleStyle: "accent" }),
         ...state,

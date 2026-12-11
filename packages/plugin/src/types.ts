@@ -30,7 +30,7 @@ export type BubbleStyle =
       highlight?: boolean
     }
 
-export type StreamWidget<P extends Props = Props> = WidgetFactory<P> & {
+export type StreamWidget<P extends Props = {}> = WidgetFactory<P> & {
   bubble?: BubbleStyle | false
 }
 
