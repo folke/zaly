@@ -27,17 +27,19 @@ function setup() {
   const send = vi.fn()
   const waitIdle = vi.fn(async () => "idle")
   const useTool = vi.fn(async () => ({ messages }))
+  const addCustom = vi.fn(async () => "composer-node")
   const append = vi.fn()
+  const cwd = "/active-workspace"
   const app = {
     $: { ui: { reasoning: false, collapsedTools: [] } },
-    agent: { send, useTool, waitIdle },
+    agent: { ctx: { cwd }, send, session: { addCustom }, useTool, waitIdle },
     config: { state: { $: { inputHistory: [] } }, paths: { cwd: process.cwd() } },
     renderer: { terminal: { rows: 30 }, stream: { append, scrollBottom: vi.fn(async () => {}) } },
   } as unknown as App
   const composer = createComposer(app)
   Object.assign(app, { composer })
   const input = composer.ui
-  return { append, composer, input, messages, send, useTool, waitIdle }
+  return { addCustom, append, composer, cwd, input, messages, send, useTool, waitIdle }
 }
 
 const commands = [
@@ -62,7 +64,9 @@ for (const prefix of ["!", "!!"]) {
       if (prefix === "!!") {
         expect(h.send).not.toHaveBeenCalled()
         expect(h.waitIdle).not.toHaveBeenCalled()
-        expect(h.append).toHaveBeenCalledOnce()
+        expect(h.addCustom.mock.calls).toEqual([
+          [{ data: { cwd: h.cwd, messages: h.messages.slice(1) }, kind: "composer:messages" }],
+        ])
         expect(h.messages[0].role).toBe("system")
       } else {
         expect(h.send).toHaveBeenCalledOnce()
@@ -71,8 +75,9 @@ for (const prefix of ["!", "!!"]) {
           ...h.messages,
         ])
         expect(h.waitIdle).toHaveBeenCalledOnce()
-        expect(h.append).not.toHaveBeenCalled()
+        expect(h.addCustom).not.toHaveBeenCalled()
       }
+      expect(h.append).not.toHaveBeenCalled()
     } finally {
       h.input.unmount()
     }
@@ -90,7 +95,8 @@ test("whitespace around a transient prefix preserves multiline shell input", asy
       { sandbox: false }
     )
     expect(h.send).not.toHaveBeenCalled()
-    expect(h.append).toHaveBeenCalledOnce()
+    expect(h.addCustom).toHaveBeenCalledOnce()
+    expect(h.append).not.toHaveBeenCalled()
   } finally {
     h.input.unmount()
   }
@@ -102,6 +108,7 @@ test("ordinary multiline messages still go to the agent without executing Bash",
     await h.composer.submit({ value: "ordinary\nmessage", attachments: [] })
     expect(h.useTool).not.toHaveBeenCalled()
     expect(h.send).toHaveBeenCalledWith([{ role: "user", content: "ordinary\nmessage" }])
+    expect(h.addCustom).not.toHaveBeenCalled()
     expect(h.append).not.toHaveBeenCalled()
   } finally {
     h.input.unmount()

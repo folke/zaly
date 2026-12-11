@@ -41,8 +41,8 @@ export async function replay(session: Session, app: App) {
   })
   for (const node of records) {
     if (node.type === "custom" || node.type === "state") {
-      const entry = sessionNodeWidgets(node, app, { pending: true })
-      if (entry) entries.push(entry)
+      const sw = sessionNodeWidgets(node, app, { pending: true })
+      if (sw.length) entries.push(...sw)
     } else if (node.type === "message") {
       const entry = rendered.get(node.uuid)
       if (entry) entries.push(entry)

@@ -198,10 +198,11 @@ class AgentStream {
   }
 
   onSessionNode(node: SessionNode<"custom" | "state">): void {
-    const entry = sessionNodeWidgets(node, this.app)
-    if (!entry) return
+    const entries = sessionNodeWidgets(node, this.app)
+    if (!entries.length) return
     this.#flushActive()
-    for (const create of entry.widgets) this.app.renderer.stream.append(create)
+    const todo = entries.flatMap(({ widgets }) => widgets)
+    for (const create of todo) this.app.renderer.stream.append(create)
   }
 
   attach(): this {

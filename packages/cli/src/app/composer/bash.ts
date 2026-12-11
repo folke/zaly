@@ -1,5 +1,4 @@
 import type { BashTool } from "@zaly/agent"
-import type { Message } from "@zaly/ai"
 import type { ComposerFormatCtx, ComposerPlugin, ComposerSubmitCtx } from "../composer.ts"
 
 import { codeToAnsi, shikiTheme } from "@zaly/tui"
@@ -32,12 +31,15 @@ export class BashComposer implements ComposerPlugin {
       "Bash command from the previous user message was executed automatically",
       { sandbox: false }
     )
-    const messages: Message[] = [...toolUse.messages]
     if (prefix === "!!") {
       ctx.message = undefined
-      messages.shift() // Remove the system message
-      ctx.send = false
+      const [, call, result] = toolUse.messages
+      await ctx.agent.session.addCustom({
+        data: { cwd: ctx.agent.ctx.cwd, messages: [call, result] },
+        kind: "composer:messages",
+      })
+      return
     }
-    ctx.extra.push(...messages)
+    ctx.extra.push(...toolUse.messages)
   }
 }

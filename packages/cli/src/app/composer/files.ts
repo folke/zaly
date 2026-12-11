@@ -40,6 +40,7 @@ export class FilesComposer implements ComposerPlugin {
   }
 
   async submit(value: string, ctx: ComposerSubmitCtx): Promise<void> {
+    if (!ctx.message) return
     const refs = new Map<string, FileRef>()
 
     const RANGE_RE = /^(.*?)(?::(\d+)(?:-(\d+))?)?$/
@@ -59,7 +60,7 @@ export class FilesComposer implements ComposerPlugin {
       refs.set(path, { from, path, ref: `@${ref}`, to })
     }
 
-    if (refs.size > 0 && ctx.message) {
+    if (refs.size > 0) {
       ctx.message.meta ??= {}
       ctx.message.meta.fileRefs = [...refs.values()]
     }

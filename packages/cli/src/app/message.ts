@@ -129,7 +129,18 @@ export function sessionNodeWidgets(
   node: SessionNode<"custom" | "state">,
   app: App,
   opts: Pick<MessageWidgetsOpts, "pending"> = {}
-): MessageWidgets | undefined {
+): MessageWidgets[] {
+  // Handle special messages added by the composer that are user-only
+  if (node.type === "custom" && node.kind === "composer:messages") {
+    const state = node.data as { messages?: Message[]; cwd?: string }
+    if (!state.messages?.length) return []
+    return messageWidgets(state.messages, app, {
+      cwd: state.cwd ?? app.config.paths.cwd,
+      pending: opts.pending,
+    })
+  }
+
+  // Check for custom widgets for the node kind, and render them if available. Otherwise, skip the node.
   const [pending, setPending] = opts.pending ? signal(true) : []
   const render = <N extends SessionNode<"custom" | "state">>(
     record: N,
@@ -139,8 +150,8 @@ export function sessionNodeWidgets(
     node.type === "custom"
       ? render(node, app.ctx.widgets.get("session:custom", { kind: node.kind, node }))
       : render(node, app.ctx.widgets.get("session:state", { kind: node.kind, node }))
-  if (!entry) return
-  return { id: node.uuid, setPending, widgets: [entry] }
+  if (!entry) return []
+  return [{ id: node.uuid, setPending, widgets: [entry] }]
 }
 
 type StreamFactory<P extends Props> = WidgetFactory<P> & { bubble?: BubbleProp<P> }

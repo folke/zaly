@@ -163,7 +163,7 @@ test.each(["custom", "state"] as const)(
       String(props.node.data.value)
     )
     app.ctx.widgets.register({ type: `session:${type}`, kind: "notice", render })
-    const entry = sessionNodeWidgets(record, app, { pending: true })!
+    const [entry] = sessionNodeWidgets(record, app, { pending: true })
     const node = entry.widgets[0]().mount(mockMountCtx())
     const ctx = await createCtx({ width: 40 })
     const rows = await node.render(ctx)
@@ -197,7 +197,7 @@ test.each(["custom", "state"] as const)(
       bubble,
       render: () => "body",
     })
-    const entry = sessionNodeWidgets(record, app)!
+    const [entry] = sessionNodeWidgets(record, app)
     const node = entry.widgets[0]().mount(mockMountCtx())
     const rows = await node.render(await createCtx({ width: 40 }))
     expect(stripAnsi(rows.join("\n")).trim()).toBe("! body")

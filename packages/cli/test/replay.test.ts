@@ -185,6 +185,57 @@ test.each([18, 19, 20])("replay preserves edit results with %i later messages", 
   expect(nodes.every((node) => !node.state.sticky)).toBe(true)
 })
 
+test("replay renders user-only Bash commands and output outside model context", async () => {
+  const session = await Session.load()
+  const nodes: Node[] = []
+  const app = {
+    $: { ui: { reasoning: false, collapsedTools: [] } },
+    ctx: { widgets: new WidgetCollection() },
+    config: { paths: { cwd: process.cwd() } },
+    renderer: {
+      render: async () => {},
+      stream: {
+        append: (create: () => Node) => nodes.push(create()),
+        waitIdle: async () => {},
+      },
+    },
+  } as unknown as App
+
+  try {
+    const messages: Message[] = [
+      {
+        role: "assistant",
+        content: [
+          {
+            type: "tool-call",
+            id: "local-bash",
+            name: "bash",
+            params: { command: "printf local" },
+          },
+        ],
+      },
+      {
+        role: "tool",
+        content: [{ type: "tool-result", id: "local-bash", name: "bash", content: "local output" }],
+      },
+    ]
+    await session.addCustom({ kind: "composer:messages", data: { cwd: process.cwd(), messages } })
+    expect(session.messages).toEqual([])
+
+    await replay(session, app)
+
+    const ctx = await createCtx({ width: 100 })
+    const rows = await Promise.all(nodes.map((node) => node.render(ctx)))
+    const output = stripAnsi(rows.flat().join("\n"))
+    expect(output).toContain("printf local")
+    expect(output).toContain("local output")
+    expect(session.messages).toEqual([])
+  } finally {
+    for (const node of nodes) node.unmount()
+    await session.close()
+  }
+})
+
 test("completed tail tools stay sticky and expanded until replay releases them", async () => {
   const session = await Session.load({ store: new MemoryStore() })
   for (let i = 0; i < 25; i++) await session.add({ role: "user", content: `Earlier ${i}` })
