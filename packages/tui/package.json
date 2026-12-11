@@ -269,7 +269,6 @@
     "mitata": "^1.0.34",
     "slice-ansi": "^10.0.1",
     "string-width": "^9.0.0",
-    "typebox": "^1.4.8",
     "wrap-ansi": "^10.0.2"
   },
   "optionalDependencies": {

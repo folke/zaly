@@ -1,5 +1,4 @@
 import { bundledLanguagesInfo } from "shiki/langs"
-import { Type } from "typebox"
 
 const languages: string[] = []
 for (const { id, aliases } of bundledLanguagesInfo) {
@@ -7,7 +6,8 @@ for (const { id, aliases } of bundledLanguagesInfo) {
   if (aliases) languages.push(...aliases)
 }
 
-export const schema = Type.String({
+export const schema = {
   $schema: "http://json-schema.org/draft-07/schema#",
   enum: languages.toSorted(),
-})
+  type: "string",
+}
