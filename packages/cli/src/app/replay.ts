@@ -9,6 +9,9 @@ const STICKY_TAIL = 20
 
 /** Replay the conversation history for the current session, up to a certain limit. */
 export async function replay(session: Session, app: App) {
+  const { renderer } = app
+  const stopped = () => !renderer.running
+  if (stopped()) return
   const history = await session.nodes({ timeline: true })
   const records = history.toReversed()
   const messages = session.messages.filter((m) => m.meta?.visible !== false).slice(-REPLAY_LIMIT)
@@ -22,6 +25,8 @@ export async function replay(session: Session, app: App) {
       })
     )
   )
+
+  if (stopped()) return
 
   // Match tool calls to results before splitting; the boundary can fall between them.
   const rendered = new Map(
@@ -58,7 +63,7 @@ export async function replay(session: Session, app: App) {
   })
 
   // Render the tail first with sticky:true, so that the end state is visible immediately
-  for (const node of tailWidgets) app.renderer.stream.append(node)
+  for (const node of tailWidgets) renderer.stream.append(node)
 
   // Give the renderer some time to flush initial render
   await new Promise((resolve) => setImmediate(resolve))
@@ -66,20 +71,23 @@ export async function replay(session: Session, app: App) {
   // Now stream all the other nodes and yield to the event loop between each append,
   // so that the UI doesn't block
   for (const node of nodes) {
-    app.renderer.stream.append(node)
+    if (stopped()) return
+    renderer.stream.append(node)
     // oxlint-disable-next-line no-await-in-loop
     await new Promise((resolve) => setImmediate(resolve))
   }
 
+  if (stopped()) return
+
   // Wait for render so that pending states are still at the bottom
-  await app.renderer.render()
+  await renderer.render()
 
   // Flush pending nodes in the stream
   for (const { setPending } of tail) setPending?.(false)
 
   // Wait for final render so that pending states update in the UI
-  await app.renderer.render()
+  await renderer.render()
 
   // Wait till all rendering is idle
-  await app.renderer.stream.waitIdle()
+  await renderer.stream.waitIdle()
 }

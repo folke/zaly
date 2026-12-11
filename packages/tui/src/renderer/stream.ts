@@ -209,9 +209,18 @@ export class Stream extends Surface<StreamEvents> {
     return this.#state.map((s) => s.node)
   }
 
+  /** Wait for pending stream work, or until the renderer stops. */
   async waitIdle(): Promise<void> {
-    if (!this.pending) return
-    await new Promise((resolve) => this.once("idle", resolve))
+    if (!this.running || !this.pending) return
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        this.off("idle", done)
+        this.$r.off("stop", done)
+        resolve()
+      }
+      this.on("idle", done)
+      this.$r.on("stop", done)
+    })
   }
 
   /**

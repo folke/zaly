@@ -893,7 +893,6 @@ export class Stream extends Surface<StreamEvents> {
     readonly type = "stream";
     // (undocumented)
     protected unmountAll(): void;
-    // (undocumented)
     waitIdle(): Promise<void>;
 }
 

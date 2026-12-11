@@ -37,6 +37,7 @@ async function renderSession(session: Session, collection = widgets()) {
     $: { ui: { reasoning: false, collapsedTools: [] } },
     config: { paths: { cwd: process.cwd() } },
     renderer: {
+      running: true,
       render: async () => {
         sticky.push(nodes.filter((node) => node.state.sticky).length)
       },

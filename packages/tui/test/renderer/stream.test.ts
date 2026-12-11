@@ -193,6 +193,29 @@ describe("Stream.onStart / onStop", () => {
 })
 
 describe("Stream — async rendering", () => {
+  test("stopping releases idle waits even with unfinished widget work", async () => {
+    const renderer = new Renderer({
+      hookSignals: false,
+      stdin: new MockReader(),
+      stdout: new MockWriter(40, 10),
+    })
+    const { stream } = renderer
+    renderer.start()
+    try {
+      const work = Promise.withResolvers<string>()
+      stream.append(() => text(createAsync(() => work.promise, { initialValue: "loading" })))
+      expect(stream.pending).toBe(true)
+      const waiting = stream.waitIdle()
+      renderer.stop()
+      expect(stream.pending).toBe(true)
+      await waiting
+      await stream.waitIdle()
+      work.resolve("done")
+    } finally {
+      renderer.stop()
+    }
+  })
+
   test("single append: initial value paints first, resolved value paints after invalidation", async () => {
     const { stdout, stream } = mount(40, 10)
     let resolveWork: (v: string) => void = () => {}
