@@ -448,6 +448,11 @@ api.ui.terminal.setTitle("zaly · review")
 api.ui.terminal.notify("Review complete")
 ```
 
+Subscribe to `terminal:focus` and `terminal:blur` to react when the terminal
+window or tab gains or loses focus. These events are separate from widget
+focus. They report changes from the emulator, not the initial focus state,
+and never fire in headless mode.
+
 ## Search providers
 
 Register a provider with `api.search.register(name, provider)`. A `SearchProvider`
@@ -1235,4 +1240,6 @@ Use `ApiEvent<"event:name">` from `@zaly/plugin` for the event's typed payload.
 | `session:node` | No | No | Reports a newly committed node, not historical nodes. Not awaited. |
 | `session:ready` | No | No | The active session and branch are available through `api.session`. Fires on startup, plugin reload, and successful session switches or checkouts, after listeners are bound. Does not imply model readiness or completed replay. |
 | `session:switch` | No | Yes | Awaited before an explicit session switch or checkout, not initial startup. Inspect read-only session snapshots, or abort to leave the current state intact. |
+| `terminal:blur` | No | No | The terminal window or tab lost focus. Not awaited. Not emitted in headless mode. |
+| `terminal:focus` | No | No | The terminal window or tab gained focus. Not awaited. Not emitted in headless mode. |
 <!-- plugin-api:end -->

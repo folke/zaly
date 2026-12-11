@@ -130,6 +130,7 @@ function host(): FakeHost {
         cleanup.push(off)
         return off
       }),
+      input: new Emitter(),
       theme: { name: "default" },
     } as never,
     themes: {
@@ -1354,6 +1355,34 @@ describe("PluginApi", () => {
       expect(closeFirst).toHaveBeenCalledOnce()
       expect(second.mounted).toBe(false)
       expect(h.renderer.overlay.nodes).toHaveLength(0)
+    } finally {
+      await plugin.dispose()
+      h.dispose()
+    }
+  })
+
+  test("routes terminal focus reports to plugin events until unload", async () => {
+    const { api, plugin, pluginHost } = await loadApi()
+    const h = await makeHarness()
+    try {
+      pluginHost.renderer = h.renderer
+      const seen: string[] = []
+      api.events
+        .on("terminal:blur", (event) => {
+          seen.push(event.type)
+        })
+        .on("terminal:focus", (event) => {
+          seen.push(event.type)
+        })
+      expect(seen).toEqual([])
+
+      await h.renderer.input.emit("terminal-focus", { gained: false })
+      await h.renderer.input.emit("terminal-focus", { gained: true })
+      expect(seen).toEqual(["terminal:blur", "terminal:focus"])
+
+      await plugin.dispose()
+      await h.renderer.input.emit("terminal-focus", { gained: false })
+      expect(seen).toEqual(["terminal:blur", "terminal:focus"])
     } finally {
       await plugin.dispose()
       h.dispose()

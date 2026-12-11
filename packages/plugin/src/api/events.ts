@@ -31,7 +31,7 @@ type Payload<M extends EventMap, E extends EventType<M>, O> = O extends {
   ? T
   : M[E]
 
-type Source = "agent" | "context" | "session" | "tasks" | "custom" | "host"
+type Source = "agent" | "context" | "session" | "tasks" | "custom" | "host" | "terminal"
 
 type EventDefinition<P extends object> = {
   source: Source
@@ -64,6 +64,7 @@ const contextEvent = eventSource<AgentContextEvents>("context")
 const sessionEvent = eventSource<SessionEvents>("session")
 const taskEvent = eventSource<TasksEvents>("tasks")
 const hostEvent = eventSource<PluginHostEvents>("host")
+const terminalEvent = eventSource<{ blur: {}; focus: {} }>("terminal")
 
 function sessionSnapshot(session: Session): SessionSnapshot {
   return Object.freeze({
@@ -205,6 +206,10 @@ const events = {
       session: sessionSnapshot(session),
     }),
   }),
+  /** The terminal window or tab lost focus. Not awaited. Not emitted in headless mode. */
+  "terminal:blur": terminalEvent("blur"),
+  /** The terminal window or tab gained focus. Not awaited. Not emitted in headless mode. */
+  "terminal:focus": terminalEvent("focus"),
 }
 
 type CustomEvents = { custom: { name: `custom:${string}`; data: unknown } }
@@ -278,6 +283,11 @@ export class EventsApi {
 
     this.#attach(custom, "custom")
     this.#attach(plugin.host.events, "host")
+    plugin.host.renderer?.input.on(
+      "terminal-focus",
+      ({ gained }, _, ctx) => this.#forward(gained ? "terminal:focus" : "terminal:blur", {}, ctx),
+      { signal: plugin.signal }
+    )
   }
 
   #attachAgent(agent: Agent) {

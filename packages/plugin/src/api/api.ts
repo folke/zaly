@@ -10,6 +10,7 @@ import { SearchApi } from "./search.ts"
 import { SessionApi } from "./session.ts"
 import { StateApi } from "./state.ts"
 import { TasksApi } from "./tasks.ts"
+import { TerminalApi } from "./terminal.ts"
 import { ToolsApi } from "./tools.ts"
 import { UiApi } from "./ui.ts"
 
@@ -25,6 +26,7 @@ export class PluginApi {
   #search?: SearchApi
   #state?: StateApi
   #session?: SessionApi
+  #terminal?: TerminalApi
   #ui?: UiApi
 
   /** @internal */
@@ -121,5 +123,11 @@ export class PluginApi {
   /** Plugin lifetime signal. Aborts after cleanup finishes, not when unloading starts. */
   get signal() {
     return this.#plugin.signal
+  }
+
+  /** Access the terminal API to set the title, request notifications, or check focus. */
+  get terminal() {
+    this.#plugin.assertLoaded()
+    return (this.#terminal ??= new TerminalApi(this.#plugin))
   }
 }
