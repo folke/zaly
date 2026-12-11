@@ -111,12 +111,21 @@ export type FooterWidget = {
   desc?: string
 } & WidgetFactory<FooterProps>
 
+export type UiSlot = "ui:above" | "ui:below" | "footer:above" | "footer:below"
+export type UiWidget = {
+  type: "ui"
+  kind: UiSlot
+  priority?: number
+  desc?: string
+} & WidgetFactory
+
 export type CustomWidgets =
   | MessageWidget
   | SessionNodeWidget<"custom">
   | SessionNodeWidget<"state">
   | ToolWidget
   | FooterWidget
+  | UiWidget
 
 export type CustomWidgetType = CustomWidgets["type"]
 

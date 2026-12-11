@@ -124,7 +124,7 @@ export type CustomWidget<T extends CustomWidgetType = CustomWidgetType> = Extrac
 }>;
 
 // @public (undocumented)
-export type CustomWidgets = MessageWidget | SessionNodeWidget<"custom"> | SessionNodeWidget<"state"> | ToolWidget | FooterWidget;
+export type CustomWidgets = MessageWidget | SessionNodeWidget<"custom"> | SessionNodeWidget<"state"> | ToolWidget | FooterWidget | UiWidget;
 
 // @public (undocumented)
 export type CustomWidgetType = CustomWidgets["type"];
@@ -362,7 +362,6 @@ export class UiApi {
     input(opts: string | InputProps): Promise<string | undefined>;
     get interactive(): boolean;
     notify(msg: string, opts?: NotifProps): Overlay | void;
-    // (undocumented)
     overlay<T extends WidgetFactory>(w: T, opts?: Partial<OverlayState>): Overlay<[NodeOf<T>]> | undefined;
     pick<T extends Option = Option>(opts: PickOpts<T>): Promise<T | undefined>;
     registerAction<T extends ArgsOpts = ArgsOpts>(action: Action<T>): () => void;
@@ -375,6 +374,17 @@ export class UiApi {
     set theme(theme: Theme);
     get themes(): ThemesApi;
 }
+
+// @public (undocumented)
+export type UiSlot = "ui:above" | "ui:below" | "footer:above" | "footer:below";
+
+// @public (undocumented)
+export type UiWidget = {
+    type: "ui";
+    kind: UiSlot;
+    priority?: number;
+    desc?: string;
+} & WidgetFactory;
 
 // @public (undocumented)
 export type WidgetKindProps<T extends CustomWidgetType> = T extends CustomWidgetType ? KindFilterProps<CustomWidget<T>["kind"]> extends (infer P) ? [P] extends [never] ? {

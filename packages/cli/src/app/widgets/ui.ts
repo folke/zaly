@@ -1,16 +1,19 @@
+import type { UiSlot } from "@zaly/plugin"
 import type { WidgetCollection } from "@zaly/plugin/widgets"
 import type { Accessor, Actions, Ref } from "@zaly/tui"
 import type { Input } from "@zaly/tui/widgets/input"
 import type { App } from "../app.ts"
 import type { Composer } from "../composer.ts"
 
-import { memo, toAccessor } from "@zaly/tui"
+import { memo, onCleanup, signal, toAccessor } from "@zaly/tui"
 import { autocomplete } from "@zaly/tui/widgets/autocomplete"
 import { box } from "@zaly/tui/widgets/box"
 import { actionsSource, filesSource } from "@zaly/tui/widgets/completions"
 import { divider } from "@zaly/tui/widgets/divider"
+import { each } from "@zaly/tui/widgets/each"
 import { overlay } from "@zaly/tui/widgets/overlay"
 import { text } from "@zaly/tui/widgets/text"
+import { widget } from "@zaly/tui/widgets/widget"
 import { resolve } from "pathe"
 import { footer } from "./footer.ts"
 
@@ -27,11 +30,30 @@ export const appUi = ({
   app: App
   composer: Composer
   widgets: WidgetCollection
-}) =>
-  box(
+}) => {
+  const [gen, setGen] = signal(0)
+  const ac = new AbortController()
+  widgets.on("changed", (event) => event.widget.type === "ui" && setGen((g) => g + 1), {
+    signal: ac.signal,
+  })
+  onCleanup(() => ac.abort())
+
+  const slot = (kind: UiSlot) => {
+    const ww = memo(() => {
+      gen() // track changes to widgets
+      return widgets.list("ui").filter((w) => w.kind === kind)
+    })
+    return each({
+      children: (w) => widget(w)({}),
+      items: ww,
+    })
+  }
+
+  return box(
     { padding: [1, 0, 0, 0] },
+    slot("ui:above"),
     box(
-      { flexDirection: "column", padding: [0, 1], style: "ui" },
+      { flexDirection: "column", flexGrow: 1, padding: [0, 1], style: "ui", width: "fill" },
       divider(),
       box(
         { flexDirection: "row", gap: 1 },
@@ -39,9 +61,13 @@ export const appUi = ({
         composer.ui.focus()
       ),
       divider(),
-      footer(app.state, widgets)
-    )
+      slot("footer:above"),
+      footer(app.state, widgets),
+      slot("footer:below")
+    ),
+    slot("ui:below")
   )
+}
 
 export const autocompleteOverlay = (props: {
   app: App

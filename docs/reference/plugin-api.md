@@ -388,6 +388,28 @@ Live records and session replay use the same renderers. Replay currently uses
 renderers already registered when it starts; late plugin registration does not
 retroactively replace history.
 
+## UI slots
+
+Register a widget with `type: "ui"` and choose where it belongs using `kind`:
+
+| Kind | Placement |
+| --- | --- |
+| `ui:above` | Above the composer panel |
+| `footer:above` | Between the composer and status line, inside the panel |
+| `footer:below` | Below the status line, inside the panel |
+| `ui:below` | Below the panel, outside its background and padding |
+
+Multiple widgets can share a slot. Higher priority renders first, with newer
+registrations breaking ties. For example:
+
+```ts
+api.ui.registerWidget({
+  type: "ui",
+  kind: "footer:above",
+  render: () => "Working tree review in progress",
+})
+```
+
 ## Dialogs and one-off output
 
 Use `api.ui.input()` to ask for text or `api.ui.confirm()` to ask for a yes/no
