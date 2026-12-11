@@ -30,6 +30,10 @@ export type BubbleStyle =
       highlight?: boolean
     }
 
+export type StreamWidget<P extends Props = Props> = WidgetFactory<P> & {
+  bubble?: BubbleStyle | false
+}
+
 export type ToolResultSnapshot<T extends Tool = Tool> = Readonly<
   Omit<ToolResult, "meta" | "result"> & {
     meta?: MetaOf<T>

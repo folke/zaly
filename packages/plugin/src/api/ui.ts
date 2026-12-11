@@ -7,7 +7,7 @@ import type { ConfirmProps, InputProps } from "@zaly/tui/services/prompt"
 import type { Overlay } from "@zaly/tui/widgets/overlay"
 import type { Option } from "@zaly/tui/widgets/select"
 import type { Plugin } from "../host/plugin.ts"
-import type { CustomWidgets, SessionNodeWidget, ToolWidget } from "../types.ts"
+import type { CustomWidgets, SessionNodeWidget, StreamWidget, ToolWidget } from "../types.ts"
 
 import { ThemesApi } from "./themes.ts"
 
@@ -60,6 +60,18 @@ export class UiApi {
   /** Prompt for confirmation: `true` for yes, `false` for no, or `undefined` if dismissed. */
   async confirm(opts: string | ConfirmProps): Promise<boolean | undefined> {
     return this.#host.confirm(opts)
+  }
+
+  /**
+   * Append a one-off widget to the transcript, wrapped in a bubble by default.
+   * Set `bubble` to a custom style or to `false` to omit the wrapper.
+   * The entry is not saved to the session, replayed, or sent to the model.
+   * Resolves once the widget is appended, without waiting for it to render.
+   * Without a terminal renderer, this is a no-op.
+   */
+  async append(widget: StreamWidget): Promise<void> {
+    if (!this.interactive) return
+    return this.#host.append(widget)
   }
 
   /**
