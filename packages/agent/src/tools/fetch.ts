@@ -1,11 +1,10 @@
 import type { Attachment, MetaPart, TextPart, ToolContext } from "@zaly/ai"
 
-import { defineTool, toAttachment, zalyUserAgent } from "@zaly/ai"
+import { defineTool, toAttachment, zalyUserAgent, Type } from "@zaly/ai"
 import { randomHash } from "@zaly/shared"
 import { mkdir, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "pathe"
-import { Type } from "typebox"
 import { fetchDestination } from "../permissions/hosts.ts"
 import { truncate } from "../utils/truncate.ts"
 
@@ -95,61 +94,62 @@ export const fetchTool = defineTool({
   name: "fetch",
   parallel: true,
 
-  // oxlint-disable-next-line sort-keys -- semantic param order: url, method, headers, query, body, jsonpath
-  params: Type.Object({
-    url: Type.String({ description: "Absolute URL." }),
-    method: Type.Optional(
-      Type.Union(
-        [
-          Type.Literal("GET"),
-          Type.Literal("POST"),
-          Type.Literal("PUT"),
-          Type.Literal("PATCH"),
-          Type.Literal("DELETE"),
-        ],
-        { default: "GET", description: "HTTP method." }
-      )
-    ),
-    headers: Type.Optional(
-      Type.Record(Type.String(), Type.String(), {
-        description: "Request headers.",
-      })
-    ),
-    query: Type.Optional(
-      Type.Record(Type.String(), Type.String(), {
-        description: "Query string params, appended to the URL.",
-      })
-    ),
-    body: Type.Optional(
-      Type.String({
-        description:
-          "Request body as a string. For JSON, stringify it yourself and " +
-          "set `headers: { 'Content-Type': 'application/json' }`.",
-      })
-    ),
-    format: Type.Optional(
-      Type.Union([Type.Literal("auto"), Type.Literal("markdown"), Type.Literal("raw")], {
-        default: "auto",
-        description:
-          "auto converts HTML to Markdown and parses JSON. markdown also treats unrecognized text as HTML. raw returns original text without conversion or JSON parsing. Attachments are unchanged.",
-      })
-    ),
-    limit: Type.Optional(
-      Type.Integer({
-        default: 2000,
-        description:
-          "Maximum lines to keep inline, split between head and tail. Full output is saved when truncated.",
-        minimum: 1,
-      })
-    ),
-    jsonpath: Type.Optional(
-      Type.String({
-        description:
-          "JSONPath expression applied to a JSON response, e.g. " +
-          "`$.items[*].name`. Returns the matched values as an array.",
-      })
-    ),
-  }),
+  params: () =>
+    // oxlint-disable-next-line sort-keys -- semantic param order: url, method, headers, query, body, jsonpath
+    Type.Object({
+      url: Type.String({ description: "Absolute URL." }),
+      method: Type.Optional(
+        Type.Union(
+          [
+            Type.Literal("GET"),
+            Type.Literal("POST"),
+            Type.Literal("PUT"),
+            Type.Literal("PATCH"),
+            Type.Literal("DELETE"),
+          ],
+          { default: "GET", description: "HTTP method." }
+        )
+      ),
+      headers: Type.Optional(
+        Type.Record(Type.String(), Type.String(), {
+          description: "Request headers.",
+        })
+      ),
+      query: Type.Optional(
+        Type.Record(Type.String(), Type.String(), {
+          description: "Query string params, appended to the URL.",
+        })
+      ),
+      body: Type.Optional(
+        Type.String({
+          description:
+            "Request body as a string. For JSON, stringify it yourself and " +
+            "set `headers: { 'Content-Type': 'application/json' }`.",
+        })
+      ),
+      format: Type.Optional(
+        Type.Union([Type.Literal("auto"), Type.Literal("markdown"), Type.Literal("raw")], {
+          default: "auto",
+          description:
+            "auto converts HTML to Markdown and parses JSON. markdown also treats unrecognized text as HTML. raw returns original text without conversion or JSON parsing. Attachments are unchanged.",
+        })
+      ),
+      limit: Type.Optional(
+        Type.Integer({
+          default: 2000,
+          description:
+            "Maximum lines to keep inline, split between head and tail. Full output is saved when truncated.",
+          minimum: 1,
+        })
+      ),
+      jsonpath: Type.Optional(
+        Type.String({
+          description:
+            "JSONPath expression applied to a JSON response, e.g. " +
+            "`$.items[*].name`. Returns the matched values as an array.",
+        })
+      ),
+    }),
   async call(
     args,
     ctx: ToolContext

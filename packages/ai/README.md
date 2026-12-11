@@ -32,12 +32,11 @@ Most users should install [`@zaly/cli`](../cli) instead.
 ## Minimal shape
 
 ```ts
-import { defineTool, runTool } from "@zaly/ai"
-import { Type } from "typebox"
+import { defineTool, runTool, Type } from "@zaly/ai"
 
 const add = defineTool({
   name: "add",
-  params: Type.Object({ a: Type.Number(), b: Type.Number() }),
+  params: () => Type.Object({ a: Type.Number(), b: Type.Number() }),
   call: ({ a, b }) => ({ result: { sum: a + b } }),
 })
 

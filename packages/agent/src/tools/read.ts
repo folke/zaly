@@ -1,11 +1,10 @@
 import type { Content, Tool, ToolContext } from "@zaly/ai"
 
-import { AiError, defineTool, extractToolResults, toAttachment } from "@zaly/ai"
+import { AiError, defineTool, extractToolResults, toAttachment, Type } from "@zaly/ai"
 import { normPath } from "@zaly/shared"
 import { fileDetect } from "@zaly/shared/detect"
 import { normalizeEol } from "@zaly/shared/text"
 import { stat } from "node:fs/promises"
-import { Type } from "typebox"
 
 /**
  * Read a file from disk.
@@ -56,28 +55,29 @@ export const readTool = defineTool({
   name: "read",
   desc: `Read a file. Text files return plain text with line-range metadata. Image & PDF files are sent as attachments. Use \`offset\`/\`limit\` to slice large files.`,
   parallel: true,
-  // oxlint-disable-next-line sort-keys -- semantic param order
-  params: Type.Object({
-    path: Type.String({ description: "Path to the file. Absolute or cwd-relative." }),
-    offset: Type.Optional(
-      Type.Integer({
-        default: 1,
-        description:
-          "1-based line number to start at. Negative values count from " +
-          "the end: -50 starts 50 lines before EOF (so `offset: -50` " +
-          "with the default limit returns the last 50 lines, like " +
-          "`tail -n 50`). `offset: -50, limit: 20` reads 20 lines " +
-          "starting 50 from the end.",
-      })
-    ),
-    limit: Type.Optional(
-      Type.Integer({
-        default: DEFAULT_LIMIT,
-        description: "Maximum number of lines to return.",
-        minimum: 1,
-      })
-    ),
-  }),
+  params: () =>
+    // oxlint-disable-next-line sort-keys -- semantic param order
+    Type.Object({
+      path: Type.String({ description: "Path to the file. Absolute or cwd-relative." }),
+      offset: Type.Optional(
+        Type.Integer({
+          default: 1,
+          description:
+            "1-based line number to start at. Negative values count from " +
+            "the end: -50 starts 50 lines before EOF (so `offset: -50` " +
+            "with the default limit returns the last 50 lines, like " +
+            "`tail -n 50`). `offset: -50, limit: 20` reads 20 lines " +
+            "starting 50 from the end.",
+        })
+      ),
+      limit: Type.Optional(
+        Type.Integer({
+          default: DEFAULT_LIMIT,
+          description: "Maximum number of lines to return.",
+          minimum: 1,
+        })
+      ),
+    }),
 
   async preflight(args, ctx: ToolContext) {
     const path = normPath(ctx.cwd, args.path)

@@ -1,10 +1,9 @@
 import type { MetaPart, TextPart, ToolContext } from "@zaly/ai"
 
-import { AiError, defineTool } from "@zaly/ai"
+import { AiError, defineTool, Type } from "@zaly/ai"
 import { normPath } from "@zaly/shared"
 import { find, FindError } from "@zaly/shared/find"
 import { cleanTextTui } from "@zaly/shared/text"
-import { Type } from "typebox"
 import { searchPaths } from "../permissions/rg.ts"
 import { truncate } from "../utils/truncate.ts"
 
@@ -28,38 +27,39 @@ export const findTool = defineTool({
     "Includes hidden files and respects .gitignore by default. Does not follow directory symlinks; " +
     "prefer this over bash find for file discovery.",
   parallel: true,
-  // oxlint-disable-next-line sort-keys -- semantic param order
-  params: Type.Object({
-    glob: Type.Optional(
-      Type.Union([Type.String(), Type.Array(Type.String())], {
-        default: "",
-        description:
-          "Filename/path glob, array of globs, or plain substring. Empty, `*`, or `**/*` lists all files.",
-      })
-    ),
-    paths: Type.Optional(
-      Type.Array(Type.String(), {
-        description: "Optional directories to search, relative to cwd or absolute.",
-      })
-    ),
-    hidden: Type.Optional(
-      Type.Boolean({
-        default: true,
-        description: "Include files in hidden directories and dotfiles.",
-      })
-    ),
-    ignore: Type.Optional(
-      Type.Boolean({ default: true, description: "Respect .gitignore/.ignore rules." })
-    ),
-    limit: Type.Optional(
-      Type.Integer({
-        default: DEFAULT_LIMIT,
-        description: "Maximum paths to keep inline.",
-        maximum: MAX_LIMIT,
-        minimum: 1,
-      })
-    ),
-  }),
+  params: () =>
+    // oxlint-disable-next-line sort-keys -- semantic param order
+    Type.Object({
+      glob: Type.Optional(
+        Type.Union([Type.String(), Type.Array(Type.String())], {
+          default: "",
+          description:
+            "Filename/path glob, array of globs, or plain substring. Empty, `*`, or `**/*` lists all files.",
+        })
+      ),
+      paths: Type.Optional(
+        Type.Array(Type.String(), {
+          description: "Optional directories to search, relative to cwd or absolute.",
+        })
+      ),
+      hidden: Type.Optional(
+        Type.Boolean({
+          default: true,
+          description: "Include files in hidden directories and dotfiles.",
+        })
+      ),
+      ignore: Type.Optional(
+        Type.Boolean({ default: true, description: "Respect .gitignore/.ignore rules." })
+      ),
+      limit: Type.Optional(
+        Type.Integer({
+          default: DEFAULT_LIMIT,
+          description: "Maximum paths to keep inline.",
+          maximum: MAX_LIMIT,
+          minimum: 1,
+        })
+      ),
+    }),
 
   async call(
     args,

@@ -27,6 +27,11 @@ function restrictedImports(
         "Import from `pathe` instead — cross-platform path normalization.",
         !(opts.allowPath ?? false)
       ),
+      {
+        name: "typebox",
+        importNames: ["Type"],
+        allowTypeImports: true,
+      },
     ],
     patterns: [
       restrictedImport(

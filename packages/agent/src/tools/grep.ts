@@ -1,10 +1,9 @@
 import type { MetaPart, ParamsOf, TextPart, ToolContext } from "@zaly/ai"
 
-import { AiError, defineTool } from "@zaly/ai"
+import { AiError, defineTool, Type } from "@zaly/ai"
 import { defaultExcludes } from "@zaly/shared/find"
 import { Spawn, TextStream } from "@zaly/shared/process"
 import { cleanTextTui } from "@zaly/shared/text"
-import { Type } from "typebox"
 import { searchPaths } from "../permissions/rg.ts"
 import { truncate } from "../utils/truncate.ts"
 
@@ -30,46 +29,47 @@ export const grepTool = defineTool({
     `Search file contents using ripgrep. Respects .gitignore by default; ` +
     "prefer this over bash grep/find for code search. Returns human-readable grouped matches with line numbers.",
   parallel: true,
-  // oxlint-disable-next-line sort-keys -- semantic param order
-  params: Type.Object({
-    pattern: Type.String({
-      description:
-        "Text or regex pattern. Uses smart case: case-insensitive unless uppercase is present.",
-      minLength: 1,
+  params: () =>
+    // oxlint-disable-next-line sort-keys -- semantic param order
+    Type.Object({
+      pattern: Type.String({
+        description:
+          "Text or regex pattern. Uses smart case: case-insensitive unless uppercase is present.",
+        minLength: 1,
+      }),
+      paths: Type.Optional(
+        Type.Array(Type.String(), {
+          description: "Optional files/directories to search, relative to cwd or absolute.",
+        })
+      ),
+      glob: Type.Optional(
+        Type.Array(Type.String(), {
+          description: "Ripgrep glob filters, e.g. [`*.ts`, `!dist/**`].",
+        })
+      ),
+      fixed_strings: Type.Optional(
+        Type.Boolean({
+          default: false,
+          description: "Treat all patterns as literals instead of as regular expressions",
+        })
+      ),
+      context: Type.Optional(
+        Type.Integer({
+          default: 0,
+          description: "Context lines before/after each match. 0-20.",
+          maximum: 20,
+          minimum: 0,
+        })
+      ),
+      limit: Type.Optional(
+        Type.Integer({
+          default: DEFAULT_LIMIT,
+          description: "Maximum output lines to keep inline, including file headings and context.",
+          maximum: MAX_LIMIT,
+          minimum: 1,
+        })
+      ),
     }),
-    paths: Type.Optional(
-      Type.Array(Type.String(), {
-        description: "Optional files/directories to search, relative to cwd or absolute.",
-      })
-    ),
-    glob: Type.Optional(
-      Type.Array(Type.String(), {
-        description: "Ripgrep glob filters, e.g. [`*.ts`, `!dist/**`].",
-      })
-    ),
-    fixed_strings: Type.Optional(
-      Type.Boolean({
-        default: false,
-        description: "Treat all patterns as literals instead of as regular expressions",
-      })
-    ),
-    context: Type.Optional(
-      Type.Integer({
-        default: 0,
-        description: "Context lines before/after each match. 0-20.",
-        maximum: 20,
-        minimum: 0,
-      })
-    ),
-    limit: Type.Optional(
-      Type.Integer({
-        default: DEFAULT_LIMIT,
-        description: "Maximum output lines to keep inline, including file headings and context.",
-        maximum: MAX_LIMIT,
-        minimum: 1,
-      })
-    ),
-  }),
 
   async call(
     args,

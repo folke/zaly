@@ -1,7 +1,6 @@
 import type { MetaPart, TextPart, ToolContext } from "@zaly/ai"
 
-import { defineTool } from "@zaly/ai"
-import { Type } from "typebox"
+import { defineTool, Type } from "@zaly/ai"
 import { loadSearch } from "../search/registry.ts"
 import { SEARCH_FRESHNESS } from "../search/types.ts"
 
@@ -33,37 +32,38 @@ export const searchTool = defineTool({
     "one call. Use for fact-finding, current events, documentation lookups, " +
     "and anything beyond your knowledge cutoff.",
   parallel: true,
-  // oxlint-disable-next-line sort-keys -- semantic param order
-  params: Type.Object({
-    query: Type.String({
-      description: "The search query. 1–400 characters, max 50 words.",
-      maxLength: 400,
-      minLength: 1,
+  params: () =>
+    // oxlint-disable-next-line sort-keys -- semantic param order
+    Type.Object({
+      query: Type.String({
+        description: "The search query. 1–400 characters, max 50 words.",
+        maxLength: 400,
+        minLength: 1,
+      }),
+      limit: Type.Optional(
+        Type.Integer({
+          default: DEFAULT_LIMIT,
+          description: "Maximum number of source URLs in the response.",
+          maximum: 20,
+          minimum: 1,
+        })
+      ),
+      freshness: Type.Optional(
+        Type.Union(
+          SEARCH_FRESHNESS.map((value) => Type.Literal(value)),
+          {
+            description:
+              "Restrict to pages from the past day, week, month, or year. Omit for no filter.",
+          }
+        )
+      ),
+      country: Type.Optional(
+        Type.String({
+          default: DEFAULT_COUNTRY,
+          description: "Two-letter country code for region-specific results.",
+        })
+      ),
     }),
-    limit: Type.Optional(
-      Type.Integer({
-        default: DEFAULT_LIMIT,
-        description: "Maximum number of source URLs in the response.",
-        maximum: 20,
-        minimum: 1,
-      })
-    ),
-    freshness: Type.Optional(
-      Type.Union(
-        SEARCH_FRESHNESS.map((value) => Type.Literal(value)),
-        {
-          description:
-            "Restrict to pages from the past day, week, month, or year. Omit for no filter.",
-        }
-      )
-    ),
-    country: Type.Optional(
-      Type.String({
-        default: DEFAULT_COUNTRY,
-        description: "Two-letter country code for region-specific results.",
-      })
-    ),
-  }),
 
   async call(
     args,

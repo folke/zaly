@@ -1,12 +1,11 @@
 import { createAgent } from "@zaly/agent"
-import { defineTool, loadModel } from "@zaly/ai"
-import { Type } from "typebox"
+import { defineTool, loadModel, Type } from "@zaly/ai"
 
 const multiply = defineTool({
   call: ({ a, b }) => String(a * b),
   desc: "multiply two numbers",
   name: "multiply",
-  params: Type.Object({ a: Type.Number(), b: Type.Number() }),
+  params: () => Type.Object({ a: Type.Number(), b: Type.Number() }),
 })
 
 const model = await loadModel("openai/gpt-4o-mini")

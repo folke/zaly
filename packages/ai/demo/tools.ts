@@ -1,19 +1,19 @@
-import { defineTool, AiError } from "@zaly/ai"
-import { Type } from "typebox"
+import { defineTool, AiError, Type } from "@zaly/ai"
 
 // oxlint-disable sort-keys
 
 const tool = defineTool({
   name: "time",
   desc: "get the current time",
-  params: Type.Object({
-    timezone: Type.Optional(
-      Type.String({
-        description: "IANA timezone, e.g. 'Europe/Berlin'. Omit for UTC.",
-        examples: ["Europe/Berlin", "America/New_York", "Asia/Tokyo"],
-      })
-    ),
-  }),
+  params: () =>
+    Type.Object({
+      timezone: Type.Optional(
+        Type.String({
+          description: "IANA timezone, e.g. 'Europe/Berlin'. Omit for UTC.",
+          examples: ["Europe/Berlin", "America/New_York", "Asia/Tokyo"],
+        })
+      ),
+    }),
   call: async ({ timezone }) => {
     const date = new Date()
     if (timezone) {

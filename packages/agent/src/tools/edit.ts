@@ -3,11 +3,10 @@ import type { EOL } from "@zaly/shared/text"
 import type { Static } from "typebox"
 import type { FileMeta } from "./read.ts"
 
-import { AiError, defineTool } from "@zaly/ai"
+import { AiError, defineTool, Type } from "@zaly/ai"
 import { normPath } from "@zaly/shared"
 import { countLines, countNewlines, detectEol, normalizeEol } from "@zaly/shared/text"
 import { readFile, stat, writeFile } from "node:fs/promises"
-import { Type } from "typebox"
 
 export type EditTool = typeof editTool
 export type EditToolMeta = FileMeta & {
@@ -26,42 +25,45 @@ export type EditToolMeta = FileMeta & {
       }
   )
 
-const multi = Type.Optional(
-  Type.Boolean({
-    description: "Replace all non-overlapping matches. Defaults to false (require one match).",
-  })
-)
+function editSpec() {
+  const multi = Type.Optional(
+    Type.Boolean({
+      description: "Replace all non-overlapping matches. Defaults to false (require one match).",
+    })
+  )
 
-const editSpec = Type.Union([
-  Type.Object(
-    {
-      multi,
-      newText: Type.String({ description: "Literal replacement text." }),
-      oldText: Type.String({ description: "Exact text to find." }),
-    },
-    { additionalProperties: false }
-  ),
-  Type.Object(
-    {
-      flags: Type.Optional(
-        Type.String({
-          description: "Optional JavaScript regex flags: i, m, s, u, or v. Use multi instead of g.",
-        })
-      ),
-      multi,
-      pattern: Type.String({
-        description:
-          "JavaScript regex source without slash delimiters, matched against the file as-is. Must match non-empty text.",
-      }),
-      replacement: Type.String({
-        description: "Replacement text. Supports $$, $&, $1–$99, and $<name>.",
-      }),
-    },
-    { additionalProperties: false }
-  ),
-])
+  return Type.Union([
+    Type.Object(
+      {
+        multi,
+        newText: Type.String({ description: "Literal replacement text." }),
+        oldText: Type.String({ description: "Exact text to find." }),
+      },
+      { additionalProperties: false }
+    ),
+    Type.Object(
+      {
+        flags: Type.Optional(
+          Type.String({
+            description:
+              "Optional JavaScript regex flags: i, m, s, u, or v. Use multi instead of g.",
+          })
+        ),
+        multi,
+        pattern: Type.String({
+          description:
+            "JavaScript regex source without slash delimiters, matched against the file as-is. Must match non-empty text.",
+        }),
+        replacement: Type.String({
+          description: "Replacement text. Supports $$, $&, $1–$99, and $<name>.",
+        }),
+      },
+      { additionalProperties: false }
+    ),
+  ])
+}
 
-type EditSpec = Static<typeof editSpec>
+type EditSpec = Static<ReturnType<typeof editSpec>>
 type Match = { start: number; end: number; newText: string; editIndex: number }
 type ChangedRange = { offset: number; limit: number }
 type EditResult = {
@@ -86,11 +88,12 @@ export const editTool = defineTool({
     "it sets multi: true. If any edit is invalid or fails to match, nothing is written. " +
     "Batches with regex or multi edits return match counts in edit order and up to 20 changed line ranges " +
     "in the updated file, using 1-based offset and limit for targeted reads.",
-  // oxlint-disable-next-line sort-keys -- semantic param order
-  params: Type.Object({
-    path: Type.String({ description: "Path to the file. Absolute or cwd-relative." }),
-    edits: Type.Array(editSpec, { description: "Edits to apply together.", minItems: 1 }),
-  }),
+  params: () =>
+    // oxlint-disable-next-line sort-keys -- semantic param order
+    Type.Object({
+      path: Type.String({ description: "Path to the file. Absolute or cwd-relative." }),
+      edits: Type.Array(editSpec(), { description: "Edits to apply together.", minItems: 1 }),
+    }),
 
   async preflight(args, ctx: ToolContext) {
     const path = normPath(ctx.cwd, args.path)

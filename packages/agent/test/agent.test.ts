@@ -9,7 +9,7 @@ import { loadAgent, mockModel, runAgent, throwingModel } from "./helpers.ts"
 const Add = defineTool({
   call: ({ a, b }) => ({ content: [{ format: "json", text: String(a + b), type: "text" }] }),
   name: "add",
-  params: Type.Object({ a: Type.Number(), b: Type.Number() }),
+  params: () => Type.Object({ a: Type.Number(), b: Type.Number() }),
 })
 
 describe("Agent — no tool calls", () => {

@@ -36,7 +36,7 @@ const callOf = (name: string, params: unknown = {}): ToolCallPart => ({
 const syncTool = defineTool({
   name: "sync",
   parallel: true,
-  params: Type.Object({ value: Type.String() }),
+  params: () => Type.Object({ value: Type.String() }),
   call: ({ value }) => value,
 })
 
@@ -44,7 +44,7 @@ const syncTool = defineTool({
 const failTool = defineTool({
   name: "fail",
   parallel: true,
-  params: Type.Object({}),
+  params: () => Type.Object({}),
   call: () => {
     throw new AiError({ code: "BANG", message: "boom" })
   },
@@ -106,7 +106,7 @@ function updatingTool(opts: {
   return defineTool({
     name: opts.name ?? "stream",
     parallel: opts.parallel,
-    params: Type.Object({}),
+    params: () => Type.Object({}),
     call: (_args, ctx) => opts.produce()(ctx),
   })
 }
@@ -492,7 +492,7 @@ describe("Tasks.pollOutput / hasNewResult", () => {
     const neverDone = defineTool({
       name: "slow-sync",
       parallel: true,
-      params: Type.Object({}),
+      params: () => Type.Object({}),
       call: () => new Promise<string>(() => undefined),
     })
     tasks.$tools = [neverDone]
@@ -568,7 +568,7 @@ describe("push snapshots and execution identity", () => {
     tasks.$tools = [
       defineTool({
         name: "bad-meta",
-        params: Type.Object({}),
+        params: () => Type.Object({}),
         call: () => ({ content: "done", meta: { callback: () => undefined } }),
       }),
     ]
@@ -596,7 +596,7 @@ describe("push snapshots and execution identity", () => {
     tasks.$tools = [
       defineTool({
         name: "snapshots",
-        params: Type.Object({}),
+        params: () => Type.Object({}),
         call: async (_args, ctx) => {
           update = ctx.update
           await finished.promise
@@ -640,7 +640,7 @@ describe("push snapshots and execution identity", () => {
     tasks.$tools = [
       defineTool({
         name: "progress",
-        params: Type.Object({}),
+        params: () => Type.Object({}),
         call: async (_args, ctx) => {
           update = ctx.update
           ctx.update?.({ content: "model snapshot", meta: { secret: "hidden-model-metadata" } })
@@ -672,7 +672,7 @@ describe("push snapshots and execution identity", () => {
     tasks.$tools = [
       defineTool({
         name: "identical",
-        params: Type.Object({}),
+        params: () => Type.Object({}),
         call: async (_args, ctx) => {
           update = ctx.update
           ctx.update?.("same")
@@ -715,7 +715,7 @@ describe("model-facing poll producers", () => {
     tasks.$tools = [
       defineTool({
         name: "projected",
-        params: Type.Object({}),
+        params: () => Type.Object({}),
         call: async (_args, ctx) => {
           update = ctx.update
           ctx.onPoll?.(() => ({ content: `delivery-${++polls}` }))
@@ -760,7 +760,7 @@ describe("model-facing poll producers", () => {
     tasks.$tools = [
       defineTool({
         name: "projected",
-        params: Type.Object({}),
+        params: () => Type.Object({}),
         call: (_args, ctx) => {
           ctx.onPoll?.(() => {
             throw new Error("superseded")
@@ -795,7 +795,7 @@ describe("model-facing poll producers", () => {
     tasks.$tools = [
       defineTool({
         name: "projected",
-        params: Type.Object({}),
+        params: () => Type.Object({}),
         call: async (_args, ctx) => {
           ctx.update?.({ content: "canonical" })
           ctx.onPoll?.(() => {
@@ -827,7 +827,7 @@ describe("model-facing poll producers", () => {
     tasks.$tools = [
       defineTool({
         name: "projected",
-        params: Type.Object({}),
+        params: () => Type.Object({}),
         call: (_args, ctx) => {
           ctx.onPoll?.(() => {
             polls++
@@ -850,7 +850,7 @@ describe("Tasks.abort / killAll", () => {
     const started = Promise.withResolvers<AbortSignal>()
     const tool = defineTool({
       name: "wait",
-      params: Type.Object({}),
+      params: () => Type.Object({}),
       call: async (_params, ctx) => {
         const signal = ctx.signal!
         started.resolve(signal)
@@ -904,7 +904,7 @@ describe("Tasks.abort / killAll", () => {
     const next = vi.fn(async () => "must not run")
     tasks.$tools = [
       updatingTool({ name: "first", produce: () => first.call }),
-      defineTool({ name: "next", params: Type.Object({}), call: next }),
+      defineTool({ name: "next", params: () => Type.Object({}), call: next }),
     ]
     const [part] = await tasks.run([callOf("first"), callOf("next")], {})
     tasks.abort(part.taskId!)
@@ -1088,7 +1088,7 @@ describe("descOfCall (via task desc)", () => {
       defineTool({
         name: "withdesc",
         parallel: true,
-        params: Type.Object({ description: Type.String() }),
+        params: () => Type.Object({ description: Type.String() }),
         call: ({ description }) => description,
       }),
     ]

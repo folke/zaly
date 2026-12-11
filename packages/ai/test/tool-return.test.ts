@@ -16,7 +16,7 @@ describe("tool returns", () => {
     { content: [] },
     { content: [{ text: "done", type: "text" }] },
   ])("preserves shorthand content %j", async ({ content }) => {
-    const tool = defineTool({ call: () => content, name: "content", params: Type.Object({}) })
+    const tool = defineTool({ call: () => content, name: "content", params: () => Type.Object({}) })
     const result = await runTool(tool, {}, {})
     expect(result.content).toEqual(content)
     expect(result.result).toBeUndefined()
@@ -30,7 +30,7 @@ describe("tool returns", () => {
         meta: { path: "secret" },
       }),
       name: "search",
-      params: Type.Object({ query: Type.String() }),
+      params: () => Type.Object({ query: Type.String() }),
     })
     const params: ParamsOf<typeof tool> = { query: "needle" }
     const returned: ReturnOf<typeof tool> = {
@@ -70,7 +70,7 @@ describe("tool returns", () => {
     const tool = defineTool({
       call: () => ({ content: "done", meta: { count: 2 } }),
       name: "content",
-      params: Type.Object({}),
+      params: () => Type.Object({}),
     })
     const result = await runTool(tool, {}, {})
     if (result.error) throw new Error("Unexpected tool error")
@@ -86,7 +86,7 @@ describe("tool returns", () => {
         meta: { path: "file" },
       }),
       name: "error",
-      params: Type.Object({}),
+      params: () => Type.Object({}),
     })
     const result = await runTool(tool, {}, {})
     expect(result.isError).toBe(true)
@@ -103,7 +103,7 @@ describe("tool returns", () => {
         return { result: { count: 1 }, meta: { path: "file" } }
       },
       name: "maybe",
-      params: Type.Object({ fail: Type.Boolean() }),
+      params: () => Type.Object({ fail: Type.Boolean() }),
     })
     const result = await runTool(tool, { fail: true }, {})
     expect(result.error).toBeDefined()
@@ -124,7 +124,7 @@ describe("tool returns", () => {
           ? { result: { count: 1 }, meta: { kind: "json" as const } }
           : { content: "done", meta: { kind: "text" as const } },
       name: "union",
-      params: Type.Object({ json: Type.Boolean() }),
+      params: () => Type.Object({ json: Type.Boolean() }),
     })
     const result = await runTool(tool, { json: true }, {})
     if (result.error) throw new Error("Unexpected tool error")
@@ -141,7 +141,7 @@ describe("tool returns", () => {
         return { content: "done", meta: { path: "file" } }
       },
       name: "meta",
-      params: Type.Object({}),
+      params: () => Type.Object({}),
     })
     const result = await runTool(tool, {}, {})
     expect(result.meta?.path).toBe("file")
@@ -151,7 +151,7 @@ describe("tool returns", () => {
     const tool = defineTool({
       call: ({ path }) => ({ content: "done", meta: { path } }),
       name: "meta",
-      params: Type.Object({ path: Type.String() }),
+      params: () => Type.Object({ path: Type.String() }),
     })
     const ctx = {}
     const first = await runTool(tool, { path: "first" }, ctx)
@@ -162,7 +162,7 @@ describe("tool returns", () => {
   })
 
   test("has no output schema or result validator", () => {
-    const tool = defineTool({ call: () => "done", name: "plain", params: Type.Object({}) })
+    const tool = defineTool({ call: () => "done", name: "plain", params: () => Type.Object({}) })
     expect(tool).not.toHaveProperty("result")
     expect(tool.validator).not.toHaveProperty("validateResult")
   })

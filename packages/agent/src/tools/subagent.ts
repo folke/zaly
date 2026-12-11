@@ -1,10 +1,9 @@
 import type { MetaPart, TextPart, ToolContext } from "@zaly/ai"
 
-import { AiError, defineTool, stringifyContent } from "@zaly/ai"
+import { AiError, defineTool, stringifyContent, Type } from "@zaly/ai"
 import { throttle } from "@zaly/shared/throttle"
 import { tmpdir } from "node:os"
 import { join } from "pathe"
-import { Type } from "typebox"
 import { uuidv7 } from "../utils/uuid.ts"
 
 /**
@@ -58,24 +57,25 @@ export const subagentTool = defineTool({
     "subagent's final answer comes back as the result; full transcript is " +
     "available at the returned `sessionPath` if you need more detail.",
   parallel: true,
-  params: Type.Object({
-    description: Type.String({
-      description:
-        "Short description of what the subagent should do. Shown to the " +
-        "user in the TUI. Keep under ~10 words.",
+  params: () =>
+    Type.Object({
+      description: Type.String({
+        description:
+          "Short description of what the subagent should do. Shown to the " +
+          "user in the TUI. Keep under ~10 words.",
+      }),
+      prompt: Type.String({
+        description:
+          "System prompt for the subagent — defines its role and constraints. " +
+          "The subagent does NOT inherit your system prompt; spell out what " +
+          "it needs to know.",
+      }),
+      task: Type.String({
+        description:
+          "The actual task the subagent should perform, as if you were sending " +
+          "it as a user message. Be specific about the deliverable.",
+      }),
     }),
-    prompt: Type.String({
-      description:
-        "System prompt for the subagent — defines its role and constraints. " +
-        "The subagent does NOT inherit your system prompt; spell out what " +
-        "it needs to know.",
-    }),
-    task: Type.String({
-      description:
-        "The actual task the subagent should perform, as if you were sending " +
-        "it as a user message. Be specific about the deliverable.",
-    }),
-  }),
 
   async call(
     args,

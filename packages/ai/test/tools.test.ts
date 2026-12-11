@@ -19,7 +19,7 @@ const Adder = defineTool({
   desc: "add two numbers",
   call: ({ a, b }) => ({ content: [{ format: "json", text: String(a + b), type: "text" }] }),
   name: "add",
-  params: Type.Object({ a: Type.Number(), b: Type.Number() }),
+  params: () => Type.Object({ a: Type.Number(), b: Type.Number() }),
 })
 
 describe("defineTool", () => {
@@ -30,10 +30,58 @@ describe("defineTool", () => {
     expect(typeof Adder.call).toBe("function")
   })
 
+  test.each(["params", "validator"] as const)(
+    "builds the schema once when %s is accessed first",
+    async (first) => {
+      let evaluations = 0
+      const tool = defineTool({
+        name: "lazy",
+        call: ({ path }) => path.toUpperCase(),
+        params: () => {
+          evaluations++
+          return Type.Object({ path: Type.String() })
+        },
+      })
+      expect(tool.name).toBe("lazy")
+      expect(evaluations).toBe(0)
+
+      void tool[first]
+      expect(evaluations).toBe(1)
+      const schema = tool.params
+      const validator = tool.validator
+      expect(tool.params).toBe(schema)
+      expect(tool.validator).toBe(validator)
+      expect(await validator.validateParams({ path: "test" })).toEqual({ path: "test" })
+      const result = await runTool(tool, { path: "test" }, {})
+      expect(result.content).toBe("TEST")
+      expect(evaluations).toBe(1)
+    }
+  )
+
+  test.each(["params", "validator"] as const)(
+    "identifies the tool when schema construction fails through %s",
+    (key) => {
+      const cause = new Error("broken schema")
+      const tool = defineTool({
+        name: "broken",
+        call: noopCall,
+        params: () => {
+          throw cause
+        },
+      })
+      expect(() => tool[key]).toThrow(
+        expect.objectContaining({
+          cause,
+          message: 'Failed to build parameter schema for tool "broken": broken schema',
+        })
+      )
+    }
+  )
+
   test.each(["", " \n\t"])(
     "blank tool arguments are treated as an empty object (%j)",
     async (raw) => {
-      const tool = defineTool({ call: noopCall, name: "noop", params: Type.Object({}) })
+      const tool = defineTool({ call: noopCall, name: "noop", params: () => Type.Object({}) })
       await expect(tool.validator.cleanParams(raw)).resolves.toEqual({})
       await expect(tool.validator.validateParams(raw)).resolves.toEqual({})
       await expect(Adder.validator.validateParams(raw)).rejects.toThrow(/❌/)
@@ -59,11 +107,12 @@ describe("defineTool", () => {
 describe("defineTool — TypeBox defaults", () => {
   const Search = defineTool({
     name: "search",
-    params: Type.Object({
-      query: Type.String(),
-      limit: Type.Number({ default: 10 }),
-      offset: Type.Integer({ default: 0 }),
-    }),
+    params: () =>
+      Type.Object({
+        query: Type.String(),
+        limit: Type.Number({ default: 10 }),
+        offset: Type.Integer({ default: 0 }),
+      }),
     call: (args) => ({ result: args }),
   })
 
@@ -106,12 +155,13 @@ describe("defineTool — TypeBox defaults", () => {
   test("nested object defaults are filled in recursively", async () => {
     const Nested = defineTool({
       name: "nested",
-      params: Type.Object({
-        opts: Type.Object({
-          retries: Type.Number({ default: 3 }),
-          timeout: Type.Number({ default: 30 }),
+      params: () =>
+        Type.Object({
+          opts: Type.Object({
+            retries: Type.Number({ default: 3 }),
+            timeout: Type.Number({ default: 30 }),
+          }),
         }),
-      }),
       call: (args) => ({ result: args }),
     })
     expect(await Nested.validator.validateParams({ opts: {} })).toEqual({
@@ -127,9 +177,10 @@ describe("defineTool — TypeBox defaults", () => {
     // The array stays [] when the model passes [].
     const Tags = defineTool({
       name: "tags",
-      params: Type.Object({
-        tags: Type.Array(Type.String(), { default: [] }),
-      }),
+      params: () =>
+        Type.Object({
+          tags: Type.Array(Type.String(), { default: [] }),
+        }),
       call: (args) => ({ result: args }),
     })
     expect(await Tags.validator.validateParams({})).toEqual({ tags: [] })
@@ -171,7 +222,7 @@ describe("runTool — happy path", () => {
 describe("runTool — object return wraps as JSON-formatted text part", () => {
   const Json = defineTool({
     call: () => ({ result: { conditions: "sunny", temp: 72 } }),
-    params: Type.Object({}),
+    params: () => Type.Object({}),
     name: "weather",
   })
 
@@ -212,7 +263,7 @@ describe("runTool — tool errors", () => {
         message: "record not found",
       })
     },
-    params: Type.Object({ id: Type.String() }),
+    params: () => Type.Object({ id: Type.String() }),
     name: "fail",
   })
 
@@ -254,7 +305,7 @@ describe("runTool — tool errors", () => {
       call: () => {
         throw new Error("oops")
       },
-      params: Type.Object({}),
+      params: () => Type.Object({}),
       name: "throws",
     })
     const r = await runTool(Throws, {}, {})
@@ -267,7 +318,7 @@ describe("runTool — tool errors", () => {
       call: () => {
         throw new Error("boom")
       },
-      params: Type.Object({}),
+      params: () => Type.Object({}),
       name: "throws",
     })
     const r = await runTool(Throws, {}, {})
@@ -330,7 +381,7 @@ describe("tool updates", () => {
     const updates: ToolUpdate[] = []
     const tool = defineTool({
       name: "updating",
-      params: Type.Object({}),
+      params: () => Type.Object({}),
       call: async (_params, ctx) => {
         ctx.update?.({ meta: { phase: "starting" } })
         ctx.update?.({ content: "working", meta: { phase: "working" } })
@@ -351,7 +402,7 @@ describe("tool updates", () => {
     let produce: (() => ToolReturn) | undefined
     const tool = defineTool({
       name: "polled",
-      params: Type.Object({}),
+      params: () => Type.Object({}),
       call: (_args, ctx) => {
         late = ctx.onPoll
         ctx.onPoll?.(() => "model projection")
@@ -377,7 +428,7 @@ describe("tool updates", () => {
     let late: ToolContext["update"]
     const tool = defineTool({
       name: "late",
-      params: Type.Object({}),
+      params: () => Type.Object({}),
       call: (_params, ctx) => {
         late = ctx.update
         return "done"
@@ -393,7 +444,7 @@ describe("runTool — preflight and meta", () => {
   test("preflight failure returns an error result and skips call", async () => {
     const Tool = defineTool({
       name: "preflight",
-      params: Type.Object({}),
+      params: () => Type.Object({}),
       preflight: () => {
         throw new Error("blocked")
       },
@@ -408,7 +459,7 @@ describe("runTool — preflight and meta", () => {
   test("preflight can be disabled and meta is omitted when empty", async () => {
     const Tool = defineTool({
       name: "preflight",
-      params: Type.Object({}),
+      params: () => Type.Object({}),
       preflight: () => {
         throw new Error("blocked")
       },
@@ -426,7 +477,7 @@ describe("runTool — preflight and meta", () => {
   test("returned meta is attached to successful results", async () => {
     const Tool = defineTool({
       name: "meta",
-      params: Type.Object({}),
+      params: () => Type.Object({}),
       call: () => ({ content: "ok", meta: { path: "file.txt" } }),
     })
 

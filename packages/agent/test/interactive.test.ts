@@ -11,7 +11,7 @@ import { loadAgent, mockModel, pendingModel } from "./helpers.ts"
 const Add = defineTool({
   call: ({ a, b }) => ({ content: [{ format: "json", text: String(a + b), type: "text" }] }),
   name: "add",
-  params: Type.Object({ a: Type.Number(), b: Type.Number() }),
+  params: () => Type.Object({ a: Type.Number(), b: Type.Number() }),
 })
 
 /** Stream events for a model that says "ok" and stops naturally. */
@@ -368,7 +368,7 @@ describe("Agent — pause / abort", () => {
     const signalTool = defineTool({
       call: (_params, ctx) => (ctx.signal?.aborted ? "aborted" : "fresh"),
       name: "signal",
-      params: Type.Object({}),
+      params: () => Type.Object({}),
     })
     const agent = await loadAgent({
       messages: [{ content: "go", role: "user" }],
@@ -473,7 +473,7 @@ describe("Agent — emitted events", () => {
     const tool = defineTool({
       call: () => ({ result: { count: 1 }, meta: { path: "file" } }),
       name: "structured",
-      params: Type.Object({}),
+      params: () => Type.Object({}),
     })
     const agent = await loadAgent({
       messages: [{ content: "go", role: "user" }],
@@ -514,7 +514,7 @@ describe("Agent — emitted events", () => {
     const finish = Promise.withResolvers<void>()
     const tool = defineTool({
       name: "background",
-      params: Type.Object({}),
+      params: () => Type.Object({}),
       call: async (_args, ctx) => {
         ctx.update?.("original snapshot")
         await finish.promise
@@ -551,7 +551,7 @@ describe("Agent — emitted events", () => {
     let polls = 0
     const tool = defineTool({
       name: "background",
-      params: Type.Object({}),
+      params: () => Type.Object({}),
       call: async (_args, ctx) => {
         ctx.onPoll?.(() => `model delivery ${++polls}`)
         ctx.update?.("canonical live output")
@@ -632,10 +632,11 @@ describe("Agent — emitted events", () => {
     const order: string[] = []
     const tool = defineTool({
       name: "search",
-      params: Type.Object({
-        query: Type.String(),
-        limit: Type.Optional(Type.Integer({ default: 10 })),
-      }),
+      params: () =>
+        Type.Object({
+          query: Type.String(),
+          limit: Type.Optional(Type.Integer({ default: 10 })),
+        }),
       preflight: ({ limit }) => {
         order.push(`preflight:${limit}`)
       },
@@ -814,7 +815,7 @@ describe("Agent — dynamic prompt + tools", () => {
     const Sub = defineTool({
       call: ({ a, b }) => ({ content: [{ format: "json", text: String(a - b), type: "text" }] }),
       name: "sub",
-      params: Type.Object({ a: Type.Number(), b: Type.Number() }),
+      params: () => Type.Object({ a: Type.Number(), b: Type.Number() }),
     })
     let available = [Add]
     const agent = await loadAgent({

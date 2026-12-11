@@ -321,7 +321,7 @@ export type ToolDef<
   call: (args: Args, ctx: ToolContext) => MaybePromise<Result>
   preflight?: (args: Args, ctx: ToolContext) => void | Promise<void>
   name: string
-  params: Params
+  params: () => Params
   parallel?: boolean
   /** Include this tool in the default toolset for the agent. */
   default?: boolean

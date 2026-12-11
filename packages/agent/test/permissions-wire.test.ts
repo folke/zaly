@@ -65,7 +65,7 @@ test.each([
   async ({ approval, count, preset }) => {
     const reserved = defineTool({
       name: "request_permission",
-      params: Type.Object({}),
+      params: () => Type.Object({}),
       call: async () => "must not use caller-supplied permission tool",
     })
     const agent = await loadAgent({
@@ -91,7 +91,7 @@ test("explicit approvals reach the Bash policy for the requesting turn only", as
   const policies = vi.fn()
   const inspect = defineTool({
     name: "inspect",
-    params: Type.Object({}),
+    params: () => Type.Object({}),
     async call(_, ctx) {
       policies(await ctx.permissions?.shell(cwd))
       return "checked"
@@ -129,7 +129,7 @@ test("network approvals reach fetch and new Bash policies for one turn", async (
   const policies = vi.fn()
   const inspect = defineTool({
     name: "inspect_network",
-    params: Type.Object({}),
+    params: () => Type.Object({}),
     async call(_, ctx) {
       const policy = await ctx.permissions?.shell(ctx.cwd!)
       policies(policy?.networkGrants)
@@ -613,7 +613,7 @@ describe("missing file grant confirmation", () => {
         const tool = defineTool({
           name: "sensitive",
           parallel: true,
-          params: Type.Object({}),
+          params: () => Type.Object({}),
           async preflight(_args, ctx) {
             await ctx.permissions?.[scope]("/workspace/.env")
           },

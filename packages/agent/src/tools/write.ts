@@ -1,12 +1,11 @@
 import type { ToolContext } from "@zaly/ai"
 import type { FileMeta } from "./read.ts"
 
-import { AiError, defineTool } from "@zaly/ai"
+import { AiError, defineTool, Type } from "@zaly/ai"
 import { normPath, safeReadFile } from "@zaly/shared"
 import { countLines, detectEol, normalizeEol } from "@zaly/shared/text"
 import { mkdir, stat, writeFile } from "node:fs/promises"
 import { dirname } from "pathe"
-import { Type } from "typebox"
 
 export type WriteTool = typeof writeTool
 
@@ -39,11 +38,12 @@ export const writeTool = defineTool({
     "Write content to a file. Overwrites existing files; " +
     "creates parent directories as needed. Returns the byte count and line " +
     "count of the written file.",
-  // oxlint-disable-next-line sort-keys -- semantic param order
-  params: Type.Object({
-    path: Type.String({ description: "Path to the file. Absolute or cwd-relative." }),
-    content: Type.String({ description: "File contents to write, verbatim." }),
-  }),
+  params: () =>
+    // oxlint-disable-next-line sort-keys -- semantic param order
+    Type.Object({
+      path: Type.String({ description: "Path to the file. Absolute or cwd-relative." }),
+      content: Type.String({ description: "File contents to write, verbatim." }),
+    }),
 
   async preflight(args, ctx: ToolContext) {
     const path = normPath(ctx.cwd, args.path)

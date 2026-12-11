@@ -1,8 +1,7 @@
 import type { ToolContext } from "@zaly/ai"
 import type { TaskInfo, Tasks } from "../tasks.ts"
 
-import { defineTool, AiError } from "@zaly/ai"
-import { Type } from "typebox"
+import { defineTool, AiError, Type } from "@zaly/ai"
 import { taskInfoPart } from "../tasks.ts"
 
 export type TaskListToolMeta = {
@@ -37,14 +36,15 @@ export const taskListTool = defineTool({
     "you've lost track of an id, or to check which background work is " +
     "still in flight.",
   parallel: true,
-  params: Type.Object({
-    includeFinished: Type.Optional(
-      Type.Boolean({
-        default: false,
-        description: "When true, also include tasks that have already completed in this session.",
-      })
-    ),
-  }),
+  params: () =>
+    Type.Object({
+      includeFinished: Type.Optional(
+        Type.Boolean({
+          default: false,
+          description: "When true, also include tasks that have already completed in this session.",
+        })
+      ),
+    }),
 
   call(args, ctx: ToolContext) {
     const tasks = requireTasks(ctx)
@@ -72,9 +72,10 @@ export const taskPollTool = defineTool({
     "on a long command. Metadata-only live updates are not model output. " +
     "Errors if the task has completed; its final result arrives automatically.",
   parallel: true,
-  params: Type.Object({
-    id: Type.String({ description: "Task id to poll." }),
-  }),
+  params: () =>
+    Type.Object({
+      id: Type.String({ description: "Task id to poll." }),
+    }),
 
   call(args, ctx) {
     const tasks = requireTasks(ctx)
@@ -92,9 +93,10 @@ export const taskStopTool = defineTool({
     "Stop a running task. Aborts the underlying work (e.g. SIGTERM " +
     "→ SIGKILL for bash); pending tasks chained behind a stopped task get " +
     "auto-cancelled. Idempotent — safe to call on an already-finished task.",
-  params: Type.Object({
-    id: Type.String({ description: "Task id to stop." }),
-  }),
+  params: () =>
+    Type.Object({
+      id: Type.String({ description: "Task id to stop." }),
+    }),
 
   call(args, ctx) {
     const tasks = requireTasks(ctx)

@@ -1,7 +1,6 @@
 import type { Agent } from "../agent.ts"
 
-import { defineTool, AiError } from "@zaly/ai"
-import { Type } from "typebox"
+import { defineTool, AiError, Type } from "@zaly/ai"
 
 /**
  * Schedule a future wake-up of the agent loop.
@@ -48,21 +47,22 @@ export const wakeupTool = defineTool({
     "your reminder doesn't evaporate. Useful for polling external state " +
     "or scheduling a return to a thought.",
   parallel: true,
-  params: Type.Object({
-    delayMs: Type.Integer({
-      description: "How long to wait before waking up, in milliseconds. Minimum 1.",
-      minimum: 1,
+  params: () =>
+    Type.Object({
+      delayMs: Type.Integer({
+        description: "How long to wait before waking up, in milliseconds. Minimum 1.",
+        minimum: 1,
+      }),
+      hint: Type.Optional(
+        Type.String({
+          description:
+            "Short text the wakeup carries — what you wanted to remember " +
+            "to do at this point. Surfaces in the system message whether " +
+            "the wakeup fires on its own timer or gets cancelled by another " +
+            "event. Keep it concise; treat it as a TODO line, not prose.",
+        })
+      ),
     }),
-    hint: Type.Optional(
-      Type.String({
-        description:
-          "Short text the wakeup carries — what you wanted to remember " +
-          "to do at this point. Surfaces in the system message whether " +
-          "the wakeup fires on its own timer or gets cancelled by another " +
-          "event. Keep it concise; treat it as a TODO line, not prose.",
-      })
-    ),
-  }),
 
   call(args, ctx) {
     if (!ctx.agent) {

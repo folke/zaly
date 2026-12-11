@@ -1087,7 +1087,7 @@ export type ToolDef<Params extends TObject = TObject, Result extends ToolReturn 
     call: (args: Args, ctx: ToolContext) => MaybePromise<Result>;
     preflight?: (args: Args, ctx: ToolContext) => void | Promise<void>;
     name: string;
-    params: Params;
+    params: () => Params;
     parallel?: boolean;
     default?: boolean;
 };
@@ -1180,6 +1180,9 @@ export function truncateText(maxLen?: number): <T extends ContentPart>(ct: Conte
 }> & {
     text: string;
 })>;
+
+// @public
+export const Type: Builder;
 
 // @public
 export interface Usage extends TokenCount {

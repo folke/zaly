@@ -13,7 +13,7 @@ import type {
   ToolResultPart,
 } from "./types.ts"
 
-import { safeParseJson, safeStringify } from "@zaly/shared"
+import { safeParseJson, safeStringify, toError } from "@zaly/shared"
 import { toErrorPart } from "./content/part.ts"
 import { Validator } from "./validate/validate.ts"
 
@@ -24,17 +24,36 @@ export type { ToolResult, ToolReturn, ToolUpdate } from "./types.ts"
 export function defineTool<Params extends TObject, Result extends ToolReturn>(
   def: ToolDef<Params, Result>
 ): Tool<Static<Params>, Result> {
+  // PERF: typebox is heavy, so lazy-load params and validator.
+  // Call-sites should use our typebox.Type proxy to avoid importing typebox directly.
+  let params: Params | undefined
+  const getParams = () => {
+    try {
+      return (params ??= def.params())
+    } catch (error) {
+      throw new Error(
+        `Failed to build parameter schema for tool ${JSON.stringify(def.name)}: ${toError(error).message}`,
+        { cause: error }
+      )
+    }
+  }
+  let validator: Validator<Params> | undefined
+
   // PERF: Keep the `never` hop: direct `as Out` makes TS structurally compare
   // the object against Tool<Static<...>>, which is expensive with TypeBox.
   // oxlint-disable-next-line sort-keys
   const tool = {
     name: def.name,
     desc: def.desc,
-    params: def.params,
+    get params() {
+      return getParams()
+    },
     parallel: def.parallel,
     preflight: def.preflight,
     call: def.call as unknown,
-    validator: new Validator(def.params),
+    get validator() {
+      return (validator ??= new Validator(getParams()))
+    },
     default: def.default,
   } as never
   return tool

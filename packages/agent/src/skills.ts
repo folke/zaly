@@ -135,26 +135,27 @@ export class Skills {
   }
 
   async #buildTool(): Promise<SkillTool> {
-    const { Type } = await import("typebox")
+    const { Type } = await import("@zaly/ai")
     const names = [...this.catalog.keys()]
     // oxlint-disable-next-line sort-keys -- semantic field order: name, desc, params, call
     return defineTool({
       name: "skill",
       desc: this.#buildCatalogDesc(),
       parallel: true,
-      params: Type.Object({
-        name: Type.Union(
-          names.map((n) => Type.Literal(n)),
-          {
-            description:
-              "Name of the skill to activate. The full SKILL.md " +
-              "instructions are loaded as the tool result; bundled " +
-              "files in the skill's directory are listed but not read " +
-              "— fetch them via the `read` tool when the skill's " +
-              "instructions require them.",
-          }
-        ),
-      }),
+      params: () =>
+        Type.Object({
+          name: Type.Union(
+            names.map((n) => Type.Literal(n)),
+            {
+              description:
+                "Name of the skill to activate. The full SKILL.md " +
+                "instructions are loaded as the tool result; bundled " +
+                "files in the skill's directory are listed but not read " +
+                "— fetch them via the `read` tool when the skill's " +
+                "instructions require them.",
+            }
+          ),
+        }),
       call: (args, ctx: ToolContext) => this.#call(args.name as string, ctx),
     })
   }

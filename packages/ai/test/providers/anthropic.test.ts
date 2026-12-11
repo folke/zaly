@@ -1100,7 +1100,7 @@ describe("anthropic: stream parsing", () => {
   })
 
   test("runs a tool with no argument deltas", async () => {
-    const tool = defineTool({ call: () => "done", name: "noop", params: Type.Object({}) })
+    const tool = defineTool({ call: () => "done", name: "noop", params: () => Type.Object({}) })
     const { fetch } = recordFetch(
       sseResponse([
         messageStart({ input_tokens: 5, output_tokens: 0 }),

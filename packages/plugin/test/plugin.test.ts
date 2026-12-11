@@ -879,7 +879,7 @@ describe("PluginApi", () => {
     expect(api.signal.aborted).toBe(false)
     expect(() => api.onDispose(() => {})).toThrow(/exiting/)
     expect(() =>
-      tools.register({ name: "late", params: Type.Object({}), call: () => "late" })
+      tools.register({ name: "late", params: () => Type.Object({}), call: () => "late" })
     ).toThrow(/exiting/)
     expect(() => events.on("agent:start", () => {})).toThrow(/exiting/)
     release.resolve()
@@ -1009,7 +1009,7 @@ describe("PluginApi", () => {
 
   test("run start repeats and awaited end hooks can enqueue work", async () => {
     const finish = { finishReason: "stop", type: "finish", usage: { input: 1, output: 1 } } as const
-    const work = defineTool({ name: "work", params: Type.Object({}), call: () => "done" })
+    const work = defineTool({ name: "work", params: () => Type.Object({}), call: () => "done" })
     const agent = await createAgent({
       model: mockModel([
         [
@@ -1150,7 +1150,7 @@ describe("PluginApi", () => {
       const def = {
         call: ({ query }: { query: string }) => ({ result: { query }, meta: { count: 1 } }),
         name: "structured",
-        params: Type.Object({ query: Type.String() }),
+        params: () => Type.Object({ query: Type.String() }),
       }
       const tool = defineTool(def)
       const unregister = api.tools.register(def)
@@ -1289,7 +1289,7 @@ describe("PluginApi", () => {
       call: () => "ok",
       desc: "test tool",
       name: "test",
-      params: Type.Object({}),
+      params: () => Type.Object({}),
     })
     expect(registerTool).toHaveBeenCalledWith(expect.objectContaining({ name: "test" }))
     unregisterTool()
@@ -1453,10 +1453,11 @@ describe("PluginApi", () => {
       const preflight = vi.fn()
       const tool = defineTool({
         name: "search",
-        params: Type.Object({
-          query: Type.String(),
-          limit: Type.Optional(Type.Integer({ default: 10 })),
-        }),
+        params: () =>
+          Type.Object({
+            query: Type.String(),
+            limit: Type.Optional(Type.Integer({ default: 10 })),
+          }),
         preflight,
         call: execute,
       })
@@ -1559,7 +1560,7 @@ describe("PluginApi", () => {
     const order: string[] = []
     const tool = defineTool({
       name: "lifecycle",
-      params: Type.Object({ value: Type.String() }),
+      params: () => Type.Object({ value: Type.String() }),
       preflight: () => {
         if (mode === "preflight") throw new Error("denied")
       },
@@ -1639,7 +1640,7 @@ describe("PluginApi", () => {
 
   test("cancellation from agent:task-start preserves its reason and does not execute the tool", async () => {
     const execute = vi.fn(() => "must not run")
-    const tool = defineTool({ name: "cancelled", params: Type.Object({}), call: execute })
+    const tool = defineTool({ name: "cancelled", params: () => Type.Object({}), call: execute })
     const agent = await createAgent({
       model: mockModel([
         [
@@ -1677,13 +1678,17 @@ describe("PluginApi", () => {
     const executeQueued = vi.fn(() => "must not run")
     const first = defineTool({
       name: "first",
-      params: Type.Object({}),
+      params: () => Type.Object({}),
       call: async () => {
         await finish.promise
         return "done"
       },
     })
-    const queued = defineTool({ name: "queued", params: Type.Object({}), call: executeQueued })
+    const queued = defineTool({
+      name: "queued",
+      params: () => Type.Object({}),
+      call: executeQueued,
+    })
     const agent = await createAgent({
       model: mockModel([
         [
@@ -1734,7 +1739,7 @@ describe("PluginApi", () => {
     let polls = 0
     const tool = defineTool({
       name: "managed",
-      params: Type.Object({}),
+      params: () => Type.Object({}),
       call: async (_args, ctx) => {
         update = ctx.update
         executionSignal = ctx.signal
@@ -1801,7 +1806,7 @@ describe("PluginApi", () => {
     let update: ToolContext["update"]
     const tool = defineTool({
       name: "origin",
-      params: Type.Object({}),
+      params: () => Type.Object({}),
       call: async (_args, ctx) => {
         update = ctx.update
         ctx.update?.("first")
@@ -1886,7 +1891,7 @@ describe("PluginApi", () => {
   })
 
   test("synthetic calls skip tool-call interception but their packaged results are transformable", async () => {
-    const tool = defineTool({ name: "synthetic", params: Type.Object({}), call: () => "raw" })
+    const tool = defineTool({ name: "synthetic", params: () => Type.Object({}), call: () => "raw" })
     const agent = await createAgent({ model: mockModel([]), notify: false, tools: [tool] })
     const h = host()
     h.agent = agent
@@ -1925,7 +1930,7 @@ describe("PluginApi", () => {
       })
       const tool = defineTool({
         name: "output",
-        params: Type.Object({}),
+        params: () => Type.Object({}),
         call: async (_args, ctx) => {
           if (mode === "error") throw new Error("failed")
           if (mode === "background") {

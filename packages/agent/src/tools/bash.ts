@@ -2,14 +2,13 @@ import type { SandboxViolationEvent } from "@anthropic-ai/sandbox-runtime"
 import type { MetaPart, TextPart, ToolContext } from "@zaly/ai"
 import type { Spawn } from "@zaly/shared/process"
 
-import { defineTool } from "@zaly/ai"
+import { defineTool, Type } from "@zaly/ai"
 import { normPath, randomHash } from "@zaly/shared"
 import { bash, bufferedTailStream, ProxyStream, TextStream } from "@zaly/shared/process"
 import { cleanTextTui, countNewlines } from "@zaly/shared/text"
 import { throttle } from "@zaly/shared/throttle"
 import { tmpdir } from "node:os"
 import { join } from "pathe"
-import { Type } from "typebox"
 import { Sandbox } from "../utils/sandbox.ts"
 import { truncate } from "../utils/truncate.ts"
 
@@ -57,39 +56,40 @@ export const bashTool = defineTool({
     "message. Its result then arrives automatically when it finishes; use " +
     "`task_poll` to peek at output, `task_stop` to terminate one. `timeout` " +
     "is a real kill deadline.",
-  params: Type.Object({
-    command: Type.String({ description: "The shell command to run, evaluated by `bash -c`." }),
-    description: Type.Optional(
-      Type.String({
-        description:
-          "Short, human-readable description of what this command does. " +
-          "Shown to the user in the TUI alongside the command. Keep it under " +
-          "~10 words. Don't restate the command itself — describe the intent " +
-          '(e.g. "check the test suite passes", not "run bun test").',
-      })
-    ),
-    limit: Type.Optional(
-      Type.Integer({
-        default: 200,
-        description:
-          "Cap on lines kept inline in the result. Split as head + tail " +
-          "(half each). Lower for commands you only need pass/fail on " +
-          "(`limit: 20`); raise when middle output matters. Output " +
-          "above the cap is elided in the inline result, but the full " +
-          "log is always written to disk and surfaced as " +
-          "`truncated.fullOutputPath` — `read` it if you need to dig deeper.",
-        minimum: 1,
-      })
-    ),
-    timeout: Type.Optional(
-      Type.Integer({
-        default: DEFAULT_TIMEOUT_MS,
-        description:
-          "Kill deadline in ms. The process IS killed when this elapses (SIGTERM → SIGKILL).",
-        minimum: 1,
-      })
-    ),
-  }),
+  params: () =>
+    Type.Object({
+      command: Type.String({ description: "The shell command to run, evaluated by `bash -c`." }),
+      description: Type.Optional(
+        Type.String({
+          description:
+            "Short, human-readable description of what this command does. " +
+            "Shown to the user in the TUI alongside the command. Keep it under " +
+            "~10 words. Don't restate the command itself — describe the intent " +
+            '(e.g. "check the test suite passes", not "run bun test").',
+        })
+      ),
+      limit: Type.Optional(
+        Type.Integer({
+          default: 200,
+          description:
+            "Cap on lines kept inline in the result. Split as head + tail " +
+            "(half each). Lower for commands you only need pass/fail on " +
+            "(`limit: 20`); raise when middle output matters. Output " +
+            "above the cap is elided in the inline result, but the full " +
+            "log is always written to disk and surfaced as " +
+            "`truncated.fullOutputPath` — `read` it if you need to dig deeper.",
+          minimum: 1,
+        })
+      ),
+      timeout: Type.Optional(
+        Type.Integer({
+          default: DEFAULT_TIMEOUT_MS,
+          description:
+            "Kill deadline in ms. The process IS killed when this elapses (SIGTERM → SIGKILL).",
+          minimum: 1,
+        })
+      ),
+    }),
 
   async call(
     args,

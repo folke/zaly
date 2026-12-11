@@ -83,7 +83,7 @@ test("empty responses still have start/end, without update events", async () => 
 
 test("message-end replacement is chained and precedes tool-call processing", async () => {
   const execute = vi.fn(() => "executed")
-  const tool = defineTool({ name: "work", params: Type.Object({}), call: execute })
+  const tool = defineTool({ name: "work", params: () => Type.Object({}), call: execute })
   const agent = await loadAgent({
     model: mockModel([
       [
@@ -229,7 +229,7 @@ test("queued message replacements must preserve the original role", async () => 
 })
 
 test("tool-batch results emit message events and return/persist the final replacement without replaying history", async () => {
-  const tool = defineTool({ name: "work", params: Type.Object({}), call: () => "done" })
+  const tool = defineTool({ name: "work", params: () => Type.Object({}), call: () => "done" })
   const agent = await loadAgent({
     messages: [{ content: "initial", role: "user" }],
     model: mockModel([

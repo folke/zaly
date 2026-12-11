@@ -10,7 +10,11 @@ import { loadAgent, mockModel } from "./helpers.ts"
 test.each([undefined, false, true])(
   "useTool visible=%s applies only to UI metadata",
   async (visible) => {
-    const tool = defineTool({ name: "example", params: Type.Object({}), call: () => "tool output" })
+    const tool = defineTool({
+      name: "example",
+      params: () => Type.Object({}),
+      call: () => "tool output",
+    })
     const agent = await loadAgent({ tools: [tool] })
     const injected = await agent.useTool("example", {}, "manual tool use", { visible })
     for (const message of injected.messages) {
