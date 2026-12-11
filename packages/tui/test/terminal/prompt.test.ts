@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { Prompt } from "../../src/services/prompt.ts"
+import { Dialog } from "../../src/services/dialog.ts"
 import { Input, input } from "../../src/widgets/input.ts"
 import { makeHarness } from "./harness.ts"
 
@@ -9,7 +9,7 @@ describe("Prompt", () => {
     const composer = h.renderer.ui.add(() => input({ value: "draft" }).focus())
     composer.attach({ type: "paste", text: "saved paste" })
     const draft = composer.state.value
-    const prompt = new Prompt(h.renderer.overlay)
+    const prompt = new Dialog(h.renderer.overlay)
     try {
       const answer = prompt.input({ prompt: "Your name?", default: "Folke" })
       await h.flush()
@@ -30,7 +30,7 @@ describe("Prompt", () => {
 
   test("caps multiline input while preserving the full submitted text", async () => {
     const h = await makeHarness({ cols: 100, rows: 20 })
-    const prompt = new Prompt(h.renderer.overlay)
+    const prompt = new Dialog(h.renderer.overlay)
     const value = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join("\n")
     try {
       const answer = prompt.input({ prompt: "Edit text", default: value })
@@ -55,7 +55,7 @@ describe("Prompt", () => {
     "confirmation submits its %j default with custom labels",
     async (value) => {
       const h = await makeHarness({ cols: 100, rows: 20 })
-      const prompt = new Prompt(h.renderer.overlay)
+      const prompt = new Dialog(h.renderer.overlay)
       try {
         const answer = prompt.confirm({
           prompt: "Continue?",
@@ -79,7 +79,7 @@ describe("Prompt", () => {
 
   test.each(["input", "confirm"] as const)("closing %s resolves undefined", async (method) => {
     const h = await makeHarness({ cols: 100, rows: 20 })
-    const prompt = new Prompt(h.renderer.overlay)
+    const prompt = new Dialog(h.renderer.overlay)
     try {
       const answer = prompt[method]("Question")
       await h.flush()
@@ -94,7 +94,7 @@ describe("Prompt", () => {
 
   test("confirmation selection can be toggled before submitting", async () => {
     const h = await makeHarness({ cols: 100, rows: 20 })
-    const prompt = new Prompt(h.renderer.overlay)
+    const prompt = new Dialog(h.renderer.overlay)
     try {
       const answer = prompt.confirm({ prompt: "Continue?", default: false })
       await h.flush()

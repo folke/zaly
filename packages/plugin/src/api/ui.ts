@@ -1,11 +1,12 @@
 import type { Tool } from "@zaly/ai"
 import type { ArgsOpts } from "@zaly/shared/args"
 import type { Action, KeyBinding, Theme } from "@zaly/tui"
+import type { ConfirmProps, InputProps } from "@zaly/tui/services/dialog"
 import type { NotifProps } from "@zaly/tui/services/notifier"
 import type { PickOpts } from "@zaly/tui/services/picker"
-import type { ConfirmProps, InputProps } from "@zaly/tui/services/prompt"
-import type { Overlay } from "@zaly/tui/widgets/overlay"
+import type { Overlay, OverlayState } from "@zaly/tui/widgets/overlay"
 import type { Option } from "@zaly/tui/widgets/select"
+import type { NodeOf, WidgetFactory } from "@zaly/tui/widgets/widget"
 import type { Plugin } from "../host/plugin.ts"
 import type { CustomWidgets, SessionNodeWidget, StreamWidget, ToolWidget } from "../types.ts"
 
@@ -15,10 +16,14 @@ import { ThemesApi } from "./themes.ts"
 export class UiApi {
   #plugin: Plugin
   #themesApi?: ThemesApi
+  #overlays = new Set<Overlay>()
 
   /** @internal */
   constructor(plugin: Plugin) {
     this.#plugin = plugin
+    plugin.cleanup(() => {
+      for (const overlay of this.#overlays) overlay.close()
+    })
   }
 
   /** Whether the host has a terminal renderer. Check before opening a picker or prompt. */
@@ -52,14 +57,32 @@ export class UiApi {
     return this.#host.pick(opts)
   }
 
-  /** Prompt for text and return the submitted value, or `undefined` if dismissed. */
+  /** Prompt for text. Returns `undefined` if dismissed or there is no dialog service. */
   async input(opts: string | InputProps): Promise<string | undefined> {
-    return this.#host.input(opts)
+    return this.#host.dialog?.input(opts)
   }
 
-  /** Prompt for confirmation: `true` for yes, `false` for no, or `undefined` if dismissed. */
+  /** Return `true` for yes, `false` for no, or `undefined` if dismissed or unavailable. */
   async confirm(opts: string | ConfirmProps): Promise<boolean | undefined> {
-    return this.#host.confirm(opts)
+    return this.#host.dialog?.confirm(opts)
+  }
+
+  /**
+   * Open a widget in a dialog overlay. Call `close()` on the returned overlay
+   * to remove it and unmount the widget. Open overlays also close on plugin
+   * unload. Returns `undefined` without a terminal dialog service.
+   */
+  overlay<T extends WidgetFactory>(
+    w: T,
+    opts: Partial<OverlayState> = {}
+  ): Overlay<[NodeOf<T>]> | undefined {
+    this.#plugin.assertActive()
+    const ret = this.#host.dialog?.overlay(w, opts)
+    if (ret) {
+      this.#overlays.add(ret)
+      ret.on("unmount", () => this.#overlays.delete(ret))
+    }
+    return ret
   }
 
   /**
@@ -71,6 +94,7 @@ export class UiApi {
    */
   async append(widget: StreamWidget): Promise<void> {
     if (!this.interactive) return
+    this.#plugin.assertActive()
     return this.#host.append(widget)
   }
 

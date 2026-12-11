@@ -73,9 +73,8 @@ export class PluginManager {
         })
       },
       config: ctx.config,
-      confirm: ctx.confirm,
+      dialog: ctx.$dialog,
       events: this.#events,
-      input: ctx.input,
       log: ctx,
       logger: ctx.logger.child("plugin"),
       model: await ctx.models(),

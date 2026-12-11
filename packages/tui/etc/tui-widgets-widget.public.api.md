@@ -5,6 +5,13 @@
 ```ts
 
 // @public (undocumented)
+export type NodeOf<T> = T extends {
+    widget: infer W;
+} ? NodeOf<W> : T extends {
+    render: unknown;
+} ? Text : T extends ((...args: never[]) => infer N) ? N : never;
+
+// @public (undocumented)
 export type Props = Record<string, unknown>;
 
 // @public (undocumented)

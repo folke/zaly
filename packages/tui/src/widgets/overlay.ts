@@ -5,7 +5,7 @@ import type { Box, BoxStyle } from "./box.ts"
 
 import { box } from "./box.ts"
 
-export interface OverlayState {
+export interface OverlayState extends State<BoxStyle> {
   /** Absolute column (1-based) of the overlay's left edge. */
   x: number
   /** Absolute row (1-based) of the overlay's top edge. */
@@ -27,19 +27,23 @@ type OverlayEvents = {
 
 export type Overlay<T extends Node[] = Node[]> = Box<OverlayState> & {
   children: T
+  close: () => void
 } & Emitter<OverlayEvents>
 
 export function overlay<T extends Node[] = Node[]>(
-  state: State<OverlayState & BoxStyle>,
+  state: OverlayState,
   ...children: T
 ): Overlay<T> {
   const node = box({ visible: false, ...state }, ...children) as Overlay<T>
+  const close = () =>
+    (node.state.removeOnClose ?? true) ? node.ctx?.overlay.remove(node) : node.hide()
   node.withActions({
     "overlay.close": {
       desc: "Close overlay",
-      fn: () => ((node.state.removeOnClose ?? true) ? node.ctx?.overlay.remove(node) : node.hide()),
+      fn: close,
       keys: ["esc", "ctrl-c"],
     },
   })
+  node.close = close
   return node
 }

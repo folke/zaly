@@ -6,9 +6,9 @@ import type { AppState } from "../types.ts"
 import type { Composer } from "./composer.ts"
 
 import { createRenderer, createStore, effect, memo, signal, toAccessor } from "@zaly/tui"
+import { Dialog } from "@zaly/tui/services/dialog"
 import { Notifier } from "@zaly/tui/services/notifier"
 import { Picker } from "@zaly/tui/services/picker"
-import { Prompt } from "@zaly/tui/services/prompt"
 import { agentState, loadAgent } from "../core/agent.ts"
 import { appUi, autocompleteOverlay } from "./widgets/ui.ts"
 
@@ -28,7 +28,6 @@ export class App {
   #renderer!: Renderer
   #notifier!: Notifier
   #picker!: Picker
-  #prompt!: Prompt
   #composer!: Composer
   #loading = true
   // Logs added during the loading phase are sticky until the agent is ready,
@@ -62,10 +61,6 @@ export class App {
 
   get config(): ConfigManager {
     return this.#ctx.config
-  }
-
-  get prompt(): Prompt {
-    return this.#prompt
   }
 
   get $() {
@@ -206,9 +201,7 @@ export class App {
     this.#picker = new Picker(this.#renderer.overlay, this.#composer.input)
     this.#ctx.pick = this.#picker.pick.bind(this.#picker)
 
-    this.#prompt = new Prompt(this.renderer.overlay)
-    this.#ctx.input = this.#prompt.input.bind(this.#prompt)
-    this.#ctx.confirm = this.#prompt.confirm.bind(this.#prompt)
+    this.#ctx.dialog = new Dialog(this.renderer.overlay)
 
     this.#renderer.overlay.add(() =>
       autocompleteOverlay({

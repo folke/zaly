@@ -60,6 +60,10 @@
       "bun": "./src/markdown/index.ts",
       "default": "./dist/markdown.mjs"
     },
+    "./services/dialog": {
+      "bun": "./src/services/dialog.ts",
+      "default": "./dist/services/dialog.mjs"
+    },
     "./services/logger": {
       "bun": "./src/services/logger.ts",
       "default": "./dist/services/logger.mjs"
@@ -71,10 +75,6 @@
     "./services/picker": {
       "bun": "./src/services/picker.ts",
       "default": "./dist/services/picker.mjs"
-    },
-    "./services/prompt": {
-      "bun": "./src/services/prompt.ts",
-      "default": "./dist/services/prompt.mjs"
     },
     "./style": {
       "bun": "./src/style/index.ts",
@@ -207,10 +207,10 @@
       "./clipboard": "./dist/clipboard.mjs",
       "./image": "./dist/image.mjs",
       "./markdown": "./dist/markdown.mjs",
+      "./services/dialog": "./dist/services/dialog.mjs",
       "./services/logger": "./dist/services/logger.mjs",
       "./services/notifier": "./dist/services/notifier.mjs",
       "./services/picker": "./dist/services/picker.mjs",
-      "./services/prompt": "./dist/services/prompt.mjs",
       "./style": "./dist/style.mjs",
       "./text": "./dist/text.mjs",
       "./themes": "./dist/themes.mjs",

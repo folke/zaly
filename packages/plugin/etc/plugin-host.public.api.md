@@ -7,6 +7,7 @@
 import { Agent } from '@zaly/agent';
 import { AgentContext } from '@zaly/agent';
 import { ConfigManager } from '@zaly/config';
+import { Dialog } from '@zaly/tui/services/dialog';
 import { Emitter } from '@zaly/shared';
 import { LogApi } from '@zaly/shared/logger';
 import { Logger } from '@zaly/shared/logger';
@@ -16,7 +17,6 @@ import { ModelCollection } from '@zaly/ai';
 import { NotifProps } from '@zaly/tui/services/notifier';
 import { Overlay } from '@zaly/tui/widgets/overlay';
 import { Picker } from '@zaly/tui/services/picker';
-import { Prompt } from '@zaly/tui/services/prompt';
 import { PromptCollection } from '@zaly/agent';
 import { Reactive } from '@zaly/tui';
 import { Renderer } from '@zaly/tui';
@@ -75,13 +75,13 @@ export type PluginHost = {
     renderer?: Renderer;
     pick: Picker["pick"];
     notify: (msg: Reactive<string>, opts?: NotifProps) => Overlay | void;
-    input: Prompt["input"];
-    confirm: Prompt["confirm"];
+    dialog?: Dialog;
     tools: ToolCollection;
     model: ModelCollection;
     prompts: PromptCollection;
     themes: ThemeCollection;
     widgets: WidgetCollection;
+    append: (w: StreamWidget) => MaybePromise;
 };
 
 // @public (undocumented)

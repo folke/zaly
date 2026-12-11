@@ -9,13 +9,14 @@ import { Emitter } from '@zaly/shared';
 // @public (undocumented)
 export type Overlay<T extends Node[] = Node[]> = Box<OverlayState> & {
     children: T;
+    close: () => void;
 } & Emitter<OverlayEvents>;
 
 // @public (undocumented)
-export function overlay<T extends Node[] = Node[]>(state: State<OverlayState & BoxStyle>, ...children: T): Overlay<T>;
+export function overlay<T extends Node[] = Node[]>(state: OverlayState, ...children: T): Overlay<T>;
 
 // @public (undocumented)
-export interface OverlayState {
+export interface OverlayState extends State<BoxStyle> {
     // (undocumented)
     horizontalAnchor?: "left" | "center" | "right";
     // (undocumented)

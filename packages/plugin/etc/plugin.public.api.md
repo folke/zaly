@@ -12,11 +12,11 @@ import { AnyStyle } from '@zaly/tui';
 import { AnyTool } from '@zaly/agent';
 import { ArgsOpts } from '@zaly/shared/args';
 import { Collection } from '@zaly/shared/collection';
-import { ConfirmProps } from '@zaly/tui/services/prompt';
+import { ConfirmProps } from '@zaly/tui/services/dialog';
 import { Content } from '@zaly/ai';
 import { CustomEntry } from '@zaly/agent/session';
 import { CustomTheme } from '@zaly/tui/themes';
-import { InputProps } from '@zaly/tui/services/prompt';
+import { InputProps } from '@zaly/tui/services/dialog';
 import { JsonObject } from '@zaly/shared/json';
 import { KeyBinding } from '@zaly/tui';
 import { ListenerOpts } from '@zaly/shared';
@@ -30,12 +30,14 @@ import { ModelFilter } from '@zaly/ai';
 import { ModelOpts } from '@zaly/ai';
 import { ModelProvider } from '@zaly/ai';
 import { ModelSpec } from '@zaly/ai';
+import { NodeOf } from '@zaly/tui/widgets/widget';
 import { NotifProps } from '@zaly/tui/services/notifier';
 import { Option } from '@zaly/tui/widgets/select';
 import { Overlay } from '@zaly/tui/widgets/overlay';
+import { OverlayState } from '@zaly/tui/widgets/overlay';
 import { ParamsOf } from '@zaly/ai';
 import { PickOpts } from '@zaly/tui/services/picker';
-import { Prompt as Prompt_2 } from '@zaly/agent';
+import { Prompt } from '@zaly/agent';
 import { Props } from '@zaly/tui/widgets/widget';
 import { ReasoningEffort } from '@zaly/ai';
 import { ResolvedConfig } from '@zaly/config';
@@ -221,12 +223,12 @@ export type PluginState = JsonObject;
 export type PluginStateScope = "user" | "project" | "session";
 
 // @public
-export class PromptsApi implements Collection<AnyPrompt[], Prompt_2[], Prompt_2> {
+export class PromptsApi implements Collection<AnyPrompt[], Prompt[], Prompt> {
     get active(): string[];
     set active(prompts: string[]);
-    list(): Prompt_2[];
-    register(def: Prompt_2): () => void;
-    render(prompts?: string[]): Promise<Prompt_2<string>[]>;
+    list(): Prompt[];
+    register(def: Prompt): () => void;
+    render(prompts?: string[]): Promise<Prompt<string>[]>;
 }
 
 // @public
@@ -298,6 +300,11 @@ export class StateApi {
     }): Promise<void>;
 }
 
+// @public (undocumented)
+export type StreamWidget<P extends Props = Props> = WidgetFactory<P> & {
+    bubble?: BubbleStyle | false;
+};
+
 // @public
 export class TasksApi {
     abort(id: string, reason?: string): void;
@@ -349,11 +356,14 @@ export type ToolWidget<T extends Tool = Tool> = {
 
 // @public
 export class UiApi {
+    append(widget: StreamWidget): Promise<void>;
     bind(binding: KeyBinding): () => void;
     confirm(opts: string | ConfirmProps): Promise<boolean | undefined>;
     input(opts: string | InputProps): Promise<string | undefined>;
     get interactive(): boolean;
     notify(msg: string, opts?: NotifProps): Overlay | void;
+    // (undocumented)
+    overlay<T extends WidgetFactory>(w: T, opts?: Partial<OverlayState>): Overlay<[NodeOf<T>]> | undefined;
     pick<T extends Option = Option>(opts: PickOpts<T>): Promise<T | undefined>;
     registerAction<T extends ArgsOpts = ArgsOpts>(action: Action<T>): () => void;
     registerWidget<T extends Tool = Tool>(widget: ToolWidget<T>): () => void;

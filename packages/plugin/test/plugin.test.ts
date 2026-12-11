@@ -8,8 +8,10 @@ import { Session } from "@zaly/agent/session"
 import { defineTool, justText, runTool } from "@zaly/ai"
 import { Emitter } from "@zaly/shared"
 import { effect, signal } from "@zaly/tui"
+import { Dialog } from "@zaly/tui/services/dialog"
 import { defaultTheme, themeRegistry } from "@zaly/tui/themes"
 import { input } from "@zaly/tui/widgets/input"
+import { text } from "@zaly/tui/widgets/text"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -19,6 +21,7 @@ import { afterEach, describe, expect, test, vi } from "vitest"
 import { Tasks } from "../../agent/src/tasks.ts"
 import { taskPollTool } from "../../agent/src/tools/tasks.ts"
 import { mockModel } from "../../agent/test/helpers.ts"
+import { makeHarness } from "../../tui/test/terminal/harness.ts"
 import { getPluginLoader } from "../src/host/loader.ts"
 import { loadPlugin } from "../src/host/plugin.ts"
 import { WidgetCollection } from "../src/widgets.ts"
@@ -495,18 +498,20 @@ describe("PluginApi", () => {
           if (${mode === "failed"}) throw new Error("activation failed")
         }
       `)
+      const dialog = new Dialog(h.renderer.overlay)
       const pluginHost: PluginHost = {
         ...h,
         agent: mode === "existing" ? agent : undefined,
-        confirm: async () => {
-          if (!pluginHost.agent) {
-            pluginHost.agent = agent
-            await pluginHost.events.emit("agent", { agent })
-          }
-          expect(h.$notify).not.toHaveBeenCalled()
-          return true
-        },
+        dialog,
       }
+      vi.spyOn(dialog, "confirm").mockImplementation(async () => {
+        if (!pluginHost.agent) {
+          pluginHost.agent = agent
+          await pluginHost.events.emit("agent", { agent })
+        }
+        expect(h.$notify).not.toHaveBeenCalled()
+        return true
+      })
       const result = await loadPlugin(path, pluginHost)
       try {
         expect(result.ok).toBe(mode !== "failed")
@@ -1328,6 +1333,44 @@ describe("PluginApi", () => {
 
     await plugin.dispose()
     expect(pluginHost.$cleanup.every((fn) => fn.mock.calls.length === 1)).toBe(true)
+  })
+
+  test("plugin unload closes only overlays that are still open", async () => {
+    const { api, plugin, pluginHost } = await loadApi()
+    const h = await makeHarness()
+    pluginHost.dialog = new Dialog(h.renderer.overlay)
+    try {
+      const first = api.ui.overlay(() => text("first"), { removeOnClose: false })!
+      const second = api.ui.overlay({ render: () => "second" })!
+      await h.flush()
+      expect(h.renderer.overlay.nodes).toEqual([first, second])
+
+      const closeFirst = vi.spyOn(first, "close")
+      first.close()
+      expect(first.mounted).toBe(false)
+      expect(h.renderer.overlay.nodes).toEqual([second])
+
+      await plugin.dispose()
+      expect(closeFirst).toHaveBeenCalledOnce()
+      expect(second.mounted).toBe(false)
+      expect(h.renderer.overlay.nodes).toHaveLength(0)
+    } finally {
+      await plugin.dispose()
+      h.dispose()
+    }
+  })
+
+  test("dialog methods return undefined without a dialog service", async () => {
+    const { api, plugin } = await loadApi()
+    try {
+      const factory = vi.fn(() => text("not mounted"))
+      expect(api.ui.overlay(factory)).toBeUndefined()
+      expect(factory).not.toHaveBeenCalled()
+      await expect(api.ui.input("Name?")).resolves.toBeUndefined()
+      await expect(api.ui.confirm("Continue?")).resolves.toBeUndefined()
+    } finally {
+      await plugin.dispose()
+    }
   })
 
   test("widget registration delegates to the host and is cleaned up on unload", async () => {

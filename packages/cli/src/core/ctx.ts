@@ -4,9 +4,9 @@ import type { ModelOpts } from "@zaly/ai"
 import type { ConfigManager } from "@zaly/config"
 import type { LogEntry, LogLevel } from "@zaly/shared/logger"
 import type { Reactive, Renderer } from "@zaly/tui"
+import type { Dialog } from "@zaly/tui/services/dialog"
 import type { NotifProps } from "@zaly/tui/services/notifier"
 import type { Picker } from "@zaly/tui/services/picker"
-import type { Prompt as Prompter } from "@zaly/tui/services/prompt"
 import type { ThemeCollection } from "@zaly/tui/themes"
 import type { Overlay } from "@zaly/tui/widgets/overlay"
 import type { CliEvents, CliSlots, Flags } from "../types.ts"
@@ -40,6 +40,7 @@ export class CliContext extends BaseLogger {
   #exitCode?: number
   #plugins?: PluginManager
   #widgets?: WidgetCollection
+  #dialog?: Dialog
 
   constructor(
     public flags: Flags = {},
@@ -105,13 +106,24 @@ export class CliContext extends BaseLogger {
     throw new Error("Picker not initialized yet")
   }
 
-  input: Prompter["input"] = () => {
-    throw new Error("Prompt not initialized yet")
+  get $dialog(): Dialog | undefined {
+    return this.#dialog
   }
 
-  confirm: Prompter["confirm"] = () => {
-    throw new Error("Prompt not initialized yet")
+  get dialog(): Dialog {
+    if (!this.#dialog) throw new Error("Dialog not initialized yet")
+    return this.#dialog
   }
+
+  set dialog(dialog: Dialog) {
+    this.#dialog = dialog
+  }
+
+  input: Dialog["input"] = (...args) => this.dialog.input(...args)
+
+  confirm: Dialog["confirm"] = (...args) => this.dialog.confirm(...args)
+
+  overlay: Dialog["overlay"] = (...args) => this.dialog.overlay(...args)
 
   get headless(): boolean {
     return (

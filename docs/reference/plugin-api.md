@@ -388,6 +388,34 @@ Live records and session replay use the same renderers. Replay currently uses
 renderers already registered when it starts; late plugin registration does not
 retroactively replace history.
 
+## Dialogs and one-off output
+
+Use `api.ui.input()` to ask for text or `api.ui.confirm()` to ask for a yes/no
+answer. Both return `undefined` if dismissed or if there is no terminal dialog
+service; a confirmation answered with **No** returns `false`.
+
+Use `api.ui.overlay()` for a custom dialog. Pass a widget factory so Zaly can
+create it in the overlay's render scope. The method returns a handle in the
+terminal UI and `undefined` in headless mode. Call `close()` to remove the
+overlay and unmount its widget. Plugin unload closes any overlays left open.
+
+```ts
+import { text } from "@zaly/tui/widgets/text"
+
+const dialog = api.ui.overlay(() => text("Build details"))
+// Close programmatically when needed; Escape also closes the dialog.
+dialog?.close()
+```
+
+Use `api.ui.append()` for one-off transcript output. Awaiting it waits for
+insertion, not rendering. Entries use a bubble by default; set `bubble: false`
+to omit it. They are not saved, replayed, or sent to the model. For output that
+should survive replay, write a custom session record and register its renderer.
+
+```ts
+await api.ui.append({ render: () => "Build complete.", bubble: "success" })
+```
+
 ## Search providers
 
 Register a provider with `api.search.register(name, provider)`. A `SearchProvider`
@@ -1020,7 +1048,7 @@ Open a picker and return the selected option, or `undefined` if dismissed.
 input(opts: string | InputProps): Promise<string | undefined>
 ```
 
-Prompt for text and return the submitted value, or `undefined` if dismissed.
+Prompt for text. Returns `undefined` if dismissed or there is no dialog service.
 
 ### api.ui.confirm
 
@@ -1028,7 +1056,29 @@ Prompt for text and return the submitted value, or `undefined` if dismissed.
 confirm(opts: string | ConfirmProps): Promise<boolean | undefined>
 ```
 
-Prompt for confirmation: `true` for yes, `false` for no, or `undefined` if dismissed.
+Return `true` for yes, `false` for no, or `undefined` if dismissed or unavailable.
+
+### api.ui.overlay
+
+```ts
+overlay<T extends WidgetFactory>(w: T, opts?: Partial<OverlayState>): Overlay<[NodeOf<T>]> | undefined
+```
+
+Open a widget in a dialog overlay. Call `close()` on the returned overlay
+to remove it and unmount the widget. Open overlays also close on plugin
+unload. Returns `undefined` without a terminal dialog service.
+
+### api.ui.append
+
+```ts
+append(widget: StreamWidget): Promise<void>
+```
+
+Append a one-off widget to the transcript, wrapped in a bubble by default.
+Set `bubble` to a custom style or to `false` to omit the wrapper.
+The entry is not saved to the session, replayed, or sent to the model.
+Resolves once the widget is appended, without waiting for it to render.
+Without a terminal renderer, this is a no-op.
 
 ### api.ui.notify
 

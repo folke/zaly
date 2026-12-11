@@ -1,8 +1,8 @@
+import type { Node } from "../core/node.ts"
 import type { Reactive } from "../core/reactive.ts"
-import type { State } from "../core/state.ts"
 import type { OverlaySurface } from "../renderer/overlay.ts"
-import type { BoxStyle } from "../widgets/box.ts"
-import type { OverlayState } from "../widgets/overlay.ts"
+import type { Overlay, OverlayState } from "../widgets/overlay.ts"
+import type { NodeOf, WidgetFactory } from "../widgets/widget.ts"
 
 import { stringWidth } from "@zaly/shared/ansi"
 import { memo, signal, unwrap } from "../core/reactive.ts"
@@ -13,21 +13,7 @@ import { markdown } from "../widgets/markdown.ts"
 import { overlay } from "../widgets/overlay.ts"
 import { show } from "../widgets/show.ts"
 import { text } from "../widgets/text.ts"
-
-const defaults: State<OverlayState & BoxStyle> = {
-  border: "rounded",
-  borderTitle: "esc",
-  borderTitleAlign: "right",
-  borderTitleStyle: "accent",
-  gap: 1,
-  horizontalAnchor: "center",
-  maxWidth: "80%",
-  style: "overlay",
-  verticalAnchor: "center",
-  width: 80,
-  x: 0.5,
-  y: 0.5,
-}
+import { widget } from "../widgets/widget.ts"
 
 type PromptProps = {
   details?: Reactive<string>
@@ -46,7 +32,7 @@ export type ConfirmProps = PromptProps & {
   no?: string
 }
 
-export class Prompt {
+export class Dialog {
   #surface: OverlaySurface
 
   constructor(surface: OverlaySurface) {
@@ -63,10 +49,33 @@ export class Prompt {
     ]
   }
 
+  #overlay<T extends Node[] = Node[]>(state: Partial<OverlayState>, ...children: T): Overlay<T> {
+    return overlay(
+      {
+        border: "rounded",
+        gap: 1,
+        horizontalAnchor: "center",
+        maxWidth: "80%",
+        padding: [1, 2, 1, 2],
+        style: "overlay",
+        verticalAnchor: "center",
+        width: 80,
+        x: 0.5,
+        y: 0.5,
+        ...(state.borderTitle
+          ? {}
+          : { borderTitle: "esc", borderTitleAlign: "right", borderTitleStyle: "accent" }),
+        ...state,
+        removeOnClose: true,
+      },
+      ...children
+    )
+  }
+
   #confirm(props: ConfirmProps, resolve: (value?: boolean) => void) {
     const yes = signal(props.default ?? true)
-    const ret = overlay(
-      { ...defaults, padding: [1, 2, 0, 2] },
+    const ret = this.#overlay(
+      { padding: [1, 2, 0, 2] },
       ...this.#content(props),
       box(
         { flexDirection: "row", flexWrap: "wrap", gap: 1, style: "ui", width: "fill" },
@@ -94,8 +103,8 @@ export class Prompt {
   #input(props: InputProps, resolve: (value?: string) => void) {
     const icon = props.icon ?? "❯"
     const iw = stringWidth(icon)
-    const ret = overlay(
-      { ...defaults, padding: [1, 2, 1, 2] },
+    const ret = this.#overlay(
+      {},
       ...this.#content(props),
       box(
         { flexDirection: "row", gap: 1, style: "ui" },
@@ -122,5 +131,11 @@ export class Prompt {
     const node = this.#surface.open(() => this.#confirm(props, submit.resolve))
     void submit.promise.finally(() => this.#surface.close(node))
     return submit.promise
+  }
+
+  overlay<T extends WidgetFactory>(w: T, opts: Partial<OverlayState> = {}): Overlay<[NodeOf<T>]> {
+    return this.#surface.open(() => this.#overlay(opts, widget(w)({})).focus()) as Overlay<
+      [NodeOf<T>]
+    >
   }
 }
