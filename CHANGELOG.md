@@ -1,5 +1,85 @@
 # Changelog
 
+## [0.7.0](https://github.com/folke/zaly/compare/v0.6.0...v0.7.0) (2026-12-11)
+
+
+### 🚀 Enhancements
+
+* **agent:** agent_list tool for listing agents in the swarm ([405635d](https://github.com/folke/zaly/commit/405635d2d8c97b39a5bf4247f906869a789596bf))
+* **agent:** expose a cancellable compaction preparation hook ([d02fad7](https://github.com/folke/zaly/commit/d02fad7241797d8ec505a9bd45a73f91ce089e6b))
+* **agent:** fork session branches into a new store ([6736abb](https://github.com/folke/zaly/commit/6736abbe60f8c40ea5512508320572f61ed6091a))
+* **agent:** unify session lifecycle events ([f1f20ad](https://github.com/folke/zaly/commit/f1f20ad8c03567ff9950fc0334a755bd4fe03f65))
+* **ai:** allow structured tool result to be a JsonObject or a JsonArray ([8c34ee6](https://github.com/folke/zaly/commit/8c34ee625fe2607625fdce82c34420bd57fda013))
+* **cli:** default tool renderer now renders structured results as json ([a82238c](https://github.com/folke/zaly/commit/a82238c8ed0f09e5a5fb42504615b339aac1a95c))
+* **plugin:** add composer panel widget slots ([b22968d](https://github.com/folke/zaly/commit/b22968d48e8f7ebc2e79917dc0a1a1dfe5fc8b9f))
+* **plugin:** added api.ui.append(widget) to add a widget directly to the stream ([c1b5b8b](https://github.com/folke/zaly/commit/c1b5b8b5f27dafdefa1f147ceb7c6dd63f494e2a))
+* **plugin:** api.ui.registerAction now properly infers args without needing defineAction() ([37303d8](https://github.com/folke/zaly/commit/37303d8d6e8265931f31ee334f9f1d9e98e2a5cd))
+* **plugin:** expose terminal titles and notifications ([9358842](https://github.com/folke/zaly/commit/93588421b84680388390c4399bd999a01464ba10))
+* **plugin:** notify plugins when an agent attaches ([99561e1](https://github.com/folke/zaly/commit/99561e172d5f62b5d76a630fcd57014f402eae36))
+* **plugin:** replace api.agent.loaded by api.session.ready ([86e42c3](https://github.com/folke/zaly/commit/86e42c3ea35df7550bb311b78d961b582425c8f6))
+* **plugin:** support custom dialog overlays ([6780da8](https://github.com/folke/zaly/commit/6780da8136d76b9d47621a81c10dfc196a327519))
+* **plugin:** support custom tool renderers and widget matching ([fc562d0](https://github.com/folke/zaly/commit/fc562d0066f1c70fd980d94f03b1c9d8398dbd65))
+* **plugin:** terminal api for setting title, checking focus and desktop notifications ([8e429b9](https://github.com/folke/zaly/commit/8e429b986d2623ce5b185707e45547df0597de7b))
+* **plugin:** unify session readiness notifications ([a335c9b](https://github.com/folke/zaly/commit/a335c9bb26fdc460b2a3c9e1e514875388e25ff3))
+
+
+### 🩹 Fixes
+
+* **ai:** session types ([505ca2c](https://github.com/folke/zaly/commit/505ca2c32d797eea14f2065c4792fadf92ec42ed))
+* **cli:** centralize cleanup on command exit ([5629c5d](https://github.com/folke/zaly/commit/5629c5d14ebdd61a150adc10dbb96319015c7e45))
+* **cli:** drain agent before closing the session ([59d0cd0](https://github.com/folke/zaly/commit/59d0cd04d17821c20f57cdfe39ca1e9dc9a9cdd3))
+* **cli:** exclude checkpoint-only state from session replay ([681d8f3](https://github.com/folke/zaly/commit/681d8f3710873f5d2c50eb0e3f16f2d0c3544e40))
+* **cli:** let startup replay stop on exit ([0f6df42](https://github.com/folke/zaly/commit/0f6df4243b88d0d0119646ecb12e90e888d20ab2))
+* **cli:** only show a hyperlink for actual paths in permissions ([d962ca2](https://github.com/folke/zaly/commit/d962ca2c4144d1f545c4befd251286200eaede05))
+* **cli:** permissions now show a clickable hyperlink to requested files ([6c41770](https://github.com/folke/zaly/commit/6c417705d451a2c13e42e6f355f3d5d183f81f0a))
+* **cli:** persist user-only Bash output in the transcript ([9ab0d86](https://github.com/folke/zaly/commit/9ab0d862f257493314186d2dbb8eb26e7b666292))
+* **cli:** themes now notify when they don't exist after loading plugins ([2a84be7](https://github.com/folke/zaly/commit/2a84be7729a502859d776e0414a4cc7a88c24011))
+* **models:** update models.dev catalog ([#113](https://github.com/folke/zaly/issues/113)) ([d556a73](https://github.com/folke/zaly/commit/d556a73547aa474091f898417a7fb27f3c205e6b))
+* **plugin:** limit hot reload to TypeScript entries ([a3d312d](https://github.com/folke/zaly/commit/a3d312d068c8cb074d42cb2dba5f41511b84b705))
+* **plugin:** support activation before agent creation ([dfbdad6](https://github.com/folke/zaly/commit/dfbdad6c32bc07b0751a2363008aee1d72d44d13))
+* **test:** stabilize docs generation and Shiki worker tests ([f0afebd](https://github.com/folke/zaly/commit/f0afebdae55265a719c48e4858d92faee0844081))
+
+
+### 🔥 Performance
+
+* **ai:** defer TypeBox and tool schema construction ([51b794c](https://github.com/folke/zaly/commit/51b794ca90446a31e0e656a7f875669132e978b9))
+
+
+### 💅 Refactors
+
+* **agent:** cleanup estimateConten() ([2d877a6](https://github.com/folke/zaly/commit/2d877a6dde553b4b497832b20d90ad0b1705459c))
+* **config:** tools are just strings. skip AnyTool ([6031635](https://github.com/folke/zaly/commit/60316354ecf53c94a52f118cdffe7616f7f8efac))
+* **plugin:** move host internals to a dedicated export ([ed3cdea](https://github.com/folke/zaly/commit/ed3cdeaf132059ca12e3b3354beb614de65f4625))
+* **tui:** remove typebox dependency on tui for shiki schemas ([6a4a588](https://github.com/folke/zaly/commit/6a4a588dd00a47dc1acfe9bf1e9530908a905e0e))
+
+
+### 🎨 Styles
+
+* **cli:** bump replay to 200 ([4ed0f43](https://github.com/folke/zaly/commit/4ed0f43df05659a971b8ce04a3110b5096565691))
+* **plugin:** make all plugin contructors [@internal](https://github.com/internal) ([d059907](https://github.com/folke/zaly/commit/d059907260416245460e5d8fbdd3b3c521ec5ab9))
+* **plugin:** more generics for getState & registerWidget ([b9c6728](https://github.com/folke/zaly/commit/b9c672803ea3eea40b382ed17ff21492adcebc66))
+
+
+### 📖 Documentation
+
+* documented plugin api ([dd9ad2d](https://github.com/folke/zaly/commit/dd9ad2d27af26d863b15ef9d962c6e70c31803c4))
+* update ([65968f3](https://github.com/folke/zaly/commit/65968f33edd9e184c79b828136ad7e9b1e7aaf4b))
+
+
+### ✅ Tests
+
+* **cli:** fix replay tests ([cef614a](https://github.com/folke/zaly/commit/cef614a8d6a1cedba63639501e852beaf12b4434))
+* **release:** expect session node version 3 in packed smoke tests ([5485d84](https://github.com/folke/zaly/commit/5485d846d4b56f8849e5efd8ec30fd8af514c223))
+* update packed widget lookup fixtures ([2c06ef4](https://github.com/folke/zaly/commit/2c06ef4c4ae0bbd35e73938fe867c65013ab4e47))
+
+
+### 📦 Build
+
+* **cli:** use unplugin-replace instead of rolldown/plugins' replacePlugin ([e7a8c2b](https://github.com/folke/zaly/commit/e7a8c2b1ca42b71f113c585e8bf3ada1e838c80b))
+* generate public API reports ([3d365eb](https://github.com/folke/zaly/commit/3d365ebf6f38a76c985cbc2c2a57ee851d8f8714))
+* migrate to the next TypeScript schema generator ([e39130a](https://github.com/folke/zaly/commit/e39130a35ca7af50ffaf5207529f77a87733c940))
+* regen shiki schemas ([a5ab15a](https://github.com/folke/zaly/commit/a5ab15a32a0897be566084eab656ed302cd491ae))
+
 ## [0.6.0](https://github.com/folke/zaly/compare/v0.5.0...v0.6.0) (2026-12-08)
 
 
