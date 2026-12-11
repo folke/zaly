@@ -1,7 +1,7 @@
 import type { SearchTool, TaskListTool } from "@zaly/agent"
 import type { Tool } from "@zaly/ai"
-import type { Node } from "@zaly/tui"
-import type { ToolView } from "../tool.ts"
+import type { ToolProps } from "@zaly/plugin"
+import type { WidgetFactory } from "@zaly/tui/widgets/widget"
 
 import { formatDuration } from "@zaly/shared"
 import { createRegistry } from "@zaly/shared/registry"
@@ -27,11 +27,11 @@ import { writeRenderer } from "./write.ts"
  * getters inside memos/render callbacks; result is undefined until the tool completes.
  */
 export type ToolRenderer<T extends Tool = Tool> = {
-  call?: (view: Readonly<ToolView<T>>) => Node
-  result?: (view: Readonly<ToolView<T>>) => Node | Node[]
+  call?: WidgetFactory<ToolProps<T>>
+  result?: WidgetFactory<ToolProps<T>>
 }
 
-export type ToolResultLoader = () => ToolRenderer
+export type ToolResultLoader = () => ToolRenderer<any>
 
 // Loaders are thunks so the registry shape (`(opts) => V`) matches —
 // `void` opts, value is the renderer. This lets plugins register their
@@ -39,12 +39,12 @@ export type ToolResultLoader = () => ToolRenderer
 // runtime, and leaves the door open for lazy `import()` loaders later
 // without breaking the call site.
 const builtin = {
-  bash: () => bashRenderer as ToolRenderer,
-  edit: () => editRenderer as ToolRenderer,
-  fetch: () => fetchRenderer as ToolRenderer,
-  find: () => bashRenderer as ToolRenderer,
-  grep: () => bashRenderer as ToolRenderer,
-  read: () => readRenderer as ToolRenderer,
+  bash: () => bashRenderer,
+  edit: () => editRenderer,
+  fetch: () => fetchRenderer,
+  find: () => bashRenderer,
+  grep: () => bashRenderer,
+  read: () => readRenderer,
   search: () =>
     genericRenderer<SearchTool>({
       content: (view) =>
@@ -65,19 +65,19 @@ const builtin = {
       },
       lang: "markdown",
     }) as ToolRenderer,
-  session_search: () => sessionSearchRenderer as ToolRenderer,
-  skill: () => skillRenderer as ToolRenderer,
+  session_search: () => sessionSearchRenderer,
+  skill: () => skillRenderer,
   task_list: () =>
     genericRenderer<TaskListTool>({
       content: (view) => formatTasks(view.result?.meta?.tasks ?? []),
       lang: "markdown",
     }) as ToolRenderer,
-  write: () => writeRenderer as ToolRenderer,
+  write: () => writeRenderer,
 } as const satisfies Record<string, ToolResultLoader>
 
 const toolResultRegistry = createRegistry<ToolResultLoader>("tool-result").from(builtin)
 
-export function toolRenderer<T extends Tool = Tool>(tool: T["name"]): Required<ToolRenderer<T>> {
+export function toolRenderer<T extends Tool = Tool>(tool: T["name"]) {
   return {
     ...defaultRenderer,
     ...(toolResultRegistry.has(tool) ? (toolResultRegistry.load(tool) as ToolRenderer<T>) : {}),

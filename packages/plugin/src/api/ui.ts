@@ -1,3 +1,4 @@
+import type { Tool } from "@zaly/ai"
 import type { Action, KeyBinding, Theme } from "@zaly/tui"
 import type { NotifProps } from "@zaly/tui/services/notifier"
 import type { PickOpts } from "@zaly/tui/services/picker"
@@ -5,7 +6,7 @@ import type { ConfirmProps, InputProps } from "@zaly/tui/services/prompt"
 import type { Overlay } from "@zaly/tui/widgets/overlay"
 import type { Option } from "@zaly/tui/widgets/select"
 import type { Plugin } from "../host/plugin.ts"
-import type { CustomWidget } from "../types.ts"
+import type { CustomWidgets, ToolWidget } from "../types.ts"
 
 import { ThemesApi } from "./themes.ts"
 
@@ -97,7 +98,9 @@ export class UiApi {
    * attached terminal renderer. Requires an active plugin. The returned
    * function unregisters it early; otherwise it is removed on unload.
    */
-  registerWidget(widget: CustomWidget): () => void {
+  registerWidget<T extends Tool = Tool>(widget: ToolWidget<T>): () => void
+  registerWidget(widget: CustomWidgets): () => void
+  registerWidget(widget: CustomWidgets): () => void {
     this.#plugin.assertActive()
     const off = this.#host.widgets.register(widget)
     this.#plugin.cleanup(off)

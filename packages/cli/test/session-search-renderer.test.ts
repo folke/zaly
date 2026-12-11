@@ -4,6 +4,7 @@ import type { MetaOf, ToolResult } from "@zaly/ai"
 import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx } from "@zaly/tui"
 import { show } from "@zaly/tui/widgets/show"
+import { widget } from "@zaly/tui/widgets/widget"
 import { expect, test } from "vitest"
 import { ToolView } from "../src/app/widgets/tool.ts"
 import { toolRenderer } from "../src/app/widgets/tools/registry.ts"
@@ -25,7 +26,7 @@ async function render(
   })
   const ctx = await createCtx({ width })
   const rows = await show({
-    children: () => toolRenderer<SessionSearchTool>("session_search").result(view),
+    children: () => widget(toolRenderer<SessionSearchTool>("session_search").result)(view.attach()),
     when: true,
   }).render(ctx)
   view.close()

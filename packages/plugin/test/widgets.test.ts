@@ -3,9 +3,10 @@ import type { CustomWidget } from "../src/types.ts"
 import { describe, expect, test, vi } from "vitest"
 import { WidgetCollection } from "../src/widgets.ts"
 
-const footer = (kind: string, value = kind): CustomWidget<"footer"> => ({
+const footer = (kind: string, value = kind, priority?: number): CustomWidget<"footer"> => ({
   kind,
   type: "footer",
+  priority,
   render: () => value,
 })
 
@@ -16,19 +17,19 @@ describe("WidgetCollection", () => {
     const replacement = footer("probe", "replacement")
     const removeOriginal = widgets.register(original)
     const removeReplacement = widgets.register(replacement)
-    expect(widgets.get("footer", "probe")).toBe(replacement)
-    expect(widgets.list("footer")).toEqual([replacement])
+    expect(widgets.get("footer", { kind: "probe" })).toBe(replacement)
+    expect(widgets.list("footer")).toEqual([replacement, original])
     removeReplacement()
-    expect(widgets.get("footer", "probe")).toBe(original)
+    expect(widgets.get("footer", { kind: "probe" })).toBe(original)
     expect(widgets.list("footer")).toEqual([original])
     removeOriginal()
-    expect(widgets.get("footer", "probe")).toBeUndefined()
-    expect(widgets.list()).toEqual([])
+    expect(widgets.get("footer", { kind: "probe" })).toBeUndefined()
+    expect(widgets.list("footer")).toEqual([])
   })
 
-  test("effective lists preserve kind order and distinguish widget types", () => {
+  test("lists order registrations by priority and recency within a widget type", () => {
     const widgets = new WidgetCollection()
-    const first = footer("shared")
+    const first = footer("shared", "shared", 20)
     const second = footer("other")
     const replacement = footer("shared", "replacement")
     const message = {
@@ -40,12 +41,12 @@ describe("WidgetCollection", () => {
     widgets.register(second)
     widgets.register(message)
     widgets.register(replacement)
-    expect(widgets.list("footer")).toEqual([replacement, second])
+    expect(widgets.list("footer")).toEqual([first, replacement, second])
     expect(widgets.list("message")).toEqual([message])
-    expect(widgets.list()).toEqual([replacement, second, message])
+    expect(widgets.get("footer", { kind: "shared" })).toBe(first)
     const copy = widgets.list("footer")
     copy.pop()
-    expect(widgets.list("footer")).toHaveLength(2)
+    expect(widgets.list("footer")).toHaveLength(3)
   })
 
   test("disposers are idempotent even when the same object is registered twice", () => {
@@ -55,9 +56,9 @@ describe("WidgetCollection", () => {
     const removeSecond = widgets.register(value)
     removeFirst()
     removeFirst()
-    expect(widgets.get("footer", "probe")).toBe(value)
+    expect(widgets.get("footer", { kind: "probe" })).toBe(value)
     removeSecond()
-    expect(widgets.get("footer", "probe")).toBeUndefined()
+    expect(widgets.get("footer", { kind: "probe" })).toBeUndefined()
   })
 
   test("emits changed after registration mutations and supports subscription cancellation", () => {
@@ -72,7 +73,7 @@ describe("WidgetCollection", () => {
       widgets,
       expect.anything()
     )
-    expect(widgets.get("footer", "probe")).toBe(value)
+    expect(widgets.get("footer", { kind: "probe" })).toBe(value)
     remove()
     remove()
     widgets.unregister(value)

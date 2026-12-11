@@ -58,3 +58,5 @@ export const show = widget((...spec: ShowSpec) => {
     items: active,
   })
 })
+
+export const fragment = (...children: Node[]) => show({ children: () => children, when: true })

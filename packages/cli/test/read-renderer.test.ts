@@ -1,8 +1,10 @@
 import type { ReadTool, ReadToolMeta } from "@zaly/agent"
 import type { ParamsOf, ResultOf } from "@zaly/ai"
 
+import { WidgetCollection } from "@zaly/plugin/widgets"
 import { stripAnsi } from "@zaly/shared/ansi"
-import { createCtx } from "@zaly/tui"
+import { createCtx, createNode } from "@zaly/tui"
+import { widget } from "@zaly/tui/widgets/widget"
 import { join } from "pathe"
 import { expect, test } from "vitest"
 import { toolCall, ToolView } from "../src/app/widgets/tool.ts"
@@ -10,13 +12,14 @@ import { toolRenderer } from "../src/app/widgets/tools/registry.ts"
 
 function call(params: Partial<ParamsOf<ReadTool>>, result?: ResultOf<ReadTool>) {
   const args = { path: "file.ts", ...params }
-  return toolRenderer<ReadTool>("read").call(
-    new ToolView<ReadTool>({
+  return createNode(() => {
+    const view = new ToolView<ReadTool>({
       cwd: process.cwd(),
       call: { id: "read", name: "read", params: args, type: "tool-call" },
       result,
     })
-  )
+    return widget(toolRenderer<ReadTool>("read").call)(view.attach())
+  })
 }
 
 function completed(meta: Partial<ReadToolMeta> = {}): ResultOf<ReadTool> {
@@ -86,7 +89,7 @@ test("unchanged read results show a warning instead of a duplicate code preview"
     call: { id: "read", name: "read", type: "tool-call", params: { path: "file.ts" } },
     result: completed({ unchanged: true }),
   })
-  const node = toolCall(view)
+  const node = toolCall(view, new WidgetCollection())
   const ctx = await createCtx({ width: 100 })
   try {
     const unchangedRows = await node.render(ctx)
@@ -123,7 +126,7 @@ test("read range reacts to completion and clamps to EOF even when the result is 
     },
     collapsed: true,
   })
-  const node = toolCall(view)
+  const node = toolCall(view, new WidgetCollection())
   const ctx = await createCtx({ width: 100 })
   let rows = await node.render(ctx)
   expect(stripAnsi(rows.join("\n"))).toContain('read("file.ts") 8–107')
@@ -142,7 +145,7 @@ test.each(["read", "edit", "write"] as const)(
       call: { id: name, name, type: "tool-call", params: { path: "./folder/../file.ts" } },
       collapsed: true,
     })
-    const node = toolCall(view)
+    const node = toolCall(view, new WidgetCollection())
     const ctx = await createCtx({ width: 100 })
     let rows = await node.render(ctx)
     expect(stripAnsi(rows.join("\n"))).toContain(`${name}("./folder/../file.ts")`)

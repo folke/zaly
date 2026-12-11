@@ -37,7 +37,7 @@ export class Plugin {
     assertActive(): void;
     assertLoaded(): void;
     // (undocumented)
-    cleanup<T extends () => MaybePromise>(fn: T): T;
+    cleanup<R extends MaybePromise>(fn: () => R): () => R | undefined;
     // (undocumented)
     get config(): ConfigManager;
     // (undocumented)

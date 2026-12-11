@@ -1,5 +1,6 @@
 import type { Tool } from "@zaly/ai"
 
+import { WidgetCollection } from "@zaly/plugin/widgets"
 import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx } from "@zaly/tui"
 import { expect, test } from "vitest"
@@ -32,7 +33,7 @@ test.each(["success", "error"] as const)(
       type: "tool-call" as const,
     }
     const view = new ToolView({ call, cwd: process.cwd(), tasks })
-    const node = toolCall(view)
+    const node = toolCall(view, new WidgetCollection())
     const ctx = await createCtx({ width: 100 })
     try {
       const [response] = await tasks.run([call], {})
@@ -46,7 +47,7 @@ test.each(["success", "error"] as const)(
       await tasks.killAll()
       rows = await node.render(ctx)
       rendered = rows.join("\n")
-      expect(view.response?.partial).toBe(true)
+      expect(view.toolResult?.partial).toBe(true)
       expect(view.task?.status).toBe("done")
       expect(stripAnsi(rendered)).not.toContain("Continuing in the background…")
       expect(rendered).not.toContain(ctx.style.warn("●"))
@@ -58,7 +59,6 @@ test.each(["success", "error"] as const)(
       finished.resolve()
       await tasks.killAll()
       await node.emit("unmount")
-      view.dispose()
     }
   }
 )
@@ -69,7 +69,7 @@ test("backgrounded results show the timeline marker and errors take color priori
     cwd: process.cwd(),
     result: { content: "partial output", partial: true },
   })
-  const node = toolCall(view)
+  const node = toolCall(view, new WidgetCollection())
   const ctx = await createCtx({ width: 100 })
   try {
     let rows = await node.render(ctx)
@@ -90,6 +90,5 @@ test("backgrounded results show the timeline marker and errors take color priori
     expect(stripAnsi(rendered)).toContain("Continuing in the background…")
   } finally {
     await node.emit("unmount")
-    view.dispose()
   }
 })

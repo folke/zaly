@@ -4,6 +4,9 @@
 
 ```ts
 
+// @public (undocumented)
+export const fragment: (...children: Node[]) => Each<ShowChildren[], Node<object, {}>, EachProps<ShowChildren[], Node<object, {}>>>;
+
 // @public
 export const show: (...spec: ShowSpec) => Each<ShowChildren[], Node<object, {}>, EachProps<ShowChildren[], Node<object, {}>>>;
 

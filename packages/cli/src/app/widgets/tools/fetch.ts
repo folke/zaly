@@ -8,7 +8,7 @@ import { memo } from "@zaly/tui"
 import { code } from "@zaly/tui/widgets/code"
 import { log } from "@zaly/tui/widgets/log"
 import { markdown } from "@zaly/tui/widgets/markdown"
-import { show } from "@zaly/tui/widgets/show"
+import { fragment, show } from "@zaly/tui/widgets/show"
 import { text } from "@zaly/tui/widgets/text"
 import { toolImages } from "./images.ts"
 
@@ -45,7 +45,7 @@ export const fetchRenderer: ToolRenderer<FetchTool> = {
         : ""
     })
 
-    return [
+    return fragment(
       show(
         { guard: result },
         { children: () => markdown(link, { cwd: props.cwd }), when: link },
@@ -76,7 +76,7 @@ export const fetchRenderer: ToolRenderer<FetchTool> = {
           when: saved,
         }
       ),
-      toolImages(() => result()?.content),
-    ]
+      toolImages(() => result()?.content)
+    )
   },
 }

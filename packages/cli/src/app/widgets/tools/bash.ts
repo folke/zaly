@@ -8,7 +8,7 @@ import { formatLines } from "@zaly/tui/text"
 import { box } from "@zaly/tui/widgets/box"
 import { code } from "@zaly/tui/widgets/code"
 import { log } from "@zaly/tui/widgets/log"
-import { show } from "@zaly/tui/widgets/show"
+import { fragment, show } from "@zaly/tui/widgets/show"
 import { text } from "@zaly/tui/widgets/text"
 
 const PREVIEW_LINE_LIMIT = 10
@@ -74,7 +74,7 @@ export const bashRenderer: ToolRenderer<BashTool> = {
       return [`${label} violations:`, ...[...vv].map((v) => `- ${v}`)].join("\n")
     })
 
-    return [
+    return fragment(
       box(
         { flexDirection: "column", padding: [0, 1], style: "code", width: "fit" },
         box(
@@ -99,7 +99,7 @@ export const bashRenderer: ToolRenderer<BashTool> = {
       show({
         children: () => log({ content: violations, level: "error" }),
         when: violations,
-      }),
-    ]
+      })
+    )
   },
 }

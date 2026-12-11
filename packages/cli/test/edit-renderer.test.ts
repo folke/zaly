@@ -9,6 +9,7 @@ import {
   provideContext,
   SuspenseContext,
 } from "@zaly/tui"
+import { widget } from "@zaly/tui/widgets/widget"
 import { expect, test } from "vitest"
 import { ToolView } from "../src/app/widgets/tool.ts"
 import { editRenderer } from "../src/app/widgets/tools/edit.ts"
@@ -26,12 +27,11 @@ test("edit renderer handles pending results, patches, and legacy content snapsho
       },
       cwd: process.cwd(),
     })
-    const result = editRenderer.result!(view)
-    const nodes = Array.isArray(result) ? result : [result]
+    const node = widget(editRenderer.result!)(view.attach())
     const ctx = await createCtx({ width: 80 })
     const output = async () => {
-      const rows = await Promise.all(nodes.map((node) => createRender(node, { ...ctx, boundary })))
-      return stripAnsi(rows.flat().join("\n"))
+      const rows = await createRender(node, { ...ctx, boundary })
+      return stripAnsi(rows.join("\n"))
     }
     const setMeta = (meta: EditToolMeta) => {
       view.result = { content: [{ type: "text", text: "ok" }], isError: false, meta }
@@ -47,7 +47,7 @@ test("edit renderer handles pending results, patches, and legacy content snapsho
       })
       expect(await output()).toContain("before")
       expect(await output()).toContain("after")
-      const patchNode = nodes[0].children[0]
+      const patchNode = node.children[0]
       setMeta({
         kind: "edit",
         path: "file.txt",
@@ -55,7 +55,7 @@ test("edit renderer handles pending results, patches, and legacy content snapsho
         original: "second before\n",
         patch: "--- original\n+++ modified\n@@ -1 +1 @@\n-second before\n+second after\n",
       })
-      expect(nodes[0].children[0]).toBe(patchNode)
+      expect(node.children[0]).toBe(patchNode)
       expect(await output()).toContain("second before")
       expect(await output()).toContain("second after")
       setMeta({
@@ -67,7 +67,7 @@ test("edit renderer handles pending results, patches, and legacy content snapsho
       })
       expect(await output()).toContain("legacy before")
       expect(await output()).toContain("legacy after")
-      const legacyNode = nodes[0].children[0]
+      const legacyNode = node.children[0]
       setMeta({
         kind: "edit",
         path: "file.txt",
@@ -75,7 +75,7 @@ test("edit renderer handles pending results, patches, and legacy content snapsho
         original: "delete this content\n",
         content: "",
       })
-      expect(nodes[0].children[0]).toBe(legacyNode)
+      expect(node.children[0]).toBe(legacyNode)
       expect(await output()).toContain("delete this content")
       expect(await output()).not.toContain("legacy after")
       setMeta({
@@ -88,7 +88,7 @@ test("edit renderer handles pending results, patches, and legacy content snapsho
       expect(await output()).toContain("another before")
       expect(await output()).toContain("another after")
     } finally {
-      nodes.forEach((node) => node.unmount())
+      node.unmount()
       view.close()
     }
   }))

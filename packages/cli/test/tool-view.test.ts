@@ -1,5 +1,6 @@
 import type { ToolCallPart } from "@zaly/ai"
 
+import { WidgetCollection } from "@zaly/plugin/widgets"
 import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx, createRoot, memo, signal } from "@zaly/tui"
 import { show } from "@zaly/tui/widgets/show"
@@ -8,9 +9,9 @@ import { ToolView } from "../src/app/widgets/tool.ts"
 import { genericRenderer } from "../src/app/widgets/tools/default.ts"
 
 const ai = await import("@zaly/ai")
-const views: ToolView[] = []
+const cleanups: (() => void)[] = []
 afterEach(() => {
-  for (const tool of views.splice(0)) tool.close()
+  for (const cleanup of cleanups.splice(0)) cleanup()
   vi.restoreAllMocks()
 })
 
@@ -20,10 +21,15 @@ const call = (params: unknown): ToolCallPart => ({
   name: "write",
   params,
 })
+function attachedView(params: unknown) {
+  return createRoot((dispose) => {
+    cleanups.push(dispose)
+    const value = new ToolView({ call: call(params), cwd: process.cwd() })
+    return { props: value.attach(), tool: value }
+  })
+}
 function view(params: unknown) {
-  const value = new ToolView({ call: call(params), cwd: process.cwd() })
-  views.push(value)
-  return value
+  return attachedView(params).tool
 }
 async function tick() {
   await new Promise((resolve) => setTimeout(resolve, 10))
@@ -56,7 +62,6 @@ test("pending is caller-controlled presentation state, independent of results an
   const pending = memo(() => batch.get())
   const first = new ToolView({ call: call({ path: "one.py" }), cwd: process.cwd(), pending })
   const second = new ToolView({ call: call({ path: "two.py" }), cwd: process.cwd(), pending })
-  views.push(first, second)
   expect(first.pending).toBe(true)
   expect(second.pending).toBe(true)
   expect(first.collapsed).toBe(false)
@@ -95,22 +100,22 @@ test("a scheduled throttled repair does no work after close", async () => {
   expect(parse.mock.calls).toHaveLength(count)
 })
 
-test("widget owner disposal closes the associated view", async () => {
+test("widget unmount discards an outstanding argument repair", async () => {
   const { toolCall } = await import("../src/app/widgets/tool.ts")
-  let tool: ToolView | undefined
-  let dispose: () => void = () => {}
-  createRoot((cleanup) => {
-    dispose = cleanup
-    tool = view({ path: "owned.py" })
-    toolCall(tool)
-  })
-  dispose()
-  tool!.call = call({ path: "ignored.py" })
-  expect(tool!.params).toEqual({ path: "owned.py" })
+  const tool = new ToolView({ call: call({ path: "owned.py" }), cwd: process.cwd() })
+  const node = toolCall(tool, new WidgetCollection())
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof ai.parseJson>>>()
+  const parse = vi.spyOn(ai, "parseJson").mockImplementationOnce(() => pending.promise)
+  tool.call = call('{"path":"late.py"')
+  expect(parse).toHaveBeenCalledOnce()
+  await node.emit("unmount")
+  pending.resolve({ success: true, repaired: true, data: { path: "late.py" } })
+  await tick()
+  expect(tool.params).toEqual({ path: "owned.py" })
 })
 
 test("generic results render metadata without exposing Markdown fences", async () => {
-  const tool = view({ path: "file.py" })
+  const { tool, props } = attachedView({ path: "file.py" })
   tool.result = {
     content: [
       { data: "ready", tag: "example", type: "meta" },
@@ -119,11 +124,11 @@ test("generic results render metadata without exposing Markdown fences", async (
   }
   const ctx = await createCtx({ width: 80 })
   const plainRows = await show({
-    children: () => genericRenderer().result(tool),
+    children: () => genericRenderer().result(props),
     when: true,
   }).render(ctx)
   const mdRows = await show({
-    children: () => genericRenderer({ lang: "markdown" }).result(tool),
+    children: () => genericRenderer({ lang: "markdown" }).result(props),
     when: true,
   }).render(ctx)
   const plain = stripAnsi(plainRows.join("\n"))

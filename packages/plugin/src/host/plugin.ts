@@ -106,10 +106,16 @@ class Plugin {
     return this.host.agent?.ctx
   }
 
-  cleanup<T extends () => MaybePromise>(fn: T): T {
+  cleanup<R extends MaybePromise>(fn: () => R): () => R | undefined {
     this.assertLoaded()
-    this.#cleanup.push(fn)
-    return fn
+    let done = false
+    const wrapped = () => {
+      if (done) return
+      done = true
+      return fn()
+    }
+    this.#cleanup.push(wrapped)
+    return wrapped
   }
 
   dispose(): Promise<void> {

@@ -100,11 +100,11 @@ class AgentStream {
             (view.pending && view.result === undefined)
         ),
         cwd,
-        pending: toAccessor(() => this.#toolsPending.get() && view.response === undefined),
+        pending: toAccessor(() => this.#toolsPending.get() && view.toolResult === undefined),
         tasks: this.app.agent.tasks,
       })
       entry.view = view
-      return toolCall(view)
+      return toolCall(view, this.app.ctx.widgets)
     })
   }
 
@@ -187,8 +187,9 @@ class AgentStream {
       this.#pending.delete(message.id)
       return
     }
+    const kind = message.kind ?? (message.role === "system" ? "system" : undefined)
     // Ordinary assistant/tool messages already have live previews.
-    if (!message.kind || !this.app.ctx.widgets.get("message", message.kind)) return
+    if (!kind || !this.app.ctx.widgets.get("message", { kind, role: message.role })) return
     const entries = messageWidgets([message], this.app, { cwd: this.app.agent.ctx.cwd })
     if (!entries.length) return
     this.#flushActive()

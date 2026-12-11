@@ -1,5 +1,6 @@
 import type { Tool, ToolContext, ToolReturn } from "@zaly/ai"
 
+import { createRoot } from "@zaly/tui"
 import { expect, test } from "vitest"
 import { Tasks } from "../../agent/src/tasks.ts"
 import { ToolView } from "../src/app/widgets/tool.ts"
@@ -28,12 +29,15 @@ function setup(poll?: () => ToolReturn) {
     taskId: "task-live",
     type: "tool-call" as const,
   }
-  const view = new ToolView({ call, cwd: process.cwd(), tasks })
-  return { call, finished, tasks, view, update: (value: string) => update?.(value) }
+  return createRoot((dispose) => {
+    const view = new ToolView({ call, cwd: process.cwd(), tasks })
+    view.attach()
+    return { call, dispose, finished, tasks, view, update: (value: string) => update?.(value) }
+  })
 }
 
 test("live task snapshots continue after backgrounding without consuming model polling state", async () => {
-  const { call, finished, tasks, view, update } = setup()
+  const { call, dispose, finished, tasks, view, update } = setup()
   try {
     const [response] = await tasks.run([call], {})
     view.result = response
@@ -43,7 +47,7 @@ test("live task snapshots continue after backgrounding without consuming model p
     expect(view.result.partial).toBe(true)
     update("new output")
     expect(view.result.content).toBe("new output")
-    expect(view.response).toBe(response)
+    expect(view.toolResult).toBe(response)
     expect(tasks.hasNewResult("task-live")).toBe(true)
     expect(tasks.pollOutput("task-live").content).toBe("new output")
     expect(tasks.hasNewResult("task-live")).toBe(false)
@@ -52,17 +56,17 @@ test("live task snapshots continue after backgrounding without consuming model p
     expect(view.task?.status).toBe("done")
     expect(view.result.content).toBe("final")
     expect(view.result.partial).toBe(false)
-    expect(view.response?.partial).toBe(true)
+    expect(view.toolResult?.partial).toBe(true)
   } finally {
     finished.resolve("final")
     await tasks.killAll()
-    view.dispose()
+    dispose()
   }
 })
 
 test("model poll projections never replace the live or canonical final renderer result", async () => {
   let polls = 0
-  const { call, finished, tasks, view, update } = setup(() => `delivery-${++polls}`)
+  const { call, dispose, finished, tasks, view, update } = setup(() => `delivery-${++polls}`)
   try {
     const [response] = await tasks.run([call], {})
     view.result = response
@@ -79,12 +83,12 @@ test("model poll projections never replace the live or canonical final renderer 
   } finally {
     finished.resolve("canonical full output")
     await tasks.killAll()
-    view.dispose()
+    dispose()
   }
 })
 
 test("an in-round poll projection leaves the renderer's final output canonical", async () => {
-  const { call, finished, tasks, view } = setup(() => "model-only projection")
+  const { call, dispose, finished, tasks, view } = setup(() => "model-only projection")
   tasks.graceMs = 1000
   try {
     const running = tasks.run([call], {})
@@ -92,16 +96,16 @@ test("an in-round poll projection leaves the renderer's final output canonical",
     const [response] = await running
     expect(view.result?.content).toBe("initial")
     view.result = response
-    expect(view.response?.content).toBe("model-only projection")
+    expect(view.toolResult?.content).toBe("model-only projection")
     expect(view.result.content).toBe("canonical full output")
   } finally {
-    view.dispose()
+    dispose()
     await tasks.killAll()
   }
 })
 
 test("in-round final results wait for the renderer notification rather than bypassing result hooks", async () => {
-  const { call, finished, tasks, view } = setup()
+  const { call, dispose, finished, tasks, view } = setup()
   tasks.graceMs = 1000
   try {
     const running = tasks.run([call], {})
@@ -111,13 +115,13 @@ test("in-round final results wait for the renderer notification rather than bypa
     view.result = { ...response, content: "post-hook final" }
     expect(view.result.content).toBe("post-hook final")
   } finally {
-    view.dispose()
+    dispose()
     await tasks.killAll()
   }
 })
 
 test("replayed results do not imply a live task, and disposed views stop observing", async () => {
-  const { call, finished, tasks, view, update } = setup()
+  const { call, dispose, finished, tasks, view, update } = setup()
   const replay = new ToolView({
     call,
     cwd: process.cwd(),
@@ -128,12 +132,11 @@ test("replayed results do not imply a live task, and disposed views stop observi
     expect(replay.result?.content).toBe("stored")
     await tasks.run([call], {})
     expect(view.result?.content).toBe("initial")
-    view.dispose()
+    dispose()
     update("later")
     expect(view.result?.content).toBe("initial")
   } finally {
-    replay.dispose()
-    view.dispose()
+    dispose()
     finished.resolve("done")
     await tasks.killAll()
   }

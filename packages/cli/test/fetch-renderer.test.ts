@@ -4,6 +4,7 @@ import type { ToolViewOpts } from "../src/app/widgets/tool.ts"
 import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx } from "@zaly/tui"
 import { show } from "@zaly/tui/widgets/show"
+import { widget } from "@zaly/tui/widgets/widget"
 import { expect, test } from "vitest"
 import { ToolView } from "../src/app/widgets/tool.ts"
 import { defaultRenderer } from "../src/app/widgets/tools/default.ts"
@@ -14,7 +15,7 @@ type FetchResult = NonNullable<ToolViewOpts<FetchTool>["result"]>
 const url = "https://example.com/docs"
 function completed(
   meta: Partial<FetchToolMeta> = {},
-  content = "# Heading\n\nPage content"
+  content: FetchResult["content"] = "# Heading\n\nPage content"
 ): FetchResult {
   return {
     content,
@@ -42,7 +43,10 @@ function view(result?: FetchResult) {
 }
 function node(result?: FetchResult) {
   const state = view(result)
-  return show({ children: () => toolRenderer<FetchTool>("fetch").result(state), when: true })
+  return show({
+    children: () => widget(toolRenderer<FetchTool>("fetch").result)(state.attach()),
+    when: true,
+  })
 }
 async function renderRaw(result: FetchResult) {
   const ctx = await createCtx({ width: 100 })
@@ -111,8 +115,9 @@ test.each([
 ] as const)(
   "$type attachments fall back to a linked URL without an empty code preview",
   async (attachment) => {
-    const result = completed({ type: attachment.type, format: undefined, title: undefined }, "")
-    result.content = [{ ...attachment, source: { type: "base64", data: "" } }]
+    const result = completed({ type: attachment.type, format: undefined, title: undefined }, [
+      { ...attachment, source: { type: "base64", data: "" } },
+    ])
     const raw = await renderRaw(result)
     expect(raw).toContain(`\x1b]8;;${url}\x1b\\`)
     expect(stripAnsi(raw).trim()).toBe(url)
@@ -122,7 +127,7 @@ test.each([
 test("a pending fetch reacts to its result and legacy text still renders without sidecar metadata", async () => {
   const state = view()
   const rendered = show({
-    children: () => toolRenderer<FetchTool>("fetch").result(state),
+    children: () => widget(toolRenderer<FetchTool>("fetch").result)(state.attach()),
     when: true,
   })
   const ctx = await createCtx({ width: 100 })

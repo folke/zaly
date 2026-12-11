@@ -5,6 +5,7 @@ import type { ComposerRenderCtx } from "../src/app/composer.ts"
 import { createCtx } from "@zaly/tui"
 import { fileUrl } from "@zaly/tui/ansi"
 import { show } from "@zaly/tui/widgets/show"
+import { widget } from "@zaly/tui/widgets/widget"
 import { resolve } from "pathe"
 import { expect, test } from "vitest"
 import { FilesComposer } from "../src/app/composer/files.ts"
@@ -30,7 +31,10 @@ test("skill links use the skill file's directory and follow reactive path change
     cwd: project,
     result: loadedSkill(first),
   })
-  const node = show({ children: () => toolRenderer<SkillTool>("skill").result(view), when: true })
+  const node = show({
+    children: () => widget(toolRenderer<SkillTool>("skill").result)(view.attach()),
+    when: true,
+  })
   const ctx = await createCtx({ width: 100 })
   const rows = await node.render(ctx)
   expect(rows.join("\n")).toContain(fileUrl("skills/first/docs/reference.md"))
@@ -47,7 +51,10 @@ test("skill links without a path fall back to the calling project", async () => 
     cwd: project,
     result: loadedSkill(),
   })
-  const node = show({ children: () => toolRenderer<SkillTool>("skill").result(view), when: true })
+  const node = show({
+    children: () => widget(toolRenderer<SkillTool>("skill").result)(view.attach()),
+    when: true,
+  })
   const rows = await node.render(await createCtx({ width: 100 }))
   expect(rows.join("\n")).toContain(fileUrl("docs/reference.md", project))
 })

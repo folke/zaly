@@ -143,7 +143,11 @@ const builtinWidgets = new Map<string, CustomWidget<"footer">>(
 )
 
 export function getFooterWidgets(widgets: WidgetCollection): Map<string, CustomWidget<"footer">> {
-  return new Map([...builtinWidgets, ...widgets.list("footer").map((w) => [w.kind, w] as const)])
+  const registered = new Map<string, CustomWidget<"footer">>()
+  for (const w of widgets.list("footer")) {
+    if (!registered.has(w.kind)) registered.set(w.kind, w)
+  }
+  return new Map([...builtinWidgets, ...registered])
 }
 
 function createWidgets(props: FooterProps, spec: readonly FooterWidget[]) {
@@ -166,7 +170,7 @@ function resolveFooter(
   widgets: WidgetCollection,
   revs: FooterRevs
 ): ResolvedFooter {
-  const registered = Object.fromEntries(widgets.list("footer").map((w) => [w.kind, w]))
+  const registered = widgets.list("footer").map((w) => w.kind)
 
   const all = getFooterWidgets(widgets)
 
@@ -185,7 +189,7 @@ function resolveFooter(
   const right = parse(config.right)
 
   const used = new Set([...left.flat(), ...right.flat()])
-  const extra = new Set(Object.keys(registered)).difference(used)
+  const extra = new Set(registered).difference(used)
   extra.delete("sep")
 
   const items = (spec: string[][]): FooterItem[] => {

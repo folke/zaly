@@ -1,9 +1,10 @@
 import type { FileTool } from "@zaly/agent"
 import type { Tool } from "@zaly/ai"
+import type { ToolProps } from "@zaly/plugin"
 import type { ShikiLanguage } from "@zaly/tui"
 import type { WrapMode } from "@zaly/tui/text"
 import type { LogState } from "@zaly/tui/widgets/log"
-import type { ToolView } from "../tool.ts"
+import type { ToolRenderer } from "./registry.ts"
 
 import { stringifyContent } from "@zaly/ai"
 import { prettyPath } from "@zaly/shared"
@@ -12,14 +13,14 @@ import { box } from "@zaly/tui/widgets/box"
 import { code } from "@zaly/tui/widgets/code"
 import { log } from "@zaly/tui/widgets/log"
 import { markdown } from "@zaly/tui/widgets/markdown"
-import { show } from "@zaly/tui/widgets/show"
+import { fragment, show } from "@zaly/tui/widgets/show"
 import { text } from "@zaly/tui/widgets/text"
 import { toolPreview } from "../params.ts"
 
 const PREVIEW_LINE_LIMIT = 10
 
 /// Show the pretty printed file path in the call preview.
-export function fileCall(props: Readonly<ToolView<FileTool>>) {
+export function fileCall(props: Readonly<ToolProps<FileTool>>) {
   const path = memo(() => {
     const p = props.result?.meta?.path
     return { path: p ? prettyPath(p) : (props.params.path ?? "") }
@@ -32,18 +33,17 @@ export function genericRenderer<T extends Tool = Tool>(
     limit?: number
     lang?: ShikiLanguage
     wrap?: WrapMode
-    header?: (view: Readonly<ToolView<T>>) => LogState | undefined
-    content?: (view: Readonly<ToolView<T>>) => string
+    header?: (view: ToolProps<T>) => LogState | undefined
+    content?: (view: ToolProps<T>) => string
   } = {}
 ) {
   return {
-    call(this: void, ctx: Readonly<ToolView<T>>) {
-      return toolPreview(
+    call: (ctx: ToolProps<T>) =>
+      toolPreview(
         ctx.name,
         memo(() => ctx.params)
-      )
-    },
-    result(this: void, ctx: Readonly<ToolView<T>>) {
+      ),
+    result: (ctx: ToolProps<T>) => {
       const limit = opts.limit ?? PREVIEW_LINE_LIMIT
       const wrap = opts.wrap ?? "word"
 
@@ -64,7 +64,7 @@ export function genericRenderer<T extends Tool = Tool>(
         return ret
       })
 
-      return [
+      return fragment(
         show({ children: () => log(header()!), when: header }),
         box(
           { flexDirection: "column", padding: [0, 1], style: "code", width: "fit" },
@@ -90,10 +90,10 @@ export function genericRenderer<T extends Tool = Tool>(
               when: lang,
             }
           )
-        ),
-      ]
+        )
+      )
     },
-  }
+  } as const satisfies ToolRenderer<T>
 }
 
 /** Generic fallback renderer — dim text preview of the result content,

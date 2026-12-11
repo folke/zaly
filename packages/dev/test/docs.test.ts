@@ -62,7 +62,7 @@ test("reference generation reads live CLI, action, keybinding, and tool definiti
   expect(pages["plugin-api.md"]).toContain("### api.agent.send")
   expect(pages["plugin-api.md"]).toContain("### api.ui.themes.register")
   expect(pages["plugin-api.md"]).toContain(
-    "**Returns:** A function that unregisters the tool early."
+    "**Returns:** A function that unregisters the tool and any associated widget early."
   )
   expect(pages["plugin-api.md"]).toContain("| `session:ready` | No | No |")
   expect(pages["plugin-api.md"]).toContain("| `session:compact-before` | Yes | Yes |")

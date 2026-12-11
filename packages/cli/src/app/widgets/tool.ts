@@ -1,19 +1,13 @@
 import type { TaskInfo, Tasks } from "@zaly/agent"
-import type {
-  MetaOf,
-  ParamsOf,
-  ResultOf,
-  Tool,
-  ToolCallPart,
-  ToolResult,
-  ToolReturn,
-} from "@zaly/ai"
-import type { Accessor, Reactive, Signal } from "@zaly/tui"
+import type { ParamsOf, Tool, ToolCallPart } from "@zaly/ai"
+import type { ToolProps, ToolResultSnapshot } from "@zaly/plugin"
+import type { WidgetCollection } from "@zaly/plugin/widgets"
+import type { Accessor, Reactive, SignalStore } from "@zaly/tui"
 import type { BubbleType } from "./bubble.ts"
 
 import { parseJson, safeParseToolParams } from "@zaly/ai"
 import { throttle } from "@zaly/shared/throttle"
-import { effect, memo, onCleanup, signal, untrack, unwrap } from "@zaly/tui"
+import { createStore, effect, memo, onCleanup, untrack, unwrap } from "@zaly/tui"
 import { box } from "@zaly/tui/widgets/box"
 import { log } from "@zaly/tui/widgets/log"
 import { show } from "@zaly/tui/widgets/show"
@@ -22,14 +16,10 @@ import { widget } from "@zaly/tui/widgets/widget"
 import { bubble } from "./bubble.ts"
 import { toolRenderer } from "./tools/registry.ts"
 
-type ToolViewResult<T extends Tool> = ToolResult<ToolReturn<MetaOf<T>>> & {
-  result?: ResultOf<T>["result"]
-}
-
 export type ToolViewOpts<T extends Tool = Tool> = {
   call: ToolCallPart<T["name"], ParamsOf<T> | string>
   cwd: string
-  result?: ToolViewResult<T>
+  result?: ToolResultSnapshot<T>
   tasks?: Tasks
   /** Keeps the widget live/sticky; replay can hold already-completed calls. */
   pending?: Accessor<boolean>
@@ -38,102 +28,50 @@ export type ToolViewOpts<T extends Tool = Tool> = {
 
 export type ToolViewParams<T extends Tool = Tool> = { description?: string } & Partial<ParamsOf<T>>
 
+type ToolViewState<T extends Tool = Tool> = {
+  call: ToolCallPart<T["name"], ParamsOf<T> | string>
+  result?: ToolResultSnapshot<T>
+  liveResult?: ToolResultSnapshot<T>
+  task?: TaskInfo
+  closed?: boolean
+  params: ToolViewParams<T>
+}
+
 /** Reactive state shared by a tool preview, its result renderer, and the stream controller. */
 export class ToolView<T extends Tool = Tool> {
-  readonly name: T["name"]
-  readonly cwd: string
-  #call: Signal<ToolCallPart<T["name"], ParamsOf<T> | string>>
-  #result: Signal<ToolViewResult<T> | undefined>
-  #pending?: Accessor<boolean>
-  #collapsed?: Reactive<boolean>
-  #closed = signal(false)
-  #stopParsing: () => void
-  #stopTask: () => void
-  #task = signal<TaskInfo | undefined>(undefined)
-  #liveResult = signal<ToolViewResult<T> | undefined>(undefined)
-  #params: Signal<ToolViewParams<T>> = signal({})
-  #args = memo(() => {
-    const { description: desc, ...params } = this.#params.get()
-    return { desc: typeof desc === "string" ? desc : "", params: params as Partial<ParamsOf<T>> }
-  })
+  #opts: ToolViewOpts<T>
+  #state: SignalStore<ToolViewState<T>>
+  #args: Accessor<{ desc: string; params: Partial<ParamsOf<T>> }>
 
   constructor(opts: ToolViewOpts<T>) {
-    this.name = opts.call.name
-    this.cwd = opts.cwd
-    this.#call = signal(opts.call)
-    this.#result = signal(opts.result)
-    this.#pending = opts.pending
-    this.#collapsed = opts.collapsed
-    this.#stopTask = effect(() => {
-      const id = this.call.taskId
-      const tasks = opts.tasks
-      if (!id || !tasks) return
-      const controller = new AbortController()
-      const receive = (task?: TaskInfo) => {
-        this.#task.set(task)
-        if (task?.status === "running")
-          this.#liveResult.set(task.result as ToolViewResult<T> | undefined)
-      }
-      receive(tasks.get(id))
-      const watch = ({ task }: { task: TaskInfo }) => {
-        if (task.id === id) receive(task)
-      }
-      tasks.on("task-added", watch, { signal: controller.signal })
-      tasks.on("task-update", watch, { signal: controller.signal })
-      tasks.on(
-        "task-removed",
-        ({ task }) => {
-          if (task.id === id) receive()
-        },
-        { signal: controller.signal }
-      )
-      return () => controller.abort()
+    this.#opts = opts
+
+    this.#state = createStore({
+      call: opts.call,
+      params: {},
+      result: opts.result,
     })
-
-    const repair = throttle(() => {
-      if (this.#closed.get()) return
-      const args = untrack(() => this.call.params)
-      if (typeof args !== "string" || args.trim() === "") return
-      const parsed = safeParseToolParams<Tool<ToolViewParams<T>>>(args)
-      if (parsed && !Array.isArray(parsed)) {
-        this.#params.set(parsed)
-        return
-      }
-      void parseJson(args).then((result) => {
-        if (this.#closed.get() || untrack(() => this.call.params) !== args || !result.success)
-          return
-        const value = result.data
-        if (value && typeof value === "object" && !Array.isArray(value))
-          this.#params.set(value as ToolViewParams<T>)
-      })
-    }, 100)
-
-    this.#stopParsing = effect(() => {
-      const args = this.call.params
-      if (typeof args === "string") {
-        untrack(repair)
-      } else {
-        const parsed = safeParseToolParams<Tool<ToolViewParams<T>>>(args)
-        if (parsed && !Array.isArray(parsed)) this.#params.set(parsed)
-      }
+    this.#args = memo(() => {
+      const { description: desc, ...params } = this.#state.params
+      return { desc: typeof desc === "string" ? desc : "", params: params as Partial<ParamsOf<T>> }
     })
   }
 
-  /** Finalize call/response state and ignore argument repairs; live task observation continues. */
-  close(): void {
-    if (this.#closed.get()) return
-    this.#closed.set(true)
-    this.#stopParsing()
+  get #closed() {
+    return this.#state.closed
   }
 
-  dispose(): void {
-    this.close()
-    this.#stopTask()
+  get name() {
+    return this.#opts.call.name
+  }
+
+  get cwd() {
+    return this.#opts.cwd
   }
 
   /** A live task is optional; persisted task ids do not imply reattachment. */
   get task(): TaskInfo | undefined {
-    return this.#task.get()
+    return this.#state.task
   }
 
   get params(): Partial<ParamsOf<T>> {
@@ -145,50 +83,154 @@ export class ToolView<T extends Tool = Tool> {
   }
 
   get collapsed() {
-    return unwrap(this.#collapsed) ?? false
+    return unwrap(this.#opts.collapsed) ?? false
   }
 
   get pending() {
-    return !this.#closed.get() && (unwrap(this.#pending) ?? false)
+    return !this.#closed && (unwrap(this.#opts.pending) ?? false)
   }
 
   get call() {
-    return this.#call.get()
+    return this.#state.call
   }
 
   set call(value: ToolCallPart<T["name"], ParamsOf<T> | string>) {
-    if (this.#closed.get()) return
+    if (this.#closed) return
     if (value.name !== this.name)
       throw new Error(`ToolView: call name mismatch\n- was: ${this.name}\n- now: ${value.name}`)
-    this.#call.set(value)
+    this.#state.call = value
   }
 
-  get result(): ToolViewResult<T> | undefined {
-    const response = this.#result.get()
-    const task = this.#task.get()
-    if (!task || task.status === "pending") return response
+  get result(): ToolResultSnapshot<T> | undefined {
+    const toolResult = this.#state.result
+    const task = this.#state.task
+    if (!task || task.status === "pending") return toolResult
     if (task.status === "done") {
       // In-round final results must pass agent:tool-result before reaching the renderer.
-      if (response?.partial || (response && task.hasPoll)) return task.result as ToolViewResult<T>
-      return response ?? this.#liveResult.get()
+      if (toolResult?.partial || (toolResult && task.hasPoll))
+        return task.result as ToolResultSnapshot<T>
+      return toolResult ?? this.#state.liveResult
     }
-    return this.#liveResult.get() ?? response
+    return this.#state.liveResult ?? toolResult
   }
 
-  set result(value: ToolViewResult<T> | undefined) {
-    if (!this.#closed.get()) this.#result.set(value)
+  set result(value: ToolResultSnapshot<T> | undefined) {
+    if (!this.#closed) this.#state.result = value
   }
 
   /** The original model-facing response, separate from the live display snapshot. */
-  get response(): ToolViewResult<T> | undefined {
-    return this.#result.get()
+  get toolResult(): ToolResultSnapshot<T> | undefined {
+    return this.#state.result
+  }
+
+  /** Finalize call/response state and ignore argument repairs; live task observation continues. */
+  close(): void {
+    this.#state.closed = true
+  }
+
+  #attachTask(id: string, tasks: Tasks) {
+    const ac = new AbortController()
+    const receive = (task?: TaskInfo) => {
+      this.#state.task = task
+      if (task?.status === "running")
+        this.#state.liveResult = task.result as ToolResultSnapshot<T> | undefined
+    }
+    receive(tasks.get(id))
+    const watch = ({ task }: { task: TaskInfo }) => {
+      if (task.id === id) receive(task)
+    }
+    tasks.on("task-added", watch, { signal: ac.signal })
+    tasks.on("task-update", watch, { signal: ac.signal })
+    tasks.on(
+      "task-removed",
+      ({ task }) => {
+        if (task.id === id) receive()
+      },
+      { signal: ac.signal }
+    )
+    return () => ac.abort()
+  }
+
+  attach() {
+    const tasks = this.#opts.tasks
+    if (tasks)
+      effect(() => {
+        const id = this.call.taskId
+        if (id) return this.#attachTask(id, tasks)
+      })
+
+    let abortRepair = false
+    onCleanup(() => (abortRepair = true))
+
+    const repair = throttle(() => {
+      if (this.#closed || abortRepair) return
+      const args = untrack(() => this.call.params)
+      if (typeof args !== "string" || args.trim() === "") return
+
+      const parsed = safeParseToolParams<Tool<ToolViewParams<T>>>(args)
+      if (parsed && !Array.isArray(parsed)) return (this.#state.params = parsed)
+
+      void parseJson(args).then((result) => {
+        if (
+          this.#closed ||
+          abortRepair ||
+          untrack(() => this.call.params) !== args ||
+          !result.success
+        )
+          return
+        const value = result.data
+        if (value && typeof value === "object" && !Array.isArray(value))
+          this.#state.params = value as ToolViewParams<T>
+      })
+    }, 100)
+
+    effect(() => {
+      if (this.#closed) return
+      const args = this.call.params
+      if (typeof args === "string") {
+        untrack(repair)
+      } else {
+        const parsed = safeParseToolParams<Tool<ToolViewParams<T>>>(args)
+        if (parsed && !Array.isArray(parsed)) this.#state.params = parsed
+      }
+    })
+    return this.#props()
+  }
+
+  #props(): ToolProps<T> {
+    // oxlint-disable-next-line typescript/no-this-alias
+    const view = this
+    return {
+      get cwd() {
+        return view.cwd
+      },
+      get desc() {
+        return view.desc
+      },
+      get name() {
+        return view.name
+      },
+      get params() {
+        return view.params
+      },
+      get pending() {
+        return view.pending
+      },
+      get result() {
+        return view.result
+      },
+    }
   }
 }
 
-export const toolCall = widget((view: Readonly<ToolView>) => {
-  onCleanup(() => view.dispose())
-  const renderer = toolRenderer(view.name)
-  const backgrounded = memo(() => view.response?.partial === true && view.task?.status !== "done")
+export const toolCall = widget((view: Readonly<ToolView>, widgets: WidgetCollection) => {
+  const props = view.attach()
+  const base = toolRenderer(view.name)
+  const custom = widgets.get("tool", { kind: view.name })
+  const call = custom?.call ?? base.call
+  const result = custom?.result ?? base.result
+
+  const backgrounded = memo(() => view.toolResult?.partial === true && view.task?.status !== "done")
   const status = memo((): BubbleType => {
     if (view.result?.isError) return "error"
     if (backgrounded()) return "warn"
@@ -203,7 +245,7 @@ export const toolCall = widget((view: Readonly<ToolView>) => {
     { pending: memo(() => view.pending), style: status },
     box(
       { flexDirection: "column" },
-      renderer.call(view),
+      widget(call)(props),
       show(
         {
           children: () => text(({ style }) => style.dim(view.desc)),
@@ -218,7 +260,7 @@ export const toolCall = widget((view: Readonly<ToolView>) => {
             }),
           when: isError,
         },
-        { children: () => renderer.result(view), when: showResult },
+        { children: () => widget(result)(props), when: showResult },
         {
           children: () =>
             log({

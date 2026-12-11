@@ -133,7 +133,7 @@ test("wildcards add plugin widgets in order, excluding explicit names on either 
   widgets.register({ type: "footer", kind: "second", render: () => "SECOND" })
   widgets.register({ type: "footer", kind: "third", render: () => "THIRD" })
   const rendered = await output()
-  expect(rendered).toContain("zaly · FIRST · THIRD")
+  expect(rendered).toContain("zaly · THIRD · FIRST")
   expect(rendered.match(/SECOND/g)).toHaveLength(1)
   expect(rendered.indexOf("SECOND")).toBeGreaterThan(rendered.indexOf("THIRD"))
 })
@@ -148,18 +148,18 @@ test("overrides replace only their group and disposal restores the previous fact
   })
   widgets.register({ type: "footer", kind: "stable", widget: stable })
   const removeOriginal = widgets.register({ type: "footer", kind: "probe", widget: original })
-  expect(await output()).toContain("STABLE · ORIGINAL")
+  expect(await output()).toContain("ORIGINAL · STABLE")
   const removeOverride = widgets.register({
     type: "footer",
     kind: "probe",
     render: () => "OVERRIDE",
   })
-  expect(await output()).toContain("STABLE · OVERRIDE")
+  expect(await output()).toContain("OVERRIDE · STABLE")
   expect(await output()).not.toContain("ORIGINAL")
   expect(cleaned).toHaveBeenCalledOnce()
   expect(stable).toHaveBeenCalledOnce()
   removeOverride()
-  expect(await output()).toContain("STABLE · ORIGINAL")
+  expect(await output()).toContain("ORIGINAL · STABLE")
   expect(original).toHaveBeenCalledTimes(2)
   removeOverride()
   expect(original).toHaveBeenCalledTimes(2)

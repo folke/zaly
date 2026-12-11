@@ -338,7 +338,8 @@ compaction. `session:compact` observes the committed node.
 ## Transcript widgets
 
 Register a renderer with `api.ui.registerWidget()`. Message renderers match
-`message.kind`, independently of the message's role:
+`message.kind`. Untagged system messages use `system` as their lookup key;
+untagged messages of other roles are not eligible for an override:
 
 ```ts
 api.ui.registerWidget({
@@ -359,6 +360,29 @@ through `api.session.addCustom()` or `api.session.setState()`. These renderers
 match the record's `kind` and receive `{ node }`. State records render as
 individual timeline entries, not one continually replaced widget per kind.
 Unregistered record kinds stay hidden.
+
+Message and session record renderers can match an exact kind, a regular
+expression, or a predicate receiving `{ message }` or `{ node }`. Tool
+renderers match tool names by exact string or regular expression. Higher
+`priority` wins (default `10`); the newest matching registration wins ties.
+
+A tool renderer can override the call preview, the result body, or both. For
+example, use a reactive JSON result renderer to inspect tool output:
+
+```ts
+import { memo } from "@zaly/tui"
+import { code } from "@zaly/tui/widgets/code"
+
+api.ui.registerWidget({
+  type: "tool",
+  kind: /.*/,
+  result: (props) =>
+    code({ code: memo(() => JSON.stringify(props.result, null, 2) ?? ""), lang: "json" }),
+})
+```
+
+When registering your own tool, you can pass `{ call, result }` as the second
+argument to `api.tools.register()` to infer renderer props from the tool definition.
 
 Live records and session replay use the same renderers. Replay currently uses
 renderers already registered when it starts; late plugin registration does not
@@ -786,7 +810,7 @@ The current branch head's node ID, or `undefined` if the session has no nodes.
 ### api.session.nodes
 
 ```ts
-nodes(opts?: Parameters<Session["nodes"]>[0]): Promise<SessionNode[]>
+nodes(opts?: SessionNodesOpts): Promise<SessionNode[]>
 ```
 
 Search migrated nodes newest-first. Scope defaults to the `active`
@@ -932,15 +956,20 @@ List names of all built-in and registered tools, including inactive tools.
 ### api.tools.register
 
 ```ts
-register<Params extends TObject, Result extends ToolReturn>(def: ToolDef<Params, Result>): () => void
+register<Params extends TObject, Result extends ToolReturn>(def: ToolDef<Params, Result>, widget?: NoInfer<Pick<ToolWidget<Tool<Static<Params>, Result>>, "call" | "result">>): () => void
 ```
 
 Register a tool definition with a TypeBox parameter schema. Requires an
 active plugin. The tool contributes to the default set unless `default`
-is `false`; registration does not change the active selection. The tool
-is removed when the plugin unloads.
+is `false`; registration does not change the active selection.
 
-**Returns:** A function that unregisters the tool early.
+**`def`:** The tool definition, including its parameter schema and implementation.
+
+**`widget`:** Optional terminal rendering overrides for the tool's call preview,
+result body, or bubble style. Renderer props are inferred from the tool definition.
+
+**Returns:** A function that unregisters the tool and any associated widget early.
+Both are removed automatically when the plugin unloads.
 
 ## api.ui
 
@@ -1027,12 +1056,8 @@ early. Requires an active plugin. Without a renderer, returns a no-op.
 ### api.ui.registerWidget
 
 ```ts
-registerWidget(widget: CustomWidget): () => void
+registerWidget(widget: CustomWidgets): () => void
 ```
-
-Register a custom renderer for a widget type and kind, even without an
-attached terminal renderer. Requires an active plugin. The returned
-function unregisters it early; otherwise it is removed on unload.
 
 ## api.ui.themes
 

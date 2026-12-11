@@ -1154,7 +1154,11 @@ describe("PluginApi", () => {
       }
       const tool = defineTool(def)
       const unregister = api.tools.register(def)
-      expect(unregister).toBe(pluginHost.$cleanup.at(-1))
+      const off = pluginHost.$cleanup.at(-1)!
+      unregister()
+      unregister()
+      await plugin.dispose()
+      expect(off).toHaveBeenCalledOnce()
       const result = await runTool(tool, { query: "needle" }, {})
       if (result.error) throw new Error("Unexpected tool error")
       const query: string = result.result.query
@@ -1288,7 +1292,8 @@ describe("PluginApi", () => {
       params: Type.Object({}),
     })
     expect(registerTool).toHaveBeenCalledWith(expect.objectContaining({ name: "test" }))
-    expect(unregisterTool).toBe(pluginHost.$cleanup.at(-1))
+    unregisterTool()
+    expect(pluginHost.$cleanup.at(-1)).toHaveBeenCalledOnce()
 
     await expect(api.ui.pick({ items: [{ text: "one" }] })).resolves.toEqual({ text: "one" })
     const loadTheme = vi.spyOn(pluginHost.themes, "load")
@@ -1309,13 +1314,13 @@ describe("PluginApi", () => {
     const { api, plugin, pluginHost } = await loadApi()
     const value = { type: "footer", kind: "probe", render: () => "probe" } satisfies CustomWidget
     const remove = api.ui.registerWidget(value)
-    expect(pluginHost.widgets.get("footer", "probe")).toBe(value)
+    expect(pluginHost.widgets.get("footer", { kind: "probe" })).toBe(value)
     remove()
     remove()
-    expect(pluginHost.widgets.list()).toEqual([])
+    expect(pluginHost.widgets.list("footer")).toEqual([])
     api.ui.registerWidget(value)
     await plugin.dispose()
-    expect(pluginHost.widgets.list()).toEqual([])
+    expect(pluginHost.widgets.list("footer")).toEqual([])
     expect(() => api.ui.registerWidget(value)).toThrow("not loaded")
   })
 

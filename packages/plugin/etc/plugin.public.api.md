@@ -23,6 +23,7 @@ import { Logger } from '@zaly/shared/logger';
 import { LogMeta } from '@zaly/shared/logger';
 import { MaybePromise } from '@zaly/shared';
 import { Message } from '@zaly/ai';
+import { MetaOf } from '@zaly/ai';
 import { Model } from '@zaly/ai';
 import { ModelFilter } from '@zaly/ai';
 import { ModelOpts } from '@zaly/ai';
@@ -31,26 +32,30 @@ import { ModelSpec } from '@zaly/ai';
 import { NotifProps } from '@zaly/tui/services/notifier';
 import { Option } from '@zaly/tui/widgets/select';
 import { Overlay } from '@zaly/tui/widgets/overlay';
+import { ParamsOf } from '@zaly/ai';
 import { PickOpts } from '@zaly/tui/services/picker';
 import { Prompt as Prompt_2 } from '@zaly/agent';
 import { Props } from '@zaly/tui/widgets/widget';
 import { ReasoningEffort } from '@zaly/ai';
 import { ResolvedConfig } from '@zaly/config';
+import { ResultOf } from '@zaly/ai';
+import { Role } from '@zaly/ai';
 import { SearchProvider } from '@zaly/agent';
 import { SendMode } from '@zaly/agent';
 import { SessionListOpts } from '@zaly/agent/session';
 import { SessionNode } from '@zaly/agent/session';
 import { SessionNodesOpts } from '@zaly/agent/session';
 import { Simplify } from '@zaly/shared';
+import { Static } from 'typebox/type';
 import { TaskInfo } from '@zaly/agent';
 import { Theme } from '@zaly/tui';
 import { TObject } from 'typebox/type';
 import { TokenUsage } from '@zaly/agent';
 import { Tool } from '@zaly/ai';
-import { ToolCallPart } from '@zaly/ai';
 import { ToolDef } from '@zaly/ai';
 import { ToolResult } from '@zaly/ai';
 import { ToolReturn } from '@zaly/ai';
+import { WidgetFactory } from '@zaly/tui/widgets/widget';
 
 // @public (undocumented)
 export type AbortableEventType = { [K in BuiltinEventType]: (typeof events)[K] extends {
@@ -96,6 +101,9 @@ export type ApiEvent<T extends ApiEventType = ApiEventType> = T extends ApiEvent
 export type ApiEventType = keyof PluginEvents;
 
 // @public (undocumented)
+export type BubbleProp<P extends Props> = BubbleStyle | ((props: P) => BubbleStyle | undefined);
+
+// @public (undocumented)
 export type BubbleStyle = "assistant" | "default" | "user" | "info" | "error" | "success" | "warn" | {
     icon?: string;
     color?: AnyStyle;
@@ -114,16 +122,7 @@ export type CustomWidget<T extends CustomWidgetType = CustomWidgetType> = Extrac
 }>;
 
 // @public (undocumented)
-export type CustomWidgets = StreamWidget<"message", {
-    readonly message: Message;
-}> | StreamWidget<"session:custom", {
-    readonly node: SessionNode<"custom">;
-}> | StreamWidget<"session:state", {
-    readonly node: SessionNode<"state">;
-}> | BaseWidget<"tool", {
-    toolCallPart: ToolCallPart;
-    toolResult: ToolResult;
-}> | BaseWidget<"footer", FooterProps>;
+export type CustomWidgets = MessageWidget | SessionNodeWidget<"custom"> | SessionNodeWidget<"state"> | ToolWidget | FooterWidget;
 
 // @public (undocumented)
 export type CustomWidgetType = CustomWidgets["type"];
@@ -157,7 +156,29 @@ export type FooterProps = {
 };
 
 // @public (undocumented)
+export type FooterWidget = {
+    type: "footer";
+    kind: string;
+    priority?: number;
+    desc?: string;
+} & WidgetFactory<FooterProps>;
+
+// @public (undocumented)
 export type Listener<T extends ApiEventType> = (event: ApiEvent<T>, ctx: PluginApi) => void | Promise<void>;
+
+// @public (undocumented)
+export type MessageProps<T extends Role = Role> = {
+    readonly message: Message<T>;
+};
+
+// @public (undocumented)
+export type MessageWidget<T extends Role = Role> = {
+    type: "message";
+    kind: string | RegExp | ((props: MessageProps<T>) => boolean);
+    priority?: number;
+    desc?: string;
+    bubble?: BubbleProp<MessageProps<T>>;
+} & WidgetFactory<MessageProps<T>>;
 
 // @public
 export class ModelsApi {
@@ -238,6 +259,20 @@ export type SessionInfo = {
 };
 
 // @public (undocumented)
+export type SessionNodeProps<T extends "state" | "custom"> = {
+    readonly node: SessionNode<T>;
+};
+
+// @public (undocumented)
+export type SessionNodeWidget<T extends "state" | "custom"> = {
+    type: `session:${T}`;
+    kind: string | RegExp | ((props: SessionNodeProps<T>) => boolean);
+    priority?: number;
+    desc?: string;
+    bubble?: BubbleProp<SessionNodeProps<T>>;
+} & WidgetFactory<SessionNodeProps<T>>;
+
+// @public (undocumented)
 export type SessionSnapshot = Readonly<Simplify<Omit<SessionInfo, "path" | "workspace"> & {
     head?: string;
     path?: string;
@@ -257,11 +292,6 @@ export class StateApi {
     }): Promise<void>;
 }
 
-// @public (undocumented)
-export type StreamWidget<T extends string = string, P extends Props = any> = BaseWidget<T, P> & {
-    bubble?: BubbleStyle | ((props: P) => BubbleStyle | undefined);
-};
-
 // @public
 export class TasksApi {
     abort(id: string, reason?: string): void;
@@ -276,12 +306,38 @@ export class ThemesApi {
     register(theme: CustomTheme): () => void;
 }
 
+// @public (undocumented)
+export type ToolProps<T extends Tool = Tool> = {
+    readonly name: T["name"];
+    readonly cwd: string;
+    readonly desc: string;
+    readonly pending: boolean;
+    readonly result?: ToolResultSnapshot<T>;
+    readonly params: Readonly<Partial<ParamsOf<T>>>;
+};
+
+// @public (undocumented)
+export type ToolResultSnapshot<T extends Tool = Tool> = Readonly<Omit<ToolResult, "meta" | "result"> & {
+    meta?: MetaOf<T>;
+    result?: ResultOf<T>["result"];
+}>;
+
 // @public
 export class ToolsApi {
     list(): AnyTool[];
     load(tools?: AnyTool[]): Promise<Tool[]>;
-    register<Params extends TObject, Result extends ToolReturn>(def: ToolDef<Params, Result>): () => void;
+    register<Params extends TObject, Result extends ToolReturn>(def: ToolDef<Params, Result>, widget?: NoInfer<Pick<ToolWidget<Tool<Static<Params>, Result>>, "call" | "result">>): () => void;
 }
+
+// @public (undocumented)
+export type ToolWidget<T extends Tool = Tool> = {
+    type: "tool";
+    kind: T["name"] | RegExp;
+    priority?: number;
+    desc?: string;
+    call?: WidgetFactory<ToolProps<T>>;
+    result?: WidgetFactory<ToolProps<T>>;
+};
 
 // @public
 export class UiApi {
@@ -292,11 +348,20 @@ export class UiApi {
     notify(msg: string, opts?: NotifProps): Overlay | void;
     pick<T extends Option = Option>(opts: PickOpts<T>): Promise<T | undefined>;
     registerActions(...action: Action[]): () => void;
-    registerWidget(widget: CustomWidget): () => void;
+    registerWidget<T extends Tool = Tool>(widget: ToolWidget<T>): () => void;
+    // (undocumented)
+    registerWidget(widget: CustomWidgets): () => void;
     get theme(): Theme;
     set theme(theme: Theme);
     get themes(): ThemesApi;
 }
+
+// @public (undocumented)
+export type WidgetKindProps<T extends CustomWidgetType> = T extends CustomWidgetType ? KindFilterProps<CustomWidget<T>["kind"]> extends (infer P) ? [P] extends [never] ? {
+    kind: string;
+} : {
+    kind: string;
+} & P : never : never;
 
 // (No @packageDocumentation comment for this package)
 
