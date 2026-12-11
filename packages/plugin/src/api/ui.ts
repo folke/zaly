@@ -10,12 +10,14 @@ import type { NodeOf, WidgetFactory } from "@zaly/tui/widgets/widget"
 import type { Plugin } from "../host/plugin.ts"
 import type { CustomWidgets, SessionNodeWidget, StreamWidget, ToolWidget } from "../types.ts"
 
+import { TerminalApi } from "./terminal.ts"
 import { ThemesApi } from "./themes.ts"
 
 /** Access terminal UI services and register plugin UI extensions. */
 export class UiApi {
   #plugin: Plugin
   #themesApi?: ThemesApi
+  #terminalApi?: TerminalApi
   #overlays = new Set<Overlay>()
 
   /** @internal */
@@ -38,6 +40,11 @@ export class UiApi {
   /** Access the theme catalog to list, load, or register themes. */
   get themes(): ThemesApi {
     return (this.#themesApi ??= new ThemesApi(this.#plugin))
+  }
+
+  /** Set the terminal title or request a notification from the terminal emulator. */
+  get terminal(): TerminalApi {
+    return (this.#terminalApi ??= new TerminalApi(this.#plugin))
   }
 
   /** The current shared UI theme. */

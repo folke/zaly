@@ -1360,6 +1360,33 @@ describe("PluginApi", () => {
     }
   })
 
+  test("terminal methods delegate to the renderer and do nothing without one", async () => {
+    const { api, plugin, pluginHost } = await loadApi()
+    const h = await makeHarness()
+    try {
+      const terminal = api.ui.terminal
+      expect(api.ui.terminal).toBe(terminal)
+      pluginHost.renderer = h.renderer
+      const setTitle = vi.spyOn(h.renderer.terminal, "setTitle")
+      const notify = vi.spyOn(h.renderer.terminal, "notify")
+      terminal.setTitle("Zaly · review")
+      terminal.notify("Review complete")
+      expect(setTitle).toHaveBeenCalledWith("Zaly · review")
+      expect(notify).toHaveBeenCalledWith("Review complete")
+      expect(pluginHost.$notify).not.toHaveBeenCalled()
+
+      const headlessHost: PluginHost = pluginHost
+      headlessHost.renderer = undefined
+      terminal.setTitle("Headless")
+      terminal.notify("Ignored")
+      expect(setTitle).toHaveBeenCalledTimes(1)
+      expect(notify).toHaveBeenCalledTimes(1)
+    } finally {
+      await plugin.dispose()
+      h.dispose()
+    }
+  })
+
   test("dialog methods return undefined without a dialog service", async () => {
     const { api, plugin } = await loadApi()
     try {

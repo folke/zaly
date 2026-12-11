@@ -438,6 +438,16 @@ should survive replay, write a custom session record and register its renderer.
 await api.ui.append({ render: () => "Build complete.", bubble: "success" })
 ```
 
+Use `api.ui.terminal` to set the terminal's window or tab title or request a
+notification from the terminal emulator. Both methods are no-ops in headless
+mode. Terminal notifications are best-effort; use `api.ui.notify()` for an
+in-app notification instead.
+
+```ts
+api.ui.terminal.setTitle("zaly · review")
+api.ui.terminal.notify("Review complete")
+```
+
 ## Search providers
 
 Register a provider with `api.search.register(name, provider)`. A `SearchProvider`
@@ -1045,6 +1055,14 @@ themes: ThemesApi
 
 Access the theme catalog to list, load, or register themes.
 
+### api.ui.terminal
+
+```ts
+terminal: TerminalApi
+```
+
+Set the terminal title or request a notification from the terminal emulator.
+
 ### api.ui.theme
 
 ```ts
@@ -1166,6 +1184,25 @@ register(theme: CustomTheme): () => void
 Make a custom theme available by ID without applying it. Requires an active
 plugin. The returned function unregisters it early; otherwise it is removed
 when the plugin unloads.
+
+## api.ui.terminal
+
+### api.ui.terminal.setTitle
+
+```ts
+setTitle(title: string): void
+```
+
+Set the terminal window or tab title. No-op in headless mode.
+
+### api.ui.terminal.notify
+
+```ts
+notify(message: string): void
+```
+
+Request a desktop notification from the terminal emulator, not an in-app
+toast. The emulator may ignore it. No-op in headless mode.
 
 ## Event reference
 

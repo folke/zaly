@@ -65,6 +65,26 @@ describe("Terminal.start / stop", () => {
   })
 })
 
+describe("Terminal OSC output", () => {
+  test("sets the title and sends a notification", () => {
+    const { stdout, terminal } = makeTerminal()
+    terminal.start()
+    stdout.clear()
+    terminal.setTitle("Zaly — review")
+    terminal.notify("Review complete")
+    expect(stdout.all).toBe("\x1b]2;Zaly — review\x1b\\\x1b]9;Review complete\x1b\\")
+  })
+
+  test("keeps control characters out of OSC payloads", () => {
+    const { stdout, terminal } = makeTerminal()
+    terminal.start()
+    stdout.clear()
+    terminal.setTitle("first\x07second\x1b[31m")
+    terminal.notify("first\nsecond\u009c")
+    expect(stdout.all).toBe("\x1b]2;first second [31m\x1b\\\x1b]9;first second \x1b\\")
+  })
+})
+
 describe("Terminal.sync", () => {
   test("wraps a block of writes with ?2026h / ?2026l", () => {
     const { stdout, terminal } = makeTerminal()

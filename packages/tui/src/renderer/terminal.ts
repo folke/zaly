@@ -303,6 +303,21 @@ export class Terminal {
 
   // ---------- output helpers ----------
 
+  /** Set the terminal window or tab title (OSC 2). */
+  setTitle(title: string): void {
+    this.#writeOsc(2, title)
+  }
+
+  /** Request a desktop notification from the terminal (OSC 9), if supported. */
+  notify(message: string): void {
+    this.#writeOsc(9, message)
+  }
+
+  #writeOsc(code: number, text: string): void {
+    // Keep payloads from terminating the OSC or starting another control sequence.
+    this.write(`\x1b]${code};${text.replace(/\p{Cc}+/gu, " ")}${ST}`)
+  }
+
   /** Low-level write. Use escape helpers + this to emit sequences. */
   write(s: string): void {
     if (!this.#started) return

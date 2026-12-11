@@ -301,7 +301,7 @@ export class StateApi {
 }
 
 // @public (undocumented)
-export type StreamWidget<P extends Props = Props> = WidgetFactory<P> & {
+export type StreamWidget<P extends Props = {}> = WidgetFactory<P> & {
     bubble?: BubbleStyle | false;
 };
 
@@ -310,6 +310,12 @@ export class TasksApi {
     abort(id: string, reason?: string): void;
     get(id: string): Readonly<TaskInfo> | undefined;
     list(): readonly Readonly<TaskInfo>[];
+}
+
+// @public
+export class TerminalApi {
+    notify(message: string): void;
+    setTitle(title: string): void;
 }
 
 // @public
@@ -370,6 +376,7 @@ export class UiApi {
     registerWidget<Data extends object>(widget: SessionNodeWidget<"custom", Data> | SessionNodeWidget<"state", Data>): () => void;
     // (undocumented)
     registerWidget(widget: CustomWidgets): () => void;
+    get terminal(): TerminalApi;
     get theme(): Theme;
     set theme(theme: Theme);
     get themes(): ThemesApi;

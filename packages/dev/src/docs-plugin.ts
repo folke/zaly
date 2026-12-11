@@ -106,6 +106,10 @@ export function pluginReference(): string {
   }
   const themes = project.getSourceFileOrThrow(join(dir, "themes.ts")).getClassOrThrow("ThemesApi")
   render("api.ui.themes", publicMembers(themes))
+  const terminal = project
+    .getSourceFileOrThrow(join(dir, "terminal.ts"))
+    .getClassOrThrow("TerminalApi")
+  render("api.ui.terminal", publicMembers(terminal))
 
   lines.push(
     "## Event reference",
