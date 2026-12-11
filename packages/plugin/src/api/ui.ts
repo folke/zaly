@@ -1,4 +1,5 @@
 import type { Tool } from "@zaly/ai"
+import type { ArgsOpts } from "@zaly/shared/args"
 import type { Action, KeyBinding, Theme } from "@zaly/tui"
 import type { NotifProps } from "@zaly/tui/services/notifier"
 import type { PickOpts } from "@zaly/tui/services/picker"
@@ -82,13 +83,16 @@ export class UiApi {
   }
 
   /**
-   * Register actions until plugin unload, returning a function to remove them
-   * early. Requires an active plugin. Without a renderer, returns a no-op.
+   * Register an action until plugin unload. The handler's arguments are inferred
+   * from the action's `args` definition. Requires an active plugin. Without a
+   * renderer, returns a no-op.
+   *
+   * @returns A function that unregisters the action early.
    */
-  registerActions(...action: Action[]): () => void {
+  registerAction<T extends ArgsOpts = ArgsOpts>(action: Action<T>): () => void {
     this.#plugin.assertActive()
     if (!this.#host.renderer) return () => {}
-    const off = this.#host.renderer.actions.register(action)
+    const off = this.#host.renderer.actions.register([action])
     this.#plugin.cleanup(off)
     return off
   }

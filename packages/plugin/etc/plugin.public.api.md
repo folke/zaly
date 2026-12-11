@@ -10,6 +10,7 @@ import { AgentStop } from '@zaly/agent';
 import { AnyPrompt } from '@zaly/agent';
 import { AnyStyle } from '@zaly/tui';
 import { AnyTool } from '@zaly/agent';
+import { ArgsOpts } from '@zaly/shared/args';
 import { Collection } from '@zaly/shared/collection';
 import { ConfirmProps } from '@zaly/tui/services/prompt';
 import { Content } from '@zaly/ai';
@@ -174,7 +175,10 @@ export type MessageProps<T extends Role = Role> = {
 // @public (undocumented)
 export type MessageWidget<T extends Role = Role> = {
     type: "message";
-    kind: string | RegExp | ((props: MessageProps<T>) => boolean);
+    kind: string | RegExp | ((props: {
+        role: T;
+        kind: string;
+    }) => boolean);
     priority?: number;
     desc?: string;
     bubble?: BubbleProp<MessageProps<T>>;
@@ -347,7 +351,7 @@ export class UiApi {
     get interactive(): boolean;
     notify(msg: string, opts?: NotifProps): Overlay | void;
     pick<T extends Option = Option>(opts: PickOpts<T>): Promise<T | undefined>;
-    registerActions(...action: Action[]): () => void;
+    registerAction<T extends ArgsOpts = ArgsOpts>(action: Action<T>): () => void;
     registerWidget<T extends Tool = Tool>(widget: ToolWidget<T>): () => void;
     // (undocumented)
     registerWidget(widget: CustomWidgets): () => void;

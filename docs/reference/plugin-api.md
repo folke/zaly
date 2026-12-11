@@ -1044,14 +1044,17 @@ bind(binding: KeyBinding): () => void
 Register a key binding until plugin unload, returning a function to remove
 it early. Requires an active plugin. Without a renderer, returns a no-op.
 
-### api.ui.registerActions
+### api.ui.registerAction
 
 ```ts
-registerActions(...action: Action[]): () => void
+registerAction<T extends ArgsOpts = ArgsOpts>(action: Action<T>): () => void
 ```
 
-Register actions until plugin unload, returning a function to remove them
-early. Requires an active plugin. Without a renderer, returns a no-op.
+Register an action until plugin unload. The handler's arguments are inferred
+from the action's `args` definition. Requires an active plugin. Without a
+renderer, returns a no-op.
+
+**Returns:** A function that unregisters the action early.
 
 ### api.ui.registerWidget
 

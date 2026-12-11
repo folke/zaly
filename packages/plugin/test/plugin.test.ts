@@ -326,7 +326,7 @@ describe("loadPlugin", () => {
       export default function plugin(api) {
         api.agent.notify('loaded', { ok: true })
         api.ui.bind({ key: 'x', action: 'test' })
-        api.ui.registerActions({ name: 'act', perform() {} })
+        api.ui.registerAction({ id: 'act', fn() {} })
         api.ui.notify('hello')
       }
     `)
@@ -358,12 +358,32 @@ describe("loadPlugin", () => {
     expect(() => result.plugin.api).toThrow("is not loaded")
   })
 
+  test("registerAction infers handler arguments and unregisters on unload", async () => {
+    const h = host()
+    const result = await loadPlugin(moduleFile("export default function plugin() {}"), h)
+    if (!result.ok) throw result.error
+    try {
+      result.plugin.api.ui.registerAction({
+        id: "spy",
+        args: { off: { type: "boolean" } },
+        fn: ({ args }) => {
+          const off: boolean | undefined = args?.off
+          return off
+        },
+      })
+      expect(h.$cleanup).toHaveLength(1)
+    } finally {
+      await result.plugin.dispose()
+    }
+    expect(h.$cleanup[0]).toHaveBeenCalledOnce()
+  })
+
   test("action registration and key bindings return no-op disposers without a renderer", async () => {
     const result = await loadPlugin(
       moduleFile(`
         export default function plugin(api) {
           api.onDispose(api.ui.bind({ key: 'x', action: 'test' }))
-          api.onDispose(api.ui.registerActions({ name: 'test', perform() {} }))
+          api.onDispose(api.ui.registerAction({ id: 'test', fn() {} }))
         }
       `),
       { ...host(), renderer: undefined }
