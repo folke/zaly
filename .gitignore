@@ -47,3 +47,4 @@ foo.*
 docs/.vitepress/dist
 docs/.vitepress/cache
 /TODO.md
+/tmp/
