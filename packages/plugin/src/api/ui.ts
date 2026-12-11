@@ -7,7 +7,7 @@ import type { ConfirmProps, InputProps } from "@zaly/tui/services/prompt"
 import type { Overlay } from "@zaly/tui/widgets/overlay"
 import type { Option } from "@zaly/tui/widgets/select"
 import type { Plugin } from "../host/plugin.ts"
-import type { CustomWidgets, ToolWidget } from "../types.ts"
+import type { CustomWidgets, SessionNodeWidget, ToolWidget } from "../types.ts"
 
 import { ThemesApi } from "./themes.ts"
 
@@ -103,6 +103,9 @@ export class UiApi {
    * function unregisters it early; otherwise it is removed on unload.
    */
   registerWidget<T extends Tool = Tool>(widget: ToolWidget<T>): () => void
+  registerWidget<Data extends object>(
+    widget: SessionNodeWidget<"custom", Data> | SessionNodeWidget<"state", Data>
+  ): () => void
   registerWidget(widget: CustomWidgets): () => void
   registerWidget(widget: CustomWidgets): () => void {
     this.#plugin.assertActive()

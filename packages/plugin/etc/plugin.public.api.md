@@ -240,7 +240,7 @@ export class SessionApi {
     addCustom(entry: CustomEntry): Promise<string>;
     checkout(head: string): Promise<boolean>;
     get dir(): string;
-    getState(kind: string): Record<string, unknown> | undefined;
+    getState<T extends object = Record<string, unknown>>(kind: string): T | undefined;
     get head(): string | undefined;
     get id(): string;
     list(opts?: SessionListOpts): Promise<SessionInfo[]>;
@@ -263,18 +263,20 @@ export type SessionInfo = {
 };
 
 // @public (undocumented)
-export type SessionNodeProps<T extends "state" | "custom"> = {
-    readonly node: SessionNode<T>;
+export type SessionNodeProps<T extends "state" | "custom", Data extends object = Record<string, unknown>> = {
+    readonly node: Omit<SessionNode<T>, "data"> & {
+        readonly data: Readonly<Partial<Data>>;
+    };
 };
 
 // @public (undocumented)
-export type SessionNodeWidget<T extends "state" | "custom"> = {
+export type SessionNodeWidget<T extends "state" | "custom", Data extends object = Record<string, unknown>> = {
     type: `session:${T}`;
     kind: string | RegExp | ((props: SessionNodeProps<T>) => boolean);
     priority?: number;
     desc?: string;
-    bubble?: BubbleProp<SessionNodeProps<T>>;
-} & WidgetFactory<SessionNodeProps<T>>;
+    bubble?: BubbleProp<SessionNodeProps<T, Data>>;
+} & WidgetFactory<SessionNodeProps<T, Data>>;
 
 // @public (undocumented)
 export type SessionSnapshot = Readonly<Simplify<Omit<SessionInfo, "path" | "workspace"> & {
@@ -336,7 +338,9 @@ export class ToolsApi {
 // @public (undocumented)
 export type ToolWidget<T extends Tool = Tool> = {
     type: "tool";
-    kind: T["name"] | RegExp;
+    kind: T["name"] | RegExp | ((props: {
+        kind: T["name"];
+    }) => boolean);
     priority?: number;
     desc?: string;
     call?: WidgetFactory<ToolProps<T>>;
@@ -353,6 +357,8 @@ export class UiApi {
     pick<T extends Option = Option>(opts: PickOpts<T>): Promise<T | undefined>;
     registerAction<T extends ArgsOpts = ArgsOpts>(action: Action<T>): () => void;
     registerWidget<T extends Tool = Tool>(widget: ToolWidget<T>): () => void;
+    // (undocumented)
+    registerWidget<Data extends object>(widget: SessionNodeWidget<"custom", Data> | SessionNodeWidget<"state", Data>): () => void;
     // (undocumented)
     registerWidget(widget: CustomWidgets): () => void;
     get theme(): Theme;

@@ -101,7 +101,9 @@ describe("SessionApi", () => {
     try {
       expect(h.api.getState(BUILTIN_STATE.settings)?.sessionId).toBe(h.agent.session.id)
       const state = await h.api.setState("shared-review", { count: 42 })
-      expect(h.agent.session.getState("shared-review")).toEqual({ count: 42 })
+      const count: number | undefined = h.api.getState<{ count: number }>("shared-review")?.count
+      expect(count).toBe(42)
+      expect(h.api.getState<{ count: number }>("missing-review")).toBeUndefined()
       const custom = await h.api.addCustom({
         kind: BUILTIN_STATE.settings,
         data: { annotation: true },

@@ -89,9 +89,13 @@ export class SessionApi {
     return this.#session.nodes(opts)
   }
 
-  /** Read a detached snapshot of branch-relative state, including built-in kinds. */
-  getState(kind: string): Record<string, unknown> | undefined {
-    return this.#session.getState(kind)
+  /**
+   * Read a detached snapshot of branch-relative state, including built-in kinds.
+   * The optional type argument describes the expected shape; it does not validate stored data.
+   */
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- caller supplies the expected state shape
+  getState<T extends object = Record<string, unknown>>(kind: string): T | undefined {
+    return this.#session.getState(kind) as T | undefined
   }
 
   /**

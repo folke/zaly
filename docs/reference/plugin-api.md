@@ -820,10 +820,11 @@ An explicit `head` is only supported with `branch`.
 ### api.session.getState
 
 ```ts
-getState(kind: string): Record<string, unknown> | undefined
+getState<T extends object = Record<string, unknown>>(kind: string): T | undefined
 ```
 
 Read a detached snapshot of branch-relative state, including built-in kinds.
+The optional type argument describes the expected shape; it does not validate stored data.
 
 ### api.session.setState
 

@@ -47,21 +47,29 @@ export type ToolProps<T extends Tool = Tool> = {
 }
 export type ToolWidget<T extends Tool = Tool> = {
   type: "tool"
-  kind: T["name"] | RegExp
+  kind: T["name"] | RegExp | ((props: { kind: T["name"] }) => boolean)
   priority?: number
   desc?: string
   call?: WidgetFactory<ToolProps<T>>
   result?: WidgetFactory<ToolProps<T>>
 }
 
-export type SessionNodeProps<T extends "state" | "custom"> = { readonly node: SessionNode<T> }
-export type SessionNodeWidget<T extends "state" | "custom"> = {
+export type SessionNodeProps<
+  T extends "state" | "custom",
+  Data extends object = Record<string, unknown>,
+> = {
+  readonly node: Omit<SessionNode<T>, "data"> & { readonly data: Readonly<Partial<Data>> }
+}
+export type SessionNodeWidget<
+  T extends "state" | "custom",
+  Data extends object = Record<string, unknown>,
+> = {
   type: `session:${T}`
   kind: string | RegExp | ((props: SessionNodeProps<T>) => boolean)
   priority?: number
   desc?: string
-  bubble?: BubbleProp<SessionNodeProps<T>>
-} & WidgetFactory<SessionNodeProps<T>>
+  bubble?: BubbleProp<SessionNodeProps<T, Data>>
+} & WidgetFactory<SessionNodeProps<T, Data>>
 
 export type MessageProps<T extends Role = Role> = { readonly message: Message<T> }
 export type MessageWidget<T extends Role = Role> = {
