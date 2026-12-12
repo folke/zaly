@@ -258,6 +258,7 @@ export const footer = widget((props: AppState, widgets: WidgetCollection) => {
       flexDirection: "row",
       flexWrap: "wrap",
       gap: 1,
+      height: 1,
       rowGap: 0,
       sep: memo(() => widget(sepFactory())(props)),
     }) as const
@@ -279,7 +280,7 @@ export const footer = widget((props: AppState, widgets: WidgetCollection) => {
       {
         children: () =>
           box(
-            { ...boxStyle(), flexShrink: 1, padding: [0, 0, 0, 1] },
+            { ...boxStyle(), flexShrink: 0, padding: [0, 0, 0, 1] },
             each({
               children: (item) => item.widget(props),
               items: right,

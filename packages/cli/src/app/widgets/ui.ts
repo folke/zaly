@@ -53,7 +53,7 @@ export const appUi = ({
     { padding: [1, 0, 0, 0] },
     slot("ui:above"),
     box(
-      { flexDirection: "column", flexGrow: 1, padding: [0, 1], style: "ui", width: "fill" },
+      { flexDirection: "column", padding: [0, 1], style: "ui", width: "fill" },
       divider(),
       box(
         { flexDirection: "row", gap: 1 },
