@@ -89,7 +89,8 @@ export class PluginManager {
       widgets: ctx.widgets,
     }))
 
-    const paths = await t.span("resources", () => ctx.config.resources.plugins())
+    const paths = [...(await t.span("resources", () => ctx.config.resources.plugins()))]
+    if (this.#ctx.flags.plugin) paths.push(this.#ctx.flags.plugin)
     // oxlint-disable-next-line typescript/no-unnecessary-condition
     if (ctx.exiting) return
     const results = await t.span("load plugins", (tt) =>
