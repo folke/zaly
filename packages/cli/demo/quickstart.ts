@@ -35,13 +35,7 @@ test("an empty order costs nothing", () => {
 // Script only the model's choices. The CLI, tools, edits, and tests are real.
 const turns: StreamEvent[][] = [
   [
-    { delta: "I'll read the implementation and its tests first.", type: "text-delta" },
-    {
-      id: "read-price",
-      name: "read",
-      params: { path: ".demo/quickstart/price.ts" },
-      type: "tool-call",
-    },
+    { delta: "I'll read its tests first.", type: "text-delta" },
     {
       id: "read-tests",
       name: "read",
