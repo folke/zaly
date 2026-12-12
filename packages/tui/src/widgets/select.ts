@@ -40,9 +40,9 @@ export interface SelectState<T extends Option = Option> extends Style {
   items: Reactive<readonly T[]>
   /** Index of the highlighted row. Defaults to 0; clamped on render. */
   active?: number
-  /** Max item rows visible at once. The counter (when shown) is an
-   *  extra row on top of this, not counted against the cap. Window
-   *  slides to keep `active` in view (pin-until-leave). */
+  /** Row budget, including the counter when shown. At least one item
+   *  row is kept visible, so the minimum is two rows with the counter.
+   *  The window slides to keep `active` in view. */
   maxHeight?: Reactive<number>
   /** Show a `(active+1 / total)` footer as an extra row when items
    *  don't fit. `undefined` (default) auto-shows when needed;
