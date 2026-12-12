@@ -3,6 +3,11 @@ import type { Player } from "asciinema-player"
 
 import { onBeforeUnmount, onMounted, ref } from "vue"
 
+const props = withDefaults(defineProps<{ src?: string; label?: string }>(), {
+  src: "/demos/quickstart.cast",
+  label: "zaly quickstart: fix a calculation bug and run its tests",
+})
+
 const container = ref<HTMLElement>()
 const failed = ref(false)
 let player: Player | undefined
@@ -13,10 +18,10 @@ onMounted(async () => {
   try {
     const [{ create }, response] = await Promise.all([
       import("asciinema-player"),
-      fetch("/demos/quickstart.cast"),
+      fetch(props.src),
       import("asciinema-player/dist/bundle/asciinema-player.css"),
-      document.fonts.load('400 16px "Geist Mono"'),
-      document.fonts.load('700 16px "Geist Mono"'),
+      document.fonts.load('400 16px "Fira Code"'),
+      document.fonts.load('700 16px "Fira Code"'),
     ])
     if (!response.ok) throw new Error("Could not load the terminal recording")
     const data = await response.text()
@@ -33,8 +38,8 @@ onMounted(async () => {
       loop: false,
       poster: reducedMotion ? `npt:${end}` : undefined,
       rows,
-      terminalFontFamily: '"Geist Mono", monospace',
-      terminalLineHeight: 1.4,
+      terminalFontFamily: '"Fira Code", monospace',
+      terminalLineHeight: 1.2,
       theme: "zaly",
     })
   } catch {
@@ -51,7 +56,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <figure class="home-demo" aria-label="Zaly quickstart: fix a calculation bug and run its tests">
+  <figure class="home-demo" :aria-label="props.label">
     <p v-if="failed" class="home-demo-error" role="status">Terminal demo unavailable.</p>
     <div v-else ref="container" class="home-demo-player" />
   </figure>

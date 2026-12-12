@@ -1,9 +1,10 @@
 Require bun
+Require fish
 
 Set Shell "bash"
 # 1040 × 780 logical pixels at 2× density.
 Set Width 1920
-Set Height 1450
+Set Height 1540
 Set FontFamily "Fira Code"
 Set FontSize 40
 Set LineHeight 1.2

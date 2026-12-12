@@ -5,7 +5,7 @@
 resolution and styling from `settings.tape` and write directly to
 `docs/public/demos/`. No FFmpeg or PNG poster needed.
 
-Install asciinema 3+, VHS, ttyd, Chromium/Chrome, and Fira Code. Install the
+Install asciinema 3+, VHS, ttyd, fish, Chromium/Chrome, and Fira Code. Install the
 workspace dependencies with `bun install --frozen-lockfile`, then run the tapes
 from the repository root.
 
