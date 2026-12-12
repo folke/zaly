@@ -1,33 +1,24 @@
 import type { Provider, StreamEvent } from "@zaly/ai"
 
-import { rmSync } from "node:fs"
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises"
-import { tmpdir } from "node:os"
-import { join } from "pathe"
+import { mkdir, writeFile } from "node:fs/promises"
+import { join, resolve } from "pathe"
 // oxlint-disable-next-line no-restricted-imports -- Recording-only adapter registration has no public export.
 import { providerRegistry } from "../../ai/src/providers/registry.ts"
 
-const root = await mkdtemp(join(tmpdir(), "zaly-demo-"))
-process.on("exit", () => rmSync(root, { force: true, recursive: true }))
-const cwd = join(root, "hello-zaly")
-await mkdir(cwd)
-
-// Isolate config, credentials, plugins, and session history from the recording host.
-for (const key of ["CONFIG", "DATA", "CACHE", "STATE", "LOG", "TMP"]) {
-  process.env[`ZALY_${key}`] = join(root, key.toLowerCase())
-}
-process.env.HOME = root
-process.chdir(cwd)
+const workspace = ".demo/quickstart"
+const root = resolve(process.env.ZALY_ROOT ?? ".demo", "quickstart")
+process.env.ZALY_ROOT = root
+await mkdir(workspace, { recursive: true })
 
 await writeFile(
-  join(cwd, "price.ts"),
+  join(workspace, "price.ts"),
   `export function total(price: number, quantity: number) {
   return price + quantity
 }
 `
 )
 await writeFile(
-  join(cwd, "price.test.ts"),
+  join(workspace, "price.test.ts"),
   `import { expect, test } from "vitest"
 import { total } from "./price.ts"
 
@@ -45,8 +36,19 @@ test("an empty order costs nothing", () => {
 const turns: StreamEvent[][] = [
   [
     { delta: "I'll read the implementation and its tests first.", type: "text-delta" },
-    { id: "read-price", name: "read", params: { path: "price.ts" }, type: "tool-call" },
-    { id: "read-tests", name: "read", params: { path: "price.test.ts" }, type: "tool-call" },
+    {
+      id: "read-price",
+      name: "read",
+      params: { path: ".demo/quickstart/price.ts" },
+      type: "tool-call",
+    },
+    {
+      id: "read-tests",
+      name: "read",
+      params: { path: ".demo/quickstart/price.test.ts" },
+      type: "tool-call",
+    },
+    { finishReason: "tool-calls", type: "finish", usage: { input: 8200, output: 96 } },
   ],
   [
     { delta: "The total adds instead of multiplying. I'll fix that one line.", type: "text-delta" },
@@ -55,18 +57,28 @@ const turns: StreamEvent[][] = [
       name: "edit",
       params: {
         edits: [{ newText: "return price * quantity", oldText: "return price + quantity" }],
-        path: "price.ts",
+        path: ".demo/quickstart/price.ts",
       },
       type: "tool-call",
     },
+    { finishReason: "tool-calls", type: "finish", usage: { input: 8660, output: 114 } },
   ],
-  [{ id: "run-tests", name: "bash", params: { command: "bun test" }, type: "tool-call" }],
+  [
+    {
+      id: "run-tests",
+      name: "bash",
+      params: { command: "bun test ./.demo/quickstart/price.test.ts" },
+      type: "tool-call",
+    },
+    { finishReason: "tool-calls", type: "finish", usage: { input: 8940, output: 41 } },
+  ],
   [
     {
       delta:
         "Fixed `total()` in **price.ts**: price × quantity.\n\n**Both tests pass**, including the empty-order case.",
       type: "text-delta",
     },
+    { finishReason: "stop", type: "finish", usage: { input: 9230, output: 49 } },
   ],
 ]
 
@@ -89,36 +101,38 @@ const provider: Provider = {
     }
     const events = turns.at(turn++)
     if (!events) throw new Error("The quickstart demo has no more scripted responses")
-    await new Promise((resolve) => setTimeout(resolve, 900))
+    await new Promise((done) => setTimeout(done, 900))
     for (const event of events) {
       opts.signal?.throwIfAborted()
       if (event.type === "text-delta") {
         for (const word of event.delta.split(/(?<=\s)/)) {
           yield { delta: word, type: "text-delta" }
-          await new Promise((resolve) => setTimeout(resolve, 45))
+          await new Promise((done) => setTimeout(done, 45))
         }
       } else {
-        await new Promise((resolve) => setTimeout(resolve, 300))
+        if (event.type === "tool-call") await new Promise((done) => setTimeout(done, 300))
         yield event
       }
-    }
-    yield {
-      finishReason: events.some((event) => event.type === "tool-call") ? "tool-calls" : "stop",
-      type: "finish",
-      usage: { input: 0, output: 0 },
     }
   },
 }
 providerRegistry.register("demo", async () => provider)
 
-await mkdir(process.env.ZALY_CONFIG!, { recursive: true })
+await mkdir(join(root, "config"), { recursive: true })
 await writeFile(
-  join(process.env.ZALY_CONFIG!, "models.json"),
+  join(join(root, "config"), "models.json"),
   JSON.stringify({
-    demo: {
+    openai: {
       api: "demo",
       models: [
-        { contextSize: 128_000, id: "quickstart", maxTokens: 4096, name: "Quickstart (scripted)" },
+        {
+          contextSize: 128_000,
+          id: "gpt-6",
+          maxTokens: 4096,
+          name: "Quickstart (scripted)",
+          reasoning: true,
+          reasoning_options: [{ type: "effort", values: ["low", "medium", "high"] }],
+        },
       ],
       name: "Scripted demo",
     },
@@ -126,11 +140,4 @@ await writeFile(
 )
 
 const { main } = await import("@zaly/cli/main")
-await main([
-  "--new",
-  "--model",
-  "demo/quickstart",
-  "--theme",
-  "tokyonight-night",
-  ...process.argv.slice(2),
-])
+await main(["--new", "--model", "openai/gpt-6", ...process.argv.slice(2)])

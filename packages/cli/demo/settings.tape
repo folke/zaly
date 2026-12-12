@@ -1,15 +1,15 @@
 Require bun
 
 Set Shell "bash"
-# 900 × 600 logical pixels at 2× density; scale dimensions, font, and padding together.
-Set Width 1800
-Set Height 1200
-Set FontFamily "JetBrains Mono"
+# 1040 × 780 logical pixels at 2× density.
+Set Width 1920
+Set Height 1450
+Set FontFamily "Fira Code"
 Set FontSize 40
-Set LineHeight 1.1
+Set LineHeight 1.2
 Set Padding 48
 Set Theme "TokyoNight"
-Set TypingSpeed 35ms
+Set TypingSpeed 60ms
 Set Framerate 30
 Set WaitTimeout 20s
 
