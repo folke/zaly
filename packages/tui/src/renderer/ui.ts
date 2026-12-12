@@ -104,6 +104,7 @@ export class UI extends Surface {
     for (let i = 0; i < nextHeight; i++) frame.set(top + i, rows[i])
 
     this.#rows = rows
+    this.$r.layout.uiHeight = rows.length
   }
 
   /**

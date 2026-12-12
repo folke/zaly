@@ -1,6 +1,6 @@
 import type { MountCtx, RenderCtx } from "../core/ctx.ts"
 import type { Node } from "../core/node.ts"
-import type { Owner, Reactive } from "../core/reactive.ts"
+import type { Owner, Reactive, SignalStore } from "../core/reactive.ts"
 import type { ActionDef } from "../input/actions.ts"
 import type { TuiReporterOpts } from "../services/logger.ts"
 import type { Style } from "../style/types.ts"
@@ -15,6 +15,7 @@ import { Logger } from "@zaly/shared/logger"
 import { createCtx } from "../core/ctx.ts"
 import {
   createRoot,
+  createStore,
   effect,
   memo,
   peek,
@@ -77,6 +78,12 @@ export type RenderEvents = {
   stop: {}
   dirty: {}
   "system-theme": { theme: Theme }
+}
+
+export type RenderLayout = {
+  rows: number
+  cols: number
+  uiHeight: number
 }
 
 export type SurfaceType = "stream" | "ui" | "overlay"
@@ -155,6 +162,7 @@ export class Renderer extends Emitter<RenderEvents> {
    *  invalidates every node cache in the tree (resize, theme swap). */
   #ctxVersion = 0
   #ctx: RenderCtx | undefined
+  #layout: SignalStore<RenderLayout>
   queries: TerminalQueries
 
   /** Runtime action registry (catalog + dispatcher). Populated with
@@ -198,6 +206,12 @@ export class Renderer extends Emitter<RenderEvents> {
     this.stream = new Stream(this, {
       fixedFooterHeight: opts.fixedFooterHeight,
     })
+
+    this.#layout = createStore({
+      cols: this.terminal.cols,
+      rows: this.terminal.rows,
+      uiHeight: this.ui.height,
+    })
     // Surfaces render into the shared frame; the renderer owns scheduling,
     // lifecycle events, and paint order.
     this.overlay = new OverlaySurface(this)
@@ -212,9 +226,13 @@ export class Renderer extends Emitter<RenderEvents> {
     // body added via `ui.add(fn)` / `stream.append(fn)` / `overlay.add(fn)`
     // runs under this Owner, so `useContext(RenderContext)` resolves
     // to the values provided here.
+    const layout = this.#layout
     this.#rootOwner = createRoot(() => {
       provideContext(RenderContext, {
         images: memo(() => unwrap(opts.images) ?? true),
+        get layout(): RenderLayout {
+          return { ...layout }
+        },
         queries: this.queries,
         style: memo(() => buildStyle(this.theme)),
         theme: this.#theme.get,
@@ -285,6 +303,10 @@ export class Renderer extends Emitter<RenderEvents> {
     this.#stdin = (opts.stdin ?? (process.stdin as unknown as TerminalReader)) as TerminalReader & {
       setEncoding?: (enc: string) => void
     }
+  }
+
+  get layout(): RenderLayout {
+    return this.#layout
   }
 
   /**
@@ -478,6 +500,8 @@ export class Renderer extends Emitter<RenderEvents> {
   }
 
   #resetPaint(): void {
+    this.#layout.cols = this.terminal.cols
+    this.#layout.rows = this.terminal.rows
     this.#ctxVersion++
     this.#ctx = undefined
     this.terminal.sync(() => {
