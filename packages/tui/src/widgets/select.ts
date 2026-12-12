@@ -191,7 +191,9 @@ export class Select<T extends Option = Option> extends Node<SelectState<T>, Sele
   }
 
   get pageSize(): number {
-    return unwrap(this.state.maxHeight) ?? Math.max(this.#items.length, 1)
+    const ret = Math.max(unwrap(this.state.maxHeight) ?? this.#items.length, 1)
+    const counter = this.state.counter ?? this.#items.length > ret
+    return counter ? Math.max(ret - 1, 1) : ret
   }
 
   get item(): T | undefined {
