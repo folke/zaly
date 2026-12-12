@@ -570,9 +570,17 @@ export class Agent extends Emitter<AgentEvents> {
   }
 
   #maybeCompact(opts: { backgroundOnly?: boolean } = {}): Promise<void> | undefined {
+    if (!this.model) return
+
     const config = toValue(this.#opts.compaction)
     if (config?.enabled === false) return
     const ratio = this.pressure.ratio
+
+    if (this.model.id !== this.#usage.modelId) {
+      // Model changed, so we can't make a proper decision based on the current pressure ratio.
+      // Also give the masker a chance to run, to get an updated pressure ratio for the new model.
+      return
+    }
 
     if (!opts.backgroundOnly && ratio >= (config?.threshold ?? 0.95))
       return this.#compact({ trigger: "auto" })
@@ -648,7 +656,10 @@ export class Agent extends Emitter<AgentEvents> {
     try {
       const response = await this.#collect()
       collected = response.message
-      response.usage.add(collected.meta.usage, { current: response.epoch === this.#contextEpoch })
+      response.usage.add(collected.meta.usage, {
+        current: response.epoch === this.#contextEpoch,
+        modelId: collected.meta.modelId,
+      })
     } catch (error) {
       const err = toError(error)
       const overflow = isContextOverflow({ message: err.message })
