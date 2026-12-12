@@ -19,6 +19,12 @@ test("the default prompts include the current session log path when available", 
       name: "session",
       text: `## Session\n- path: ${path}`,
     })
+    const agentText = rendered.find((p) => p.name === "agent")?.text ?? ""
+    expect(agentText).toContain("## Harness")
+    expect(agentText).toContain("background `Tasks`")
+    expect(agentText).toContain("<system-reminder>")
+    expect(agentText).not.toContain("Working together in Zaly")
+    expect(agentText).not.toContain("## Code")
     const memory = await Session.load()
     expect(await prompts.render({ cwd, model, prompts: ["session"], session: memory })).toEqual([])
   } finally {

@@ -3,7 +3,7 @@ import type { Logger } from "@zaly/shared/logger"
 import type { IncomingMessage, Server, ServerResponse } from "node:http"
 import type { AcpHttpMcpServer, JsonRpcError, JsonRpcId } from "./types.ts"
 
-import { toolRegistry, zalyPersonality } from "@zaly/agent"
+import { toolRegistry } from "@zaly/agent"
 import { runTool, toParts } from "@zaly/ai"
 import { randomHash, toError } from "@zaly/shared"
 import { randomBytes, timingSafeEqual } from "node:crypto"
@@ -64,19 +64,16 @@ export function resolveAcpBridgeTools(value?: boolean | readonly string[]): AcpB
  * prompt caching across turns and restarts.
  */
 export function buildAgyHostPromptHint(): string {
-  return [
-    "You are running inside Zaly (a TUI frontend) via ACP, NOT directly in the standalone `agy` CLI.",
-    "When referring to the active client or giving resume instructions, refer to Zaly (`zaly --session <conversation-id>` / `za --session <conversation-id>` or `zaly --resume`), not `agy -r` / `agy --conversation`.",
-  ].join("\n")
+  return "You are running inside Zaly via ACP, not standalone `agy`. For resume instructions, use `zaly --session <id>` / `za --session <id>` or `zaly --resume` (not `agy -r`)."
 }
 
 /**
  * Build the combined static `systemPrompt.append` payload for `agy` ACP sessions:
- * always includes the Zaly host hint and personality, and appends the MCP tool hint when local
+ * always includes the Zaly host hint, and appends the MCP tool hint when local
  * Zaly bridge tools are enabled.
  */
 export function buildAgySystemPromptAppend(tools: readonly AcpBridgeToolName[] = []): string {
-  const parts = [buildAgyHostPromptHint(), zalyPersonality]
+  const parts = [buildAgyHostPromptHint()]
   const mcpHint = buildAgyMcpPromptHint(tools)
   if (mcpHint) parts.push(mcpHint)
   return parts.join("\n\n")
