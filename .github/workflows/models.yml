@@ -21,7 +21,7 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.4.3"
+          bun-version: "1.4.5"
       - run: bun --workspaces install --frozen-lockfile
       - name: Update catalog and write review report
         run: bun run models --report "$RUNNER_TEMP/models-report.md"
