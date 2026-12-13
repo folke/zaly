@@ -1,7 +1,40 @@
-# 🧩 `zaly`
+<div align="center">
+  <img src="https://raw.githubusercontent.com/folke/zaly/refs/heads/main/docs/public/logo/wordmark-light.svg" width="300">
+</div>
+
+<hr>
+
+<h4 align="center">
+  <a href="https://zaly.dev/guide/">Install</a>
+  ·
+  <a href="https://zaly.dev/configuration/">Configure</a>
+  ·
+  <a href="https://zaly.dev/extend/">Extend</a>
+  ·
+  <a href="https://zaly.dev">Docs</a>
+</h4>
+
+<div align="center">
+    <a href="https://www.npmjs.com/package/@zaly/cli">
+      <img alt="npm version" src="https://img.shields.io/npm/v/@zaly/cli?style=for-the-badge&logo=npm&color=C9CBFF&logoColor=D9E0EE&labelColor=302D41" />
+    </a>
+    <a href="https://github.com/folke/zaly/actions/workflows/ci.yml">
+      <img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/folke/zaly/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=D9E0EE&labelColor=302D41&label=CI" />
+    </a>
+    <a href="https://github.com/folke/zaly/blob/main/LICENSE">
+      <img alt="License" src="https://img.shields.io/github/license/folke/zaly?style=for-the-badge&logo=starship&color=ee999f&logoColor=D9E0EE&labelColor=302D41" />
+    </a>
+    <a href="https://twitter.com/intent/follow?screen_name=folke">
+      <img alt="X (formerly Twitter) Follow" src="https://img.shields.io/badge/Follow%20%40folke-302D41?style=for-the-badge&logo=X&logoColor=D9E0EE" />
+    </a>
+</div>
+
+<br>
 
 **Code your coding agent.** Instant resume, native terminal UI, and reactive
 TypeScript plugins. Built for long-running sessions.
+
+<br>
 
 ![quickstart](docs/public/demos/quickstart.svg)
 
