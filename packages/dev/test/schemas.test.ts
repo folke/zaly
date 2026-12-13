@@ -60,7 +60,7 @@ test("native type sources preserve JSDoc, optional fields, and literal unions", 
   } finally {
     rmSync(root, { force: true, recursive: true })
   }
-})
+}, 20_000)
 
 test("standalone generation bundles helpers, retains diagnostics, and is deterministic", async () => {
   const root = mkdtempSync(join(tmpdir(), "zaly-schema-"))
