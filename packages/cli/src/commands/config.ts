@@ -13,10 +13,7 @@ export async function run(ctx: CliContext): Promise<void> {
     skills: await config.resources.skills(),
     themes: await config.resources.themes(),
   }
-  const [{ settingsReviverIssues }, { codeToAnsi, shikiTheme }] = await Promise.all([
-    import("@zaly/config"),
-    import("@zaly/tui"),
-  ])
+  const { settingsReviverIssues } = await import("@zaly/config")
   const issues = settingsReviverIssues(settings)
   for (const issue of issues) {
     console.warn(`- **${issue.path}**: ${issue.msg}`)
@@ -27,8 +24,5 @@ export async function run(ctx: CliContext): Promise<void> {
       env: Object.fromEntries(Object.keys(settings.bash.env).map((key) => [key, "[redacted]"])),
     }
   }
-  const json = JSON.stringify({ config: settings, env, resources }, undefined, 2)
-  const theme = await ctx.theme()
-  const str = await codeToAnsi(json, "json", { theme: shikiTheme(theme) })
-  ctx.log(str.trim())
+  ctx.log({ config: settings, env, resources })
 }
