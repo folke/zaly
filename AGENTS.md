@@ -6,7 +6,7 @@ Project guidance for AI agents working in this repository.
 
 - Bun workspace monorepo. Use Bun, not npm/pnpm/yarn, for normal development.
 - Runtime requirements: Node >= 22.18.0, Bun >= 1.2. CI tests Node 22.18.0 and Bun 1.4.3.
-- Fast test loop: `bun test`, or a focused path such as `bun test packages/agent/test/permissions.test.ts`.
+- Fast test loop: `bun test --parallel` for the workspace-wide Bun-only run, or a focused path such as `bun test packages/agent/test/permissions.test.ts`.
 - Import test APIs **only from `vitest`**, never `bun:test`; Bun substitutes its own implementations.
 - `bun z test` runs Vitest under Node; `bun z test --bun` runs both runtimes, as CI does.
 - `AGENT=1` / `AI_AGENT=zaly` enables compact tool output.
