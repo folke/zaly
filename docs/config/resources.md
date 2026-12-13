@@ -71,7 +71,7 @@ uses the detected terminal background or reported terminal appearance.
 Other appearance controls include `ui.mode`, `ui.reasoning`, `ui.images`, and
 `ui.collapsedTools`. Start with the defaults and adjust individual settings rather
 than copying a full configuration snapshot. Inline graphics require a supported
-[terminal](../guide/installation.md#terminal-support).
+[terminal](../guide/index.md#terminal-support).
 
 ## Next steps
 

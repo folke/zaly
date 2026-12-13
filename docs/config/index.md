@@ -1,4 +1,4 @@
-# Configuration
+# Config
 
 zaly combines built-in defaults, user configuration, project configuration, and
 CLI overrides. Higher priority wins:

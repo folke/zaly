@@ -147,9 +147,9 @@ Session with **35,000+ messages** and **4,300** in the active conversation.
 
 ## Choose how zaly runs
 
-**[Permissions](./configuration/permissions.md)** control which files tools can read or write and which network hosts they can reach. Shell commands run in an OS-level sandbox on Linux and macOS.
+**[Permissions](./config/permissions.md)** control which files tools can read or write and which network hosts they can reach. Shell commands run in an OS-level sandbox on Linux and macOS.
 
-**[Switch models mid-session.](./configuration/models.md)** Change models without starting a new conversation.
+**[Switch models mid-session.](./config/models.md)** Change models without starting a new conversation.
 
 **[Run it from a script.](./reference/cli.md)** Use `zaly -p` without opening the interactive UI.
 

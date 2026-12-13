@@ -32,10 +32,7 @@ footer or relevant sidebars rather than becoming more top-level sections.
 
 ### Getting started
 
-- `guide/index.md` — what zaly is, requirements, and the shortest path to trying it.
-- `guide/installation.md` — npm/Bun installation, updating, and uninstalling.
-- `guide/first-session.md` — authenticate, choose a model, open a project, send a
-  task, approve tool use, and resume the session later.
+- `guide/index.md` — install zaly, check terminal support, and start your first session.
 
 ### Everyday usage
 
@@ -53,20 +50,20 @@ footer or relevant sidebars rather than becoming more top-level sections.
 - `guide/troubleshooting.md` — authentication, provider errors, terminal behavior,
   permissions, diagnostics, and reporting a useful issue.
 
-## Configuration
+## Config
 
-- `configuration/index.md` — configuration files, scopes, precedence, editing,
+- `config/index.md` — configuration files, scopes, precedence, editing,
   reload behavior, and a minimal example. Establish the mental model here.
-- `configuration/models.md` — providers, authentication, model selection,
+- `config/models.md` — providers, authentication, model selection,
   reasoning settings, and supported overrides. Split provider-specific setup into
   individual pages only when necessary.
-- `configuration/permissions.md` — presets, allow/ask/deny rules, workspace
+- `config/permissions.md` — presets, allow/ask/deny rules, workspace
   boundaries, sensitive files, and concrete examples. Explain the consequences
   of `yolo` clearly.
-- `configuration/resources.md` — where instructions, skills, commands, themes,
+- `config/resources.md` — where instructions, skills, commands, themes,
   packs, and plugins are discovered; user versus project scope; enabling and
   disabling resources. Keep trust behavior aligned with what is implemented.
-- `configuration/appearance.md` — themes and terminal/display options, with links
+- `config/appearance.md` — themes and terminal/display options, with links
   to relevant settings rather than duplicating the full settings reference.
 
 ## Extend

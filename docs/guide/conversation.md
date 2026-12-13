@@ -69,5 +69,5 @@ execute shell snippets while their prompt is being prepared.
 
 Separate planning from execution when it matters: “inspect this, don't edit yet”
 is clearer than relying on the agent to infer your intent. Use a restrictive
-[permission preset](../configuration/permissions.md) when you need actual approval
+[permission preset](../config/permissions.md) when you need actual approval
 gates; instructions alone are not a security boundary.

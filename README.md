@@ -7,7 +7,7 @@
 <h4 align="center">
   <a href="https://zaly.dev/guide/">Install</a>
   ·
-  <a href="https://zaly.dev/configuration/">Configure</a>
+  <a href="https://zaly.dev/config/">Config</a>
   ·
   <a href="https://zaly.dev/extend/">Extend</a>
   ·

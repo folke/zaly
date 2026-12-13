@@ -18,7 +18,7 @@ They match the installed version.
   reference/plugin-events.md.
 - Terminal widgets: browse widgets/ under the TUI docs.
 - Command templates: extend/commands.md.
-- Other topics: browse configuration/, guide/, or reference/.
+- Other topics: browse config/, guide/, or reference/.
 
 Read the relevant page before writing examples or assuming API behavior.
 `.trim()

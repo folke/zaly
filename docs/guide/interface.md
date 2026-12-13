@@ -1,5 +1,16 @@
 # Interface
 
+## Display modes
+
+The default is fullscreen. To preserve native terminal scrollback instead:
+
+```sh
+zaly --mode scrollback
+```
+
+Or set `ui.mode` in [configuration](../config/index.md). No terminal
+customization is required to get started.
+
 ## Composer
 
 The input at the bottom is where you write messages. **Enter** submits;

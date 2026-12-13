@@ -11,7 +11,7 @@ Start with the smallest mechanism that fits the job:
 | Distribute resources together                  | [Resource packs](./plugins.md#resource-packs) |
 
 User resources apply across projects; project resources travel with a repository.
-See [resource discovery](../configuration/resources.md) before choosing where to
+See [resource discovery](../config/resources.md) before choosing where to
 put them.
 
 Keep prompts focused. A short instruction or command is often more maintainable

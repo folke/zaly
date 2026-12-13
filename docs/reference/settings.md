@@ -1,6 +1,6 @@
 # Settings
 
-Generated from the configuration schema and default settings. CLI overrides approved project settings, which override user settings and built-in defaults. See [configuration](../configuration/index.md).
+Generated from the configuration schema and default settings. CLI overrides approved project settings, which override user settings and built-in defaults. See [configuration](../config/index.md).
 
 Defaults for `system.npm` depend on the runtime: Bun under Bun, npm under Node. The default tool list includes `search`. Select a backend in the config editor under **Search Backend**, or set `search.provider` directly. The default, `auto`, checks Exa (`EXA_API_KEY`), Brave (`BRAVE_API_KEY`), Tavily (`TAVILY_API_KEY`), and Firecrawl (`FIRECRAWL_API_KEY`) in that order. Setting a provider’s environment variable is enough to enable it in `auto` mode. If no provider can be selected, `search` shows setup instructions without sending a request. Keep API keys in environment variables or the user credential store rather than in project files. Exa uses Lite search with cached highlights; an explicit `freshness` filter limits publication dates. Tavily uses Basic search and returns up to 20 sources. Firecrawl uses Search Highlights without scraping result pages.
 

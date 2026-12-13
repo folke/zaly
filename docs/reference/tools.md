@@ -1,6 +1,6 @@
 # Tools
 
-Built-in tool definitions and parameter schemas. Availability depends on the `tools` setting, credentials, and plugins; this is the catalog, not the default enabled list. Skill activation tools are generated from installed skills and are not listed here. Tool calls are subject to [permissions](../configuration/permissions.md).
+Built-in tool definitions and parameter schemas. Availability depends on the `tools` setting, credentials, and plugins; this is the catalog, not the default enabled list. Skill activation tools are generated from installed skills and are not listed here. Tool calls are subject to [permissions](../config/permissions.md).
 
 <!-- tools:start -->
 ## agent_list

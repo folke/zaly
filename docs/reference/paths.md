@@ -20,7 +20,7 @@ Important files/directories:
 - Data directory: `sessions/` for persisted histories and `plugins/` for installed
   plugin material. Local plugin source in config and installed plugin data are distinct.
 - Project `.zaly/`: `config.json` and project-local resource directories. Discovery
-  searches upward to the project boundary; see [configuration](../configuration/index.md).
+  searches upward to the project boundary; see [configuration](../config/index.md).
 
 ## Overrides
 
@@ -39,7 +39,7 @@ An individual `ZALY_*` directory override takes precedence over `ZALY_ROOT`, whi
 takes precedence over platform/XDG defaults. These variables redirect user paths;
 they do not replace project `.zaly/` discovery.
 
-Provider API keys are described under [authentication](../configuration/models.md).
+Provider API keys are described under [authentication](../config/models.md).
 With `search.provider` set to `auto` (the default), Zaly checks `EXA_API_KEY`, `BRAVE_API_KEY`, `TAVILY_API_KEY`, and `FIRECRAWL_API_KEY` in that order.
 
 ## Safe cleanup

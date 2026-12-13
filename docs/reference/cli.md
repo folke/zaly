@@ -1,6 +1,6 @@
 # CLI
 
-Run `zaly --help` or `zaly models --help` for installed-version help. See [installation](../guide/installation.md) and [authentication](../configuration/models.md).
+Run `zaly --help` or `zaly models --help` for installed-version help. See [installation](../guide/index.md#install) and [authentication](../config/models.md).
 
 <!-- cli:start -->
 ## zaly

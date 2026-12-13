@@ -1,13 +1,10 @@
-# Getting started
+# Getting Started
 
 zaly is an AI coding agent that works in your terminal. It can read and edit
 files, run commands, and keep a conversation going across sessions. You choose
 the model and the permissions it receives.
 
-## Install and open a project
-
-You need Node.js **22.18.0 or newer**, a model-provider account or API key, and a
-terminal. See [installation](./installation.md) for supported platforms and terminals.
+## Install
 
 ::: code-group
 
@@ -25,6 +22,26 @@ pnpm add -g @zaly/cli
 
 :::
 
+Bun's `--trust` flag lets zaly's postinstall hook switch the `zaly` launcher to
+Bun. The npm and pnpm installs use Node; the launcher already works without
+that hook.
+
+## Requirements and terminal support {#terminal-support}
+
+- Node.js **22.18.0 or newer**.
+- Linux or macOS. Windows is currently **untested**, not declared unsupported.
+- A modern terminal
+
+| Terminal  | zaly experience                                                      |
+| --------- | -------------------------------------------------------------------- |
+| Ghostty   | Full inline image support through the Kitty Graphics Protocol (KGP). |
+| Kitty     | Full inline image support through KGP.                               |
+| Alacritty | Good text-only experience.                                           |
+| WezTerm   | Good text-only experience.                                           |
+| iTerm2    | Good text-only experience.                                           |
+
+## Open a project
+
 ```sh
 cd your-project
 zaly
@@ -41,7 +58,7 @@ file paths, and the session to resume.
 3. Type `/model` and select a model you have access to.
 
 For a ChatGPT subscription, choose **OpenAI Codex**, not the OpenAI API-key
-provider. See [how to sign in to Codex](../configuration/models.md#openai-codex-with-a-chatgpt-subscription).
+provider. See [how to sign in to Codex](../config/models.md#openai-codex-with-a-chatgpt-subscription).
 
 ## Ask for a concrete task
 
@@ -54,7 +71,7 @@ Explain how this project is organized. Read the relevant files, but don't change
 Follow with an implementation request when you're happy with the direction. You
 can include files with `@path/to/file.ts` or a range such as `@src/main.ts:10-30`.
 Review tool previews and any permission prompts. The default preset is
-`permissive`; [permissions](../configuration/permissions.md) explains what that means.
+`permissive`; [permissions](../config/permissions.md) explains what that means.
 
 ## Keep talking
 

@@ -30,4 +30,4 @@ for concise, durable facts, but is not a guarantee that every past conversation
 will be recalled automatically.
 
 Never put secrets into instruction or memory files. Model requests can include
-their contents. For approval boundaries, use [permissions](../configuration/permissions.md).
+their contents. For approval boundaries, use [permissions](../config/permissions.md).

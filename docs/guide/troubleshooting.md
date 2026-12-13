@@ -15,7 +15,7 @@ Review and redact output before sharing it.
 
 Use `/login` to authenticate and `/model --all` to inspect models beyond the
 authenticated list. Stored credentials can take precedence over environment
-variables. Check [authentication](../configuration/models.md) before rotating keys
+variables. Check [authentication](../config/models.md) before rotating keys
 or changing endpoints.
 
 ChatGPT subscription access uses **OpenAI Codex**. It is not interchangeable with
@@ -32,7 +32,7 @@ failure by blindly enabling yolo; inspect the relevant request and configuration
 
 ## Resources didn't appear
 
-Check the [resource layout](../configuration/resources.md), filenames, scope,
+Check the [resource layout](../config/resources.md), filenames, scope,
 and enabled filters. `/resources` helps inspect enabled resources. Use `/reload`
 after editing or installing resources; config changes may also need a reload or
 restart depending on the component. `--no-plugins`, `--no-packs`, and other disable
@@ -43,7 +43,7 @@ flags can deliberately suppress discovery.
 Try a directly supported terminal without a multiplexer, and compare fullscreen
 with `zaly --mode scrollback`. Use slash-command alternatives when a modified key
 is not delivered correctly. Inline images are currently integrated with Ghostty
-and Kitty; see [terminal support](./installation.md).
+and Kitty; see [terminal support](./index.md#terminal-support).
 
 ## Report a problem
 

@@ -33,7 +33,7 @@ say when supporting files are useful.
 
 Skills are discovered from zaly resource directories and compatible `.agents/`
 skill directories. Project entries take precedence over user entries with the
-same name. See [resources](../configuration/resources.md) for scope and layout.
+same name. See [resources](../config/resources.md) for scope and layout.
 
 Use `/reload` after editing. Skill actions are enabled by default with the
 `skill:` prefix, so the example can be exposed as `/skill:review`. The agent can
