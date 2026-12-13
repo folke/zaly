@@ -14,9 +14,16 @@ import {
 } from "../src/process/stream.ts"
 import { bash, which } from "../src/process/system.ts"
 
+const runtime = process.execPath
+const print = (text: string) => ["-e", "process.stdout.write(process.argv[1])", text]
+const echoStdin = ["-e", "process.stdin.pipe(process.stdout)"]
+const wait = ["-e", "setTimeout(() => {}, 5000)"]
+const exit = (code: number) => ["-e", `process.exit(${code})`]
+const printBoth = ["-e", 'process.stdout.write("out"); process.stderr.write("err")']
+
 describe("Spawn — basics", () => {
   test("buffers stdout and resolves with exit code 0", async () => {
-    const r = await new Spawn("printf", ["hello"]).result
+    const r = await new Spawn(runtime, print("hello")).result
     expect(r.code).toBe(0)
     expect(r.stdout.toString()).toBe("hello")
     expect(r.stderr.toString()).toBe("")
@@ -24,19 +31,19 @@ describe("Spawn — basics", () => {
   })
 
   test("non-zero exit is not an error — surfaces the code", async () => {
-    const r = await new Spawn("sh", ["-c", "exit 7"]).result
+    const r = await new Spawn(runtime, exit(7)).result
     expect(r.code).toBe(7)
     expect(r.killed).toBe(false)
   })
 
   test("captures stderr separately", async () => {
-    const r = await new Spawn("sh", ["-c", "printf out; printf err 1>&2"]).result
+    const r = await new Spawn(runtime, printBoth).result
     expect(r.stdout.toString()).toBe("out")
     expect(r.stderr.toString()).toBe("err")
   })
 
   test("memoised result promise — repeat awaits return the same value", async () => {
-    const p = new Spawn("printf", ["x"])
+    const p = new Spawn(runtime, print("x"))
     const a = await p.result
     const b = await p.result
     expect(a).toBe(b)
@@ -47,12 +54,12 @@ describe("Spawn — basics", () => {
   })
 
   test("piped stdin is forwarded to the child", async () => {
-    const r = await new Spawn("cat", [], { stdin: "piped-input" }).result
+    const r = await new Spawn(runtime, echoStdin, { stdin: "piped-input" }).result
     expect(r.stdout.toString()).toBe("piped-input")
   })
 
   test("exposes live state before and after result", async () => {
-    const p = new Spawn("printf", ["state"])
+    const p = new Spawn(runtime, print("state"))
     expect(typeof p.pid).toBe("number")
     expect(p.done).toBe(false)
     const r = await p.result
@@ -66,7 +73,7 @@ describe("Spawn — basics", () => {
   })
 
   test("stdout and stderr can be ignored", async () => {
-    const r = await new Spawn("sh", ["-c", "printf out; printf err 1>&2"], {
+    const r = await new Spawn(runtime, printBoth, {
       stderr: false,
       stdout: false,
     }).result
@@ -76,19 +83,19 @@ describe("Spawn — basics", () => {
   })
 
   test("shell array wraps command with -c", async () => {
-    const r = await new Spawn("printf shell-array", [], { shell: ["sh"] }).result
+    const r = await new Spawn("printf shell-array", [], { shell: bash() }).result
     expect(r.code).toBe(0)
     expect(r.stdout.toString()).toBe("shell-array")
   })
 
   test("shell true uses the platform shell", async () => {
-    const r = await new Spawn("printf shell-true", [], { shell: true }).result
+    const r = await new Spawn("echo shell-true", [], { shell: true }).result
     expect(r.code).toBe(0)
-    expect(r.stdout.toString()).toBe("shell-true")
+    expect(r.stdout.toString().trim()).toBe("shell-true")
   })
 
   test("bash option wraps command", async () => {
-    const r = await new Spawn("printf $((1 + 2))", [], { bash: ["bash"] }).result
+    const r = await new Spawn("printf $((1 + 2))", [], { bash: true }).result
     expect(r.code).toBe(0)
     expect(r.stdout.toString()).toBe("3")
   })
@@ -103,11 +110,11 @@ describe("Spawn — basics", () => {
   test("aborts when the AbortSignal fires before spawn", () => {
     const ac = new AbortController()
     ac.abort()
-    expect(() => new Spawn("printf", ["x"], { signal: ac.signal })).toThrow(/abort/i)
+    expect(() => new Spawn(runtime, print("x"), { signal: ac.signal })).toThrow(/abort/i)
   })
 
   test("timeout terminates a long-running process", async () => {
-    const p = new Spawn("sleep", ["5"], { timeout: 50 })
+    const p = new Spawn(runtime, wait, { timeout: 50 })
     const r = await p.result
     expect(r.killed).toBe(true)
     expect(r.killReason).toBe("timeout")
@@ -143,7 +150,7 @@ describe("Spawn — basics", () => {
 
   test("AbortSignal terminates a running process", async () => {
     const ac = new AbortController()
-    const p = new Spawn("sleep", ["5"], { signal: ac.signal })
+    const p = new Spawn(runtime, wait, { signal: ac.signal })
     setTimeout(() => ac.abort(), 20)
     const r = await p.result
     expect(r.killed).toBe(true)
@@ -151,14 +158,14 @@ describe("Spawn — basics", () => {
   })
 
   test("maxBuffer overflow kills the process", async () => {
-    const p = new Spawn("sh", ["-c", "yes | head -c 4096"], { maxBuffer: 100 })
+    const p = new Spawn(runtime, print("x".repeat(4096)), { maxBuffer: 100 })
     const r = await p.result
     expect(r.killed).toBe(true)
     expect(r.killReason).toBe("maxBuffer")
   })
 
   test("manual kill records killReason 'manual'", async () => {
-    const p = new Spawn("sleep", ["5"])
+    const p = new Spawn(runtime, wait)
     setTimeout(() => p.kill(), 20)
     const r = await p.result
     expect(r.killed).toBe(true)
@@ -166,7 +173,7 @@ describe("Spawn — basics", () => {
   })
 
   test("first kill reason wins (timeout beats subsequent manual)", async () => {
-    const p = new Spawn("sleep", ["5"], { timeout: 30 })
+    const p = new Spawn(runtime, wait, { timeout: 30 })
     setTimeout(() => p.kill(), 60)
     const r = await p.result
     expect(r.killReason).toBe("timeout")
@@ -175,7 +182,7 @@ describe("Spawn — basics", () => {
 
 describe("Spawn — write/closeStdin", () => {
   test("write appends to stdin while keepStdinOpen", async () => {
-    const p = new Spawn("cat", [], { keepStdinOpen: true })
+    const p = new Spawn(runtime, echoStdin, { keepStdinOpen: true })
     p.write("hello ")
     p.write("world")
     p.closeStdin()
@@ -184,7 +191,7 @@ describe("Spawn — write/closeStdin", () => {
   })
 
   test("write and closeStdin are no-ops after stdin is closed", async () => {
-    const p = new Spawn("cat", [], { keepStdinOpen: true })
+    const p = new Spawn(runtime, echoStdin, { keepStdinOpen: true })
     p.closeStdin()
     p.closeStdin()
     p.write("ignored")
@@ -195,21 +202,21 @@ describe("Spawn — write/closeStdin", () => {
 
 describe("spawnCmd", () => {
   test("returns trimmed stdout", async () => {
-    expect(await spawnCmd("printf", " hello ")).toBe("hello")
+    expect(await spawnCmd(runtime, ...print(" hello "))).toBe("hello")
   })
 
   test("skips undefined args and accepts opts", async () => {
-    expect(await spawnCmd("printf", undefined, "ok", { throw: true })).toBe("ok")
+    expect(await spawnCmd(runtime, undefined, ...print("ok"), { throw: true })).toBe("ok")
   })
 
   test("throws on non-zero by default", async () => {
-    await expect(spawnCmd("sh", "-c", "printf err >&2; exit 3")).rejects.toThrow(
-      "exited with **code:** `3`"
-    )
+    await expect(
+      spawnCmd(runtime, "-e", 'process.stderr.write("err"); process.exit(3)')
+    ).rejects.toThrow("exited with **code:** `3`")
   })
 
   test("returns undefined on failure when throw is false", async () => {
-    expect(await spawnCmd("sh", "-c", "exit 3", { throw: false })).toBeUndefined()
+    expect(await spawnCmd(runtime, ...exit(3), { throw: false })).toBeUndefined()
   })
 
   test("throws when command is missing", async () => {
@@ -219,13 +226,15 @@ describe("spawnCmd", () => {
 
 describe("spawnText", () => {
   test("returns stdout text on exit 0", async () => {
-    expect(await spawnText("printf", ["hi"])).toBe("hi")
+    expect(await spawnText(runtime, print("hi"))).toBe("hi")
   })
   test("returns undefined on non-zero exit", async () => {
-    expect(await spawnText("sh", ["-c", "printf x; exit 1"])).toBeUndefined()
+    expect(
+      await spawnText(runtime, ["-e", 'process.stdout.write("x"); process.exit(1)'])
+    ).toBeUndefined()
   })
   test("returns undefined on empty stdout", async () => {
-    expect(await spawnText("true")).toBeUndefined()
+    expect(await spawnText(runtime, exit(0))).toBeUndefined()
   })
   test("returns undefined when binary is missing", async () => {
     expect(await spawnText("__definitely_not_a_real_binary__")).toBeUndefined()
@@ -236,7 +245,7 @@ describe("stdin errors", () => {
   test.each([0, 2])(
     "preserves exit code %i when the child exits without reading stdin",
     async (code) => {
-      const proc = new Spawn("sh", ["-c", `exit ${code}`], {
+      const proc = new Spawn(runtime, exit(code), {
         stdin: "x".repeat(4 * 1024 * 1024),
       })
       const result = await proc.result
@@ -245,7 +254,7 @@ describe("stdin errors", () => {
   )
 
   test("handles EPIPE on an open stdin stream", async () => {
-    const proc = new Spawn("cat", [], { keepStdinOpen: true })
+    const proc = new Spawn(runtime, echoStdin, { keepStdinOpen: true })
     try {
       proc.child.stdin!.emit("error", Object.assign(new Error("broken pipe"), { code: "EPIPE" }))
       proc.child.stdin!.end()
@@ -257,7 +266,7 @@ describe("stdin errors", () => {
   })
 
   test("rejects other stdin errors through result", async () => {
-    const proc = new Spawn("sh", ["-c", "exit 0"], { keepStdinOpen: true })
+    const proc = new Spawn(runtime, wait, { keepStdinOpen: true })
     const error = Object.assign(new Error("stdin failure"), { code: "EIO" })
     try {
       const result = proc.result
@@ -271,10 +280,10 @@ describe("stdin errors", () => {
 
 describe("spawnWithInput", () => {
   test("true on exit 0 with stdin piped", async () => {
-    expect(await spawnWithInput("cat", [], "x")).toBe(true)
+    expect(await spawnWithInput(runtime, echoStdin, "x")).toBe(true)
   })
   test("false on non-zero exit", async () => {
-    expect(await spawnWithInput("sh", ["-c", "exit 2"], "")).toBe(false)
+    expect(await spawnWithInput(runtime, exit(2), "")).toBe(false)
   })
   test("false on missing binary", async () => {
     expect(await spawnWithInput("__definitely_not_a_real_binary__", [], "")).toBe(false)
@@ -283,16 +292,14 @@ describe("spawnWithInput", () => {
 
 describe("which", () => {
   test("finds a binary that's on PATH", () => {
-    const p = which("sh")
-    expect(p).toBeDefined()
-    expect(p).toMatch(/sh$/)
+    const bin = process.platform === "win32" ? "cmd" : "sh"
+    expect(which(bin)).toMatch(process.platform === "win32" ? /cmd\.exe$/i : /sh$/)
   })
   test("returns undefined for a missing command", () => {
     expect(which("__definitely_not_a_real_binary__")).toBeUndefined()
   })
   test("absolute path fast-path returns the path when executable", () => {
-    const sh = which("sh") as string
-    expect(which(sh)).toBe(sh)
+    expect(which(runtime)).toBe(runtime)
   })
   test("absolute path fast-path returns undefined for non-executable paths", () => {
     expect(which("/this/path/does/not/exist")).toBeUndefined()

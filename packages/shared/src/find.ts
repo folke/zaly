@@ -199,7 +199,7 @@ async function* spawnFind(cmd: string, args: string[], opts: FindOptions): Async
 
 function fdArgs(opts: FindOptions): string[] {
   const globs = normalizeGlobs(opts.pattern)
-  const ret = ["--color", "never"]
+  const ret = ["--color", "never", "--path-separator", "/"]
   const paths = opts.paths ?? []
   if (opts.limit) ret.push("--max-results", String(opts.limit))
   if (opts.type === "file") ret.push("--type", "file", "--type", "symlink")
@@ -213,7 +213,13 @@ function fdArgs(opts: FindOptions): string[] {
   if (globs.length > 0) {
     const roots = paths.length > 0 ? paths : ["."]
     const fullGlobs = roots.flatMap((root) => {
-      const prefix = escapeGlob(normPath(opts.cwd, root)).replace(/\/$/, "")
+      const absolute = normPath(opts.cwd, root)
+      // fd's Windows glob parser treats backslashes as separators, not escapes.
+      const escaped =
+        process.platform === "win32"
+          ? absolute.replaceAll(/[*?[\]{},]/g, (char) => `[${char}]`)
+          : escapeGlob(absolute)
+      const prefix = escaped.replace(/\/$/, "")
       return globs.map((glob) => `${prefix}/${glob}`)
     })
     ret.push("--full-path", "--glob", fdGlob(fullGlobs))
@@ -224,7 +230,7 @@ function fdArgs(opts: FindOptions): string[] {
 
 function rgFilesArgs(opts: FindOptions): string[] {
   const globs = normalizeGlobs(opts.pattern)
-  const ret = ["--no-config", "--files", "--color", "never"]
+  const ret = ["--no-config", "--files", "--color", "never", "--path-separator=/"]
   if (opts.hidden) ret.push("--hidden")
   if (!opts.ignore) ret.push("--no-ignore")
   if (opts.follow) ret.push("--follow")

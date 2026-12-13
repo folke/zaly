@@ -1,8 +1,11 @@
+import { realpathSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "pathe"
 import { expect, test } from "vitest"
 import { fetchDestination } from "../src/permissions/hosts.ts"
 import { PermissionManager } from "../src/permissions/manager.ts"
 
-const cwd = "/home/folke/projects/zaly"
+const cwd = join(realpathSync(tmpdir()), "zaly-manager-workspace", "project")
 
 test("one project root anchors the preset and relative rules, not the current directory", () => {
   const m = new PermissionManager({ cwd: `${cwd}/src`, root: cwd, read: { deny: ["docs"] } })

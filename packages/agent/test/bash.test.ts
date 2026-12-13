@@ -76,8 +76,16 @@ test("bash polls consume only unread stdout while live and final snapshots stay 
 
 test("bash cancellation follows the execution signal", async () => {
   const controller = new AbortController()
-  const args = await bashTool.validator.validateParams({ command: "printf started; sleep 10" })
+  // Test signal propagation with a direct child: Windows Bash launchers may
+  // keep descendants and their inherited pipes alive after the launcher dies.
+  const args = await bashTool.validator.validateParams({ command: "started", timeout: 2000 })
   const result = await bashTool.call(args, {
+    bash: [
+      process.execPath,
+      "-e",
+      "process.stdout.write(process.argv[2]); setTimeout(() => {}, 4000)",
+      "--",
+    ],
     sessionDir: dir,
     signal: controller.signal,
     update: (value) => {

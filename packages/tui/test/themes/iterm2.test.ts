@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, test } from "vitest"
+import { bunExecutable } from "../../../dev/test/helpers/runtimes.ts"
 import { shiki } from "../../src/shiki/api.ts"
 import { shikiTheme } from "../../src/shiki/theme.ts"
 import { openAnsi } from "../../src/style/ansi.ts"
@@ -39,7 +40,7 @@ function fixture() {
   writeFileSync(join(dir, "LICENSE"), "Test license\n")
   const run = (...args: string[]) =>
     spawnSync(
-      "bun",
+      bunExecutable(),
       [
         join(import.meta.dirname, "../../scripts/themes-iterm2.ts"),
         "--input",

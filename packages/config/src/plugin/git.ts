@@ -7,6 +7,7 @@ import { spawnCmd } from "@zaly/shared/process"
 import { mkdir, rm, unlink, writeFile } from "node:fs/promises"
 import { dirname, join } from "pathe"
 import { Plugin } from "./manager.ts"
+import { Npm } from "./npm.ts"
 
 function asCommit(s?: string): string | undefined {
   return s && /^([0-9a-f]{40})$/.test(s) ? s : undefined
@@ -155,6 +156,6 @@ export class GitPlugin extends Plugin<"git"> {
     if (!d?.isDirectory()) return
     const s = await safeStatAsync(join(this.source.dir, "package.json"))
     if (!s?.isFile()) return
-    await spawnCmd(...this.opts.npm, "install", "--ignore-scripts", { cwd: this.source.dir })
+    await new Npm(this.source.dir, this.opts.npm).run("install", "--ignore-scripts")
   }
 }

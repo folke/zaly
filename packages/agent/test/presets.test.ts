@@ -11,7 +11,7 @@ import { PermissionManager } from "../src/permissions/manager.ts"
 
 let cwd: string
 beforeEach(() => {
-  cwd = realpathSync(mkdtempSync(join(tmpdir(), "zaly-presets-")))
+  cwd = normPath(realpathSync(mkdtempSync(join(tmpdir(), "zaly-presets-"))))
   mkdirSync(join(cwd, ".git"))
 })
 afterEach(() => rmSync(cwd, { force: true, recursive: true }))
@@ -99,7 +99,8 @@ test("explicit denies win over presets and session grants", () => {
   expect(m.check(access, [access]).verdict).toBe("deny")
   expect(m.shell(cwd, [access])).toMatchObject({
     allowRead: [],
-    allowWrite: expect.arrayContaining(["/"]),
+    // The '/' write root is a POSIX sandbox policy.
+    ...(process.platform !== "win32" ? { allowWrite: expect.arrayContaining(["/"]) } : {}),
     denyRead: [access.path],
     readAll: true,
   })

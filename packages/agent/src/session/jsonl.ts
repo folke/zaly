@@ -3,7 +3,7 @@ import type { SessionStore } from "./store.ts"
 import type { SessionNode } from "./types.ts"
 
 import { normPath, safeStringify, withLock } from "@zaly/shared"
-import { open } from "node:fs/promises"
+import { open, truncate } from "node:fs/promises"
 
 const CHUNK_SIZE = 4 * 1024 * 1024
 const NEWLINE = 0x0a
@@ -112,7 +112,7 @@ export class JsonlStore implements SessionStore {
           const last = Buffer.alloc(1)
           const { bytesRead } = await fd.read(last, 0, 1, size - 1)
           if (bytesRead !== 1) throw new Error(`Cannot read session file ${this.path}`)
-          if (last[0] !== NEWLINE) await recoverTail(fd, size)
+          if (last[0] !== NEWLINE) await recoverTail(fd, size, this.path)
         }
         await fd.appendFile(line, "utf8")
       } finally {
@@ -130,7 +130,7 @@ export class JsonlStore implements SessionStore {
   }
 }
 
-async function recoverTail(fd: FileHandle, size: number): Promise<void> {
+async function recoverTail(fd: FileHandle, size: number, path: string): Promise<void> {
   let position = size
   let tail: Buffer = Buffer.alloc(0)
   while (position > 0) {
@@ -149,7 +149,8 @@ async function recoverTail(fd: FileHandle, size: number): Promise<void> {
   try {
     JSON.parse(tail.toString("utf8"))
   } catch {
-    await fd.truncate(position)
+    // Windows cannot truncate the append-mode handle. The caller still holds the lock.
+    await truncate(path, position)
     return
   }
   await fd.appendFile("\n", "utf8")

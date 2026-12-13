@@ -1,5 +1,6 @@
+import { delimiter } from "node:path"
 import { platform } from "node:process"
-import { delimiter, join } from "pathe"
+import { join } from "pathe"
 import { safeStat } from "../utils.ts"
 
 // ── Environment helpers ────────────────────────────────────────────────
@@ -40,6 +41,9 @@ function _which(cmd: string): string | undefined {
   const pathEnv = process.env.PATH ?? ""
   if (pathEnv === "") return undefined
   const exts = pathExtensions()
+  if (platform === "win32" && exts.some((ext) => cmd.toLowerCase().endsWith(ext.toLowerCase()))) {
+    exts.unshift("")
+  }
 
   for (const dir of pathEnv.split(delimiter)) {
     if (dir === "") continue
@@ -53,8 +57,7 @@ function _which(cmd: string): string | undefined {
 
 /** Per-platform extension list to try after the bare command name.
  *  POSIX: empty string (just the literal name). Windows: each entry of
- *  `PATHEXT`, plus an empty leading entry when `cmd` already includes
- *  a dot — so `which("foo.bar")` checks the literal first. */
+ *  `PATHEXT`. */
 function pathExtensions(): string[] {
   if (platform !== "win32") return [""]
   const raw = process.env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD"

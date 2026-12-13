@@ -5,6 +5,7 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
 import { afterEach, test } from "vitest"
+import { bunExecutable } from "../../dev/test/helpers/runtimes.ts"
 
 const exec = promisify(execFile)
 const loader = new URL("../src/host/loader.ts", import.meta.url).href
@@ -23,7 +24,7 @@ async function run(runtime: string, files: Record<string, string>, script: strin
     writeFileSync(path, source)
   }
   await exec(
-    runtime,
+    runtime === "bun" ? bunExecutable() : runtime,
     [
       "--input-type=module",
       "-e",

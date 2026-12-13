@@ -211,7 +211,7 @@ describe("normPath", () => {
     expect(normPath("~/foo")).toBe(join(homedir(), "foo"))
   })
   test("expands bare ~", () => {
-    expect(normPath("~")).toBe(homedir())
+    expect(normPath("~")).toBe(resolve(homedir()))
   })
   test("does not expand mid-string ~", () => {
     expect(normPath("/a/~/b")).toBe("/a/~/b")

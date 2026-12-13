@@ -4,7 +4,7 @@ import type { PluginHost } from "../src/host/types.ts"
 
 import { createAgent } from "@zaly/agent"
 import { BUILTIN_STATE, loadSession } from "@zaly/agent/session"
-import { Emitter } from "@zaly/shared"
+import { Emitter, normPath } from "@zaly/shared"
 import { Logger } from "@zaly/shared/logger"
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { rm } from "node:fs/promises"
@@ -89,7 +89,7 @@ describe("SessionApi", () => {
       expect(h.api.id).toBe(other.id)
       expect(h.api.path).toBe(other.path)
       expect(h.api.dir).toBe(other.dir)
-      expect(h.api.workspace).toBe(other.workspace)
+      expect(h.api.workspace).toBe(normPath(other.workspace))
       expect(h.agent.ctx.cwd).toBe(cwd)
     } finally {
       await h.close()
@@ -140,7 +140,7 @@ describe("SessionApi", () => {
     const h = await setup()
     try {
       const cwd = h.agent.ctx.cwd
-      const expectedWorkspace = join(h.workspace, "associated")
+      const expectedWorkspace = normPath(h.workspace, "associated")
       expect(await h.api.new({ workspace: expectedWorkspace })).toBe(true)
       expect(h.api.workspace).toBe(expectedWorkspace)
       expect(h.agent.ctx.cwd).toBe(cwd)

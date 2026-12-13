@@ -190,8 +190,8 @@ export class Spawn<O = Buffer, E = Buffer> {
     })
 
     this.child.stdin?.on("error", (error: NodeJS.ErrnoException) => {
-      // A child may exit or close stdin before consuming all input.
-      if (error.code === "EPIPE") return
+      // Windows Node can report a closed stdin pipe as EOF instead of EPIPE.
+      if (error.code === "EPIPE" || (process.platform === "win32" && error.code === "EOF")) return
       this.#spawnError ??= error
       this.abort()
     })

@@ -2,9 +2,10 @@ import type { SpawnOpts } from "@zaly/shared/process"
 import type { PluginManagerOpts } from "./manager.ts"
 import type { PluginRef } from "./uri.ts"
 
-import { spawnCmd } from "@zaly/shared/process"
+import { spawnCmd, which } from "@zaly/shared/process"
+import { existsSync } from "node:fs"
 import { readFile } from "node:fs/promises"
-import { join } from "pathe"
+import { dirname, join } from "pathe"
 import { Plugin, PluginStore } from "./manager.ts"
 
 export type NpmOpts = SpawnOpts & {
@@ -31,6 +32,17 @@ export class Npm {
   }
 
   async run(...cmd: NpmArgs): Promise<string | undefined> {
+    if (process.platform === "win32" && !process.versions.bun && this.cmd[0] === "npm") {
+      const launcher = which("npm.cmd")
+      if (launcher && !which("npm.exe")) {
+        // Node cannot spawn a batch file directly. Run npm's JS entry point
+        // without routing package specs or local paths through cmd.exe.
+        const cli = join(dirname(launcher), "node_modules/npm/bin/npm-cli.js")
+        if (existsSync(cli)) {
+          return spawnCmd(process.execPath, cli, ...this.cmd.slice(1), { cwd: this.dir }, ...cmd)
+        }
+      }
+    }
     return spawnCmd(...this.cmd, { cwd: this.dir }, ...cmd)
   }
 

@@ -18,14 +18,14 @@ import type { TerminalReader, TerminalWriter } from "../../src/renderer/terminal
 import { Ghostty } from "ghostty-web"
 import { readFile } from "node:fs/promises"
 import { createRequire } from "node:module"
+import { pathToFileURL } from "node:url"
 import { Renderer } from "../../src/renderer/renderer.ts"
 
 // Resolve the .wasm path relative to the ghostty-web package. Works
 // through Bun's symlinked node_modules layout too — `require.resolve`
 // follows the package's entry, which sits next to the wasm file.
 const require = createRequire(import.meta.url)
-const wasmPath = new URL("../ghostty-vt.wasm", new URL(`file://${require.resolve("ghostty-web")}`))
-  .pathname
+const wasmPath = new URL("../ghostty-vt.wasm", pathToFileURL(require.resolve("ghostty-web")))
 
 // We instantiate the WASM ourselves and hand the instance to the
 // `Ghostty` constructor rather than going through `Ghostty.load(path)`.

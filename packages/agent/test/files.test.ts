@@ -5,7 +5,7 @@ import { expect, test } from "vitest"
 import { PermissionManager } from "../src/permissions/manager.ts"
 
 test("denies win regardless of specificity and operation scopes are independent", () => {
-  const cwd = "/workspace"
+  const cwd = join(realpathSync(tmpdir()), "zaly-files-workspace")
   const manager = new PermissionManager({
     cwd,
     read: { allow: ["docs/public"], deny: ["docs"] },
@@ -14,7 +14,7 @@ test("denies win regardless of specificity and operation scopes are independent"
   expect(manager.check({ kind: "read", path: "docs/public/file" }).verdict).toBe("deny")
   expect(manager.check({ kind: "write", path: "docs/public/file" }).verdict).toBe("allow")
   expect(manager.check({ kind: "read", path: "docs-other/file" }).verdict).toBe("allow")
-  expect(manager.search(cwd)).toEqual({ denyRead: ["/workspace/docs"], kind: "exclude" })
+  expect(manager.search(cwd)).toEqual({ denyRead: [join(cwd, "docs")], kind: "exclude" })
 })
 
 test("checks resolved symlink targets for read and write", () => {

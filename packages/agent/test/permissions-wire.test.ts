@@ -599,6 +599,7 @@ test.skipIf(process.env.ZALY_TEST_SRT !== "1")(
 )
 
 describe("missing file grant confirmation", () => {
+  const outside = join(realpathSync(tmpdir()), "zaly-outside-workspace", ".env")
   test.each([
     { preset: "permissive", approve: undefined, runs: false },
     { preset: "permissive", approve: false, runs: false },
@@ -615,7 +616,7 @@ describe("missing file grant confirmation", () => {
           parallel: true,
           params: () => Type.Object({}),
           async preflight(_args, ctx) {
-            await ctx.permissions?.[scope]("/workspace/.env")
+            await ctx.permissions?.[scope](outside)
           },
           call() {
             toolRan = true
@@ -644,8 +645,8 @@ describe("missing file grant confirmation", () => {
           expect(seen).toEqual([
             {
               scope,
-              input: "/workspace/.env",
-              reason: `/workspace/.env: no ${scope} grant`,
+              input: outside,
+              reason: `${outside}: no ${scope} grant`,
             },
           ])
       }

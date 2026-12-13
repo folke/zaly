@@ -2,7 +2,7 @@ import type { PluginRef } from "../src/plugin/uri.ts"
 
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, resolve } from "pathe"
 import { afterEach, describe, expect, test, vi } from "vitest"
 import { Git, GitPlugin } from "../src/plugin/git.ts"
 import { Plugin, PluginManager, PluginStore } from "../src/plugin/manager.ts"
@@ -55,7 +55,7 @@ describe("pluginUri and pluginRef", () => {
 
     const data = join(tmp(), "data")
     expect(pluginRef("./local", { cwd: "/repo", data, scope: "project" })).toMatchObject({
-      dir: "/repo/local",
+      dir: resolve("/repo/local"),
       path: "./local",
       scope: "project",
       store: join(data, "packs/dir"),

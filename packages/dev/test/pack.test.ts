@@ -3,12 +3,16 @@ import type { Pkg } from "../src/utils.ts"
 import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
+import { pathToFileURL } from "node:url"
 import { join, relative } from "pathe"
 import { afterEach, expect, test } from "vitest"
 import { readManifest } from "../src/manifest.ts"
 import { PACKER } from "../src/pack.ts"
 import { workspace } from "../src/utils.ts"
+import { bunExecutable } from "./helpers/runtimes.ts"
 
+// The fake npx is an executable POSIX shell script, not a Windows launcher.
+const testWithFakeNpx = test.skipIf(process.platform === "win32")
 const dirs: string[] = []
 afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { force: true, recursive: true })
@@ -57,10 +61,10 @@ printf '%s\\n' "$PACK_SUMMARY"
   if (opts.extra)
     summary.push({ name: "@test/extra", version: "1.0.0", filename: join(out, "extra.tgz") })
   const result = spawnSync(
-    "bun",
+    bunExecutable(),
     [
       "-e",
-      `import { packRelease } from ${JSON.stringify(join(workspace, "packages/dev/src/pack.ts"))}; await packRelease(${JSON.stringify(opts.privateOnly ? packages.slice(2) : packages)}, { dir: ${JSON.stringify(opts.relativeDir ? relative(tmpdir(), out) : out)}, root: ${JSON.stringify(workspace)} });`,
+      `import { packRelease } from ${JSON.stringify(pathToFileURL(join(workspace, "packages/dev/src/pack.ts")).href)}; await packRelease(${JSON.stringify(opts.privateOnly ? packages.slice(2) : packages)}, { dir: ${JSON.stringify(opts.relativeDir ? relative(tmpdir(), out) : out)}, root: ${JSON.stringify(workspace)} });`,
     ],
     {
       cwd: tmpdir(),
@@ -78,47 +82,58 @@ printf '%s\\n' "$PACK_SUMMARY"
   return { ...result, out, args: readFileSync(log, "utf8").trim().split("\n").filter(Boolean) }
 }
 
-test("one recursive invocation selects only public packages and preserves manifest dependency order", () => {
-  const result = fixture()
-  expect(result.status).toBe(0)
-  expect(result.args).toEqual([
-    "--yes",
-    PACKER,
-    "--recursive",
-    "--filter",
-    "@test/a",
-    "--filter",
-    "@test/b",
-    "pack",
-    "--pack-destination",
-    result.out,
-    "--json",
-  ])
-  const manifest = readManifest(result.out)
-  expect(manifest.commit).toMatch(/^[\da-f]{40}$/)
-  expect(manifest.packages).toEqual([
-    { name: "@test/a", version: "1.0.0", tarball: "a.tgz" },
-    { name: "@test/b", version: "1.0.0", tarball: "b.tgz" },
-  ])
-})
+testWithFakeNpx(
+  "one recursive invocation selects only public packages and preserves manifest dependency order",
+  () => {
+    const result = fixture()
+    expect(result.status).toBe(0)
+    expect(result.args).toEqual([
+      "--yes",
+      PACKER,
+      "--recursive",
+      "--filter",
+      "@test/a",
+      "--filter",
+      "@test/b",
+      "pack",
+      "--pack-destination",
+      result.out,
+      "--json",
+    ])
+    const manifest = readManifest(result.out)
+    expect(manifest.commit).toMatch(/^[\da-f]{40}$/)
+    expect(manifest.packages).toEqual([
+      { name: "@test/a", version: "1.0.0", tarball: "a.tgz" },
+      { name: "@test/b", version: "1.0.0", tarball: "b.tgz" },
+    ])
+  }
+)
 
-test("relative artifact directories are resolved before invoking pnpm from the workspace", () => {
-  const result = fixture({ relativeDir: true })
-  expect(result.status).toBe(0)
-  expect(result.args).toContain(result.out)
-  expect(readManifest(result.out).packages).toHaveLength(2)
-})
+testWithFakeNpx(
+  "relative artifact directories are resolved before invoking pnpm from the workspace",
+  () => {
+    const result = fixture({ relativeDir: true })
+    expect(result.status).toBe(0)
+    expect(result.args).toContain(result.out)
+    expect(readManifest(result.out).packages).toHaveLength(2)
+  }
+)
 
-test.each([
-  [{ fail: true }, "packing failed"],
-  [{ missing: true }, "Unexpected number"],
-  [{ extra: true }, "Unexpected number"],
-  [{ wrongVersion: true }, "Missing packed package"],
-  [{ privateOnly: true }, "No publishable packages"],
-  [{ noVersion: true }, "Missing version"],
-] as const)("failed or mismatched packing does not write a manifest (%j)", (opts, error) => {
+function expectPackFailure(opts: Parameters<typeof fixture>[0], error: string) {
   const result = fixture(opts)
   expect(result.status).not.toBe(0)
   expect(result.stderr).toContain(error)
   expect(existsSync(join(result.out, "manifest.json"))).toBe(false)
-})
+}
+
+testWithFakeNpx.each([
+  [{ fail: true }, "packing failed"],
+  [{ missing: true }, "Unexpected number"],
+  [{ extra: true }, "Unexpected number"],
+  [{ wrongVersion: true }, "Missing packed package"],
+] as const)("failed or mismatched packing does not write a manifest (%j)", expectPackFailure)
+
+test.each([
+  [{ privateOnly: true }, "No publishable packages"],
+  [{ noVersion: true }, "Missing version"],
+] as const)("invalid package selection does not write a manifest (%j)", expectPackFailure)

@@ -1,11 +1,15 @@
 import { spawnSync } from "node:child_process"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
+import { pathToFileURL } from "node:url"
 import { join, relative } from "pathe"
 import { afterEach, expect, test } from "vitest"
 import { isMissingVersion } from "../src/publish.ts"
 import { workspace } from "../src/utils.ts"
+import { bunExecutable } from "./helpers/runtimes.ts"
 
+// The fake npm is an executable POSIX shell script, not a Windows launcher.
+const testWithFakeNpm = test.skipIf(process.platform === "win32")
 const dirs: string[] = []
 afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { force: true, recursive: true })
@@ -45,10 +49,10 @@ fi
     })
   )
   const result = spawnSync(
-    "bun",
+    bunExecutable(),
     [
       "-e",
-      `import { publishArtifacts } from ${JSON.stringify(join(workspace, "packages/dev/src/publish.ts"))}; await publishArtifacts(${JSON.stringify(relativeDirectory ? relative(tmpdir(), dir) : dir)}, { root: ${JSON.stringify(dir)}, dryRun: ${dryRun} });`,
+      `import { publishArtifacts } from ${JSON.stringify(pathToFileURL(join(workspace, "packages/dev/src/publish.ts")).href)}; await publishArtifacts(${JSON.stringify(relativeDirectory ? relative(tmpdir(), dir) : dir)}, { root: ${JSON.stringify(dir)}, dryRun: ${dryRun} });`,
     ],
     {
       cwd: tmpdir(),
@@ -65,7 +69,7 @@ fi
   return { ...result, dir, commands: readFileSync(log, "utf8").trim().split("\n").filter(Boolean) }
 }
 
-test("publication preflights every package and skips published versions", () => {
+testWithFakeNpm("publication preflights every package and skips published versions", () => {
   const result = fixture()
   expect(result.status).toBe(0)
   expect(result.commands.slice(0, 3).every((command) => command.startsWith("view "))).toBe(true)
@@ -81,21 +85,21 @@ test("unsynchronized artifacts fail before registry lookups or publication", () 
   expect(result.commands).toEqual([])
 })
 
-test("relative artifact directories produce absolute npm file arguments", () => {
+testWithFakeNpm("relative artifact directories produce absolute npm file arguments", () => {
   const result = fixture(false, false, true)
   expect(result.status).toBe(0)
   expect(result.commands[3]).toBe(`publish ${join(result.dir, "first.tgz")} --access public`)
   expect(result.commands[4]).toBe(`publish ${join(result.dir, "second.tgz")} --access public`)
 })
 
-test("registry failures stop publication before any package is published", () => {
+testWithFakeNpm("registry failures stop publication before any package is published", () => {
   const result = fixture(true)
   expect(result.status).not.toBe(0)
   expect(result.stderr).toContain("Cannot check whether @test/second@1.0.0 is published")
   expect(result.commands.every((command) => command.startsWith("view "))).toBe(true)
 })
 
-test("dry-run uses the same unpublished-package set", () => {
+testWithFakeNpm("dry-run uses the same unpublished-package set", () => {
   const result = fixture(false, true)
   expect(result.status).toBe(0)
   expect(result.commands.slice(3)).toHaveLength(2)

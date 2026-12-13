@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { pathToFileURL } from "node:url"
 import { join } from "pathe"
 import { expect, test } from "vitest"
+import { bunExecutable } from "./helpers/runtimes.ts"
 
 const generator = new URL("../src/schemas.ts", import.meta.url).href
 
@@ -29,7 +30,7 @@ test("native type sources preserve JSDoc, optional fields, and literal unions", 
       `export const source = { path: "input.ts", type: "Input" }`
     )
     const generate = () =>
-      execFileSync("bun", [
+      execFileSync(bunExecutable(), [
         "--eval",
         `import { generateSchemas } from ${JSON.stringify(generator)}; await generateSchemas(${JSON.stringify(root)})`,
       ])
@@ -90,7 +91,7 @@ test("standalone generation bundles helpers, retains diagnostics, and is determi
       `export const schema = ${JSON.stringify(schema)}`
     )
     const generate = () =>
-      execFileSync("bun", [
+      execFileSync(bunExecutable(), [
         "--eval",
         `import { generateSchemas } from ${JSON.stringify(generator)}; await generateSchemas(${JSON.stringify(root)})`,
       ])
@@ -120,7 +121,9 @@ test("standalone generation bundles helpers, retains diagnostics, and is determi
       JSON.parse(readFileSync(join(root, "assets/schemas/example.schema.json"), "utf8"))
     ).toEqual({ ...schema, properties: { ...schema.properties, $schema: { type: "string" } } })
     const data = { color: "#123abc", items: [{ id: 1 }], label: "ok" }
-    expect(validate({ ...data, $schema: "https://zaly.dev/schemas/example.schema.json" })).toEqual(data)
+    expect(validate({ ...data, $schema: "https://zaly.dev/schemas/example.schema.json" })).toEqual(
+      data
+    )
     expect(check({ ...data, $schema: 42 })).toBe(false)
     generate()
     expect(readFileSync(output, "utf8")).toBe(code)

@@ -1,7 +1,7 @@
 import type { Model, StreamEvent } from "@zaly/ai"
 import type { ArgsDef } from "citty"
 
-import { toError } from "@zaly/shared"
+import { normPath, toError } from "@zaly/shared"
 import { stripAnsi } from "@zaly/shared/ansi"
 import { hasColors } from "@zaly/shared/env"
 import { parseArgs, runCommand } from "citty"
@@ -86,7 +86,7 @@ async function runPrompt(model: Model, flags: string[] = []) {
     expect(session.mock.calls).toEqual([[{}]])
     expect(ctx.agent.session.path).toBeUndefined()
     expect(ctx.agent.cwd).toBe(config.paths.cwd)
-    expect(ctx.agent.cwd).toBe(process.cwd())
+    expect(ctx.agent.cwd).toBe(normPath())
     expect(updateState).not.toHaveBeenCalled()
     return {
       error,
