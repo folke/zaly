@@ -14,7 +14,8 @@ customization is required to get started.
 ## Composer
 
 The input at the bottom is where you write messages. **Enter** submits;
-**Shift+Enter** or **Alt+Enter** inserts a newline when supported by your terminal.
+**Shift+Enter**, **Alt+Enter**, or **Ctrl+J** inserts a newline. See
+[keybindings](../reference/keybindings.md) if a shortcut doesn’t work.
 Type `/` for action completion and `@` to reference project files.
 
 Use `/history` to pick an earlier input. Press **Ctrl+V** to attach a clipboard

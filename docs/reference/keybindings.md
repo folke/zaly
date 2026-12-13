@@ -2,7 +2,10 @@
 
 Default bindings, grouped by action context. A key can mean different things in the composer, a picker, or message history. Terminal support for modified keys varies. `/help` shows the active bindings, including customizations and plugins.
 
-Zaly enables Kitty keyboard disambiguation on terminals that support it, so **Shift+Enter** inserts a newline without a terminal-specific remap. On terminals without support, use **Alt+Enter**.
+**Enter** submits. **Shift+Enter**, **Alt+Enter**, and **Ctrl+J** insert a
+newline in the composer. Zaly supports the Kitty keyboard protocol for extended
+keys on compatible terminals. If a shortcut doesn’t work, check that your
+terminal isn’t intercepting it or mapping it to another action.
 
 Override bindings with the `keymap` setting using these action IDs.
 
@@ -27,7 +30,7 @@ Override bindings with the `keymap` setting using these action IDs.
 | `input.deleteCharBack` | `backspace` | delete the character before the cursor |
 | `input.deleteCharForward` | `delete` | delete the character at the cursor |
 | `input.deleteWordBack` | `ctrl-w` | delete the word before the cursor |
-| `input.insertNewline` | `shift-enter`, `alt-enter` | insert a newline at the cursor (copies leading indent) |
+| `input.insertNewline` | `shift-enter`, `alt-enter`, `ctrl-j` | insert a newline at the cursor (copies leading indent) |
 | `input.insertTab` | `tab` | insert an indent (two spaces) at the cursor |
 | `input.paste` | `ctrl-v`, `alt-v` | paste text from the system clipboard, or attach a pasted image |
 | `input.submit` | `enter` | submit the current value |

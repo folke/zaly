@@ -135,6 +135,13 @@ describe("Decoder — control characters", () => {
     expect(keys(new Decoder(), "\r")).toEqual([{ mods: "", name: "enter" }])
   })
 
+  test("Ctrl+J via LF or CSI-u", () => {
+    expect(keys(new Decoder(), "\n\x1b[106;5u")).toEqual([
+      { mods: "c", name: "j" },
+      { mods: "c", name: "j" },
+    ])
+  })
+
   test("tab via 0x09", () => {
     expect(keys(new Decoder(), "\t")).toEqual([{ mods: "", name: "tab" }])
   })

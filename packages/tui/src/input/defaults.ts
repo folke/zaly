@@ -78,7 +78,7 @@ export const defaultActions: Record<BuiltinAction, ActionDef> = {
   "input.insertNewline": {
     desc: "insert a newline at the cursor (copies leading indent)",
     hidden: true,
-    keys: ["shift-enter", "alt-enter"],
+    keys: ["shift-enter", "alt-enter", "ctrl-j"],
   },
   "input.insertTab": {
     desc: "insert an indent (two spaces) at the cursor",

@@ -12,7 +12,7 @@ import type { StyleBuilder } from "../style/builder.ts"
 import { hash, isPromiseLike } from "@zaly/shared"
 import { sliceAnsi, stringWidth, stripAnsi } from "@zaly/shared/ansi"
 import { fileDetect } from "@zaly/shared/detect"
-import { countNewlines } from "@zaly/shared/text"
+import { countNewlines, normalizeEol } from "@zaly/shared/text"
 import { basename } from "pathe"
 import { Node } from "../core/node.ts"
 import { untrack, unwrap } from "../core/reactive.ts"
@@ -317,23 +317,25 @@ export class Input extends Node<InputState, InputEvents> {
   }
 
   paste(text: string): void {
+    // Terminals can deliver lone CRs in bracketed paste, not just CRLF.
+    const normalized = normalizeEol(text, { loneCr: "\n" })
     const value = this.state.value ?? ""
     const cursor = this.#cursor()
     for (const [index, att] of this.#staged.entries()) {
-      if (att.type !== "paste" || att.text !== text) continue
+      if (att.type !== "paste" || att.text !== normalized) continue
       const start = cursor - att.marker.length
       if (start < 0 || !value.startsWith(att.marker, start)) continue
       this.#staged.splice(index, 1)
-      this.#replaceRange(start, cursor, text)
+      this.#replaceRange(start, cursor, normalized)
       return
     }
 
     if (
-      countNewlines(text) + 1 > (this.state.pasteMaxLines ?? PASTE_MAX_LINES) ||
-      stringWidth(text) > (this.state.pasteMaxChars ?? PASTE_MAX_CHARS)
+      countNewlines(normalized) + 1 > (this.state.pasteMaxLines ?? PASTE_MAX_LINES) ||
+      stringWidth(normalized) > (this.state.pasteMaxChars ?? PASTE_MAX_CHARS)
     )
-      return this.attach({ text, type: "paste" })
-    this.insert(text)
+      return this.attach({ text: normalized, type: "paste" })
+    this.insert(normalized)
   }
 
   insert(text: string): void {

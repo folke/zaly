@@ -64,7 +64,7 @@ export type InputEvents = BaseEvents & {
 | `input.deleteCharBack` | delete the character before the cursor | — | `backspace` |
 | `input.deleteCharForward` | delete the character at the cursor | — | `delete` |
 | `input.deleteWordBack` | delete the word before the cursor | — | `ctrl-w` |
-| `input.insertNewline` | insert a newline at the cursor (copies leading indent) | — | `shift-enter`, `alt-enter` |
+| `input.insertNewline` | insert a newline at the cursor (copies leading indent) | — | `shift-enter`, `alt-enter`, `ctrl-j` |
 | `input.insertTab` | insert an indent (two spaces) at the cursor | — | `tab` |
 | `input.paste` | paste text from the system clipboard, or attach a pasted image | — | `ctrl-v`, `alt-v` |
 | `input.submit` | submit the current value | — | `enter` |

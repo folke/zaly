@@ -403,6 +403,17 @@ describe("Input.paste", () => {
     expect(n.consume()).toEqual({ attachments: [], value: `x${text}y` })
   })
 
+  test.each(["\r", "\r\n"])("normalizes %j before inserting or expanding clipboard text", (eol) => {
+    const n = input()
+    n.paste(`a${eol}b`)
+    expect(n.consume().value).toBe("a\nb")
+
+    n.paste(text.replaceAll("\n", eol))
+    expect(n.state.value).toBe("[Pasted text #1 +6 lines]")
+    n.paste(text)
+    expect(n.state.value).toBe(text)
+  })
+
   test("pasting elsewhere or with different text inserts a new marker", () => {
     const n = input()
     const other = text.toUpperCase()
@@ -623,6 +634,16 @@ describe("Input — end-to-end via router + keymap", () => {
     expect(paste).toHaveBeenCalledOnce()
   })
 
+  test("counts carriage-return lines in a bracketed paste before submitting", () => {
+    const { n, router } = mount({ pasteMaxChars: 4 })
+    const decoder = new Decoder()
+    for (const event of decoder.feed("\x1b[200~first\rsecond\r\nthird\x1b[201~")) {
+      router.dispatch(event)
+    }
+    expect(n.state.value).toBe("[Pasted text #1 +3 lines]")
+    expect(n.consume().value).toBe("first\nsecond\nthird")
+  })
+
   test("ctrl-a jumps to start of current line via keymap", () => {
     const { n, router } = mount({ cursor: 3, value: "hello" })
     router.dispatch({ event: key("a", { ctrl: true, text: "a" }), type: "key" })
@@ -637,10 +658,20 @@ describe("Input — end-to-end via router + keymap", () => {
     expect(seen).toEqual(["hi"])
   })
 
-  test("shift-enter inserts newline via keymap (plain enter still submits)", () => {
+  test.each([
+    ["shift-enter", "\x1b[13;2u"],
+    ["alt-enter", "\x1b\r"],
+    ["ctrl-j", "\n"],
+  ])("%s inserts a newline while plain Enter still submits", (_binding, sequence) => {
     const { n, router } = mount({ cursor: 2, value: "ab" })
-    router.dispatch({ event: key("enter", { shift: true }), type: "key" })
+    const decoder = new Decoder()
+    const submitted: string[] = []
+    n.on("submit", ({ value }) => submitted.push(value))
+    for (const event of decoder.feed(sequence)) router.dispatch(event)
     expect(n.state.value).toBe("ab\n")
+    expect(submitted).toEqual([])
+    for (const event of decoder.feed("\r")) router.dispatch(event)
+    expect(submitted).toEqual(["ab\n"])
   })
 
   test("unmapped printable char falls through to the raw-key fallback", () => {
