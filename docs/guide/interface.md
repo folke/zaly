@@ -17,8 +17,9 @@ The input at the bottom is where you write messages. **Enter** submits;
 **Shift+Enter** or **Alt+Enter** inserts a newline when supported by your terminal.
 Type `/` for action completion and `@` to reference project files.
 
-Use `/history` to pick an earlier input. Pasting an image can attach it when the
-selected model accepts images. Attachment support is checked against the model.
+Use `/history` to pick an earlier input. Press **Ctrl+V** to attach a clipboard
+image when the selected model accepts images. If your terminal captures Ctrl+V
+for its own text paste (as Windows Terminal does by default), use **Alt+V**.
 
 ## Messages and tool previews
 

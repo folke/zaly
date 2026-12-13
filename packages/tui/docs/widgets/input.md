@@ -66,6 +66,6 @@ export type InputEvents = BaseEvents & {
 | `input.deleteWordBack` | delete the word before the cursor | — | `ctrl-w` |
 | `input.insertNewline` | insert a newline at the cursor (copies leading indent) | — | `shift-enter`, `alt-enter` |
 | `input.insertTab` | insert an indent (two spaces) at the cursor | — | `tab` |
-| `input.paste` | paste text from the system clipboard, or attach a pasted image | — | `ctrl-v` |
+| `input.paste` | paste text from the system clipboard, or attach a pasted image | — | `ctrl-v`, `alt-v` |
 | `input.submit` | submit the current value | — | `enter` |
 <!-- widget-reference:end -->

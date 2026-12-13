@@ -1,9 +1,10 @@
 import type { RoutedKey, RoutedPaste } from "../../src/input/router.ts"
 
 import { stripAnsi } from "@zaly/shared/ansi"
-import { describe, expect, test } from "vitest"
+import { describe, expect, test, vi } from "vitest"
 import { createCtx } from "../../src/core/ctx.ts"
 import { Actions } from "../../src/input/actions.ts"
+import { Decoder } from "../../src/input/decoder.ts"
 import { defaultActions } from "../../src/input/defaults.ts"
 import { InputRouter } from "../../src/input/router.ts"
 import { input } from "../../src/widgets/input.ts"
@@ -612,6 +613,16 @@ function mount(state = {}) {
 }
 
 describe("Input — end-to-end via router + keymap", () => {
+  test.each([
+    ["ctrl-v", "\x16"],
+    ["alt-v", "\x1bv"],
+  ])("%s invokes the clipboard paste action", (_binding, sequence) => {
+    const { n, router } = mount()
+    const paste = vi.spyOn(n.actions, "input.paste").mockImplementation(() => {})
+    for (const event of new Decoder().feed(sequence)) router.dispatch(event)
+    expect(paste).toHaveBeenCalledOnce()
+  })
+
   test("ctrl-a jumps to start of current line via keymap", () => {
     const { n, router } = mount({ cursor: 3, value: "hello" })
     router.dispatch({ event: key("a", { ctrl: true, text: "a" }), type: "key" })

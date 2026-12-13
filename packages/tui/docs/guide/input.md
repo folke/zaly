@@ -99,7 +99,7 @@ The registry's `onChange` hook rebuilds the router's keymap index.
 
 ## Clipboard
 
-Most terminals don't forward clipboard paste events to apps — they only forward typed keys. So on `ctrl-v`, the [`input`](../widgets/input) widget's `input.paste` action queries the OS clipboard directly via the platform's native tool.
+The [`input`](../widgets/input) widget's `input.paste` action queries the OS clipboard directly via the platform's native tool. Press `ctrl-v`, or `alt-v` if the terminal captures `ctrl-v` for its own text paste.
 
 The `clipboard` module exposes the same capability for app-level use.
 

@@ -29,7 +29,7 @@ Override bindings with the `keymap` setting using these action IDs.
 | `input.deleteWordBack` | `ctrl-w` | delete the word before the cursor |
 | `input.insertNewline` | `shift-enter`, `alt-enter` | insert a newline at the cursor (copies leading indent) |
 | `input.insertTab` | `tab` | insert an indent (two spaces) at the cursor |
-| `input.paste` | `ctrl-v` | paste text from the system clipboard, or attach a pasted image |
+| `input.paste` | `ctrl-v`, `alt-v` | paste text from the system clipboard, or attach a pasted image |
 | `input.submit` | `enter` | submit the current value |
 | `picker.next` | `ctrl-n` | move to the next item that matches the query |
 | `picker.prev` | `ctrl-p` | move to the previous item that matches the query |
