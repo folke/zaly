@@ -351,6 +351,18 @@ Permissions preset to use. Defaults to "permissive".
 
 **Default:** `"permissive"`
 
+## `permissions.bash`
+
+**Type:** `object`
+
+## `permissions.bash.allow`
+
+**Type:** `Array<string>`
+
+## `permissions.bash.deny`
+
+**Type:** `Array<string>`
+
 ## `permissions.network`
 
 **Type:** `object`
