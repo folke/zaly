@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/folke/zaly/main/packages/tui/assets/schemas/theme.schema.json",
+  "$schema": "https://zaly.dev/schemas/theme.schema.json",
   "id": "gruvbox-dark-medium",
   "name": "Gruvbox Dark Medium",
   "shiki": "gruvbox-dark-medium",

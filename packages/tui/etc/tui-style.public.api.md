@@ -128,7 +128,7 @@ export type StyleBuilder<Ansi extends boolean = false> = {
 export function styleBuilder<Ansi extends boolean = false>(theme?: Theme | false, icons?: Icons): StyleBuilder<Ansi>;
 
 // @public (undocumented)
-export type ThemeKey = Exclude<keyof Theme<false, unknown>, "shiki" | "$schema" | "id" | "name" | "appearance">;
+export type ThemeKey = Exclude<keyof Theme<false, unknown>, "shiki" | "id" | "name" | "appearance">;
 
 // @public (undocumented)
 export function toHex(c: RGB): HexColor;

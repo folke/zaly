@@ -49,12 +49,14 @@ export class ConfigManager extends Emitter<ConfigEvents> {
     this.#state = new JsonFile(zalyPaths.state, {
       default: {},
       logger: this.#opts.logger.child("state"),
+      schema: "https://zaly.dev/schemas/state.schema.json",
       validate: (data) =>
         import("./schemas/state.ts").then(({ validateState }) => validateState(data)),
     })
     this.#models = new JsonFile(zalyPaths.models, {
       default: {} as ModelsJson,
       logger: this.#opts.logger.child("models"),
+      schema: "https://zaly.dev/schemas/models.schema.json",
       validate: (data) =>
         import("./schemas/models.ts").then(({ validateModels }) => validateModels(data)),
     })

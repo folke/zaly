@@ -142,8 +142,7 @@ function main() {
       .replace(/^-|-$/g, "")
     if (!id || outputs.has(id)) throw new Error(`Duplicate or invalid scheme id: ${name}`)
     const theme = {
-      $schema:
-        "https://raw.githubusercontent.com/folke/zaly/main/packages/tui/assets/schemas/theme.schema.json",
+      $schema: "https://zaly.dev/schemas/theme.schema.json",
       id,
       name,
       ...themeFromPalette(paletteFromScheme(scheme, appearance)),

@@ -5,9 +5,6 @@
     "$ref": "#/definitions/ThemeValue%3Cfalse%3E"
   },
   "properties": {
-    "$schema": {
-      "type": "string"
-    },
     "id": {
       "type": "string"
     },
@@ -242,6 +239,9 @@
     },
     "diffContextNum": {
       "$ref": "#/definitions/ThemeValue%3Cfalse%3E"
+    },
+    "$schema": {
+      "type": "string"
     }
   },
   "required": [

@@ -56,7 +56,7 @@ export function enrichThemeSchema(input: Record<string, unknown>): Schema {
   const schema = structuredClone(input) as Schema
   if (schema.type !== "object" || !schema.properties)
     throw new Error("Expected a generated CustomTheme object schema")
-  const metadata = new Set(["$schema", "id", "name", "appearance", "shiki"])
+  const metadata = new Set(["id", "name", "appearance", "shiki"])
   const slots = Object.keys(schema.properties)
     .filter((key) => !metadata.has(key))
     .toSorted()

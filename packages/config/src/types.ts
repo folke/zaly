@@ -136,11 +136,7 @@ export type ResolvedConfig = {
   }
 }
 
-export type Config = Simplify<
-  DeepPartial<ResolvedConfig> & {
-    $schema?: string
-  }
->
+export type Config = Simplify<DeepPartial<ResolvedConfig>>
 
 export type ConfigInput = Omit<Config, "keymap"> & {
   keymap?: Record<string, string | string[]>

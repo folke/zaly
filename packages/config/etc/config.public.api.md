@@ -21,9 +21,7 @@ import { ShikiSelection } from '@zaly/tui';
 import { Simplify } from '@zaly/shared';
 
 // @public (undocumented)
-export type Config = Simplify<DeepPartial<ResolvedConfig> & {
-    $schema?: string;
-}>;
+export type Config = Simplify<DeepPartial<ResolvedConfig>>;
 
 // @public (undocumented)
 export type ConfigEvents = {

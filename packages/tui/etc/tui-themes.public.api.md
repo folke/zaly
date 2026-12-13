@@ -14,9 +14,7 @@ export type AnyTheme = BuiltinTheme | (string & {});
 export type BuiltinTheme = keyof typeof builtin | "system";
 
 // @public (undocumented)
-export type CustomTheme = Partial<Pick<Theme<false>, keyof typeof defaultsDark>> & Omit<Theme<false>, keyof typeof defaultsDark> & {
-    $schema?: string;
-};
+export type CustomTheme = Partial<Pick<Theme<false>, keyof typeof defaultsDark>> & Omit<Theme<false>, keyof typeof defaultsDark>;
 
 // @public
 export const defaultTheme: Theme;

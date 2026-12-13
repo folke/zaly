@@ -30,6 +30,7 @@ export type JsonFileOpts<T extends JsonObject = JsonObject, D extends T | undefi
     default?: D;
     reviver?: JsonReviver;
     validate?: (data: unknown) => MaybePromise<T>;
+    schema?: string;
     mode?: number;
     logger?: Logger;
     reader?: (op: "read" | "update") => MaybePromise<string | undefined>;

@@ -41,6 +41,8 @@ export type JsonFileOpts<T extends JsonObject = JsonObject, D extends T | undefi
   /** Reviver for JSON.parse. */
   reviver?: JsonReviver
   validate?: (data: unknown) => MaybePromise<T>
+  /** Schema URL written as `$schema` on every write. Does not fetch or validate the schema. */
+  schema?: string
   /** Mode for new writes. On POSIX, refresh also removes existing permissions outside this mode. */
   mode?: number
   logger?: Logger
@@ -128,6 +130,8 @@ export class JsonFile<T extends JsonObject = JsonObject, D extends T | undefined
         value = await data(previous)
       } else value = data
       if (value !== undefined) {
+        const schema = this.#opts.schema
+        if (schema !== undefined) value = { ...value, $schema: schema }
         const text = `${safeStringify(value, undefined, 2)}\n`
         if (this.#opts.validate) await this.#opts.validate(JSON.parse(text, this.#opts.reviver))
         await atomicWriteFile(this.#path, text, { mode: this.#opts.mode })

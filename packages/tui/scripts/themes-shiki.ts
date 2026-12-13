@@ -124,8 +124,6 @@ export function toTui(id: ShikiTheme, theme: ThemeRegistrationResolved): CustomT
   )
 
   const out: CustomTheme = {
-    $schema:
-      "https://raw.githubusercontent.com/folke/zaly/main/packages/tui/assets/schemas/theme.schema.json",
     id,
     name: theme.displayName ?? id,
     shiki: id,
@@ -225,7 +223,10 @@ async function main() {
     })
   )
   for (const { id, theme } of themes) {
-    writeFileSync(resolve(outDir, `${id}.json`), `${JSON.stringify(theme, undefined, 2)}\n`)
+    writeFileSync(
+      resolve(outDir, `${id}.json`),
+      `${JSON.stringify({ $schema: "https://zaly.dev/schemas/theme.schema.json", ...theme }, undefined, 2)}\n`
+    )
     console.log(`✔ ${id}.json`)
   }
 }

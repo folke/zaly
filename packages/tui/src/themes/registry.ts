@@ -55,8 +55,10 @@ export async function loadTheme(o?: string | { id?: string; path?: string }): Pr
  * so the standalone validator stays off the main startup path;
  * user-supplied JSON goes through `loadThemeFile` which validates.
  */
-function resolveTheme(theme: (CustomTheme | Theme) & { $schema?: string }, id: string): Theme {
-  const { $schema: _, ...rest } = theme
+function resolveTheme(theme: CustomTheme | Theme, id: string): Theme {
+  const rest = { ...theme }
+  // Built-in JSON bypasses the file validator.
+  if ("$schema" in rest) delete rest.$schema
   let appearance: "dark" | "light" | undefined = rest.appearance
   if (!appearance && rest.bg && isHexColor(rest.bg)) appearance = isDark(rest.bg) ? "dark" : "light"
   appearance ??= "dark"

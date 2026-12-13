@@ -44,6 +44,7 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 # Finder (MacOS) folder config
 .DS_Store
 foo.*
+/docs/public/schemas/
 docs/.vitepress/dist
 docs/.vitepress/cache
 /TODO.md

@@ -16,6 +16,9 @@
       "additionalProperties": {
         "$ref": "#/definitions/JsonObject"
       }
+    },
+    "$schema": {
+      "type": "string"
     }
   },
   "additionalProperties": false,

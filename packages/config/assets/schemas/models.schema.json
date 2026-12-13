@@ -403,5 +403,10 @@
       "additionalProperties": false,
       "description": "Per-tier cost. Values are USD per **million tokens** (models.dev convention). Optional fields are only present when the provider publishes distinct pricing for that axis."
     }
+  },
+  "properties": {
+    "$schema": {
+      "type": "string"
+    }
   }
 }

@@ -35,9 +35,10 @@ let copied = 0
 for (const f of readdirSync(src)) {
   if (f.startsWith("tokyonight-") && f.endsWith(".json")) {
     const theme = JSON.parse(readFileSync(join(src, f), "utf8"))
-    theme.$schema =
-      "https://raw.githubusercontent.com/folke/zaly/main/packages/tui/assets/schemas/theme.schema.json"
-    writeFileSync(join(dst, f), `${JSON.stringify(validateTheme(theme), undefined, 2)}\n`)
+    writeFileSync(
+      join(dst, f),
+      `${JSON.stringify({ ...validateTheme(theme), $schema: "https://zaly.dev/schemas/theme.schema.json" }, undefined, 2)}\n`
+    )
     console.log(`✔  ${f}`)
     copied++
   }

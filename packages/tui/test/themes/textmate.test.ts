@@ -131,9 +131,6 @@ describe.each(THEMES)("generated %s", (id) => {
     const generated = toTui(id, normalizeTheme(mod.default))
     expect(validateTheme(generated)).toEqual(generated)
     expect(generated.shiki).toBe(id)
-    expect(generated.$schema).toBe(
-      "https://raw.githubusercontent.com/folke/zaly/main/packages/tui/assets/schemas/theme.schema.json"
-    )
     const ansi =
       /^(?:black|red|green|yellow|blue|magenta|cyan|white|gr[ae]y|bright(?:Black|Red|Green|Yellow|Blue|Magenta|Cyan|White|Gr[ae]y))$/
     for (const value of Object.values(generated)) {

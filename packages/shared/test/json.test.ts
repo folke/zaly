@@ -31,3 +31,20 @@ test("JsonFile updates persist raw values and refresh the revived cache", async 
     rmSync(dir, { force: true, recursive: true })
   }
 })
+
+test("JsonFile writes the configured schema on replacement and update", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "zaly-json-"))
+  const path = join(dir, "settings.json")
+  const schema = "https://zaly.dev/schemas/config.schema.json"
+  try {
+    const file = await loadJsonFile(path, { schema })
+    const input = { $schema: "old", value: 1 }
+    await file.update(input)
+    expect(input.$schema).toBe("old")
+    expect(await readJson(path)).toEqual({ $schema: schema, value: 1 })
+    await file.update(() => ({ value: 2 }))
+    expect(await readJson(path)).toEqual({ $schema: schema, value: 2 })
+  } finally {
+    rmSync(dir, { force: true, recursive: true })
+  }
+})

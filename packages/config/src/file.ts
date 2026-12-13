@@ -31,6 +31,7 @@ export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Co
       onWrite: scope === "user" ? undefined : (data) => this.#onWrite(data),
       reader: scope === "user" ? undefined : (op) => this.#reader(op),
       reviver: settingsReviver,
+      schema: "https://zaly.dev/schemas/config.schema.json",
       validate: async (data) => {
         const { validateConfig } = await import("./schemas/config.ts")
         try {

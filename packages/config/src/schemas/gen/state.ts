@@ -255,7 +255,7 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
   let errors = 0;
   if (data && typeof data == "object" && !Array.isArray(data)) {
     for (const key0 in data) {
-      if (!(key0 === "lastModel" || key0 === "inputHistory" || key0 === "custom")) {
+      if (!(key0 === "lastModel" || key0 === "inputHistory" || key0 === "custom" || key0 === "$schema")) {
         const err0 = { instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" };
         if (vErrors === null) {
           vErrors = [err0];
@@ -320,12 +320,23 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
         errors++;
       }
     }
+    if (data.$schema !== undefined) {
+      if (typeof data.$schema !== "string") {
+        const err5 = { instancePath: instancePath + "/$schema", schemaPath: "#/properties/%24schema/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+        if (vErrors === null) {
+          vErrors = [err5];
+        } else {
+          vErrors.push(err5);
+        }
+        errors++;
+      }
+    }
   } else {
-    const err5 = { instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" };
+    const err6 = { instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" };
     if (vErrors === null) {
-      vErrors = [err5];
+      vErrors = [err6];
     } else {
-      vErrors.push(err5);
+      vErrors.push(err6);
     }
     errors++;
   }
@@ -341,7 +352,13 @@ export function check(input: unknown): boolean {
 }
 
 export function validate(input: unknown): unknown {
-  if (check(input)) return input
+  if (check(input)) {
+    if (input && typeof input === "object" && Object.hasOwn(input, "$schema")) {
+      const { $schema: _, ...data } = input as Record<string, unknown>
+      return data
+    }
+    return input
+  }
   const errors = (validator.errors ?? []).map((error) => {
     let path = error.instancePath
     if (error.keyword === "required") path += "/" + String(error.params.missingProperty)

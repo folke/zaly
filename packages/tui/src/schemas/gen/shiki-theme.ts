@@ -94,7 +94,9 @@ export function check(input: unknown): boolean {
 }
 
 export function validate(input: unknown): unknown {
-  if (check(input)) return input
+  if (check(input)) {
+    return input
+  }
   const errors = (validator.errors ?? []).map((error) => {
     let path = error.instancePath
     if (error.keyword === "required") path += "/" + String(error.params.missingProperty)

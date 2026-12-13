@@ -49,7 +49,7 @@ export function internalizePalette(
   }
   return Object.fromEntries(
     Object.entries(theme).map(([key, value]) => {
-      if (["$schema", "id", "name", "shiki", "appearance"].includes(key)) return [key, value]
+      if (["id", "name", "shiki", "appearance"].includes(key)) return [key, value]
       if (typeof value === "string") return [key, color(value)]
       if (typeof value !== "object") return [key, value]
       const style = { ...value }

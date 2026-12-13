@@ -1,7 +1,7 @@
 import type { Theme } from "./types.ts"
 
 export type CustomTheme = Partial<Pick<Theme<false>, keyof typeof defaultsDark>> &
-  Omit<Theme<false>, keyof typeof defaultsDark> & { $schema?: string }
+  Omit<Theme<false>, keyof typeof defaultsDark>
 
 /**
  * Slot-level fallbacks. Every Theme value is shallow-merged on top of

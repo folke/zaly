@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/folke/zaly/main/packages/tui/assets/schemas/theme.schema.json",
+  "$schema": "https://zaly.dev/schemas/theme.schema.json",
   "id": "vitesse-dark",
   "name": "Vitesse Dark",
   "shiki": "vitesse-dark",

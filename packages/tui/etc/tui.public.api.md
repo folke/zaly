@@ -1046,7 +1046,7 @@ export type Theme<Ansi extends boolean = true, T = ThemeValue<Ansi>> = {
 };
 
 // @public (undocumented)
-export type ThemeKey = Exclude<keyof Theme<false, unknown>, "shiki" | "$schema" | "id" | "name" | "appearance">;
+export type ThemeKey = Exclude<keyof Theme<false, unknown>, "shiki" | "id" | "name" | "appearance">;
 
 // @public (undocumented)
 export type ThemeStyle<Ansi extends boolean = true> = Simplify<Omit<AnsiStyle, "fg" | "bg"> & {

@@ -60,7 +60,7 @@ __export(exports_validator, {
 module.exports = __toCommonJS(exports_validator);
 var validate = validate21;
 var validator_default = validate21;
-var schema6 = { $schema: "http://json-schema.org/draft-07/schema#", type: "object", additionalProperties: { type: "object", additionalProperties: false, properties: { name: { type: "string", description: "Provider name *" }, api: { $ref: "#/definitions/AnyProvider", description: "Adapter family to use for this provider." }, apiKey: { type: "string" }, baseUrl: { type: "string", description: "Base URL for API requests *" }, doc: { type: "string", description: "Docs link for this provider's model list." }, env: { type: "array", items: { type: "string" }, description: "Env-var names consulted for credentials, in priority order. The first element is the conventional one (`OPENAI_API_KEY` etc.); downstream entries are fallbacks." }, headers: { type: "object", additionalProperties: { type: "string" } }, models: { type: "array", items: { $ref: "#/definitions/ModelInfo" } }, source: { type: "string", enum: ["models.dev", "builtin", "custom", "models.json"] }, replaceModels: { type: "boolean" }, quirks: { type: "object", properties: { sessionHeader: { type: "string", description: "Header carrying the conversation identity. Independent of prompt caching." }, maxTokensField: { type: "string", enum: ["max_tokens", "max_completion_tokens", "max_output_tokens", "none"], description: 'Which wire field carries the max-output-tokens cap, per adapter family.\n\nChat Completions:   - `"max_tokens"`            — legacy, most third-parties   - `"max_completion_tokens"` — newer OpenAI + reasoning models\n\nResponses:   - `"max_output_tokens"`     — public Responses API default\n\nAll families:   - `"none"` — suppress entirely. Codex backend rejects any     max-tokens field with `Unsupported parameter`.' }, thinkingFormat: { type: "string", enum: ["openai", "openrouter", "deepseek", "zai", "qwen", "qwen-chat-template"], description: 'How the provider expects reasoning / thinking requests shaped.\n- `"openai"`              → `reasoning_effort: "minimal|low|medium|high"`\n- `"openrouter"`          → `reasoning: { effort }`\n- `"deepseek"`            → `thinking: { type: "enabled" }` + `reasoning_effort`\n- `"zai"` / `"qwen"`      → top-level `enable_thinking: boolean`\n- `"qwen-chat-template"`  → `chat_template_kwargs.enable_thinking`' }, reasoningLevels: { type: "array", items: { type: "string", enum: ["off", "minimal", "low", "medium", "high", "xhigh", "max"] }, description: 'Which effort levels this model actually accepts. Adapter clamps unsupported values to the nearest supported one — `"xhigh"` on pre-GPT-5.4 → `"high"`, `"minimal"` on o1/o3 → `"low"`. Unset means any level is accepted.' }, reasoningField: { type: "string", enum: ["reasoning", "reasoning_content", "reasoning_details"], description: 'Streaming delta field that carries reasoning tokens.\n- `"reasoning"` (OpenRouter, most third-parties)\n- `"reasoning_content"` (DeepSeek-ish)\n- `"reasoning_details"` (structured form on a few providers) If unset, adapter accepts any of the three.' }, temperatureSupported: { type: "boolean", description: "Model accepts `temperature`. Default derived from `ModelInfo.temperature` (catalog field); set here to override." }, strictTools: { type: "boolean", description: "Model supports `strict: true` on tool definitions. Default false." }, responsesStore: { type: "boolean", description: "Whether the Responses API persists the response server-side (`store`). Default `true`. Codex backend requires `false`." }, responsesInclude: { type: "array", items: { type: "string" }, description: 'Extra fields to request on the response payload. Codex backend needs `["reasoning.encrypted_content"]` so the model can round-trip reasoning across turns.' }, responsesSystemAs: { type: "string", enum: ["input", "instructions"], description: 'Where the durable system prompt lands.\n- `"input"` (default) — first item, `role: "system"` message.\n- `"instructions"` — top-level `instructions` field. Codex backend   rejects system messages in `input` and requires this.' }, responsesReasoningSummary: { type: "string", enum: ["auto", "concise", "detailed", "off"], description: 'Reasoning summary verbosity for the Responses API. Default `"auto"`. `"off"` disables the summary stream.' }, friendlyErrors: { type: "string", const: "codex", description: 'Friendly-error formatting for known endpoint shapes. `"codex"` parses ChatGPT usage-limit responses into a human message.' }, toolCallExtraContent: { type: "string" } }, additionalProperties: false } } }, definitions: { AnyProvider: { anyOf: [{ $ref: "#/definitions/BuiltinProvider" }, { type: "string" }] }, BuiltinProvider: { type: "string", enum: ["anthropic", "openai", "openai-responses"] }, ModelInfo: { type: "object", properties: { id: { type: "string" }, name: { type: "string" }, baseUrl: { type: "string", description: "Model specific baseUrl override *" }, api: { $ref: "#/definitions/AnyProvider", description: "adapter to use: anthropic, openai, openai-responses, etc." }, input: { type: "array", items: { $ref: "#/definitions/Modality" }, description: "Input modalities this model accepts" }, output: { type: "array", items: { $ref: "#/definitions/Modality" } }, maxTokens: { type: "number", description: "Max output tokens this model accepts" }, contextSize: { type: "number", description: "Max context size for this model" }, reasoning: { type: "boolean", description: "Emits reasoning / thinking tokens." }, reasoning_options: { type: "array", items: { $ref: "#/definitions/ReasoningOption" }, description: "Provider-specific controls. Optional for older catalogs and custom models." }, knowledge: { type: "string", description: "Knowledge cutoff in `YYYY-MM` or `YYYY-MM-DD`." }, release_date: { type: "string", description: "Release date in `YYYY-MM` or `YYYY-MM-DD`. Informational." }, last_updated: { type: "string", description: "Last catalog update in `YYYY-MM` or `YYYY-MM-DD`. Informational." }, open_weights: { type: "boolean", description: "Model weights are publicly released. Informational." }, cost: { type: "object", additionalProperties: false, properties: { context_over_200k: { $ref: "#/definitions/Cost" }, input: { type: "number" }, output: { type: "number" }, reasoning: { type: "number" }, cache_read: { type: "number" }, cache_write: { type: "number" }, input_audio: { type: "number" }, output_audio: { type: "number" } }, required: ["input", "output"], description: "Pricing per million tokens. `context_over_200k` is the higher tier some providers bill for prompts over 200K tokens." }, tool_call: { type: "boolean", description: "Supports tool calling. Informational — we filter non-tool models out of the generated catalog, so at runtime this is effectively always true. Optional to make `addModels` ergonomic." } }, required: ["id"], additionalProperties: false, description: "Metadata for one model. One-to-one with the models.dev `Model` schema. Loaded lazily per-provider via `getModel(id)` or eagerly via `listModels()`.\n\nRuntime invariant enforced by the catalog (not by the TS type): when `reasoning === false`, `cost.reasoning` is absent." }, Modality: { type: "string", enum: ["text", "audio", "image", "video", "pdf"], description: "Input/output modality." }, ReasoningOption: { anyOf: [{ type: "object", properties: { type: { type: "string", const: "toggle" } }, required: ["type"], additionalProperties: false }, { type: "object", properties: { type: { type: "string", const: "effort" }, values: { type: "array", items: { type: ["string", "null"], enum: ["none", "minimal", "low", "medium", "high", "xhigh", "max", "default", null] } } }, required: ["type", "values"], additionalProperties: false }, { type: "object", properties: { type: { type: "string", const: "budget_tokens" }, min: { type: "number" }, max: { type: "number" } }, required: ["type"], additionalProperties: false }], description: "Reasoning controls advertised by models.dev for a provider/model." }, Cost: { type: "object", properties: { input: { type: "number" }, output: { type: "number" }, reasoning: { type: "number" }, cache_read: { type: "number" }, cache_write: { type: "number" }, input_audio: { type: "number" }, output_audio: { type: "number" } }, required: ["input", "output"], additionalProperties: false, description: "Per-tier cost. Values are USD per **million tokens** (models.dev convention). Optional fields are only present when the provider publishes distinct pricing for that axis." } } };
+var schema6 = { $schema: "http://json-schema.org/draft-07/schema#", type: "object", additionalProperties: { type: "object", additionalProperties: false, properties: { name: { type: "string", description: "Provider name *" }, api: { $ref: "#/definitions/AnyProvider", description: "Adapter family to use for this provider." }, apiKey: { type: "string" }, baseUrl: { type: "string", description: "Base URL for API requests *" }, doc: { type: "string", description: "Docs link for this provider's model list." }, env: { type: "array", items: { type: "string" }, description: "Env-var names consulted for credentials, in priority order. The first element is the conventional one (`OPENAI_API_KEY` etc.); downstream entries are fallbacks." }, headers: { type: "object", additionalProperties: { type: "string" } }, models: { type: "array", items: { $ref: "#/definitions/ModelInfo" } }, source: { type: "string", enum: ["models.dev", "builtin", "custom", "models.json"] }, replaceModels: { type: "boolean" }, quirks: { type: "object", properties: { sessionHeader: { type: "string", description: "Header carrying the conversation identity. Independent of prompt caching." }, maxTokensField: { type: "string", enum: ["max_tokens", "max_completion_tokens", "max_output_tokens", "none"], description: 'Which wire field carries the max-output-tokens cap, per adapter family.\n\nChat Completions:   - `"max_tokens"`            — legacy, most third-parties   - `"max_completion_tokens"` — newer OpenAI + reasoning models\n\nResponses:   - `"max_output_tokens"`     — public Responses API default\n\nAll families:   - `"none"` — suppress entirely. Codex backend rejects any     max-tokens field with `Unsupported parameter`.' }, thinkingFormat: { type: "string", enum: ["openai", "openrouter", "deepseek", "zai", "qwen", "qwen-chat-template"], description: 'How the provider expects reasoning / thinking requests shaped.\n- `"openai"`              → `reasoning_effort: "minimal|low|medium|high"`\n- `"openrouter"`          → `reasoning: { effort }`\n- `"deepseek"`            → `thinking: { type: "enabled" }` + `reasoning_effort`\n- `"zai"` / `"qwen"`      → top-level `enable_thinking: boolean`\n- `"qwen-chat-template"`  → `chat_template_kwargs.enable_thinking`' }, reasoningLevels: { type: "array", items: { type: "string", enum: ["off", "minimal", "low", "medium", "high", "xhigh", "max"] }, description: 'Which effort levels this model actually accepts. Adapter clamps unsupported values to the nearest supported one — `"xhigh"` on pre-GPT-5.4 → `"high"`, `"minimal"` on o1/o3 → `"low"`. Unset means any level is accepted.' }, reasoningField: { type: "string", enum: ["reasoning", "reasoning_content", "reasoning_details"], description: 'Streaming delta field that carries reasoning tokens.\n- `"reasoning"` (OpenRouter, most third-parties)\n- `"reasoning_content"` (DeepSeek-ish)\n- `"reasoning_details"` (structured form on a few providers) If unset, adapter accepts any of the three.' }, temperatureSupported: { type: "boolean", description: "Model accepts `temperature`. Default derived from `ModelInfo.temperature` (catalog field); set here to override." }, strictTools: { type: "boolean", description: "Model supports `strict: true` on tool definitions. Default false." }, responsesStore: { type: "boolean", description: "Whether the Responses API persists the response server-side (`store`). Default `true`. Codex backend requires `false`." }, responsesInclude: { type: "array", items: { type: "string" }, description: 'Extra fields to request on the response payload. Codex backend needs `["reasoning.encrypted_content"]` so the model can round-trip reasoning across turns.' }, responsesSystemAs: { type: "string", enum: ["input", "instructions"], description: 'Where the durable system prompt lands.\n- `"input"` (default) — first item, `role: "system"` message.\n- `"instructions"` — top-level `instructions` field. Codex backend   rejects system messages in `input` and requires this.' }, responsesReasoningSummary: { type: "string", enum: ["auto", "concise", "detailed", "off"], description: 'Reasoning summary verbosity for the Responses API. Default `"auto"`. `"off"` disables the summary stream.' }, friendlyErrors: { type: "string", const: "codex", description: 'Friendly-error formatting for known endpoint shapes. `"codex"` parses ChatGPT usage-limit responses into a human message.' }, toolCallExtraContent: { type: "string" } }, additionalProperties: false } } }, definitions: { AnyProvider: { anyOf: [{ $ref: "#/definitions/BuiltinProvider" }, { type: "string" }] }, BuiltinProvider: { type: "string", enum: ["anthropic", "openai", "openai-responses"] }, ModelInfo: { type: "object", properties: { id: { type: "string" }, name: { type: "string" }, baseUrl: { type: "string", description: "Model specific baseUrl override *" }, api: { $ref: "#/definitions/AnyProvider", description: "adapter to use: anthropic, openai, openai-responses, etc." }, input: { type: "array", items: { $ref: "#/definitions/Modality" }, description: "Input modalities this model accepts" }, output: { type: "array", items: { $ref: "#/definitions/Modality" } }, maxTokens: { type: "number", description: "Max output tokens this model accepts" }, contextSize: { type: "number", description: "Max context size for this model" }, reasoning: { type: "boolean", description: "Emits reasoning / thinking tokens." }, reasoning_options: { type: "array", items: { $ref: "#/definitions/ReasoningOption" }, description: "Provider-specific controls. Optional for older catalogs and custom models." }, knowledge: { type: "string", description: "Knowledge cutoff in `YYYY-MM` or `YYYY-MM-DD`." }, release_date: { type: "string", description: "Release date in `YYYY-MM` or `YYYY-MM-DD`. Informational." }, last_updated: { type: "string", description: "Last catalog update in `YYYY-MM` or `YYYY-MM-DD`. Informational." }, open_weights: { type: "boolean", description: "Model weights are publicly released. Informational." }, cost: { type: "object", additionalProperties: false, properties: { context_over_200k: { $ref: "#/definitions/Cost" }, input: { type: "number" }, output: { type: "number" }, reasoning: { type: "number" }, cache_read: { type: "number" }, cache_write: { type: "number" }, input_audio: { type: "number" }, output_audio: { type: "number" } }, required: ["input", "output"], description: "Pricing per million tokens. `context_over_200k` is the higher tier some providers bill for prompts over 200K tokens." }, tool_call: { type: "boolean", description: "Supports tool calling. Informational — we filter non-tool models out of the generated catalog, so at runtime this is effectively always true. Optional to make `addModels` ergonomic." } }, required: ["id"], additionalProperties: false, description: "Metadata for one model. One-to-one with the models.dev `Model` schema. Loaded lazily per-provider via `getModel(id)` or eagerly via `listModels()`.\n\nRuntime invariant enforced by the catalog (not by the TS type): when `reasoning === false`, `cost.reasoning` is absent." }, Modality: { type: "string", enum: ["text", "audio", "image", "video", "pdf"], description: "Input/output modality." }, ReasoningOption: { anyOf: [{ type: "object", properties: { type: { type: "string", const: "toggle" } }, required: ["type"], additionalProperties: false }, { type: "object", properties: { type: { type: "string", const: "effort" }, values: { type: "array", items: { type: ["string", "null"], enum: ["none", "minimal", "low", "medium", "high", "xhigh", "max", "default", null] } } }, required: ["type", "values"], additionalProperties: false }, { type: "object", properties: { type: { type: "string", const: "budget_tokens" }, min: { type: "number" }, max: { type: "number" } }, required: ["type"], additionalProperties: false }], description: "Reasoning controls advertised by models.dev for a provider/model." }, Cost: { type: "object", properties: { input: { type: "number" }, output: { type: "number" }, reasoning: { type: "number" }, cache_read: { type: "number" }, cache_write: { type: "number" }, input_audio: { type: "number" }, output_audio: { type: "number" } }, required: ["input", "output"], additionalProperties: false, description: "Per-tier cost. Values are USD per **million tokens** (models.dev convention). Optional fields are only present when the provider publishes distinct pricing for that axis." } }, properties: { $schema: { type: "string" } } };
 var func2 = Object.prototype.hasOwnProperty;
 var schema8 = { type: "string", enum: ["anthropic", "openai", "openai-responses"] };
 function validate23(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
@@ -912,451 +912,464 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
   let errors = 0;
   if (data && typeof data == "object" && !Array.isArray(data)) {
     for (const key0 in data) {
-      let data0 = data[key0];
-      if (data0 && typeof data0 == "object" && !Array.isArray(data0)) {
-        for (const key1 in data0) {
-          if (!func2.call(schema6.additionalProperties.properties, key1)) {
-            const err0 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key1 }, message: "must NOT have additional properties" };
-            if (vErrors === null) {
-              vErrors = [err0];
-            } else {
-              vErrors.push(err0);
-            }
-            errors++;
-          }
-        }
-        if (data0.name !== undefined) {
-          if (typeof data0.name !== "string") {
-            const err1 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/name", schemaPath: "#/additionalProperties/properties/name/type", keyword: "type", params: { type: "string" }, message: "must be string" };
-            if (vErrors === null) {
-              vErrors = [err1];
-            } else {
-              vErrors.push(err1);
-            }
-            errors++;
-          }
-        }
-        if (data0.api !== undefined) {
-          if (!validate22(data0.api, { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/api", parentData: data0, parentDataProperty: "api", rootData })) {
-            vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
-            errors = vErrors.length;
-          }
-        }
-        if (data0.apiKey !== undefined) {
-          if (typeof data0.apiKey !== "string") {
-            const err2 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/apiKey", schemaPath: "#/additionalProperties/properties/apiKey/type", keyword: "type", params: { type: "string" }, message: "must be string" };
-            if (vErrors === null) {
-              vErrors = [err2];
-            } else {
-              vErrors.push(err2);
-            }
-            errors++;
-          }
-        }
-        if (data0.baseUrl !== undefined) {
-          if (typeof data0.baseUrl !== "string") {
-            const err3 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/baseUrl", schemaPath: "#/additionalProperties/properties/baseUrl/type", keyword: "type", params: { type: "string" }, message: "must be string" };
-            if (vErrors === null) {
-              vErrors = [err3];
-            } else {
-              vErrors.push(err3);
-            }
-            errors++;
-          }
-        }
-        if (data0.doc !== undefined) {
-          if (typeof data0.doc !== "string") {
-            const err4 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/doc", schemaPath: "#/additionalProperties/properties/doc/type", keyword: "type", params: { type: "string" }, message: "must be string" };
-            if (vErrors === null) {
-              vErrors = [err4];
-            } else {
-              vErrors.push(err4);
-            }
-            errors++;
-          }
-        }
-        if (data0.env !== undefined) {
-          let data6 = data0.env;
-          if (Array.isArray(data6)) {
-            const len0 = data6.length;
-            for (let i0 = 0;i0 < len0; i0++) {
-              if (typeof data6[i0] !== "string") {
-                const err5 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/env/" + i0, schemaPath: "#/additionalProperties/properties/env/items/type", keyword: "type", params: { type: "string" }, message: "must be string" };
-                if (vErrors === null) {
-                  vErrors = [err5];
-                } else {
-                  vErrors.push(err5);
-                }
-                errors++;
-              }
-            }
-          } else {
-            const err6 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/env", schemaPath: "#/additionalProperties/properties/env/type", keyword: "type", params: { type: "array" }, message: "must be array" };
-            if (vErrors === null) {
-              vErrors = [err6];
-            } else {
-              vErrors.push(err6);
-            }
-            errors++;
-          }
-        }
-        if (data0.headers !== undefined) {
-          let data8 = data0.headers;
-          if (data8 && typeof data8 == "object" && !Array.isArray(data8)) {
-            for (const key2 in data8) {
-              if (typeof data8[key2] !== "string") {
-                const err7 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/headers/" + key2.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/properties/headers/additionalProperties/type", keyword: "type", params: { type: "string" }, message: "must be string" };
-                if (vErrors === null) {
-                  vErrors = [err7];
-                } else {
-                  vErrors.push(err7);
-                }
-                errors++;
-              }
-            }
-          } else {
-            const err8 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/headers", schemaPath: "#/additionalProperties/properties/headers/type", keyword: "type", params: { type: "object" }, message: "must be object" };
-            if (vErrors === null) {
-              vErrors = [err8];
-            } else {
-              vErrors.push(err8);
-            }
-            errors++;
-          }
-        }
-        if (data0.models !== undefined) {
-          let data10 = data0.models;
-          if (Array.isArray(data10)) {
-            const len1 = data10.length;
-            for (let i1 = 0;i1 < len1; i1++) {
-              if (!validate26(data10[i1], { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/models/" + i1, parentData: data10, parentDataProperty: i1, rootData })) {
-                vErrors = vErrors === null ? validate26.errors : vErrors.concat(validate26.errors);
-                errors = vErrors.length;
-              }
-            }
-          } else {
-            const err9 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/models", schemaPath: "#/additionalProperties/properties/models/type", keyword: "type", params: { type: "array" }, message: "must be array" };
-            if (vErrors === null) {
-              vErrors = [err9];
-            } else {
-              vErrors.push(err9);
-            }
-            errors++;
-          }
-        }
-        if (data0.source !== undefined) {
-          let data12 = data0.source;
-          if (typeof data12 !== "string") {
-            const err10 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/source", schemaPath: "#/additionalProperties/properties/source/type", keyword: "type", params: { type: "string" }, message: "must be string" };
-            if (vErrors === null) {
-              vErrors = [err10];
-            } else {
-              vErrors.push(err10);
-            }
-            errors++;
-          }
-          if (!(data12 === "models.dev" || data12 === "builtin" || data12 === "custom" || data12 === "models.json")) {
-            const err11 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/source", schemaPath: "#/additionalProperties/properties/source/enum", keyword: "enum", params: { allowedValues: schema6.additionalProperties.properties.source.enum }, message: "must be equal to one of the allowed values" };
-            if (vErrors === null) {
-              vErrors = [err11];
-            } else {
-              vErrors.push(err11);
-            }
-            errors++;
-          }
-        }
-        if (data0.replaceModels !== undefined) {
-          if (typeof data0.replaceModels !== "boolean") {
-            const err12 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/replaceModels", schemaPath: "#/additionalProperties/properties/replaceModels/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
-            if (vErrors === null) {
-              vErrors = [err12];
-            } else {
-              vErrors.push(err12);
-            }
-            errors++;
-          }
-        }
-        if (data0.quirks !== undefined) {
-          let data14 = data0.quirks;
-          if (data14 && typeof data14 == "object" && !Array.isArray(data14)) {
-            for (const key3 in data14) {
-              if (!func2.call(schema6.additionalProperties.properties.quirks.properties, key3)) {
-                const err13 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks", schemaPath: "#/additionalProperties/properties/quirks/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key3 }, message: "must NOT have additional properties" };
-                if (vErrors === null) {
-                  vErrors = [err13];
-                } else {
-                  vErrors.push(err13);
-                }
-                errors++;
-              }
-            }
-            if (data14.sessionHeader !== undefined) {
-              if (typeof data14.sessionHeader !== "string") {
-                const err14 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/sessionHeader", schemaPath: "#/additionalProperties/properties/quirks/properties/sessionHeader/type", keyword: "type", params: { type: "string" }, message: "must be string" };
-                if (vErrors === null) {
-                  vErrors = [err14];
-                } else {
-                  vErrors.push(err14);
-                }
-                errors++;
-              }
-            }
-            if (data14.maxTokensField !== undefined) {
-              let data16 = data14.maxTokensField;
-              if (typeof data16 !== "string") {
-                const err15 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/maxTokensField", schemaPath: "#/additionalProperties/properties/quirks/properties/maxTokensField/type", keyword: "type", params: { type: "string" }, message: "must be string" };
-                if (vErrors === null) {
-                  vErrors = [err15];
-                } else {
-                  vErrors.push(err15);
-                }
-                errors++;
-              }
-              if (!(data16 === "max_tokens" || data16 === "max_completion_tokens" || data16 === "max_output_tokens" || data16 === "none")) {
-                const err16 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/maxTokensField", schemaPath: "#/additionalProperties/properties/quirks/properties/maxTokensField/enum", keyword: "enum", params: { allowedValues: schema6.additionalProperties.properties.quirks.properties.maxTokensField.enum }, message: "must be equal to one of the allowed values" };
-                if (vErrors === null) {
-                  vErrors = [err16];
-                } else {
-                  vErrors.push(err16);
-                }
-                errors++;
-              }
-            }
-            if (data14.thinkingFormat !== undefined) {
-              let data17 = data14.thinkingFormat;
-              if (typeof data17 !== "string") {
-                const err17 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/thinkingFormat", schemaPath: "#/additionalProperties/properties/quirks/properties/thinkingFormat/type", keyword: "type", params: { type: "string" }, message: "must be string" };
-                if (vErrors === null) {
-                  vErrors = [err17];
-                } else {
-                  vErrors.push(err17);
-                }
-                errors++;
-              }
-              if (!(data17 === "openai" || data17 === "openrouter" || data17 === "deepseek" || data17 === "zai" || data17 === "qwen" || data17 === "qwen-chat-template")) {
-                const err18 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/thinkingFormat", schemaPath: "#/additionalProperties/properties/quirks/properties/thinkingFormat/enum", keyword: "enum", params: { allowedValues: schema6.additionalProperties.properties.quirks.properties.thinkingFormat.enum }, message: "must be equal to one of the allowed values" };
-                if (vErrors === null) {
-                  vErrors = [err18];
-                } else {
-                  vErrors.push(err18);
-                }
-                errors++;
-              }
-            }
-            if (data14.reasoningLevels !== undefined) {
-              let data18 = data14.reasoningLevels;
-              if (Array.isArray(data18)) {
-                const len2 = data18.length;
-                for (let i2 = 0;i2 < len2; i2++) {
-                  let data19 = data18[i2];
-                  if (typeof data19 !== "string") {
-                    const err19 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/reasoningLevels/" + i2, schemaPath: "#/additionalProperties/properties/quirks/properties/reasoningLevels/items/type", keyword: "type", params: { type: "string" }, message: "must be string" };
-                    if (vErrors === null) {
-                      vErrors = [err19];
-                    } else {
-                      vErrors.push(err19);
-                    }
-                    errors++;
-                  }
-                  if (!(data19 === "off" || data19 === "minimal" || data19 === "low" || data19 === "medium" || data19 === "high" || data19 === "xhigh" || data19 === "max")) {
-                    const err20 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/reasoningLevels/" + i2, schemaPath: "#/additionalProperties/properties/quirks/properties/reasoningLevels/items/enum", keyword: "enum", params: { allowedValues: schema6.additionalProperties.properties.quirks.properties.reasoningLevels.items.enum }, message: "must be equal to one of the allowed values" };
-                    if (vErrors === null) {
-                      vErrors = [err20];
-                    } else {
-                      vErrors.push(err20);
-                    }
-                    errors++;
-                  }
-                }
+      if (!(key0 === "$schema")) {
+        let data0 = data[key0];
+        if (data0 && typeof data0 == "object" && !Array.isArray(data0)) {
+          for (const key1 in data0) {
+            if (!func2.call(schema6.additionalProperties.properties, key1)) {
+              const err0 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key1 }, message: "must NOT have additional properties" };
+              if (vErrors === null) {
+                vErrors = [err0];
               } else {
-                const err21 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/reasoningLevels", schemaPath: "#/additionalProperties/properties/quirks/properties/reasoningLevels/type", keyword: "type", params: { type: "array" }, message: "must be array" };
-                if (vErrors === null) {
-                  vErrors = [err21];
-                } else {
-                  vErrors.push(err21);
-                }
-                errors++;
+                vErrors.push(err0);
               }
+              errors++;
             }
-            if (data14.reasoningField !== undefined) {
-              let data20 = data14.reasoningField;
-              if (typeof data20 !== "string") {
-                const err22 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/reasoningField", schemaPath: "#/additionalProperties/properties/quirks/properties/reasoningField/type", keyword: "type", params: { type: "string" }, message: "must be string" };
-                if (vErrors === null) {
-                  vErrors = [err22];
-                } else {
-                  vErrors.push(err22);
-                }
-                errors++;
-              }
-              if (!(data20 === "reasoning" || data20 === "reasoning_content" || data20 === "reasoning_details")) {
-                const err23 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/reasoningField", schemaPath: "#/additionalProperties/properties/quirks/properties/reasoningField/enum", keyword: "enum", params: { allowedValues: schema6.additionalProperties.properties.quirks.properties.reasoningField.enum }, message: "must be equal to one of the allowed values" };
-                if (vErrors === null) {
-                  vErrors = [err23];
-                } else {
-                  vErrors.push(err23);
-                }
-                errors++;
-              }
-            }
-            if (data14.temperatureSupported !== undefined) {
-              if (typeof data14.temperatureSupported !== "boolean") {
-                const err24 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/temperatureSupported", schemaPath: "#/additionalProperties/properties/quirks/properties/temperatureSupported/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
-                if (vErrors === null) {
-                  vErrors = [err24];
-                } else {
-                  vErrors.push(err24);
-                }
-                errors++;
-              }
-            }
-            if (data14.strictTools !== undefined) {
-              if (typeof data14.strictTools !== "boolean") {
-                const err25 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/strictTools", schemaPath: "#/additionalProperties/properties/quirks/properties/strictTools/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
-                if (vErrors === null) {
-                  vErrors = [err25];
-                } else {
-                  vErrors.push(err25);
-                }
-                errors++;
-              }
-            }
-            if (data14.responsesStore !== undefined) {
-              if (typeof data14.responsesStore !== "boolean") {
-                const err26 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/responsesStore", schemaPath: "#/additionalProperties/properties/quirks/properties/responsesStore/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
-                if (vErrors === null) {
-                  vErrors = [err26];
-                } else {
-                  vErrors.push(err26);
-                }
-                errors++;
-              }
-            }
-            if (data14.responsesInclude !== undefined) {
-              let data24 = data14.responsesInclude;
-              if (Array.isArray(data24)) {
-                const len3 = data24.length;
-                for (let i3 = 0;i3 < len3; i3++) {
-                  if (typeof data24[i3] !== "string") {
-                    const err27 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/responsesInclude/" + i3, schemaPath: "#/additionalProperties/properties/quirks/properties/responsesInclude/items/type", keyword: "type", params: { type: "string" }, message: "must be string" };
-                    if (vErrors === null) {
-                      vErrors = [err27];
-                    } else {
-                      vErrors.push(err27);
-                    }
-                    errors++;
-                  }
-                }
-              } else {
-                const err28 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/responsesInclude", schemaPath: "#/additionalProperties/properties/quirks/properties/responsesInclude/type", keyword: "type", params: { type: "array" }, message: "must be array" };
-                if (vErrors === null) {
-                  vErrors = [err28];
-                } else {
-                  vErrors.push(err28);
-                }
-                errors++;
-              }
-            }
-            if (data14.responsesSystemAs !== undefined) {
-              let data26 = data14.responsesSystemAs;
-              if (typeof data26 !== "string") {
-                const err29 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/responsesSystemAs", schemaPath: "#/additionalProperties/properties/quirks/properties/responsesSystemAs/type", keyword: "type", params: { type: "string" }, message: "must be string" };
-                if (vErrors === null) {
-                  vErrors = [err29];
-                } else {
-                  vErrors.push(err29);
-                }
-                errors++;
-              }
-              if (!(data26 === "input" || data26 === "instructions")) {
-                const err30 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/responsesSystemAs", schemaPath: "#/additionalProperties/properties/quirks/properties/responsesSystemAs/enum", keyword: "enum", params: { allowedValues: schema6.additionalProperties.properties.quirks.properties.responsesSystemAs.enum }, message: "must be equal to one of the allowed values" };
-                if (vErrors === null) {
-                  vErrors = [err30];
-                } else {
-                  vErrors.push(err30);
-                }
-                errors++;
-              }
-            }
-            if (data14.responsesReasoningSummary !== undefined) {
-              let data27 = data14.responsesReasoningSummary;
-              if (typeof data27 !== "string") {
-                const err31 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/responsesReasoningSummary", schemaPath: "#/additionalProperties/properties/quirks/properties/responsesReasoningSummary/type", keyword: "type", params: { type: "string" }, message: "must be string" };
-                if (vErrors === null) {
-                  vErrors = [err31];
-                } else {
-                  vErrors.push(err31);
-                }
-                errors++;
-              }
-              if (!(data27 === "auto" || data27 === "concise" || data27 === "detailed" || data27 === "off")) {
-                const err32 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/responsesReasoningSummary", schemaPath: "#/additionalProperties/properties/quirks/properties/responsesReasoningSummary/enum", keyword: "enum", params: { allowedValues: schema6.additionalProperties.properties.quirks.properties.responsesReasoningSummary.enum }, message: "must be equal to one of the allowed values" };
-                if (vErrors === null) {
-                  vErrors = [err32];
-                } else {
-                  vErrors.push(err32);
-                }
-                errors++;
-              }
-            }
-            if (data14.friendlyErrors !== undefined) {
-              let data28 = data14.friendlyErrors;
-              if (typeof data28 !== "string") {
-                const err33 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/friendlyErrors", schemaPath: "#/additionalProperties/properties/quirks/properties/friendlyErrors/type", keyword: "type", params: { type: "string" }, message: "must be string" };
-                if (vErrors === null) {
-                  vErrors = [err33];
-                } else {
-                  vErrors.push(err33);
-                }
-                errors++;
-              }
-              if (data28 !== "codex") {
-                const err34 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/friendlyErrors", schemaPath: "#/additionalProperties/properties/quirks/properties/friendlyErrors/const", keyword: "const", params: { allowedValue: "codex" }, message: "must be equal to constant" };
-                if (vErrors === null) {
-                  vErrors = [err34];
-                } else {
-                  vErrors.push(err34);
-                }
-                errors++;
-              }
-            }
-            if (data14.toolCallExtraContent !== undefined) {
-              if (typeof data14.toolCallExtraContent !== "string") {
-                const err35 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/toolCallExtraContent", schemaPath: "#/additionalProperties/properties/quirks/properties/toolCallExtraContent/type", keyword: "type", params: { type: "string" }, message: "must be string" };
-                if (vErrors === null) {
-                  vErrors = [err35];
-                } else {
-                  vErrors.push(err35);
-                }
-                errors++;
-              }
-            }
-          } else {
-            const err36 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks", schemaPath: "#/additionalProperties/properties/quirks/type", keyword: "type", params: { type: "object" }, message: "must be object" };
-            if (vErrors === null) {
-              vErrors = [err36];
-            } else {
-              vErrors.push(err36);
-            }
-            errors++;
           }
-        }
-      } else {
-        const err37 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/type", keyword: "type", params: { type: "object" }, message: "must be object" };
-        if (vErrors === null) {
-          vErrors = [err37];
+          if (data0.name !== undefined) {
+            if (typeof data0.name !== "string") {
+              const err1 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/name", schemaPath: "#/additionalProperties/properties/name/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+              if (vErrors === null) {
+                vErrors = [err1];
+              } else {
+                vErrors.push(err1);
+              }
+              errors++;
+            }
+          }
+          if (data0.api !== undefined) {
+            if (!validate22(data0.api, { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/api", parentData: data0, parentDataProperty: "api", rootData })) {
+              vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+              errors = vErrors.length;
+            }
+          }
+          if (data0.apiKey !== undefined) {
+            if (typeof data0.apiKey !== "string") {
+              const err2 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/apiKey", schemaPath: "#/additionalProperties/properties/apiKey/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+              if (vErrors === null) {
+                vErrors = [err2];
+              } else {
+                vErrors.push(err2);
+              }
+              errors++;
+            }
+          }
+          if (data0.baseUrl !== undefined) {
+            if (typeof data0.baseUrl !== "string") {
+              const err3 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/baseUrl", schemaPath: "#/additionalProperties/properties/baseUrl/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+              if (vErrors === null) {
+                vErrors = [err3];
+              } else {
+                vErrors.push(err3);
+              }
+              errors++;
+            }
+          }
+          if (data0.doc !== undefined) {
+            if (typeof data0.doc !== "string") {
+              const err4 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/doc", schemaPath: "#/additionalProperties/properties/doc/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+              if (vErrors === null) {
+                vErrors = [err4];
+              } else {
+                vErrors.push(err4);
+              }
+              errors++;
+            }
+          }
+          if (data0.env !== undefined) {
+            let data6 = data0.env;
+            if (Array.isArray(data6)) {
+              const len0 = data6.length;
+              for (let i0 = 0;i0 < len0; i0++) {
+                if (typeof data6[i0] !== "string") {
+                  const err5 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/env/" + i0, schemaPath: "#/additionalProperties/properties/env/items/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+                  if (vErrors === null) {
+                    vErrors = [err5];
+                  } else {
+                    vErrors.push(err5);
+                  }
+                  errors++;
+                }
+              }
+            } else {
+              const err6 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/env", schemaPath: "#/additionalProperties/properties/env/type", keyword: "type", params: { type: "array" }, message: "must be array" };
+              if (vErrors === null) {
+                vErrors = [err6];
+              } else {
+                vErrors.push(err6);
+              }
+              errors++;
+            }
+          }
+          if (data0.headers !== undefined) {
+            let data8 = data0.headers;
+            if (data8 && typeof data8 == "object" && !Array.isArray(data8)) {
+              for (const key2 in data8) {
+                if (typeof data8[key2] !== "string") {
+                  const err7 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/headers/" + key2.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/properties/headers/additionalProperties/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+                  if (vErrors === null) {
+                    vErrors = [err7];
+                  } else {
+                    vErrors.push(err7);
+                  }
+                  errors++;
+                }
+              }
+            } else {
+              const err8 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/headers", schemaPath: "#/additionalProperties/properties/headers/type", keyword: "type", params: { type: "object" }, message: "must be object" };
+              if (vErrors === null) {
+                vErrors = [err8];
+              } else {
+                vErrors.push(err8);
+              }
+              errors++;
+            }
+          }
+          if (data0.models !== undefined) {
+            let data10 = data0.models;
+            if (Array.isArray(data10)) {
+              const len1 = data10.length;
+              for (let i1 = 0;i1 < len1; i1++) {
+                if (!validate26(data10[i1], { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/models/" + i1, parentData: data10, parentDataProperty: i1, rootData })) {
+                  vErrors = vErrors === null ? validate26.errors : vErrors.concat(validate26.errors);
+                  errors = vErrors.length;
+                }
+              }
+            } else {
+              const err9 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/models", schemaPath: "#/additionalProperties/properties/models/type", keyword: "type", params: { type: "array" }, message: "must be array" };
+              if (vErrors === null) {
+                vErrors = [err9];
+              } else {
+                vErrors.push(err9);
+              }
+              errors++;
+            }
+          }
+          if (data0.source !== undefined) {
+            let data12 = data0.source;
+            if (typeof data12 !== "string") {
+              const err10 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/source", schemaPath: "#/additionalProperties/properties/source/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+              if (vErrors === null) {
+                vErrors = [err10];
+              } else {
+                vErrors.push(err10);
+              }
+              errors++;
+            }
+            if (!(data12 === "models.dev" || data12 === "builtin" || data12 === "custom" || data12 === "models.json")) {
+              const err11 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/source", schemaPath: "#/additionalProperties/properties/source/enum", keyword: "enum", params: { allowedValues: schema6.additionalProperties.properties.source.enum }, message: "must be equal to one of the allowed values" };
+              if (vErrors === null) {
+                vErrors = [err11];
+              } else {
+                vErrors.push(err11);
+              }
+              errors++;
+            }
+          }
+          if (data0.replaceModels !== undefined) {
+            if (typeof data0.replaceModels !== "boolean") {
+              const err12 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/replaceModels", schemaPath: "#/additionalProperties/properties/replaceModels/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
+              if (vErrors === null) {
+                vErrors = [err12];
+              } else {
+                vErrors.push(err12);
+              }
+              errors++;
+            }
+          }
+          if (data0.quirks !== undefined) {
+            let data14 = data0.quirks;
+            if (data14 && typeof data14 == "object" && !Array.isArray(data14)) {
+              for (const key3 in data14) {
+                if (!func2.call(schema6.additionalProperties.properties.quirks.properties, key3)) {
+                  const err13 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks", schemaPath: "#/additionalProperties/properties/quirks/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key3 }, message: "must NOT have additional properties" };
+                  if (vErrors === null) {
+                    vErrors = [err13];
+                  } else {
+                    vErrors.push(err13);
+                  }
+                  errors++;
+                }
+              }
+              if (data14.sessionHeader !== undefined) {
+                if (typeof data14.sessionHeader !== "string") {
+                  const err14 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/sessionHeader", schemaPath: "#/additionalProperties/properties/quirks/properties/sessionHeader/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+                  if (vErrors === null) {
+                    vErrors = [err14];
+                  } else {
+                    vErrors.push(err14);
+                  }
+                  errors++;
+                }
+              }
+              if (data14.maxTokensField !== undefined) {
+                let data16 = data14.maxTokensField;
+                if (typeof data16 !== "string") {
+                  const err15 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/maxTokensField", schemaPath: "#/additionalProperties/properties/quirks/properties/maxTokensField/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+                  if (vErrors === null) {
+                    vErrors = [err15];
+                  } else {
+                    vErrors.push(err15);
+                  }
+                  errors++;
+                }
+                if (!(data16 === "max_tokens" || data16 === "max_completion_tokens" || data16 === "max_output_tokens" || data16 === "none")) {
+                  const err16 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/maxTokensField", schemaPath: "#/additionalProperties/properties/quirks/properties/maxTokensField/enum", keyword: "enum", params: { allowedValues: schema6.additionalProperties.properties.quirks.properties.maxTokensField.enum }, message: "must be equal to one of the allowed values" };
+                  if (vErrors === null) {
+                    vErrors = [err16];
+                  } else {
+                    vErrors.push(err16);
+                  }
+                  errors++;
+                }
+              }
+              if (data14.thinkingFormat !== undefined) {
+                let data17 = data14.thinkingFormat;
+                if (typeof data17 !== "string") {
+                  const err17 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/thinkingFormat", schemaPath: "#/additionalProperties/properties/quirks/properties/thinkingFormat/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+                  if (vErrors === null) {
+                    vErrors = [err17];
+                  } else {
+                    vErrors.push(err17);
+                  }
+                  errors++;
+                }
+                if (!(data17 === "openai" || data17 === "openrouter" || data17 === "deepseek" || data17 === "zai" || data17 === "qwen" || data17 === "qwen-chat-template")) {
+                  const err18 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/thinkingFormat", schemaPath: "#/additionalProperties/properties/quirks/properties/thinkingFormat/enum", keyword: "enum", params: { allowedValues: schema6.additionalProperties.properties.quirks.properties.thinkingFormat.enum }, message: "must be equal to one of the allowed values" };
+                  if (vErrors === null) {
+                    vErrors = [err18];
+                  } else {
+                    vErrors.push(err18);
+                  }
+                  errors++;
+                }
+              }
+              if (data14.reasoningLevels !== undefined) {
+                let data18 = data14.reasoningLevels;
+                if (Array.isArray(data18)) {
+                  const len2 = data18.length;
+                  for (let i2 = 0;i2 < len2; i2++) {
+                    let data19 = data18[i2];
+                    if (typeof data19 !== "string") {
+                      const err19 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/reasoningLevels/" + i2, schemaPath: "#/additionalProperties/properties/quirks/properties/reasoningLevels/items/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+                      if (vErrors === null) {
+                        vErrors = [err19];
+                      } else {
+                        vErrors.push(err19);
+                      }
+                      errors++;
+                    }
+                    if (!(data19 === "off" || data19 === "minimal" || data19 === "low" || data19 === "medium" || data19 === "high" || data19 === "xhigh" || data19 === "max")) {
+                      const err20 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/reasoningLevels/" + i2, schemaPath: "#/additionalProperties/properties/quirks/properties/reasoningLevels/items/enum", keyword: "enum", params: { allowedValues: schema6.additionalProperties.properties.quirks.properties.reasoningLevels.items.enum }, message: "must be equal to one of the allowed values" };
+                      if (vErrors === null) {
+                        vErrors = [err20];
+                      } else {
+                        vErrors.push(err20);
+                      }
+                      errors++;
+                    }
+                  }
+                } else {
+                  const err21 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/reasoningLevels", schemaPath: "#/additionalProperties/properties/quirks/properties/reasoningLevels/type", keyword: "type", params: { type: "array" }, message: "must be array" };
+                  if (vErrors === null) {
+                    vErrors = [err21];
+                  } else {
+                    vErrors.push(err21);
+                  }
+                  errors++;
+                }
+              }
+              if (data14.reasoningField !== undefined) {
+                let data20 = data14.reasoningField;
+                if (typeof data20 !== "string") {
+                  const err22 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/reasoningField", schemaPath: "#/additionalProperties/properties/quirks/properties/reasoningField/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+                  if (vErrors === null) {
+                    vErrors = [err22];
+                  } else {
+                    vErrors.push(err22);
+                  }
+                  errors++;
+                }
+                if (!(data20 === "reasoning" || data20 === "reasoning_content" || data20 === "reasoning_details")) {
+                  const err23 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/reasoningField", schemaPath: "#/additionalProperties/properties/quirks/properties/reasoningField/enum", keyword: "enum", params: { allowedValues: schema6.additionalProperties.properties.quirks.properties.reasoningField.enum }, message: "must be equal to one of the allowed values" };
+                  if (vErrors === null) {
+                    vErrors = [err23];
+                  } else {
+                    vErrors.push(err23);
+                  }
+                  errors++;
+                }
+              }
+              if (data14.temperatureSupported !== undefined) {
+                if (typeof data14.temperatureSupported !== "boolean") {
+                  const err24 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/temperatureSupported", schemaPath: "#/additionalProperties/properties/quirks/properties/temperatureSupported/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
+                  if (vErrors === null) {
+                    vErrors = [err24];
+                  } else {
+                    vErrors.push(err24);
+                  }
+                  errors++;
+                }
+              }
+              if (data14.strictTools !== undefined) {
+                if (typeof data14.strictTools !== "boolean") {
+                  const err25 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/strictTools", schemaPath: "#/additionalProperties/properties/quirks/properties/strictTools/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
+                  if (vErrors === null) {
+                    vErrors = [err25];
+                  } else {
+                    vErrors.push(err25);
+                  }
+                  errors++;
+                }
+              }
+              if (data14.responsesStore !== undefined) {
+                if (typeof data14.responsesStore !== "boolean") {
+                  const err26 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/responsesStore", schemaPath: "#/additionalProperties/properties/quirks/properties/responsesStore/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
+                  if (vErrors === null) {
+                    vErrors = [err26];
+                  } else {
+                    vErrors.push(err26);
+                  }
+                  errors++;
+                }
+              }
+              if (data14.responsesInclude !== undefined) {
+                let data24 = data14.responsesInclude;
+                if (Array.isArray(data24)) {
+                  const len3 = data24.length;
+                  for (let i3 = 0;i3 < len3; i3++) {
+                    if (typeof data24[i3] !== "string") {
+                      const err27 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/responsesInclude/" + i3, schemaPath: "#/additionalProperties/properties/quirks/properties/responsesInclude/items/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+                      if (vErrors === null) {
+                        vErrors = [err27];
+                      } else {
+                        vErrors.push(err27);
+                      }
+                      errors++;
+                    }
+                  }
+                } else {
+                  const err28 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/responsesInclude", schemaPath: "#/additionalProperties/properties/quirks/properties/responsesInclude/type", keyword: "type", params: { type: "array" }, message: "must be array" };
+                  if (vErrors === null) {
+                    vErrors = [err28];
+                  } else {
+                    vErrors.push(err28);
+                  }
+                  errors++;
+                }
+              }
+              if (data14.responsesSystemAs !== undefined) {
+                let data26 = data14.responsesSystemAs;
+                if (typeof data26 !== "string") {
+                  const err29 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/responsesSystemAs", schemaPath: "#/additionalProperties/properties/quirks/properties/responsesSystemAs/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+                  if (vErrors === null) {
+                    vErrors = [err29];
+                  } else {
+                    vErrors.push(err29);
+                  }
+                  errors++;
+                }
+                if (!(data26 === "input" || data26 === "instructions")) {
+                  const err30 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/responsesSystemAs", schemaPath: "#/additionalProperties/properties/quirks/properties/responsesSystemAs/enum", keyword: "enum", params: { allowedValues: schema6.additionalProperties.properties.quirks.properties.responsesSystemAs.enum }, message: "must be equal to one of the allowed values" };
+                  if (vErrors === null) {
+                    vErrors = [err30];
+                  } else {
+                    vErrors.push(err30);
+                  }
+                  errors++;
+                }
+              }
+              if (data14.responsesReasoningSummary !== undefined) {
+                let data27 = data14.responsesReasoningSummary;
+                if (typeof data27 !== "string") {
+                  const err31 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/responsesReasoningSummary", schemaPath: "#/additionalProperties/properties/quirks/properties/responsesReasoningSummary/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+                  if (vErrors === null) {
+                    vErrors = [err31];
+                  } else {
+                    vErrors.push(err31);
+                  }
+                  errors++;
+                }
+                if (!(data27 === "auto" || data27 === "concise" || data27 === "detailed" || data27 === "off")) {
+                  const err32 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/responsesReasoningSummary", schemaPath: "#/additionalProperties/properties/quirks/properties/responsesReasoningSummary/enum", keyword: "enum", params: { allowedValues: schema6.additionalProperties.properties.quirks.properties.responsesReasoningSummary.enum }, message: "must be equal to one of the allowed values" };
+                  if (vErrors === null) {
+                    vErrors = [err32];
+                  } else {
+                    vErrors.push(err32);
+                  }
+                  errors++;
+                }
+              }
+              if (data14.friendlyErrors !== undefined) {
+                let data28 = data14.friendlyErrors;
+                if (typeof data28 !== "string") {
+                  const err33 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/friendlyErrors", schemaPath: "#/additionalProperties/properties/quirks/properties/friendlyErrors/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+                  if (vErrors === null) {
+                    vErrors = [err33];
+                  } else {
+                    vErrors.push(err33);
+                  }
+                  errors++;
+                }
+                if (data28 !== "codex") {
+                  const err34 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/friendlyErrors", schemaPath: "#/additionalProperties/properties/quirks/properties/friendlyErrors/const", keyword: "const", params: { allowedValue: "codex" }, message: "must be equal to constant" };
+                  if (vErrors === null) {
+                    vErrors = [err34];
+                  } else {
+                    vErrors.push(err34);
+                  }
+                  errors++;
+                }
+              }
+              if (data14.toolCallExtraContent !== undefined) {
+                if (typeof data14.toolCallExtraContent !== "string") {
+                  const err35 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks/toolCallExtraContent", schemaPath: "#/additionalProperties/properties/quirks/properties/toolCallExtraContent/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+                  if (vErrors === null) {
+                    vErrors = [err35];
+                  } else {
+                    vErrors.push(err35);
+                  }
+                  errors++;
+                }
+              }
+            } else {
+              const err36 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1") + "/quirks", schemaPath: "#/additionalProperties/properties/quirks/type", keyword: "type", params: { type: "object" }, message: "must be object" };
+              if (vErrors === null) {
+                vErrors = [err36];
+              } else {
+                vErrors.push(err36);
+              }
+              errors++;
+            }
+          }
         } else {
-          vErrors.push(err37);
+          const err37 = { instancePath: instancePath + "/" + key0.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/type", keyword: "type", params: { type: "object" }, message: "must be object" };
+          if (vErrors === null) {
+            vErrors = [err37];
+          } else {
+            vErrors.push(err37);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.$schema !== undefined) {
+      if (typeof data.$schema !== "string") {
+        const err38 = { instancePath: instancePath + "/$schema", schemaPath: "#/properties/%24schema/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+        if (vErrors === null) {
+          vErrors = [err38];
+        } else {
+          vErrors.push(err38);
         }
         errors++;
       }
     }
   } else {
-    const err38 = { instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" };
+    const err39 = { instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" };
     if (vErrors === null) {
-      vErrors = [err38];
+      vErrors = [err39];
     } else {
-      vErrors.push(err38);
+      vErrors.push(err39);
     }
     errors++;
   }
@@ -1372,7 +1385,13 @@ export function check(input: unknown): boolean {
 }
 
 export function validate(input: unknown): unknown {
-  if (check(input)) return input
+  if (check(input)) {
+    if (input && typeof input === "object" && Object.hasOwn(input, "$schema")) {
+      const { $schema: _, ...data } = input as Record<string, unknown>
+      return data
+    }
+    return input
+  }
   const errors = (validator.errors ?? []).map((error) => {
     let path = error.instancePath
     if (error.keyword === "required") path += "/" + String(error.params.missingProperty)

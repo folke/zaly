@@ -2,7 +2,7 @@ import type { ActionDef } from "@zaly/tui"
 import type { ArgDef } from "citty"
 import type { App } from "../../cli/src/app/app.ts"
 
-import { readFile, writeFile } from "node:fs/promises"
+import { copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises"
 import { join } from "pathe"
 import { permissionPresets } from "../../agent/src/permissions/presets.ts"
 import { toolRegistry } from "../../agent/src/tools/registry.ts"
@@ -207,8 +207,25 @@ export async function generateDocs(dir = join(workspace, "docs/reference")): Pro
   await writeReferencePages(dir, await referencePages())
 }
 
+async function publishSchemas() {
+  const destination = join(workspace, "docs/public/schemas")
+  await mkdir(destination, { recursive: true })
+  await Promise.all(
+    ["config", "tui"].map(async (pkg) => {
+      const source = join(workspace, "packages", pkg, "assets/schemas")
+      const files = await readdir(source)
+      await Promise.all(
+        files
+          .filter((file) => file.endsWith(".schema.json"))
+          .map((file) => copyFile(join(source, file), join(destination, file)))
+      )
+    })
+  )
+}
+
 if (import.meta.main) {
   await generateDocs()
+  await publishSchemas()
   const pages = widgetReferences()
   await writeReferencePages(
     join(workspace, "packages/tui/docs/widgets"),
