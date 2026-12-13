@@ -6,9 +6,6 @@ Terminal UI framework used by zaly.
 surfaces; reactive widgets; markdown/code/diff rendering; mouse selection;
 clipboard helpers; themes; and terminal graphics support.
 
-> [!WARNING]
-> Alpha package. Public APIs are not frozen.
-
 ## Install
 
 ```sh

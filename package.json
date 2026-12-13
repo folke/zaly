@@ -2,7 +2,7 @@
   "name": "zaly",
   "version": "0.8.0",
   "private": true,
-  "description": "Hackable terminal coding agent.",
+  "description": "Terminal coding agent with instant resume and TypeScript plugins.",
   "homepage": "https://zaly.dev",
   "bugs": {
     "url": "https://github.com/folke/zaly/issues"

@@ -1,7 +1,7 @@
 {
   "name": "@zaly/cli",
   "version": "0.8.0",
-  "description": "Hackable terminal coding agent.",
+  "description": "Terminal coding agent with instant resume and TypeScript plugins.",
   "keywords": [
     "agent",
     "ai",
@@ -10,7 +10,7 @@
     "terminal",
     "tui"
   ],
-  "homepage": "https://github.com/folke/zaly/tree/main/packages/cli#readme",
+  "homepage": "https://zaly.dev",
   "bugs": {
     "url": "https://github.com/folke/zaly/issues"
   },

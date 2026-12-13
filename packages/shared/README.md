@@ -6,9 +6,6 @@ Shared utilities used across zaly packages.
 file detection, images, templates, JSON, shell quoting, logging, collections,
 and other cross-package plumbing.
 
-> [!WARNING]
-> Alpha package. Public APIs are not frozen.
-
 ## Install
 
 ```sh

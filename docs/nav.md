@@ -25,8 +25,8 @@ footer or relevant sidebars rather than becoming more top-level sections.
 
 ## Homepage
 
-- `index.md` — “Hackable terminal coding agent,” install command, short demo,
-  key capabilities, alpha notice, and a clear Get started link.
+- `index.md` — “Code your coding agent,” terminal demos, key capabilities,
+  and a clear Get started link.
 
 ## Guide
 

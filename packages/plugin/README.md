@@ -7,9 +7,6 @@ See [Using Plugins](https://zaly.dev/extend/plugins) for installation and
 Plugin authors import `PluginApi` as a type from `@zaly/plugin`. The host uses
 `@zaly/plugin/host` to load and dispose plugin modules.
 
-> [!WARNING]
-> Alpha package. The plugin API is not frozen.
-
 ## Install
 
 ```sh
@@ -36,8 +33,6 @@ export default function plugin(api: PluginApi) {
   })
 }
 ```
-
-Exact plugin capabilities may change during alpha.
 
 ## License
 

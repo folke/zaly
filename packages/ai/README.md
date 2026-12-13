@@ -5,9 +5,6 @@ Provider/model abstraction used by zaly.
 `@zaly/ai` contains model/provider loading, streaming helpers, auth management,
 content conversion, tool definitions, schema validation, and model metadata.
 
-> [!WARNING]
-> Alpha package. Public APIs are not frozen.
-
 ## Install
 
 ```sh

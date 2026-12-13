@@ -4,7 +4,7 @@ import { widgetPages } from "./widget-pages.ts"
 
 export default defineConfig({
   title: "zaly",
-  description: "Hackable terminal coding agent.",
+  description: "Terminal coding agent with instant resume and TypeScript plugins.",
   cleanUrls: true,
   head: [
     ["link", { rel: "icon", type: "image/svg+xml", href: "/logo/mark.svg" }],

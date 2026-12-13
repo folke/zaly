@@ -15,8 +15,8 @@
 </h4>
 
 <div align="center">
-    <a href="https://www.npmjs.com/package/@zaly/cli">
-      <img alt="npm version" src="https://img.shields.io/npm/v/@zaly/cli?style=for-the-badge&logo=npm&color=C9CBFF&logoColor=D9E0EE&labelColor=302D41" />
+    <a href="https://github.com/folke/zaly/releases/latest">
+      <img alt="Latest release" src="https://img.shields.io/github/v/release/folke/zaly?style=for-the-badge&logo=github&color=C9CBFF&logoColor=D9E0EE&labelColor=302D41" />
     </a>
     <a href="https://github.com/folke/zaly/actions/workflows/ci.yml">
       <img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/folke/zaly/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=D9E0EE&labelColor=302D41&label=CI" />

@@ -6,9 +6,6 @@ Agent runtime used by zaly.
 long-running task tracking, compaction, masking, skills, and subagents. It is UI
 agnostic and is used by [`@zaly/cli`](../cli).
 
-> [!WARNING]
-> Alpha package. Public APIs are not frozen.
-
 ## Install
 
 ```sh

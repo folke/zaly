@@ -1,23 +1,14 @@
 # @zaly/cli
 
-Hackable terminal coding agent.
+**Code your coding agent.**
 
-> [!WARNING]
-> zaly is alpha software. APIs, configuration, session formats, and behavior may
-> change before 1.0.
+Instant resume. Native terminal UI. TypeScript plugins.
 
-## Install
+zaly is a terminal coding agent built for long-running sessions. Pick up where
+you left off, branch a conversation without losing the original, and extend
+the agent and its UI with TypeScript plugins.
 
-```sh
-npm install -g @zaly/cli
-# or
-bun install -g --trust @zaly/cli
-```
-
-Node.js 22.18.0 or newer is required.
-
-See the [zaly README](https://github.com/folke/zaly#readme) for features, quick
-start, permissions, actions, configuration, and terminal notes.
+[Getting started](https://zaly.dev/guide/) · [Configuration](https://zaly.dev/configuration/) · [Building plugins](https://zaly.dev/extend/building-plugins) · [Release notes](https://github.com/folke/zaly/releases)
 
 ## License
 
