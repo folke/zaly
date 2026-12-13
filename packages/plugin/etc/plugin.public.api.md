@@ -207,6 +207,7 @@ export class PluginApi {
     get signal(): AbortSignal;
     get state(): StateApi;
     get tasks(): TasksApi;
+    get terminal(): TerminalApi;
     get tools(): ToolsApi;
     get ui(): UiApi;
 }
@@ -314,6 +315,7 @@ export class TasksApi {
 
 // @public
 export class TerminalApi {
+    get focused(): boolean;
     notify(message: string): void;
     setTitle(title: string): void;
 }

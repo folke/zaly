@@ -485,6 +485,8 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
     // (undocumented)
     protected abstract _render(ctx: RenderCtx): Promise<string[]> | string[];
     // (undocumented)
+    get renderHeight(): number | undefined;
+    // (undocumented)
     show(): this;
     // (undocumented)
     splice(start: number, deleteCount: number, ...items: Node[]): this;
@@ -597,6 +599,7 @@ export type RenderContextValue = {
     style: Accessor<StyleBuilder>;
     images: Accessor<boolean>;
     queries?: TerminalQueries;
+    layout?: RenderLayout;
 };
 
 // @public
@@ -630,6 +633,8 @@ export class Renderer extends Emitter<RenderEvents> {
     };
     // (undocumented)
     readonly input: InputRouter;
+    // (undocumented)
+    get layout(): RenderLayout;
     readonly logger: Logger;
     mountCtx(surface: SurfaceType): MountCtx;
     // (undocumented)
@@ -696,6 +701,13 @@ export type RenderEvents = {
     "system-theme": {
         theme: Theme;
     };
+};
+
+// @public (undocumented)
+export type RenderLayout = {
+    rows: number;
+    cols: number;
+    uiHeight: number;
 };
 
 // @public (undocumented)
