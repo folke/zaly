@@ -369,6 +369,7 @@ export class AcpTokenUsage implements Pick<TokenUsage, keyof TokenUsage> {
   #last: Usage = emptyUsage()
   #total: Usage = emptyUsage()
   #contextUsed?: number
+  #modelId?: string
 
   get cost(): Usage {
     return this.#total.cost ?? emptyUsage()
@@ -412,13 +413,22 @@ export class AcpTokenUsage implements Pick<TokenUsage, keyof TokenUsage> {
     )
   }
 
-  add(count: Usage, opts: { current?: boolean } = {}): void {
-    if (opts.current ?? true) this.#last = count
+  add(count: Usage, opts: { current?: boolean; modelId?: string } = {}): void {
+    if (opts.current ?? true) {
+      this.#last = count
+      this.#modelId = opts.modelId
+    }
     this.#total = sumUsage(this.#total, count)
   }
 
   resetLast(): void {
     this.#last = emptyUsage()
+    this.#modelId = undefined
+  }
+
+  /** Model ID of the last usage count added (mirrors `TokenUsage.modelId`). */
+  get modelId(): string | undefined {
+    return this.#modelId
   }
 
   setContextUsed(used?: number): void {
