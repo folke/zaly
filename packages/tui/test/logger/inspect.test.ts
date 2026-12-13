@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from "node:util"
 import { describe, expect, test } from "vitest"
 import { inspectFormat, isMarkdown } from "../../src/style/inspect.ts"
 
@@ -40,10 +41,9 @@ describe("inspect", () => {
   })
 
   test("multi-arg mixed string + object", () => {
-    const out = inspectFormat(["count:", { n: 1 }])
+    const out = stripVTControlCharacters(inspectFormat(["count:", { n: 1 }]))
     expect(out).toContain("count:")
-    expect(out).toContain("n:")
-    expect(out).toContain("1")
+    expect(out).toContain("n: 1")
   })
 
   test("two unrelated strings join with space", () => {
