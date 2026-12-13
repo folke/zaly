@@ -27,7 +27,7 @@ export const defaultSettings = {
     shiki: "auto",
     theme: "tokyonight-moon",
     transparent: false,
-    treeHeight: 20,
+    treeHeight: 30,
   },
   compaction: {
     backgroundEnabled: true,

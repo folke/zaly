@@ -1,4 +1,5 @@
 import type { TerminalQueries } from "../input/queries.ts"
+import type { RenderLayout } from "../renderer/renderer.ts"
 import type { StyleBuilder } from "../style/builder.ts"
 import type { Theme } from "../themes/types.ts"
 import type { RenderCtx } from "./ctx.ts"
@@ -30,6 +31,7 @@ export type RenderContextValue = {
   /** Whether to render images (when supported) */
   images: Accessor<boolean>
   queries?: TerminalQueries
+  layout?: RenderLayout
 }
 export const RenderContext = createContext<RenderContextValue>()
 

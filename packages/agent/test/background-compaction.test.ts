@@ -230,7 +230,7 @@ describe("background compaction", () => {
     const { agent, pending } = await setup()
     await agent.compact({ background: true })
     const summary = await pending.next()
-    agent.usage.add({ input: agent.pressure.limit, output: 0 })
+    agent.usage.add({ input: agent.pressure.limit, output: 0 }, { modelId: pending.model.id })
     const step = agent.step()
     expect(agent.status).toBe("compacting")
     summary.finish()
@@ -346,7 +346,10 @@ describe("background compaction", () => {
 
   test("a failed background attempt is not retried against the same unchanged history", async () => {
     const { agent, pending } = await setup()
-    agent.usage.add({ input: Math.floor(agent.pressure.limit * 0.91), output: 0 })
+    agent.usage.add(
+      { input: Math.floor(agent.pressure.limit * 0.91), output: 0 },
+      { modelId: pending.model.id }
+    )
     await agent.compact({ background: true })
     const summary = await pending.next()
     const failed = agent.compact().catch((error: unknown) => error)

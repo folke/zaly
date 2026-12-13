@@ -24,10 +24,12 @@ export function addUsage(a: Usage, b: Usage): Usage {
 export class TokenUsage implements Usage {
   #last: Usage = empty()
   #total: Usage = empty()
+  #modelId?: string
 
   constructor(messages?: readonly Message[]) {
     for (const m of messages ?? [])
-      if (m.role === "assistant" && m.meta?.usage) this.add(m.meta.usage)
+      if (m.role === "assistant" && m.meta?.usage)
+        this.add(m.meta.usage, { modelId: m.meta.modelId })
   }
 
   get cost(): Usage {
@@ -54,13 +56,22 @@ export class TokenUsage implements Usage {
     return this.last.reasoning ?? 0
   }
 
-  add(count: Usage, opts: { current?: boolean } = {}): void {
-    if (opts.current ?? true) this.#last = count
+  add(count: Usage, opts: { current?: boolean; modelId?: string } = {}): void {
+    if (opts.current ?? true) {
+      this.#last = count
+      this.#modelId = opts.modelId
+    }
     this.#total = addUsage(this.#total, count)
   }
 
   resetLast(): void {
     this.#last = empty()
+    this.#modelId = undefined
+  }
+
+  /** Model ID of the last usage count added **/
+  get modelId(): string | undefined {
+    return this.#modelId
   }
 
   get last(): Usage {

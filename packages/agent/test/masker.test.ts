@@ -3,6 +3,7 @@ import type { Agent } from "../src/agent.ts"
 
 import { describe, expect, test, vi } from "vitest"
 import { Masker } from "../src/masker.ts"
+import { TokenUsage } from "../src/utils/usage.ts"
 import { mockModel } from "./helpers.ts"
 
 const user = (id: string, content: Message<"user">["content"]): Message<"user"> => ({
@@ -52,6 +53,7 @@ function fakeAgent(): FakeAgent {
     prompt: async () => [],
     session,
     tools: async () => [],
+    usage: new TokenUsage(),
   } as unknown as FakeAgent
 }
 

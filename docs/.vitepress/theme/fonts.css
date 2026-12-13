@@ -30,11 +30,19 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Fira Code";
+  src: url("/fonts/fira-code/FiraCode.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
 :root {
   --vp-font-family-base:
     "Geist", -apple-system, BlinkMacSystemFont, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
     "Segoe UI Symbol", "Noto Color Emoji";
   --vp-font-family-mono:
-    "Geist Mono", ui-monospace, "Menlo", "Monaco", "Consolas", "Liberation Mono", "Courier New",
+    "Fira Code", ui-monospace, "Menlo", "Monaco", "Consolas", "Liberation Mono", "Courier New",
     monospace;
 }

@@ -8,8 +8,9 @@ import type { PickerItem, PickerSelectProps, PickerTreeProps } from "../widgets/
 import type { Option, Select } from "../widgets/select.ts"
 import type { Widget } from "../widgets/widget.ts"
 
-import { createRef, signal } from "../core/reactive.ts"
+import { createRef, memo, signal, unwrap } from "../core/reactive.ts"
 import { isMarkdown } from "../style/inspect.ts"
+import { box } from "../widgets/box.ts"
 import { divider } from "../widgets/divider.ts"
 import { markdown } from "../widgets/markdown.ts"
 import { overlay } from "../widgets/overlay.ts"
@@ -46,23 +47,36 @@ export class Picker {
   #pick<T extends Option = Option>(
     opts: PickOpts<T> & { input: Input; ref: Ref<Select<T>> }
   ): Overlay {
-    const children: Node[] = []
-    if (opts.title) children.push(markdown(opts.title, { style: "borderTitle" }))
+    const header = box({})
+
+    if (opts.title) header.add(markdown(opts.title, { style: "borderTitle" }))
     if (opts.details) {
       if (typeof opts.details === "string")
-        children.push(isMarkdown(opts.details) ? markdown(opts.details) : text(opts.details))
-      else children.push(opts.details())
+        header.add(isMarkdown(opts.details) ? markdown(opts.details) : text(opts.details))
+      else header.add(opts.details())
     }
 
-    const select = picker<T>({ maxHeight: 8, ...opts })
+    const maxHeight = memo(() => {
+      const mh = unwrap(opts.maxHeight) ?? 10
+      const layout = this.#ui.$r.layout
+      const available = Math.min(layout.rows - layout.uiHeight, mh)
+      const h = available - (header.renderHeight ?? 0)
+      return Math.max(3, h)
+    })
+
+    const select = picker<T>({
+      ...opts,
+      maxHeight,
+      visible: memo(() => header.renderHeight !== undefined),
+    })
     select.ref(opts.ref)
     if (opts.multi)
       this.#multi(select as unknown as Select<ToggleItem>, opts.multi === true ? {} : opts.multi)
 
     const wk = this.#whichKey(select as unknown as Select, opts.whichKey)
-    if (wk) children.push(wk)
+    if (wk) header.add(wk)
 
-    if (children.length > 0) children.push(divider({ style: "border" }))
+    if (header.children.length > 0) header.add(divider({ style: "border" }))
     return overlay(
       {
         padding: [0, 1],
@@ -73,7 +87,7 @@ export class Picker {
         y: 1,
       },
       divider({ style: "accent" }),
-      ...children,
+      header,
       select
     )
   }

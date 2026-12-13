@@ -190,8 +190,11 @@ export function mainCommand(cli = new Cli()) {
       },
       tools: {
         type: "string",
-        description:
-          "Tools to enable (comma-separated, or pass --tools repeatedly). Defaults to the standard tool list.",
+        description: "Tools to enable (comma-separated). Defaults to the standard tool list.",
+      },
+      plugin: {
+        type: "string",
+        description: "Load an extra plugin file (mainly for development)",
       },
       reasoning: {
         type: "enum",
@@ -242,6 +245,14 @@ export function mainCommand(cli = new Cli()) {
     // a subcommand consumed the invocation.
     async run({ args }) {
       if (args._.length > 0) return
+
+      if (cli.ctx.flags.plugin && !cli.ctx.flags.plugin.match(/\.m?(js|ts)$/)) {
+        await cli.run(() => {
+          throw new Error(
+            `Invalid plugin file: ${cli.ctx.flags.plugin}. Must be a .js, .mjs, .ts, or .mts file.`
+          )
+        })
+      }
 
       if (cli.ctx.flags.printConfig)
         return await import("./commands/config.ts").then(({ run }) => cli.run(() => run(cli.ctx)))

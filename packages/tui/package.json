@@ -160,6 +160,10 @@
       "bun": "./src/widgets/progress.ts",
       "default": "./dist/widgets/progress.mjs"
     },
+    "./widgets/responsive": {
+      "bun": "./src/widgets/responsive.ts",
+      "default": "./dist/widgets/responsive.mjs"
+    },
     "./widgets/select": {
       "bun": "./src/widgets/select.ts",
       "default": "./dist/widgets/select.mjs"
@@ -232,6 +236,7 @@
       "./widgets/overlay": "./dist/widgets/overlay.mjs",
       "./widgets/picker": "./dist/widgets/picker.mjs",
       "./widgets/progress": "./dist/widgets/progress.mjs",
+      "./widgets/responsive": "./dist/widgets/responsive.mjs",
       "./widgets/select": "./dist/widgets/select.mjs",
       "./widgets/show": "./dist/widgets/show.mjs",
       "./widgets/spinner": "./dist/widgets/spinner.mjs",
