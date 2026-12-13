@@ -3,6 +3,7 @@ import type { Accessor } from "@zaly/tui"
 import type { App } from "./app.ts"
 
 import { toError } from "@zaly/shared"
+import { openBrowser } from "@zaly/shared/process"
 import { memo, signal } from "@zaly/tui"
 import { box } from "@zaly/tui/widgets/box"
 import { divider } from "@zaly/tui/widgets/divider"
@@ -232,22 +233,5 @@ export async function login(app: App, provider?: ModelProvider): Promise<void> {
     app.renderer.overlay.close(node)
     app.picker.resume()
     submit?.resolve(undefined)
-  }
-}
-
-/** Best-effort cross-platform `xdg-open`/`open`/`start` shim. Failures
- *  are silent — the URL has already been printed for the user. */
-async function openBrowser(url: string): Promise<boolean> {
-  let cmd: string[]
-  if (process.platform === "darwin") cmd = ["open", url]
-  else if (process.platform === "win32") cmd = ["cmd", "/c", "start", "", url]
-  else cmd = ["xdg-open", url]
-  const { spawn } = await import("node:child_process")
-  try {
-    spawn(cmd[0], cmd.slice(1), { detached: true, stdio: "ignore" }).unref()
-    return true
-  } catch {
-    // No `open` available — user can copy from the printed URL.
-    return false
   }
 }

@@ -60,6 +60,9 @@ export type CmdOpts = SpawnOpts & {
 // @public
 export type KillReason = "timeout" | "abort" | "maxBuffer" | "manual";
 
+// @public
+export function openBrowser(url: string): Promise<boolean>;
+
 // @public (undocumented)
 export class ProxyStream<T, X = T> implements Stream<X> {
     constructor(stream: Stream<T>, opts?: ProxyStreamOptions<T, X>);

@@ -1,4 +1,4 @@
-# @zaly/shared/process (21)
+# @zaly/shared/process (22)
 
 ## Classes (5)
 
@@ -8,10 +8,11 @@
 - Spawn
 - TextStream
 
-## Functions (8)
+## Functions (9)
 
 - bash
 - bufferedTailStream
+- openBrowser
 - spawnCmd
 - spawnText
 - spawnWithInput

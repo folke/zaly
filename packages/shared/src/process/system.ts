@@ -91,3 +91,30 @@ export function bash(): [string, ...string[]] {
   }
   return ["bash"]
 }
+
+/** Launch an HTTP(S) URL in the default browser. Returns false if the launcher cannot start. */
+export async function openBrowser(url: string): Promise<boolean> {
+  try {
+    const { protocol } = new URL(url)
+    if (protocol !== "http:" && protocol !== "https:") return false
+    const { spawn } = await import("node:child_process")
+    // Avoid cmd.exe: it interprets ampersands in OAuth query strings as separators.
+    let cmd = "xdg-open"
+    const args = [url]
+    if (platform === "darwin") cmd = "open"
+    else if (platform === "win32") {
+      cmd = "rundll32.exe"
+      args.unshift("url.dll,FileProtocolHandler")
+    }
+    const child = spawn(cmd, args, { detached: true, stdio: "ignore", windowsHide: true })
+    return await new Promise<boolean>((resolve) => {
+      child.once("error", () => resolve(false))
+      child.once("spawn", () => {
+        child.unref()
+        resolve(true)
+      })
+    })
+  } catch {
+    return false
+  }
+}
