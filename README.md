@@ -34,8 +34,6 @@
 **Code your coding agent.** Instant resume, native terminal UI, and reactive
 TypeScript plugins. Built for long-running sessions.
 
-<br>
-
 ![quickstart](docs/public/demos/quickstart.svg)
 
 ## ✨ Features
