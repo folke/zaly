@@ -1,6 +1,8 @@
 import type { Config } from "@zaly/config"
 import type { CliContext } from "../core/ctx.ts"
 
+import { prettyPath } from "@zaly/shared"
+
 export async function run(ctx: CliContext): Promise<void> {
   const config = await ctx.loadConfig()
   const settings: Config = {
@@ -24,5 +26,9 @@ export async function run(ctx: CliContext): Promise<void> {
       env: Object.fromEntries(Object.keys(settings.bash.env).map((key) => [key, "[redacted]"])),
     }
   }
+  ctx.log(
+    `- **user**: ${prettyPath(config.user.path)}\n- **project**: ${prettyPath(config.project.path)}`
+  )
+  ctx.log("")
   ctx.log({ config: settings, env, resources })
 }
