@@ -13,6 +13,8 @@
     "packages/*/etc/**/*",
     "packages/*/assets/**/*",
     "packages/*/src/**/gen/**/*",
+    "docs/reference/**/*",
+    "packages/tui/docs/widgets/**/*",
     "CHANGELOG.md"
   ],
   // "sortTailwindcss": true,

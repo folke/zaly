@@ -22,9 +22,7 @@
   --vp-button-alt-hover-border: var(--vp-c-text-3);
   --vp-home-hero-name-color: var(--vp-c-brand-1);
   --vp-home-hero-name-background: none;
-
 }
-
 
 .dark {
   --vp-c-bg: #19191c;

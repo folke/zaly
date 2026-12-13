@@ -57,12 +57,12 @@ retroactively replace history.
 
 Register a widget with `type: "ui"` and choose where it belongs using `kind`:
 
-| Kind | Placement |
-| --- | --- |
-| `ui:above` | Above the composer panel |
+| Kind           | Placement                                              |
+| -------------- | ------------------------------------------------------ |
+| `ui:above`     | Above the composer panel                               |
 | `footer:above` | Between the composer and status line, inside the panel |
-| `footer:below` | Below the status line, inside the panel |
-| `ui:below` | Below the panel, outside its background and padding |
+| `footer:below` | Below the status line, inside the panel                |
+| `ui:below`     | Below the panel, outside its background and padding    |
 
 Multiple widgets can share a slot. Higher priority renders first, with newer
 registrations breaking ties. For example:

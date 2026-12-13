@@ -30,10 +30,7 @@ export type AnsiColor = AnsiColorName | BrightAnsiColorName | HexColor | "inheri
  *  (any case; runtime validates). Alpha is native to the hex form, so
  *  there is no separate `/<alpha>` suffix for hex. */
 export type HexColor = `#${string}`
-export type ThemeKey = Exclude<
-  keyof Theme<false, unknown>,
-  "shiki" | "id" | "name" | "appearance"
->
+export type ThemeKey = Exclude<keyof Theme<false, unknown>, "shiki" | "id" | "name" | "appearance">
 
 /**
  * A color value. Accepted forms:

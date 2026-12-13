@@ -12,12 +12,12 @@ Readiness means the session and branch are available, not that the model has
 loaded or transcript replay is complete. Startup and reload do not wait for
 these handlers; explicit session changes wait for them before returning.
 
-| When | `event.trigger` | `event.action` |
-| --- | --- | --- |
-| Startup | `startup` | `new` for an empty session, `resume` for a session with history |
-| Plugin reload | `reload` | Not set |
-| Session switch | `switch` | `new` for an empty session, `resume` for a session with history |
-| Branch checkout | `switch` | `checkout` |
+| When            | `event.trigger` | `event.action`                                                  |
+| --------------- | --------------- | --------------------------------------------------------------- |
+| Startup         | `startup`       | `new` for an empty session, `resume` for a session with history |
+| Plugin reload   | `reload`        | Not set                                                         |
+| Session switch  | `switch`        | `new` for an empty session, `resume` for a session with history |
+| Branch checkout | `switch`        | `checkout`                                                      |
 
 ```ts
 import type { PluginApi } from "@zaly/plugin"

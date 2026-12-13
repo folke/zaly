@@ -44,27 +44,26 @@ Ask zaly to write your next plugin or command template.
 
 ```ts [footer.ts]
 // Show the last event type in the footer
-const [event, setEvent] = signal<string>("");
-api.events.onAny(({ type }) => setEvent(type));
+const [event, setEvent] = signal<string>("")
+api.events.onAny(({ type }) => setEvent(type))
 api.ui.registerWidget({
   type: "footer",
   kind: "event",
   render: (_, ctx) => ctx.style.success(`🗓️ ${event()}`),
   visible: () => event() !== "",
-});
+})
 ```
 
 ```ts [debug-tools.ts]
-let debug = false;
+let debug = false
 
 // Toggle debug rendering with `/debug-tools`
 api.ui.registerAction({
   cmd: "debug-tools",
   id: "debug-tools",
   desc: "Toggle tools debug rendering",
-  fn: () =>
-    api.ui.notify("Debug tools " + ((debug = !debug) ? "enabled" : "disabled")),
-});
+  fn: () => api.ui.notify("Debug tools " + ((debug = !debug) ? "enabled" : "disabled")),
+})
 
 // Render the raw tool result as JSON when debug is enabled
 api.ui.registerWidget({
@@ -75,7 +74,7 @@ api.ui.registerWidget({
       code: memo(() => JSON.stringify(props.result, undefined, 2)),
       lang: "json",
     }),
-});
+})
 ```
 
 ```handlebars [review.md]
@@ -102,9 +101,9 @@ changes?
 ```ts [notify.ts]
 api.events.on("agent:end", () => {
   if (!api.terminal.focused) {
-    api.terminal.notify("zaly finished working");
+    api.terminal.notify("zaly finished working")
   }
-});
+})
 ```
 
 :::
