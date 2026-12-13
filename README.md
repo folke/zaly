@@ -1,12 +1,7 @@
-# zaly
+# 🧩 `zaly`
 
-**Code your coding agent.**
-
-Instant resume. Native terminal UI. TypeScript plugins.
-
-zaly is an AI coding agent built for long-running sessions. Pick up where you
-left off, try another direction without losing the original conversation, and
-extend the agent and its interface with TypeScript.
+**Code your coding agent.** Instant resume, native terminal UI, and reactive
+TypeScript plugins. Built for long-running sessions.
 
 ![quickstart](docs/public/demos/quickstart.svg)
 
