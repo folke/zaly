@@ -23,6 +23,7 @@ const builtin = {
   "AGENTS.md": (ctx) => import("./markdown.ts").then((m) => m.agentsMdPrompt(ctx)),
   "MEMORY.md": (ctx) => import("./markdown.ts").then((m) => m.memoryMdPrompt(ctx)),
   agent: () => import("./agent.ts").then((m) => m.agentPrompt),
+  docs: () => import("./docs.ts").then((m) => m.prompt()),
   env: (ctx) => import("./env.ts").then((m) => m.prompt(ctx)),
   model: (ctx) => import("./model.ts").then((m) => m.prompt(ctx)),
   session: (ctx) => import("./session.ts").then((m) => m.prompt(ctx)),
@@ -72,5 +73,13 @@ class PromptCollection extends BaseCollection<AnyPrompt[], Prompt[], Prompt> {
 }
 
 export async function promptCollection(): Promise<PromptCollection> {
-  return new PromptCollection(["agent", "env", "model", "AGENTS.md", "MEMORY.md", "session"])
+  return new PromptCollection([
+    "agent",
+    "env",
+    "docs",
+    "model",
+    "AGENTS.md",
+    "MEMORY.md",
+    "session",
+  ])
 }

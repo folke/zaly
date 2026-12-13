@@ -531,6 +531,19 @@ try {
   clearInterval(keepAlive)
 }
 
+const { promptRegistry } = await import("@zaly/agent")
+const docsPrompt = await promptRegistry.load("docs", {})
+const docsRoot = docsPrompt.match(/^- Main docs: (.+) \(https:/m)?.[1]
+assert(docsRoot, "Documentation prompt did not provide a docs path")
+assert(docsPrompt.includes(`- Tui docs: ${join(docsRoot, "tui")}`))
+for (const [file, heading] of [
+  ["extend/building-plugins.md", "# Building Plugins"],
+  ["reference/plugin-events.md", "## session"],
+  ["tui/widgets/select.md", "## Actions"],
+]) {
+  const doc = readFileSync(join(docsRoot, file), "utf8")
+  assert(doc.includes(heading), `Packed documentation is missing ${heading}: ${file}`)
+}
 const cli = JSON.parse(readFileSync("node_modules/@zaly/cli/package.json", "utf8"))
 const entry = typeof cli.bin === "string" ? cli.bin : cli.bin.zaly
 const version = execFileSync(process.execPath, [`node_modules/@zaly/cli/${entry}`, "--version"], {

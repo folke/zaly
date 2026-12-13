@@ -1,6 +1,22 @@
 import { defineConfig } from "tsdown"
 
 export default defineConfig({
+  copy: ({ outDir }) => [
+    {
+      from: [
+        "../../docs/**/*.md",
+        "!../../docs/nav.md",
+        "!../../docs/public/**",
+        String.raw`!../../docs/**/\[*\].md`,
+      ],
+      to: `${outDir}/docs`,
+      flatten: false,
+    },
+    {
+      from: [`../tui/docs/widgets/*.md`],
+      to: `${outDir}/docs/tui/widgets`,
+    },
+  ],
   entry: {
     index: "src/index.ts",
     session: "src/session/index.ts",
