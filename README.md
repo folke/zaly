@@ -8,6 +8,8 @@ zaly is an AI coding agent built for long-running sessions. Pick up where you
 left off, try another direction without losing the original conversation, and
 extend the agent and its interface with TypeScript.
 
+![quickstart](docs/public/demos/quickstart.svg)
+
 ## ✨ Features
 
 - **Extend the agent and its UI** — TypeScript plugins can add tools, actions,

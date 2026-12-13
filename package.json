@@ -25,6 +25,7 @@
     "docs:dev": "bun docs:generate && vitepress dev docs",
     "docs:generate": "bun packages/dev/src/docs.ts",
     "docs:preview": "vitepress preview docs",
+    "docs:termsvg": "termsvg export docs/public/demos/quickstart.cast -o docs/public/demos/quickstart.svg --theme packages/cli/demo/termsvg.theme.json",
     "fmt": "z fmt",
     "knip": "knip",
     "lint": "z lint",
