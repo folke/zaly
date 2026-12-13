@@ -1065,6 +1065,7 @@ export class TokenUsage implements Usage {
     // (undocumented)
     add(count: Usage, opts?: {
         current?: boolean;
+        modelId?: string;
     }): void;
     // (undocumented)
     get cacheRead(): number;
@@ -1078,6 +1079,7 @@ export class TokenUsage implements Usage {
     get input(): number;
     // (undocumented)
     get last(): Usage;
+    get modelId(): string | undefined;
     // (undocumented)
     get output(): number;
     // (undocumented)

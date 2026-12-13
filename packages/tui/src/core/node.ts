@@ -8,7 +8,7 @@ import type { Ref, SignalStore } from "./reactive.ts"
 import type { Layout, State } from "./state.ts"
 
 import { Emitter } from "@zaly/shared"
-import { createStore, inRenderContextOf, unwrap, withActiveNode } from "./reactive.ts"
+import { createStore, inRenderContextOf, signal, unwrap, withActiveNode } from "./reactive.ts"
 
 /** Minimum event map every node carries. Custom event maps intersect
  *  this with their own events via `&`. */
@@ -62,6 +62,7 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
   readonly #children: Node[] = []
   #state: SignalStore<T>
   #ctx?: MountCtx
+  #renderHeight = signal<number | undefined>(undefined)
   #id?: string
   #actionTargets = new Set<Node>()
   #mountAc?: AbortController
@@ -285,6 +286,7 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
   async #render(ctx: RenderCtx): Promise<string[]> {
     if (!(unwrap(this.state.visible) ?? true)) {
       this.#cache = undefined
+      this.#renderHeight.set(0)
       return []
     }
     // Cache key includes `ctx.width` because rendered output is
@@ -294,7 +296,10 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
     // measure-then-allocate passes — needs a fresh render.
     const widths = this.#cache?.version === ctx.version ? this.#cache.widths : undefined
     const cached = widths?.get(ctx.width)
-    if (cached !== undefined) return cached
+    if (cached !== undefined) {
+      this.#renderHeight.set(cached.length)
+      return cached
+    }
     // Capture the invalidation count *before* awaiting `_render`. If
     // it bumps mid-render, the rows we get back are based on stale
     // state — the external mutation that bumped it has already emitted
@@ -310,6 +315,7 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
         cache.set(ctx.width, rows)
         this.#cache = { version: ctx.version, widths: cache }
       }
+      this.#renderHeight.set(rows.length)
       return rows
     } catch (error) {
       this.logger?.error(error)
@@ -322,6 +328,10 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
         ),
       ]
     }
+  }
+
+  get renderHeight(): number | undefined {
+    return this.#renderHeight.get()
   }
 
   protected abstract _render(ctx: RenderCtx): Promise<string[]> | string[]

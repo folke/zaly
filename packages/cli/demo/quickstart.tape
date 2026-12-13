@@ -1,25 +1,23 @@
 Source packages/cli/demo/settings.tape
-Require asciinema
 
-Output docs/public/demos/quickstart.webm
+Env CAST "docs/public/demos/quickstart.cast"
+Env ZALY_DEMO_MAIN "packages/cli/demo/quickstart.ts"
 
-Hide
-Type@1ms `export ZALY_DEMO_MAIN="$PWD/packages/cli/demo/quickstart.ts"; cast="${ZALY_DEMO_CAST:-$(mktemp)}"; zaly() { asciinema rec --quiet --overwrite --return --output-format asciicast-v2 --command 'bun "$ZALY_DEMO_MAIN" --yolo' "$cast"; }; unset PROMPT_COMMAND; PS1='❯ '; clear`
-Enter
-Sleep 500ms
+Source packages/cli/demo/asciinema.tape
+
+Sleep 600ms
 Show
 
-Type "zaly --yolo"
-Sleep 400ms
+Type "zaly"
+Sleep 300ms
 Enter
-Wait+Screen /demo\/quickstart/
+Wait+Screen /openai\/gpt-9000/
 Sleep 1s
 
-Type "Fix the total calculation in @price.ts and run the tests."
+Type@30ms "Fix the total calculation in @.demo/quickstart/price.ts and run the tests."
 Sleep 600ms
 Enter
 Wait+Screen /return price \* quantity/
-Screenshot docs/public/demos/quickstart.png
 Sleep 250ms
 Wait+Screen /Both tests pass/
 Sleep 4s
@@ -27,6 +25,8 @@ Sleep 4s
 Hide
 Ctrl+\
 Sleep 250ms
-Ctrl+c
-Ctrl+c
+Type "/quit"
+Enter
 Sleep 1s
+Ctrl+d
+Sleep 500ms

@@ -119,7 +119,7 @@ export class Commands {
       raw: args.$,
     }
 
-    const rendered = tpl(vars)
+    const rendered = tpl(vars).trimEnd()
     if (this.#opts.bash === false) return rendered
     const bash = Array.isArray(this.#opts.bash) ? this.#opts.bash : ["bash"]
 

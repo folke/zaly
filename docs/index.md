@@ -2,8 +2,8 @@
 layout: home
 
 hero:
-  text: Hackable terminal coding agent.
-  tagline: Work in your terminal. Choose your model. Make the agent your own.
+  text: Code your coding agent.
+  tagline: "<span>Instant resume.</span> <span>Native terminal UI.</span> <span>TypeScript plugins.</span>"
   actions:
     - theme: brand
       text: Get started
@@ -13,99 +13,153 @@ hero:
       link: https://github.com/folke/zaly
 ---
 
+<script setup>
+import HomeDemo from './.vitepress/theme/HomeDemo.vue'
+</script>
+
 <div class="home-details">
 <section class="home-detail">
 <div>
 
-<p class="home-label">01 / Your models</p>
+<p class="home-label">01 / Extend</p>
 
-## Choose the model, keep the workflow.
+## Change what it does and how it looks
 
-Use supported providers with API keys or browser login, including ChatGPT
-subscription access through Codex. Switch models without leaving the conversation.
-Your sessions stay in your terminal, not in another browser tab.
+**TypeScript plugins** can change both what the agent does and what you see in the
+terminal. Add a tool, a command with a picker, or a live widget in the composer
+panel or footer. Save the file, run `/reload`, and keep going.
 
-[Connect a provider →](./configuration/models.md)
+**No TypeScript needed** for [command templates](./extend/commands.md) and
+[skills](./extend/skills.md). Turn repeated prompts into commands with arguments,
+or give the agent instructions it can load when it needs them.
+
+[Build a plugin →](./reference/plugin-api.md)
 
 </div>
 <div class="home-example">
 
-Inside zaly
+Ask zaly to write your next plugin or command template.
 
-```text
-/login
-/model
-/reasoning
+::: code-group
+
+```ts [footer.ts]
+// Show the last event type in the footer
+const [event, setEvent] = signal<string>("");
+api.events.onAny(({ type }) => setEvent(type));
+api.ui.registerWidget({
+  type: "footer",
+  kind: "event",
+  render: (_, ctx) => ctx.style.success(`🗓️ ${event()}`),
+  visible: () => event() !== "",
+});
 ```
 
-</div>
-</section>
-<section class="home-detail">
-<div>
+```ts [debug-tools.ts]
+let debug = false;
 
-<p class="home-label">02 / Your workflow</p>
+// Toggle debug rendering with `/debug-tools`
+api.ui.registerAction({
+  cmd: "debug-tools",
+  id: "debug-tools",
+  desc: "Toggle tools debug rendering",
+  fn: () =>
+    api.ui.notify("Debug tools " + ((debug = !debug) ? "enabled" : "disabled")),
+});
 
-## Make your next prompt a command.
-
-Turn a Markdown file into a reusable slash command. Add arguments, expressions,
-and project context. Go further with instructions, skills, and plugins—without
-forking the agent.
-
-[Create a command →](./extend/commands.md)
-
-</div>
-<div class="home-example">
-
-.zaly/commands/review.md
-
-```md
----
-description: Review selected code
----
-
-Review {{ args }} for correctness.
-Explain concrete problems and suggest fixes,
-but don't edit files yet.
+// Render the raw tool result as JSON when debug is enabled
+api.ui.registerWidget({
+  type: "tool",
+  kind: () => debug, // match all tools when debug is enabled
+  result: (props) =>
+    code({
+      code: memo(() => JSON.stringify(props.result, undefined, 2)),
+      lang: "json",
+    }),
+});
 ```
 
-</div>
-</section>
-<section class="home-detail">
-<div>
+```handlebars [review.md]
+---
+description: Review current code changes
+args:
+  staged:
+    type: boolean
+    desc: Whether to review staged files only
+---
 
-<p class="home-label">03 / Your boundaries</p>
+Can you review my
+{{staged ? "staged" : "local"}}
+changes?
+{{_}}
 
-## Decide what needs approval.
+{{#if staged}}
+  !`git diff --staged`
+{{else}}
+  !`git status -s`
+{{/if}}
+```
 
-Start with a permission preset, then add literal read and write grants or denies.
-File permissions govern structured file operations, not just what the prompt tells the model to do.
-Inspect requests and approve the work you actually want.
-
-[Understand permissions →](./configuration/permissions.md)
-
-</div>
-<div class="home-example">
-
-.zaly/config.json
-
-```json
-{
-  "permissions": {
-    "preset": "readonly",
-    "read": { "deny": ["secrets"] },
-    "write": { "allow": ["docs"] }
+```ts [notify.ts]
+api.events.on("agent:end", () => {
+  if (!api.terminal.focused) {
+    api.terminal.notify("zaly finished working");
   }
-}
+});
 ```
+
+:::
 
 </div>
 </section>
+<section class="home-detail">
+<div>
+
+<p class="home-label">02 / Sessions</p>
+
+## Built for long-running sessions
+
+**Pick up where you left off.** Open zaly in your project and your last
+conversation is right there, ready to continue.
+
+**Keep working as it grows.** zaly sets older tool output aside and summarizes
+earlier messages in the background. The full session stays searchable, so zaly
+can look up details it needs.
+
+**Go back without starting over.** Revisit an earlier message in `/tree` and try
+a different direction. The original conversation branch stays intact. This
+changes the conversation, not your files.
+
+[Explore sessions and context →](./guide/sessions.md)
+
 </div>
+<div class="home-example">
 
-<div class="home-note">
+Session with **35,000+ messages** and **4,300** in the active conversation.
 
-**Useful today. Still alpha.** APIs, configuration, and session formats can change
-before 1.0. These docs follow the repository; installed releases may differ.
-Linux and macOS are tested. Windows is untested.
+<HomeDemo src="/demos/context.cast" label="zaly demo: resume a long-running session and inspect model context" />
 
+</div>
+</section>
+<section class="home-detail">
+<div>
+
+<p class="home-label">03 / Control</p>
+
+## Choose how zaly runs
+
+**[Permissions](./configuration/permissions.md)** control which files tools can read or write and which network hosts they can reach. Shell commands run in an OS-level sandbox on Linux and macOS.
+
+**[Switch models mid-session.](./configuration/models.md)** Change models without starting a new conversation.
+
+**[Run it from a script.](./reference/cli.md)** Use `zaly -p` without opening the interactive UI.
+
+</div>
+<div class="home-example">
+
+Request Rust output, with syntax highlighting when stdout is a terminal.
+
+<HomeDemo src="/demos/print.cast" label="zaly demo: generate a syntax-highlighted Rust function from the command line" />
+
+</div>
+</section>
 </div>

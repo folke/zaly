@@ -40,9 +40,9 @@ export interface SelectState<T extends Option = Option> extends Style {
   items: Reactive<readonly T[]>
   /** Index of the highlighted row. Defaults to 0; clamped on render. */
   active?: number
-  /** Max item rows visible at once. The counter (when shown) is an
-   *  extra row on top of this, not counted against the cap. Window
-   *  slides to keep `active` in view (pin-until-leave). */
+  /** Row budget, including the counter when shown. At least one item
+   *  row is kept visible, so the minimum is two rows with the counter.
+   *  The window slides to keep `active` in view. */
   maxHeight?: Reactive<number>
   /** Show a `(active+1 / total)` footer as an extra row when items
    *  don't fit. `undefined` (default) auto-shows when needed;
@@ -191,7 +191,9 @@ export class Select<T extends Option = Option> extends Node<SelectState<T>, Sele
   }
 
   get pageSize(): number {
-    return unwrap(this.state.maxHeight) ?? Math.max(this.#items.length, 1)
+    const ret = Math.max(unwrap(this.state.maxHeight) ?? this.#items.length, 1)
+    const counter = this.state.counter ?? this.#items.length > ret
+    return counter ? Math.max(ret - 1, 1) : ret
   }
 
   get item(): T | undefined {

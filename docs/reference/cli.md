@@ -19,7 +19,8 @@ Run `zaly --help` or `zaly models --help` for installed-version help. See [insta
 | `--no-themes` | `boolean` | Don't load any themes |
 | `--no-commands` | `boolean` | Don't load any commands |
 | `--no-packs` | `boolean` | Don't load any resource packs |
-| `--tools` | `string` | Tools to enable (comma-separated, or pass --tools repeatedly). Defaults to the standard tool list. |
+| `--tools` | `string` | Tools to enable (comma-separated). Defaults to the standard tool list. |
+| `--plugin` | `string` | Load an extra plugin file (mainly for development) |
 | `--reasoning`, `--thinking` | `off, minimal, low, medium, high, xhigh, max` | Reasoning / thinking effort level |
 | `--theme` | `string` | Theme name (bundled) or path to a theme file |
 | `--yolo`, `-y` | `boolean` | Use the yolo permissions preset (allow everything) |

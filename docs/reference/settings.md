@@ -159,7 +159,7 @@ Make the background transparent. Defaults to false.
 
 Maximum number of visible rows in the session tree.
 
-**Default:** `20`
+**Default:** `30`
 
 ## `ui.footer`
 

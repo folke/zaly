@@ -135,22 +135,28 @@ export class Masker {
 
     const resolved = await this.#maskOpts(opts)
 
+    if (this.#agent.usage.modelId && this.#agent.model?.id !== this.#agent.usage.modelId) {
+      // Model changed since last usage; force a rebuild to avoid using stale mask decisions.
+      resolved.force = true
+      this.#threshold = this.#opts.target + this.#opts.delta
+    }
+
     // Masker has not yet been initialized for this session.
     // Use the session's mask checkpoint to restore the last threshold
     // and rebuild the mask decisions up to that point.
     if (this.#threshold === undefined) {
       const cp = this.#session.maskCheckpoint
-      if (!cp) {
-        // No checkpoint means the session has never been masked before, so
+      const last = cp ? messages.findIndex((m) => m.id === cp.messageId) : -1
+      if (cp && last !== -1) {
+        // Checkpoint exists and the message is still in the session;
+        // restore the threshold and rebuild the mask decisions up to that point.
+        this.#threshold = cp.threshold
+        this.#update(messages.slice(0, last + 1), resolved)
+      } else {
+        // No checkpoint means the session has never been masked before,
         // just set to the default threshold for the first pass, so that the next pass will
         // trigger only if the pressure exceeds the target + delta.
         this.#threshold = this.#opts.target + this.#opts.delta
-      } else {
-        this.#threshold = cp.threshold
-        const idx = messages.findIndex((m) => m.id === cp.messageId)
-        // NOTE: the checkpoint message should exists. If not mask all, just in case
-        // Rebuild the mask decisions
-        this.#update(idx === -1 ? messages : messages.slice(0, idx + 1), resolved)
       }
     }
 

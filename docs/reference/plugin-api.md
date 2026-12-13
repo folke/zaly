@@ -1001,6 +1001,38 @@ on unknown or completed tasks, or when there is no agent context.
 
 **`reason`:** Optional cancellation message; defaults to `aborted by request`.
 
+## api.terminal
+
+Access the terminal API to set the title, request notifications, or check focus.
+
+### api.terminal.setTitle
+
+```ts
+setTitle(title: string): void
+```
+
+Set the terminal window or tab title. No-op in headless mode.
+
+### api.terminal.notify
+
+```ts
+notify(message: string): void
+```
+
+Request a desktop notification from the terminal emulator, not an in-app
+toast. The emulator may ignore it. No-op in headless mode.
+
+### api.terminal.focused
+
+```ts
+focused: boolean
+```
+
+Whether the terminal window or tab has focus, independent of widget focus.
+Returns `false` in headless mode. With a renderer, focus is assumed until
+the terminal reports otherwise. Subscribe to `terminal:focus` and
+`terminal:blur` to react to focus reports.
+
 ## api.tools
 
 Discover, load, and register tools. Use `agent.tools` to change the selection.
@@ -1208,6 +1240,17 @@ notify(message: string): void
 
 Request a desktop notification from the terminal emulator, not an in-app
 toast. The emulator may ignore it. No-op in headless mode.
+
+### api.ui.terminal.focused
+
+```ts
+focused: boolean
+```
+
+Whether the terminal window or tab has focus, independent of widget focus.
+Returns `false` in headless mode. With a renderer, focus is assumed until
+the terminal reports otherwise. Subscribe to `terminal:focus` and
+`terminal:blur` to react to focus reports.
 
 ## Event reference
 

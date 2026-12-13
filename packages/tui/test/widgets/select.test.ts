@@ -19,7 +19,7 @@ function stripAnsi(s: string): string {
   return s.replace(/\x1b\[[0-9;]*m/g, "")
 }
 
-describe("menu", () => {
+describe("select", () => {
   test("renders one row per item with active marker on first by default", async () => {
     const m = select({ items })
     const rows = (await m.render(ctx)).map(stripAnsi)
@@ -94,14 +94,15 @@ describe("menu", () => {
     expect(rows.some((r) => r.includes("cmd5"))).toBe(true)
   })
 
-  test("counter auto-shows as the last row when items exceed maxHeight", async () => {
-    const manyItems = Array.from({ length: 10 }, (_, i) => ({ name: `cmd${i}`, text: `cmd${i}` }))
-    const m = select({ items: manyItems, maxHeight: 3 })
-    m.state.active = 4
+  test("maxHeight includes the automatic counter row", async () => {
+    const manyItems = Array.from({ length: 12 }, (_, i) => ({ name: `cmd${i}`, text: `cmd${i}` }))
+    const m = select({ items: manyItems, maxHeight: 10 })
+    m.state.active = 11
     const rows = (await m.render(ctx)).map(stripAnsi)
-    // 3 item rows + 1 counter row.
-    expect(rows).toHaveLength(4)
-    expect(rows[3]).toMatch(/5\s*\/\s*10/)
+    expect(m.pageSize).toBe(9)
+    expect(rows).toHaveLength(10)
+    expect(rows[8]).toContain("cmd11")
+    expect(rows[9]).toMatch(/12\s*\/\s*12/)
   })
 
   test("counter hides when counter: false", async () => {

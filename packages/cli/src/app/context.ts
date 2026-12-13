@@ -6,6 +6,8 @@ import { tokenStats } from "@zaly/agent"
 import { formatNumber } from "@zaly/shared"
 import { stringWidth } from "@zaly/shared/ansi"
 import { memo, signal } from "@zaly/tui"
+import { markdown } from "@zaly/tui/widgets/markdown"
+import { responsive } from "@zaly/tui/widgets/responsive"
 
 type TokenItem = TreeItem & Omit<TokenStats, "children"> & { children?: TokenItem[] }
 
@@ -56,6 +58,19 @@ export async function contextTree(app: App) {
   const root = memo(() => (!showAll() && effectiveItems ? effectiveItems : allItems))
   const pct = effective ? Math.round((effective.tokens / all.tokens) * 100) : 100
 
+  const fullDetails = `The tree shows the token usage of the current context, including prompts, messages, and tools.
+
+> [!NOTE]
+> Token counts are **estimated** and may not be exact.
+
+- **messages:** \`${formatNumber(all.count)}\`
+- **tokens:** \`${formatNumber(all.tokens)}\`
+${effective ? `  - \`${formatNumber(all.tokens - effective.tokens)}\` masked out` : ""}
+${effective ? `  - \`${formatNumber(effective.tokens)}\` effective __(${pct}%)__` : ""}`
+  const compactDetails = `The tree shows **estimated** token usage of the current context, including prompts, messages, and tools.
+
+- \`${formatNumber(all.count)}\` **messages** · \`${formatNumber(all.tokens)}\` **tokens**${effective ? ` · \`${formatNumber(effective.tokens)}\` **effective** _(${pct}%)_` : ""}`
+
   await app.pick({
     actions: effective
       ? {
@@ -67,17 +82,12 @@ export async function contextTree(app: App) {
           },
         }
       : undefined,
-    details:
-      `The tree shows the token usage of the current context, including prompts, messages, and tools.
-
-> [!NOTE]
-> Token counts are **estimated** and may not be exact.
-
-- **messages:** \`${formatNumber(all.count)}\`
-- **tokens:** \`${formatNumber(all.tokens)}\`
-${effective ? `  - \`${formatNumber(all.tokens - effective.tokens)}\` masked out` : ""}
-${effective ? `  - \`${formatNumber(effective.tokens)}\` effective __(${pct}%)__` : ""}
-`.replace(/\n+$/, "\n"),
+    details: () =>
+      responsive({
+        children: () => markdown(fullDetails),
+        fallback: () => markdown(compactDetails),
+        when: (layout) => layout.rows - layout.uiHeight >= 28,
+      }),
     maxHeight: app.config.$.ui.treeHeight,
     render: (item, ctx) => {
       const s = ctx.style
