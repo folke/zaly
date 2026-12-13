@@ -1,4 +1,3 @@
-import { safeStat } from "@zaly/shared"
 import { isSSH } from "@zaly/shared/env"
 import { Spawn, spawnText, spawnWithInput, which } from "@zaly/shared/process"
 import { mkdtempSync, writeFileSync } from "node:fs"
@@ -427,17 +426,20 @@ async function windowsText(): Promise<ClipboardText | undefined> {
 }
 
 async function windowsImage(): Promise<ClipboardImage | undefined> {
-  // PowerShell: fetch image from clipboard, save as PNG to a temp path.
-  // Nothing on clipboard → the `if` skips and the file stays empty.
-  const tmp = writeTempPath("zaly-clip-", ".png")
   const script = [
+    '$ErrorActionPreference = "Stop"',
     "Add-Type -AssemblyName System.Windows.Forms",
     "$img = [System.Windows.Forms.Clipboard]::GetImage()",
-    `if ($img) { $img.Save('${tmp.replace(/\\/g, String.raw`\\`)}') }`,
-  ].join("; ")
-  await spawnText("powershell", ["-NoProfile", "-NoLogo", "-Command", script])
-  if ((safeStat(tmp)?.size ?? 0) > 0) return { kind: "image", path: tmp, type: "image/png" }
-  return undefined
+    "if ($img) {",
+    "  $stream = New-Object System.IO.MemoryStream",
+    "  try {",
+    "    $img.Save($stream, [System.Drawing.Imaging.ImageFormat]::Png)",
+    "    [Convert]::ToBase64String($stream.ToArray())",
+    "  } finally { $stream.Dispose(); $img.Dispose() }",
+    "}",
+  ].join("\n")
+  const png = await spawnText("powershell", ["-NoProfile", "-NoLogo", "-STA", "-Command", script])
+  return png ? writeTempPng(Buffer.from(png.trim(), "base64")) : undefined
 }
 
 async function windowsFiles(): Promise<ClipboardFiles | undefined> {
