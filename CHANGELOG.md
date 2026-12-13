@@ -1,5 +1,52 @@
 # Changelog
 
+## [0.9.0](https://github.com/folke/zaly/compare/v0.8.0...v0.9.0) (2026-12-13)
+
+
+### 🚀 Enhancements
+
+* **agent:** scope Bash approvals through permission manager ([f9d757f](https://github.com/folke/zaly/commit/f9d757f3460de5a9c25c87a55643c578efe60673))
+* **cli:** show used config files in --print-config ([5395d6a](https://github.com/folke/zaly/commit/5395d6a747c5dff1b51399d7a6138f5b96608ad4))
+* **tui:** also map alt+v to paste for terminals that swallow ctrl+v ([cbbc44d](https://github.com/folke/zaly/commit/cbbc44d805e3c37a0d69a2c3743641b36e86d7a7))
+
+
+### 🩹 Fixes
+
+* **cli:** preserve OAuth URLs when opening Windows browsers ([6933a78](https://github.com/folke/zaly/commit/6933a786cefdec1d14553c729c632490887f080e))
+* improve Windows runtime and test compatibility ([5169c73](https://github.com/folke/zaly/commit/5169c73a7f195fbf38841a65b8689bbe47eb4b0f))
+* **tui:** allow builds without a Tokyo Night checkout ([019e344](https://github.com/folke/zaly/commit/019e344f16ad9b18c99c9033ea85320e6fd69190))
+* **tui:** normalize pasted newlines and support Ctrl+J ([d4d742a](https://github.com/folke/zaly/commit/d4d742ac35d3aea4be986bd2fa528f5363314ca8))
+* **tui:** read Windows clipboard images as PNG ([86d41cc](https://github.com/folke/zaly/commit/86d41ccf3c0dc31395b395a4b0f214bb0a67e708))
+
+
+### 🔥 Performance
+
+* **cli:** --print-config uses inspect() instead of shiki ([86548f8](https://github.com/folke/zaly/commit/86548f8bbee4ad844fa76d5884f2cf3d23a342a6))
+
+
+### 🎨 Styles
+
+* format ([a10156d](https://github.com/folke/zaly/commit/a10156d68e02c258687659f66bbf80e5efa50965))
+
+
+### 📖 Documentation
+
+* added animated svg to readme ([fe47813](https://github.com/folke/zaly/commit/fe478130c07b013aec69b1c269720910068f5fb9))
+* better readme ([b5f8cb3](https://github.com/folke/zaly/commit/b5f8cb348e8ce76396e5aafa17ac7d350c45ce70))
+* readme again ([1cce6dd](https://github.com/folke/zaly/commit/1cce6ddd8a577bdc22ec2071909b576d294d406b))
+* regen ([6045929](https://github.com/folke/zaly/commit/6045929d21bcb845d9f325ac62c35cc6cf258f05))
+* streamline onboarding and config navigation ([56a98a3](https://github.com/folke/zaly/commit/56a98a31819098bb3eb1c06df0c2bfc3e296e36f))
+* update ([408515a](https://github.com/folke/zaly/commit/408515ab551fa3f0c68aa73c64162795c9633799))
+* update supported terminal section ([0fae053](https://github.com/folke/zaly/commit/0fae053f35961809e00e6ef0aff9cf0190d305e5))
+* updated main readme ([d2f5b96](https://github.com/folke/zaly/commit/d2f5b96a533883d7bf062da3381eab4e8b9cba15))
+* updated readme ([b7f1299](https://github.com/folke/zaly/commit/b7f12997e84d8832c89405e55f0ed65c95c21519))
+
+
+### ✅ Tests
+
+* bump timeout for schema gen tests ([83bbbcd](https://github.com/folke/zaly/commit/83bbbcd9b79b385791154c24355239c86cd82257))
+* fix inspect tests ([6efb23c](https://github.com/folke/zaly/commit/6efb23caf75d2abc7ee3eec9f1c0cb730d8aa437))
+
 ## [0.8.0](https://github.com/folke/zaly/compare/v0.7.0...v0.8.0) (2026-12-13)
 
 
