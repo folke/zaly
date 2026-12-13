@@ -15,8 +15,8 @@ if (isCI) {
 const tokyonightDir = process.env.TOKYONIGHT_DIR ?? join(homedir(), "projects/tokyonight.nvim")
 
 if (!existsSync(tokyonightDir)) {
-  console.warn(`Skipping tokyonight build: ${tokyonightDir} does not exist`)
-  process.exit(1)
+  console.log(`Skipping tokyonight build: ${tokyonightDir} does not exist; using bundled themes`)
+  process.exit(0)
 }
 
 console.log(`Building tokyonight extras in ${tokyonightDir} …`)
