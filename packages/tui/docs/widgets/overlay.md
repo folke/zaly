@@ -1,52 +1,39 @@
 # overlay
 
-A [`box`](./box) that the overlay surface paints at an absolute position _after_ stream and UI have drawn. Never part of either surface's layout — rows go straight to the terminal at `(y, x)`.
+Position content above a render surface. Plugin authors normally use [`api.ui.overlay()`](/reference/plugin-api#api-ui-overlay) so open overlays are cleaned up on unload.
 
 ## Example
 
 ```ts
-import { overlay, text } from "@zaly/tui"
+import { overlay } from "@zaly/tui/widgets/overlay"
+import { text } from "@zaly/tui/widgets/text"
 
-const modal = overlay(
-  { x: 10, y: 4, border: "rounded", padding: 1, borderTitle: "Confirm" },
-  text("Continue? (y/n)")
-)
-
-renderer.overlay.open(modal)
-// ... later
-renderer.overlay.close(modal)
-// or from inside the widget:
-modal.close()
+const panel = () => overlay({ x: 10, y: 4, padding: 1 }, text("Review complete"))
+// Pass the factory to renderer.overlay.open(panel).
 ```
 
-## State
+<!-- widget-reference:start -->
+## Props
 
-All [`box`](./box) fields plus:
+| Name | Type | Description |
+| --- | --- | --- |
+| `x` | `number` | Absolute column (1-based) of the overlay's left edge. |
+| `y` | `number` | Absolute row (1-based) of the overlay's top edge. |
+| `zIndex?` | `number` | Higher zIndex paints on top. Default: 0. |
+| `verticalAnchor?` | `"top" \| "center" \| "bottom"` |  |
+| `horizontalAnchor?` | `"left" \| "center" \| "right"` |  |
+| `relative?` | `"screen" \| "ui" \| "stream"` |  |
+| `removeOnClose?` | `boolean` | If true, the overlay will be automatically removed from the renderer when closed. When false, the overlay will remain in the renderer but will be hidden. Default: true. |
 
-| field    | type     | default | description                                 |
-| -------- | -------- | ------- | ------------------------------------------- |
-| `x`      | `number` | —       | Absolute column (1-based) of the left edge. |
-| `y`      | `number` | —       | Absolute row (1-based) of the top edge.     |
-| `zIndex` | `number` | `0`     | Higher paints on top.                       |
-
-## Lifecycle
-
-Open / close through the overlay surface:
+## Events
 
 ```ts
-renderer.overlay.open(modal)
-renderer.overlay.close(modal)
-
-// Or from within a mounted widget via its MountCtx:
-widget.ctx?.overlay.open(modal)
-widget.ctx?.overlay.close(modal)
+type OverlayEvents = {
+  close: {}
+}
 ```
 
-## Notes
-
-- The overlay surface re-emits the stream/UI rows it overwrote when an overlay closes, so covered content is restored without a full repaint.
-- Rows covered by an overlay are marked stale so `\n`-at-scrollBottom scrolls don't leak overlay bytes into scrollback history.
-- Because overlays paint after the scrolled region, they're safe to place over stream content without breaking scrollback integrity.
-
-> [!TIP]
-> For modal flows (confirm, picker) pair `overlay` with [`menu`](./menu) and wire focus transfer on open: `menu.focus()` in a `mount` listener. Restore focus on close via the MountCtx.
+| Name | Type | Description |
+| --- | --- | --- |
+| `close` | `{}` |  |
+<!-- widget-reference:end -->

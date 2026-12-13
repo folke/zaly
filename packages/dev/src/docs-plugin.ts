@@ -60,7 +60,7 @@ function signature(member: Member): string {
   return `${name}${generics.length ? `<${generics.join(", ")}>` : ""}(${params.join(", ")}): ${type}`
 }
 
-export function pluginReference(): string {
+export function pluginReference(): { api: string; events: string } {
   const project = new Project({
     skipAddingFilesFromTsConfig: true,
     tsConfigFilePath: join(workspace, "tsconfig.json"),
@@ -111,14 +111,7 @@ export function pluginReference(): string {
     .getClassOrThrow("TerminalApi")
   render("api.ui.terminal", publicMembers(terminal))
 
-  lines.push(
-    "## Event reference",
-    "",
-    'Use `ApiEvent<"event:name">` from `@zaly/plugin` for the event\'s typed payload.',
-    "",
-    "| Event | Mutable | Abortable | Description |",
-    "| --- | --- | --- | --- |"
-  )
+  const groups = new Map<string, string[]>()
   for (const prop of events.getProperties().filter(Node.isPropertyAssignment)) {
     const call = prop.getInitializerIfKindOrThrow(SyntaxKind.CallExpression)
     const options = call.getArguments()[1]?.asKind(SyntaxKind.ObjectLiteralExpression)
@@ -133,9 +126,26 @@ export function pluginReference(): string {
       .replaceAll("|", String.raw`\|`)
     const name = prop.getNameNode()
     const event = Node.isStringLiteral(name) ? name.getLiteralValue() : prop.getName()
-    lines.push(
+    const prefix = event.split(":")[0] ?? event
+    const group = groups.get(prefix) ?? []
+    groups.set(prefix, group)
+    group.push(
       `| \`${event}\` | ${enabled("mutable") ? "Yes" : "No"} | ${enabled("abortable") ? "Yes" : "No"} | ${doc} |`
     )
   }
-  return lines.join("\n")
+  const eventLines = [
+    'Use `ApiEvent<"event:name">` from `@zaly/plugin` for the event\'s typed payload.',
+    "",
+  ]
+  for (const [prefix, rows] of groups) {
+    eventLines.push(
+      `## ${prefix}`,
+      "",
+      "| Event | Mutable | Abortable | Description |",
+      "| --- | --- | --- | --- |",
+      ...rows,
+      ""
+    )
+  }
+  return { api: lines.join("\n"), events: eventLines.join("\n") }
 }

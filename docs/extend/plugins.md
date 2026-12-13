@@ -2,7 +2,7 @@
 
 Plugins extend zaly with features such as new tools, commands, and interface
 customizations. They run locally with zaly’s privileges, so only enable plugins
-from sources you trust. To write your own, see [Building Plugins](../reference/plugin-api.md).
+from sources you trust. To write your own, see [Building Plugins](./building-plugins.md).
 
 ## Install and manage plugins
 

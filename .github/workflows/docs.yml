@@ -31,12 +31,12 @@ jobs:
       - name: Summarize generated reference updates
         shell: bash
         run: |
-          if ! git diff --quiet -- docs/reference; then
+          if ! git diff --quiet -- docs/reference packages/tui/docs/widgets; then
             {
               echo '### Generated reference updates'
               echo 'The site uses freshly generated content. A rolling PR records these changes on main.'
               echo '```text'
-              git diff --stat -- docs/reference
+              git diff --stat -- docs/reference packages/tui/docs/widgets
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -50,8 +50,10 @@ jobs:
             docs/reference/commands.md
             docs/reference/keybindings.md
             docs/reference/plugin-api.md
+            docs/reference/plugin-events.md
             docs/reference/settings.md
             docs/reference/tools.md
+            packages/tui/docs/widgets/*.md
       - name: Upload site
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
@@ -69,7 +71,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: generated-references
-          path: docs/reference
+          path: .
       - name: Create automation token
         id: automation-token
         uses: actions/create-github-app-token@v3
@@ -96,8 +98,10 @@ jobs:
             docs/reference/commands.md
             docs/reference/keybindings.md
             docs/reference/plugin-api.md
+            docs/reference/plugin-events.md
             docs/reference/settings.md
             docs/reference/tools.md
+            packages/tui/docs/widgets/*.md
 
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

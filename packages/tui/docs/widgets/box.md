@@ -1,51 +1,33 @@
 # box
 
-Layout container. Stacks children in a column or row, with optional border, padding, gap, and a titled frame.
+Arrange children in rows or columns, with optional borders, padding, and gaps.
 
 ## Example
 
 ```ts
-import { box, text } from "@zaly/tui"
+import { box } from "@zaly/tui/widgets/box"
+import { text } from "@zaly/tui/widgets/text"
 
-box(
-  { border: "rounded", borderTitle: "activity", padding: 1, gap: 1 },
-  text("tool: read_file", { fg: "primary" }),
-  text("  path: src/index.ts", { fg: "muted" })
-)
-
-// Row layout — children flex into available width.
-box(
-  { flexDirection: "row", gap: 1 },
-  box({ border: "rounded", flexGrow: 1 }, text("one")),
-  box({ border: "rounded", flexGrow: 1 }, text("two"))
-)
-
-// Style-less shorthand — just children.
-box(text("a"), text("b"))
+box({ flexDirection: "row", gap: 1 }, text("Left"), text("Right"))
 ```
 
-Falsy children (`false`, `null`, `undefined`) are filtered out, so conditional composition works cleanly: `box(cond && child)`.
+<!-- widget-reference:start -->
+## Props
 
-## State
-
-| field                              | type                            | default              | description                                                            |
-| ---------------------------------- | ------------------------------- | -------------------- | ---------------------------------------------------------------------- |
-| `flexDirection`                    | `"row" \| "column"`             | `"column"`           | Child stacking axis.                                                   |
-| `gap`                              | `number`                        | `0`                  | Cells between children on the main axis.                               |
-| `padding`                          | `number \| [v,h] \| [t,r,b,l]`  | `0`                  | Inner padding.                                                         |
-| `border`                           | `BorderSpec`                    | —                    | `"rounded"`, `"single"`, `"double"`, `"thick"`, or a custom glyph set. |
-| `borderTitle`                      | `string`                        | —                    | Title string rendered into the top border.                             |
-| `borderTitleAlign`                 | `"left" \| "center" \| "right"` | `"left"`             |                                                                        |
-| `borderStyle`                      | `string \| Style`               | `"border"` slot      | Style for border glyphs.                                               |
-| `borderTitleStyle`                 | `string \| Style`               | `"borderTitle"` slot | Style for title text.                                                  |
-| `width`, `minWidth`, `maxWidth`    | `Size`                          | `"fill"`             | See `Size`.                                                            |
-| `height`, `minHeight`, `maxHeight` | `Size`                          | auto                 | Vertical sizing in column layouts.                                     |
-| `flexGrow`                         | `number`                        | `0`                  | Share of remaining row-axis space in a `row` parent.                   |
-| `fg`, `bg`, attrs                  | —                               | theme                | Ambient style wrapping the whole box.                                  |
-
-## Notes
-
-- Row layout allocates widths from child `flexGrow` / `minWidth` / `maxWidth` — see `layout/row.ts` for the algorithm.
-- Column layout stacks children at the box's inner width; each child renders top-to-bottom with `gap` blank rows between.
-- Background fills apply to padded rows too — set `bg` to fill the entire box with a color.
-- Borders reserve two cells of outer width (one on each side); padding sits inside the border.
+| Name | Type | Description |
+| --- | --- | --- |
+| `flexDirection?` | `"row" \| "column"` |  |
+| `flexWrap?` | `"nowrap" \| "wrap"` | Break row children into lines before flex allocation. Ignored for columns. |
+| `gap?` | `number` | Default spacing on both axes, overridden by columnGap and rowGap. |
+| `columnGap?` | `number` | Horizontal spacing between row children. Falls back to gap. |
+| `rowGap?` | `number` | Vertical spacing between column children or wrapped lines. Falls back to gap. |
+| `height?` | `number` | Fixed outer height in rows. When unset, the box's height emerges naturally from its content + padding + border. When set, the content area is truncated or padded with blank rows to land at exactly this many rows of *outer* height. Pair with `verticalAlign` to control which edge is anchored. |
+| `verticalAlign?` | `"top" \| "bottom"` | Anchor for the content when `height` truncates or extends. `"top"` (default) keeps the top edge: extra rows added at the bottom, overflow truncated from the bottom. `"bottom"` keeps the bottom edge: extra rows prepended, overflow truncated from the top. Other CSS-like values (`middle`) are not implemented. |
+| `padding?` | `Padding` |  |
+| `border?` | `BorderSpec` |  |
+| `borderTitle?` | `TextContent` |  |
+| `borderTitleAlign?` | `TitleAlign` | Placement of `borderTitle` along the top border. Defaults to `"left"`. |
+| `borderStyle?` | `Reactive<AnyStyle>` | Style applied to the border glyphs. Either a theme slot name (resolved via the active theme) or an inline `Style`. Defaults to the `"border"` theme slot when a border is drawn. |
+| `borderTitleStyle?` | `AnyStyle` | Style applied to the border title. Defaults to the `"borderTitle"` theme slot when a title is set. |
+| `sep?` | `Reactive<Node \| undefined>` | Shared decoration mounted once and repeated between children, except at row breaks. |
+<!-- widget-reference:end -->

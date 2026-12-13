@@ -62,7 +62,7 @@ exchange in the conversation:
 ```
 
 Commands you enter with `!` run outside the agent's sandbox, with your own
-permissions. Only execute commands you trust. [Custom commands](../extend/commands.md) can also
+permissions. Only execute commands you trust. [Command templates](../extend/commands.md) can also
 execute shell snippets while their prompt is being prepared.
 
 ## Being explicit

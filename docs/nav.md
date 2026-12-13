@@ -73,10 +73,8 @@ footer or relevant sidebars rather than becoming more top-level sections.
 
 - `extend/index.md` — which extension mechanism to choose, with links to examples.
 - `extend/instructions.md` — writing project instructions and how they are loaded.
-- `extend/commands.md` — custom command files, arguments, shell execution, and
-  practical examples. Distinguish these from built-in slash commands.
-- `extend/templates.md` — interpolation, conditions, trimming, available values,
-  helpers, environment access, and shell quoting. Link from command documentation.
+- `extend/commands.md` — command templates, arguments, expressions, helpers,
+  shell execution, and practical examples. Distinguish these from built-in slash commands.
 - `extend/skills.md` — skill layout, metadata, activation, and bundled files.
 - `extend/packs.md` — bundling/distributing reusable resources and controlling
   which ones are enabled.
@@ -121,7 +119,7 @@ Write these before expanding the whole tree:
 3. Model/provider setup.
 4. Configuration locations, precedence, and permissions.
 5. Conversation controls, sessions, and context management.
-6. Custom commands, templates, and skills — distinctive zaly capabilities.
+6. Command templates and skills — distinctive zaly capabilities.
 7. CLI, slash-command, keybinding, and settings references as they become useful.
 
 Initially, related topics can share pages: `guide/index.md` can contain the first

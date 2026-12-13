@@ -1,5 +1,6 @@
 import { defineConfig } from "vitepress"
 import { groupIconMdPlugin, groupIconVitePlugin } from "vitepress-plugin-group-icons"
+import { widgetPages } from "./widget-pages.ts"
 
 export default defineConfig({
   title: "zaly",
@@ -74,11 +75,19 @@ export default defineConfig({
         items: [
           { text: "Overview", link: "/extend/" },
           { text: "Project instructions", link: "/extend/instructions" },
-          { text: "Custom commands", link: "/extend/commands" },
-          { text: "Templates", link: "/extend/templates" },
+          { text: "Command templates", link: "/extend/commands" },
           { text: "Skills", link: "/extend/skills" },
-          { text: "Using Plugins", link: "/extend/plugins" },
-          { text: "Building Plugins", link: "/reference/plugin-api" },
+          {
+            text: "Plugins",
+            collapsed: true,
+            items: [
+              { text: "Using Plugins", link: "/extend/plugins" },
+              { text: "Building Plugins", link: "/extend/building-plugins" },
+              { text: "Lifecycle & events", link: "/extend/plugin-lifecycle" },
+              { text: "Sessions & state", link: "/extend/plugin-state" },
+              { text: "Building terminal UI", link: "/extend/plugin-ui" },
+            ],
+          },
         ],
       },
       {
@@ -90,6 +99,18 @@ export default defineConfig({
           { text: "Settings", link: "/reference/settings" },
           { text: "Tools", link: "/reference/tools" },
           { text: "Paths & environment", link: "/reference/paths" },
+        ],
+      },
+      {
+        text: "API Reference",
+        items: [
+          { text: "Plugin API", link: "/reference/plugin-api" },
+          { text: "Plugin Events", link: "/reference/plugin-events" },
+          {
+            text: "Widgets",
+            collapsed: true,
+            items: widgetPages.map((name) => ({ text: name, link: `/tui/widgets/${name}` })),
+          },
         ],
       },
       { text: "Developer resources", link: "/developer" },

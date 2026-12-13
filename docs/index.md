@@ -33,7 +33,7 @@ panel or footer. Save the file, run `/reload`, and keep going.
 [skills](./extend/skills.md). Turn repeated prompts into commands with arguments,
 or give the agent instructions it can load when it needs them.
 
-[Build a plugin →](./reference/plugin-api.md)
+[Build a plugin →](./extend/building-plugins.md)
 
 </div>
 <div class="home-example">

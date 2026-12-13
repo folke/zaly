@@ -1,31 +1,22 @@
 # spinner
 
-Animated spinner keyed off wall time.
+Display an animated activity indicator. A reactive `running` prop can pause or resume it.
 
 ## Example
 
 ```ts
-import { signal, spinner } from "@zaly/tui"
+import { spinner } from "@zaly/tui/widgets/spinner"
 
-spinner({ color: "accent" })
-
-// Toggleable via a signal — no manual timers.
-const [running, setRunning] = signal(true)
-spinner({ running, frames: "dots" })
-setRunning(false) // stops without tearing down
+spinner({ frames: "dots", color: "accent" })
 ```
 
-## State
+<!-- widget-reference:start -->
+## Props
 
-| field     | type                                                                            | default     | description                                                             |
-| --------- | ------------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------- |
-| `frames`  | `"arrow" \| "bouncingBar" \| "circle" \| "dots" \| "line" \| readonly string[]` | `"dots"`    | Built-in frame set name or a custom array.                              |
-| `speed`   | `number`                                                                        | `80`        | Milliseconds per frame.                                                 |
-| `color`   | `Color`                                                                         | `"primary"` | Theme slot or explicit color.                                           |
-| `running` | `Reactive<boolean>`                                                             | `true`      | When `false`, the interval stops and the current frame stays on screen. |
-
-## Notes
-
-- The frame is a pure function of `Date.now() / speed` — no per-node state. That means two spinners with the same `speed` stay in lockstep.
-- Flipping `running` from `true` → `false` stops the interval but keeps the glyph; flipping back to `true` resumes cleanly.
-- Built-in frame sets are listed in `src/widgets/spinner.ts` — copy any of them as a starting point for custom ones.
+| Name | Type | Description |
+| --- | --- | --- |
+| `frames?` | `SpinnerStyle \| readonly string[]` | Frame glyphs, cycled in order. Defaults to `dots`. |
+| `color?` | `Reactive<AnyStyle>` | Foreground theme slot or explicit color. Defaults to `primary`. |
+| `running?` | `Reactive<boolean>` | Whether the animation is ticking. Defaults to `true`. Accepts a signal accessor so callers can drive the spinner from shared reactive state. Setting `false` stops the interval; setting `true` restarts it. |
+| `idle?` | `string` |  |
+<!-- widget-reference:end -->

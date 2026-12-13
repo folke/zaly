@@ -47,6 +47,7 @@ test("reference generation reads live CLI, action, keybinding, and tool definiti
     "commands.md",
     "keybindings.md",
     "plugin-api.md",
+    "plugin-events.md",
     "settings.md",
     "tools.md",
   ])
@@ -64,9 +65,14 @@ test("reference generation reads live CLI, action, keybinding, and tool definiti
   expect(pages["plugin-api.md"]).toContain(
     "**Returns:** A function that unregisters the tool and any associated widget early."
   )
-  expect(pages["plugin-api.md"]).toContain("| `session:ready` | No | No |")
-  expect(pages["plugin-api.md"]).toContain("| `session:compact-before` | Yes | Yes |")
+  expect(pages["plugin-events.md"]).toContain("| `session:ready` | No | No |")
+  expect(pages["plugin-events.md"]).toContain("| `session:compact-before` | Yes | Yes |")
   expect(pages["plugin-api.md"]).not.toMatch(/### .*\.#|PluginHost|constructor\(/)
+  expect(pages["plugin-events.md"].match(/^## .+$/gm)).toEqual([
+    "## agent",
+    "## session",
+    "## terminal",
+  ])
   expect(await referencePages()).toEqual(pages)
 }, 15_000)
 

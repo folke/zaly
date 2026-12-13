@@ -13,6 +13,7 @@ import ConfigSchema from "../../config/assets/schemas/config.schema.json" with {
 import { defaultSettings } from "../../config/src/defaults.ts"
 import { defaultActions } from "../../tui/src/input/defaults.ts"
 import { pluginReference } from "./docs-plugin.ts"
+import { widgetReferences } from "./docs-widgets.ts"
 import { workspace } from "./utils.ts"
 
 export const referenceRegions: Record<string, string> = {
@@ -20,6 +21,7 @@ export const referenceRegions: Record<string, string> = {
   "commands.md": "commands",
   "keybindings.md": "keys",
   "plugin-api.md": "plugin-api",
+  "plugin-events.md": "plugin-events",
   "settings.md": "settings",
   "tools.md": "tools",
 }
@@ -154,11 +156,13 @@ export async function referencePages(): Promise<Record<string, string>> {
   )
   for (const { name, tool } of catalog)
     tools.push(`## ${name}`, "", prose(tool.desc ?? ""), "", "### Parameters", json(tool.params))
+  const plugin = pluginReference()
   return {
     "cli.md": flags.join("\n"),
     "commands.md": commands.join("\n"),
     "keybindings.md": keys.join("\n"),
-    "plugin-api.md": pluginReference(),
+    "plugin-api.md": plugin.api,
+    "plugin-events.md": plugin.events,
     "settings.md": settingsReference(),
     "tools.md": tools.join("\n"),
   }
@@ -181,14 +185,15 @@ export function updateRegion(source: string, name: string, contents: string): st
 
 export async function writeReferencePages(
   dir: string,
-  pages: Record<string, string>
+  pages: Record<string, string>,
+  regions = referenceRegions
 ): Promise<void> {
   // Validate every region before writing so malformed markers cannot cause partial updates.
   const updates = await Promise.all(
     Object.entries(pages).map(async ([name, contents]) => {
       const path = join(dir, name)
       const before = await readFile(path, "utf8")
-      return { after: updateRegion(before, referenceRegions[name], contents), before, path }
+      return { after: updateRegion(before, regions[name], contents), before, path }
     })
   )
   await Promise.all(
@@ -202,4 +207,12 @@ export async function generateDocs(dir = join(workspace, "docs/reference")): Pro
   await writeReferencePages(dir, await referencePages())
 }
 
-if (import.meta.main) await generateDocs()
+if (import.meta.main) {
+  await generateDocs()
+  const pages = widgetReferences()
+  await writeReferencePages(
+    join(workspace, "packages/tui/docs/widgets"),
+    pages,
+    Object.fromEntries(Object.keys(pages).map((page) => [page, "widget-reference"]))
+  )
+}
