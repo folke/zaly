@@ -36,9 +36,9 @@ export function validatePermissionPaths(input: unknown): void {
       }
       continue
     }
-    if (scope !== "read" && scope !== "write" && scope !== "network") {
+    if (scope !== "read" && scope !== "write" && scope !== "network" && scope !== "bash") {
       throw new Error(
-        `Unknown permissions.${scope}; use read, write, or network with allow/deny lists`
+        `Unknown permissions.${scope}; use bash, read, write, or network with allow/deny lists`
       )
     }
     if (!rules || typeof rules !== "object" || Array.isArray(rules)) {

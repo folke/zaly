@@ -232,6 +232,7 @@ export type ResolvedConfig = {
     };
     permissions: {
         preset: PermissionPresetName;
+        bash?: PathRules;
         network?: PathRules;
         read?: PathRules;
         write?: PathRules;

@@ -116,8 +116,15 @@ when it is nested inside that root. Bash can have additional SRT protections.
 
 On Linux and macOS, the Bash tool uses the bundled Sandbox Runtime library.
 Linux requires `bubblewrap`, `socat`, and `rg`; the kernel must also permit the
-namespaces the sandbox uses. macOS uses the system sandbox. There is no
-unrestricted fallback if sandbox setup fails or the platform is unsupported.
+namespaces the sandbox uses. macOS uses the system sandbox. If sandbox setup
+fails on either platform, the command does not run.
+
+On Windows, zaly asks before running Bash without isolation under a restricted
+preset. You can allow Bash for the current turn or always allow it in the project.
+The persistent choice is saved as `permissions.bash.allow` in project config.
+Headless runs require an existing grant or the unrestricted preset.
+File and network rules cannot be enforced inside an unsandboxed Bash process;
+permissions for other tools are unchanged.
 
 With `read.allow: ["*"]`, Bash can read anywhere except explicitly denied
 paths. Without that rule, Bash masks `/home` on Linux or `/Users` on macOS and

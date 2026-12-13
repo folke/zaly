@@ -86,7 +86,7 @@ export class ConfigManager extends Emitter<ConfigEvents> {
     ]
     validatePermissionPaths(this.#opts.settings?.permissions)
     const permissions: ResolvedConfig["permissions"] = { preset: config.permissions.preset }
-    for (const kind of ["read", "write", "network"] as const) {
+    for (const kind of ["bash", "read", "write", "network"] as const) {
       const scoped = layers.flatMap((rules) => (rules?.[kind] ? [rules[kind]] : []))
       if (!scoped.length) continue
       permissions[kind] = {}

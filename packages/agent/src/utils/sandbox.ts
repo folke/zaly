@@ -94,6 +94,13 @@ const settled = () => undefined
 
 /** One invocation, including its runtime lease and scratch directory. */
 export class Sandbox {
+  static get unavailable(): string | undefined {
+    if (process.platform === "linux" || process.platform === "darwin") return undefined
+    return process.platform === "win32"
+      ? "Sandboxing is not available on Windows."
+      : "Sandboxing is not available on this platform."
+  }
+
   readonly #id = randomBytes(16).toString("base64url")
   #started = false
   #manager?: Manager
@@ -129,10 +136,10 @@ export class Sandbox {
       this.#done = proc.result.then(settled, settled)
       return proc
     }
-    if (process.platform !== "linux" && process.platform !== "darwin") {
+    if (Sandbox.unavailable) {
       throw new AiError({
         code: "PERMISSION_DENIED",
-        message: "Sandboxed Bash is available only on Linux and macOS.",
+        message: Sandbox.unavailable,
       })
     }
 

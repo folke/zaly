@@ -7,6 +7,8 @@ import type {
   FilePolicy,
   PathRules,
   PermissionOptions,
+  PermissionScope,
+  ToolPermissions,
   ResourceAccess,
   SearchPolicy,
   ShellPolicy,
@@ -16,7 +18,7 @@ import { AiError } from "@zaly/ai"
 import { gitRoot, normPath } from "@zaly/shared"
 import { statSync } from "node:fs"
 import { dirname } from "pathe"
-import { matchesHost } from "./hosts.ts"
+import { fetchDestination, matchesHost, validNetworkDestination } from "./hosts.ts"
 import { canonicalPath, containsPath, validatePermissionPaths } from "./policy.ts"
 import {
   gitWritePaths,
@@ -25,7 +27,9 @@ import {
   protectedWritePaths,
 } from "./presets.ts"
 
-type ResolvedPolicy = Record<FileAccess, { allow: string[]; deny: string[] }> & { readAll: boolean }
+type ResolvedPolicy = Record<FileAccess | "bash", { allow: string[]; deny: string[] }> & {
+  readAll: boolean
+}
 
 function allowedRoots({ allow, deny }: ResolvedPolicy[FileAccess]): string[] {
   return allow.filter((path) => !deny.some((root) => containsPath(root, path)))
@@ -37,17 +41,151 @@ export class PermissionManager {
   readonly #config: PermissionOptions
   /** Active project directory, used for preset grants and project protections. */
   readonly root: string
+  readonly #allow?: PermissionOptions["allow"]
   #paths: ResolvedPolicy
   #tool?: RequestPermissionTool
 
   constructor(opts: PermissionOptions = {}) {
-    const { cwd, projectConfigDir, root, ...config } = opts
+    const { allow, cwd, projectConfigDir, root, ...config } = opts
     validatePermissionPaths(config)
+    this.#allow = allow
     this.cwd = canonicalPath(normPath(cwd))
     this.#preset = opts.preset ?? "readonly"
     this.#config = config
     this.root = root ? canonicalPath(normPath(this.cwd, root)) : (gitRoot(this.cwd) ?? this.cwd)
     this.#paths = this.#resolve(projectConfigDir)
+  }
+
+  async #authorize(
+    access: ResourceAccess,
+    r: CheckResult,
+    desc?: string,
+    allow = this.#allow
+  ): Promise<void> {
+    if (r.verdict === "allow") return
+    if (r.verdict === "ask" && allow) {
+      const ok = await allow({
+        access,
+        ask: r.ask,
+        desc,
+        reason: r.reason,
+        suggestions: r.suggestions,
+      })
+      if (ok) return
+    }
+    throw new AiError({
+      code: "PERMISSION_DENIED",
+      data: {
+        access,
+        suggestions: r.verdict === "ask" ? r.suggestions : undefined,
+        verdict: r.verdict,
+      },
+      message: r.reason,
+      // `ask` verdicts that the user denied this turn are retryable —
+      // they may add a rule later. Hard `deny` is not.
+      retryable: r.verdict === "ask",
+    })
+  }
+
+  scope(
+    current: () => Promise<PermissionManager> = async () => this,
+    allow?: PermissionOptions["allow"]
+  ): PermissionScope {
+    let open = true
+    const grants: ResourceAccess[] = []
+    return {
+      close: () => {
+        open = false
+        grants.length = 0
+      },
+      permissions: this.#toolPermissions(current, allow, { grants, open: () => open }),
+    }
+  }
+
+  toolPermissions(
+    current: () => Promise<PermissionManager> = async () => this,
+    allow?: PermissionOptions["allow"]
+  ): ToolPermissions {
+    return this.#toolPermissions(current, allow)
+  }
+
+  #toolPermissions(
+    current: () => Promise<PermissionManager> = async () => this,
+    allow?: PermissionOptions["allow"],
+    turn?: { grants: ResourceAccess[]; open: () => boolean }
+  ): ToolPermissions {
+    const assertOpen = () => {
+      if (turn && !turn.open())
+        throw new AiError({
+          code: "PERMISSION_DENIED",
+          message: "The requesting turn has ended.",
+        })
+    }
+    const authorize = async (
+      manager: PermissionManager,
+      access: ResourceAccess,
+      desc?: string,
+      remember = false
+    ) => {
+      assertOpen()
+      const result = manager.check(access, turn?.grants)
+      await manager.#authorize(access, result, desc, allow)
+      assertOpen()
+      if (remember && turn && result.verdict === "ask")
+        turn.grants.push({ kind: access.kind, path: result.target })
+    }
+    const requireAccess = async (access: ResourceAccess) => authorize(await current(), access)
+    const request: ToolPermissions["request"] = async (access, desc) => {
+      const manager = await current()
+      assertOpen()
+      if (access.kind !== "bash" && (!turn || manager.unrestricted)) {
+        throw new AiError({
+          code: "PERMISSION_DENIED",
+          message: "Permission requests require an active restricted agent turn.",
+        })
+      }
+      if (access.kind === "network" && !validNetworkDestination(access.path)) {
+        throw new AiError({
+          code: "INVALID_INPUT",
+          message:
+            "Network permission requests require a concrete host:port, without a URL or wildcard.",
+        })
+      }
+      await authorize(manager, access, turn ? desc : undefined, true)
+    }
+    return {
+      fetch: (url) => requireAccess({ kind: "network", path: fetchDestination(url) }),
+      read: (path) => requireAccess({ kind: "read", path }),
+      request,
+      search: (path) => {
+        assertOpen()
+        return this.search(path)
+      },
+      shell: async (cwd, unavailable) => {
+        const manager = await current()
+        assertOpen()
+        if (unavailable && manager.requiresShellSandbox) {
+          await request({ kind: "bash", path: cwd }, unavailable)
+          assertOpen()
+          return undefined
+        }
+        const policy = manager.shell(cwd, turn?.grants)
+        if (!policy || !(allow ?? manager.#allow)) return policy
+        return {
+          ...policy,
+          askNetwork: async (path) => {
+            try {
+              await requireAccess({ kind: "network", path })
+              return true
+            } catch (error) {
+              if (error instanceof AiError && error.code === "PERMISSION_DENIED") return false
+              throw error
+            }
+          },
+        }
+      },
+      write: (path) => requireAccess({ kind: "write", path }),
+    }
   }
 
   get unrestricted(): boolean {
@@ -80,7 +218,7 @@ export class PermissionManager {
       ...(this.#config[kind]?.allow ?? []),
     ]
     const readAllow = grants("read")
-    const scope = (kind: FileAccess, allow: readonly string[]) => ({
+    const scope = (kind: FileAccess | "bash", allow: readonly string[]) => ({
       allow: resolve(allow, false),
       deny: resolve(
         [
@@ -105,6 +243,7 @@ export class PermissionManager {
       ]
     }
     return {
+      bash: scope("bash", this.#config.bash?.allow ?? []),
       read: scope(
         "read",
         readAllow.filter((path) => path !== "*")
@@ -114,10 +253,16 @@ export class PermissionManager {
     }
   }
 
+  get requiresShellSandbox(): boolean {
+    return (
+      !this.unrestricted ||
+      !!(this.#paths.read.deny.length || this.#paths.write.deny.length || this.#config.network)
+    )
+  }
+
   shell(cwd: string, grants: readonly ResourceAccess[] = []): ShellPolicy | undefined {
     const { read, readAll, write } = this.#paths
-    if (this.#preset === "yolo" && !read.deny.length && !write.deny.length && !this.#config.network)
-      return undefined
+    if (!this.requiresShellSandbox) return undefined
     if (this.check({ kind: "read", path: cwd }, grants).verdict !== "allow") {
       throw new AiError({
         code: "PERMISSION_DENIED",
@@ -203,12 +348,23 @@ export class PermissionManager {
       return { reason: `${name}: denied by ${kind} policy`, verdict: "deny" }
     }
     if (
-      this.unrestricted ||
+      (kind !== "bash" && this.unrestricted) ||
       (kind === "read" && this.#paths.readAll) ||
       allow.some((root) => containsPath(root, target)) ||
       grants.some((g) => g.kind === kind && containsPath(g.path, target))
     ) {
       return { verdict: "allow" }
+    }
+    if (kind === "bash") {
+      return {
+        ask: "Allow Bash?",
+        reason: "Sandboxing is not available on Windows. Unsandboxed Bash requires approval.",
+        suggestions: containsPath(this.root, target)
+          ? [{ access: { kind, path: this.root } }]
+          : undefined,
+        target,
+        verdict: "ask",
+      }
     }
     const directory = statSync(target, { throwIfNoEntry: false })?.isDirectory()
       ? target

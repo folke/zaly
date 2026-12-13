@@ -135,7 +135,9 @@ export const bashTool = defineTool({
 
     const shell = ctx.bash ?? bash()
     const manager = ctx.permissions ? undefined : await ctx.agent?.ctx.permissions()
-    const policy = ctx.permissions ? await ctx.permissions.shell(cwd) : manager?.shell(cwd)
+    const permissions = ctx.permissions ?? manager?.toolPermissions()
+    const policy = await permissions?.shell(cwd, Sandbox.unavailable)
+    ctx.signal?.throwIfAborted()
     const sandbox = new Sandbox({
       cmd: args.command,
       logger: ctx.agent?.ctx.opts.logger?.child("sandbox"),

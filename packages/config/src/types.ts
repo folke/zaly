@@ -113,6 +113,7 @@ export type ResolvedConfig = {
   permissions: {
     /** Permissions preset to use. Defaults to "permissive". */
     preset: PermissionPresetName
+    bash?: PathRules
     network?: PathRules
     read?: PathRules
     write?: PathRules

@@ -171,3 +171,45 @@ test("specific write grants and deny carve-outs reach Bash", () => {
     denyWrite: expect.arrayContaining([`${cwd}/docs/out`]),
   })
 })
+
+test("unsandboxed Bash rules are project-scoped and independent of file rules", () => {
+  const access = { kind: "bash", path: join(cwd, "src") } as const
+  expect(manager("strict").check(access)).toMatchObject({
+    suggestions: [{ access: { kind: "bash", path: normPath(cwd) } }],
+    verdict: "ask",
+  })
+  const m = manager("strict", { bash: { allow: ["."], deny: ["private"] } })
+  expect(m.check(access).verdict).toBe("allow")
+  expect(m.check({ ...access, path: join(cwd, "private") }).verdict).toBe("deny")
+  expect(m.check({ ...access, kind: "read" }).verdict).toBe("ask")
+  expect(manager("yolo").requiresShellSandbox).toBe(false)
+  const restricted = manager("yolo", { network: { deny: ["example.com"] } })
+  expect(restricted.requiresShellSandbox).toBe(true)
+  expect(restricted.check(access).verdict).toBe("ask")
+})
+
+test("shell fallback reuses the turn grant and rejects a late approval", async () => {
+  const pending = Promise.withResolvers<boolean>()
+  const prompted = Promise.withResolvers<void>()
+  let prompts = 0
+  const m = manager("strict", {
+    allow: async () => {
+      if (++prompts === 1) return true
+      prompted.resolve()
+      return pending.promise
+    },
+  })
+  const scope = m.scope()
+  const unavailable = "Sandboxing is not available on Windows."
+  await expect(scope.permissions.shell(cwd, unavailable)).resolves.toBeUndefined()
+  await expect(scope.permissions.shell(cwd, unavailable)).resolves.toBeUndefined()
+  expect(prompts).toBe(1)
+  scope.close()
+  const next = m.scope()
+  const result = next.permissions.shell(cwd, unavailable)
+  await prompted.promise
+  expect(prompts).toBe(2)
+  next.close()
+  pending.resolve(true)
+  await expect(result).rejects.toThrow("The requesting turn has ended.")
+})

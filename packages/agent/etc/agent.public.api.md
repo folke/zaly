@@ -574,18 +574,26 @@ export class PermissionManager {
     check(input: ResourceAccess, grants?: readonly ResourceAccess[]): CheckResult;
     // (undocumented)
     readonly cwd: string;
+    // (undocumented)
+    get requiresShellSandbox(): boolean;
     readonly root: string;
+    // (undocumented)
+    scope(current?: () => Promise<PermissionManager>, allow?: PermissionOptions["allow"]): PermissionScope;
     search(path: string): SearchPolicy;
     // (undocumented)
     shell(cwd: string, grants?: readonly ResourceAccess[]): ShellPolicy | undefined;
     // (undocumented)
     tool(): Promise<Tool | undefined>;
     // (undocumented)
+    toolPermissions(current?: () => Promise<PermissionManager>, allow?: PermissionOptions["allow"]): ToolPermissions;
+    // (undocumented)
     get unrestricted(): boolean;
 }
 
 // @public (undocumented)
 export type PermissionOptions = FilePolicy & {
+    allow?: (req: PermissionRequest) => Promise<boolean>;
+    bash?: PathRules;
     network?: PathRules;
     cwd?: string;
     preset?: PermissionPresetName;
@@ -616,6 +624,14 @@ export interface PermissionRequest {
     reason: string;
     // (undocumented)
     suggestions?: Suggestion[];
+}
+
+// @public (undocumented)
+export interface PermissionScope {
+    // (undocumented)
+    close: () => void;
+    // (undocumented)
+    permissions: ToolPermissions;
 }
 
 // @public (undocumented)
@@ -680,7 +696,7 @@ export type RequestPermissionTool = typeof requestPermissionTool;
 
 // @public (undocumented)
 export type ResourceAccess = {
-    kind: FileAccess | "network";
+    kind: FileAccess | "network" | "bash";
     path: string;
 };
 
@@ -1133,7 +1149,7 @@ export interface ToolPermissions {
     // (undocumented)
     search: (path: string) => SearchPolicy;
     // (undocumented)
-    shell: (cwd: string) => Promise<ShellPolicy | undefined>;
+    shell: (cwd: string, unavailable?: string) => Promise<ShellPolicy | undefined>;
     // (undocumented)
     write: (path: string) => Promise<void>;
 }

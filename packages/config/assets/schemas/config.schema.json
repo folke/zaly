@@ -213,6 +213,9 @@
           "$ref": "#/definitions/PermissionPresetName",
           "description": "Permissions preset to use. Defaults to \"permissive\"."
         },
+        "bash": {
+          "$ref": "#/definitions/PathRules"
+        },
         "network": {
           "$ref": "#/definitions/PathRules"
         },

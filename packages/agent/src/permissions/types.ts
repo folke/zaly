@@ -10,6 +10,8 @@ export type PathRules = {
 export type FilePolicy = Partial<Record<FileAccess, PathRules>>
 
 export type PermissionOptions = FilePolicy & {
+  allow?: (req: PermissionRequest) => Promise<boolean>
+  bash?: PathRules
   network?: PathRules
   cwd?: string
   preset?: PermissionPresetName
@@ -31,9 +33,21 @@ export type ShellPolicy = {
   askNetwork?: (destination: string) => Promise<boolean>
 }
 
-export type ResourceAccess = { kind: FileAccess | "network"; path: string }
+export type ResourceAccess = { kind: FileAccess | "network" | "bash"; path: string }
 
 export type Suggestion = { access: ResourceAccess }
+
+/** Information passed to `AgentOptions.allow` when an `ask` verdict
+ *  needs interactive resolution. Carry-everything shape so the harness
+ *  can render a useful prompt: which resource, why the
+ *  manager paused, and what rule (if added) would have allowed it. */
+export interface PermissionRequest {
+  ask: string
+  access: ResourceAccess
+  desc?: string
+  reason: string
+  suggestions?: Suggestion[]
+}
 
 export type CheckResult =
   | { verdict: "allow" }
@@ -42,10 +56,15 @@ export type CheckResult =
 
 export type SearchPolicy = { kind: "native" | "deny" } | { kind: "exclude"; denyRead: string[] }
 
+export interface PermissionScope {
+  permissions: ToolPermissions
+  close: () => void
+}
+
 export interface ToolPermissions {
   fetch: (url: URL) => Promise<void>
   search: (path: string) => SearchPolicy
-  shell: (cwd: string) => Promise<ShellPolicy | undefined>
+  shell: (cwd: string, unavailable?: string) => Promise<ShellPolicy | undefined>
   request: (access: ResourceAccess, desc: string) => Promise<void>
   read: (path: string) => Promise<void>
   write: (path: string) => Promise<void>

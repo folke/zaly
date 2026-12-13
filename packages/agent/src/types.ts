@@ -17,12 +17,7 @@ import type { AgentStopKind, StepKind } from "./events.ts"
 import type { MaskerOptions } from "./masker.ts"
 import type { NotifyOptions } from "./notify.ts"
 import type { PermissionManager } from "./permissions/manager.ts"
-import type {
-  PermissionOptions,
-  ResourceAccess,
-  Suggestion,
-  ToolPermissions,
-} from "./permissions/types.ts"
+import type { PermissionOptions, PermissionRequest, ToolPermissions } from "./permissions/types.ts"
 import type { SearchOptions } from "./search/types.ts"
 import type { Session } from "./session/session.ts"
 import type { SessionOptions } from "./session/types.ts"
@@ -70,18 +65,6 @@ declare module "@zaly/ai" {
     permissions?: ToolPermissions
     isMasked?: (msgId?: string, partIdx?: number) => boolean
   }
-}
-
-/** Information passed to `AgentOptions.allow` when an `ask` verdict
- *  needs interactive resolution. Carry-everything shape so the harness
- *  can render a useful prompt: which resource, why the
- *  manager paused, and what rule (if added) would have allowed it. */
-export interface PermissionRequest {
-  ask: string
-  access: ResourceAccess
-  desc?: string
-  reason: string
-  suggestions?: Suggestion[]
 }
 
 /** Resolved-options shape handed to `Agent`'s protected constructor.

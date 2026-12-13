@@ -18,14 +18,13 @@ import type {
 } from "@zaly/ai"
 import type { AgentContext } from "./ctx.ts"
 import type { AgentEvents, AgentStatus, AgentStop, AgentStopKind } from "./events.ts"
-import type { CheckResult, ResourceAccess } from "./permissions/types.ts"
+import type { PermissionScope } from "./permissions/types.ts"
 import type { Session } from "./session/session.ts"
 import type { AgentOptions, ContextPressure, SendMode, StepResult, TurnResult } from "./types.ts"
 
 import { AiError, isContextOverflow, runTool } from "@zaly/ai"
 import { Emitter, toValue, toError } from "@zaly/shared"
 import { isDeepStrictEqual } from "node:util"
-import { fetchDestination, validNetworkDestination } from "./permissions/hosts.ts"
 import { StopPolicy } from "./stop.ts"
 import { Tasks, taskCompletionMessage, taskInfoPart } from "./tasks.ts"
 import { TokenUsage } from "./utils/usage.ts"
@@ -76,7 +75,7 @@ export class Agent extends Emitter<AgentEvents> {
   #abortController?: AbortController
   #pauseRequested?: string
   #running?: Promise<AgentStopKind>
-  #turnGrants?: ResourceAccess[]
+  #permissionScope?: PermissionScope
   #usage: TokenUsage
   #contextEpoch = 0
   #requestEpoch = 0
@@ -1000,9 +999,12 @@ export class Agent extends Emitter<AgentEvents> {
         for (const m of this.#appendQueue.shift() ?? []) await this.#add(m)
 
       await this.emitSerial("turn-start", { turn })
-      this.#turnGrants = []
+      const manager = await this.ctx.permissions()
+      const scope = manager.scope(() => this.ctx.permissions(), this.#opts.allow)
+      this.#permissionScope = scope
       const result = await this.#turn().finally(() => {
-        this.#turnGrants = undefined
+        scope.close()
+        this.#permissionScope = undefined
       })
       const reason = result.reason ? toError(result.reason).message : undefined
       const shouldContinue = () =>
@@ -1044,10 +1046,11 @@ export class Agent extends Emitter<AgentEvents> {
    *  cwd, an abort signal scoped to the in-flight stream, and the
    *  long-running spawn registry are all surfaced here. */
   async #toolContext(): Promise<ToolContext> {
+    const scope = this.#permissionScope
     const masker = await this.#ctx.masker()
-    const permissions = await this.ctx.permissions()
-    const turn = this.#turnGrants
-    const grants = () => (turn === this.#turnGrants ? turn : undefined)
+    const manager = await this.ctx.permissions()
+    const permissions =
+      scope?.permissions ?? manager.toolPermissions(() => this.ctx.permissions(), this.#opts.allow)
     return {
       agent: this,
       auth: await toValue(this.#opts.auth),
@@ -1057,90 +1060,13 @@ export class Agent extends Emitter<AgentEvents> {
       isMasked: (msgId?: string, partIdx?: number) =>
         msgId ? (masker?.isMasked(msgId, partIdx) ?? false) : false,
       messages: this.session.messages,
-      permissions: {
-        fetch: (url) =>
-          this.#requireAccess({ kind: "network", path: fetchDestination(url) }, grants()),
-        read: (path) => this.#requireAccess({ kind: "read", path }, grants()),
-        request: async (access, desc) => {
-          const manager = await this.ctx.permissions()
-          if (!turn || !grants() || manager.unrestricted) {
-            throw new AiError({
-              code: "PERMISSION_DENIED",
-              message: "Permission requests require an active restricted agent turn.",
-            })
-          }
-          if (access.kind === "network" && !validNetworkDestination(access.path)) {
-            throw new AiError({
-              code: "INVALID_INPUT",
-              message:
-                "Network permission requests require a concrete host:port, without a URL or wildcard.",
-            })
-          }
-          const result = manager.check(access, turn)
-          await this.#authorize(access, result, desc)
-          if (!grants())
-            throw new AiError({
-              code: "PERMISSION_DENIED",
-              message: "The requesting turn has ended.",
-            })
-          if (result.verdict === "ask") turn.push({ kind: access.kind, path: result.target })
-        },
-        search: (path) => permissions.search(path),
-        shell: async (cwd) => {
-          const manager = await this.ctx.permissions()
-          const policy = manager.shell(cwd, grants())
-          if (!policy || !this.#opts.allow) return policy
-          return { ...policy, askNetwork: this.#askNetwork }
-        },
-        write: (path) => this.#requireAccess({ kind: "write", path }, grants()),
-      },
+      permissions,
       search: toValue(this.#opts.search),
       sessionDir: this.session.dir,
       signal: this.#abortController?.signal,
       swarm: () => this.#ctx.swarm(),
       tasks: this.#tasks,
     }
-  }
-
-  #askNetwork = async (path: string): Promise<boolean> => {
-    try {
-      await this.#requireAccess({ kind: "network", path })
-      return true
-    } catch (error) {
-      if (error instanceof AiError && error.code === "PERMISSION_DENIED") return false
-      throw error
-    }
-  }
-
-  async #requireAccess(access: ResourceAccess, grants?: readonly ResourceAccess[]): Promise<void> {
-    const perms = await this.ctx.permissions()
-    await this.#authorize(access, perms.check(access, grants))
-  }
-
-  async #authorize(access: ResourceAccess, r: CheckResult, desc?: string): Promise<void> {
-    if (r.verdict === "allow") return
-    if (r.verdict === "ask" && this.#opts.allow) {
-      const ok = await this.#opts.allow({
-        access,
-        ask: r.ask,
-        desc,
-        reason: r.reason,
-        suggestions: r.suggestions,
-      })
-      if (ok) return
-    }
-    throw new AiError({
-      code: "PERMISSION_DENIED",
-      data: {
-        access,
-        suggestions: r.verdict === "ask" ? r.suggestions : undefined,
-        verdict: r.verdict,
-      },
-      message: r.reason,
-      // `ask` verdicts that the user denied this turn are retryable —
-      // they may add a rule later. Hard `deny` is not.
-      retryable: r.verdict === "ask",
-    })
   }
 
   /** Tear down session-scoped resources. Called on agent disposal — the

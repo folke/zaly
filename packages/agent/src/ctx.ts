@@ -261,7 +261,11 @@ export class AgentContext extends Emitter<AgentContextEvents> {
       async (opts?: PermissionOptions | PermissionManager) => {
         if (isInstance<PermissionManager>(opts)) return opts
         const { PermissionManager } = await import("./permissions/manager.ts")
-        return new PermissionManager({ ...opts, cwd: this.cwd })
+        return new PermissionManager({
+          ...opts,
+          allow: this.#opts.allow ?? opts?.allow,
+          cwd: this.cwd,
+        })
       },
       toValue(this.#opts.permissions)
     )
