@@ -1,5 +1,46 @@
 # Changelog
 
+## [0.8.0](https://github.com/folke/zaly/compare/v0.7.0...v0.8.0) (2026-12-13)
+
+
+### 🚀 Enhancements
+
+* **agent:** bundle version-matched documentation ([f3fc398](https://github.com/folke/zaly/commit/f3fc398207df7a9b5cdcfc5fbb059c2f5454aa19))
+* **cli:** allow passing an extra plugin to load with --plugin ([26f4b24](https://github.com/folke/zaly/commit/26f4b24baac9ae9626f2119e0a964128c57f2735))
+* **config:** publish JSON schemas and add file metadata ([c04003e](https://github.com/folke/zaly/commit/c04003e1edacef545218b4beff070143b5f1bf94))
+* **tui:** added responsive() widget, reactive on render layout ([ac64b4c](https://github.com/folke/zaly/commit/ac64b4c0bfac15126c59a502d754188c175899bc))
+* **tui:** reactive Node.renderHeight ([62e2b97](https://github.com/folke/zaly/commit/62e2b971314bac9ad19dca0da0170ee00865f6b6))
+
+
+### 🩹 Fixes
+
+* **agent:** respect model changes before proactive compaction ([5f9421c](https://github.com/folke/zaly/commit/5f9421c7e9c570c786b76f0ba8ffe02e3f08953b))
+* **agent:** trim trailing newlines of command templates ([8bd72b2](https://github.com/folke/zaly/commit/8bd72b2a3420a37b0dd9a9250849cd22c3eb6514))
+* **tui:** account for footer in maxHeight for select() ([09aa0d8](https://github.com/folke/zaly/commit/09aa0d8075df777bdd389fa0e49605617b6320c7))
+* **tui:** picker now honors maxHeight ([5a1fb5b](https://github.com/folke/zaly/commit/5a1fb5bb9f7e55ece470582e50f7b043ff1081c9))
+
+
+### 📖 Documentation
+
+* added bun test --parallel as a fast option to AGENTS.md ([17ad958](https://github.com/folke/zaly/commit/17ad9586d6f53d4f1dd3534e469011eafc0a62ae))
+* fonts ([949d0c2](https://github.com/folke/zaly/commit/949d0c269d041769f1eb407dfb308a919a0510f3))
+* gen docs ([40c4399](https://github.com/folke/zaly/commit/40c4399f5314ea7c8af5adb1e2e5a9f84edf6f1b))
+* refresh homepage and terminal demos ([2913e8d](https://github.com/folke/zaly/commit/2913e8d3bf94cf417a5380a71eb33b7681fcda25))
+* reorganize plugin guides and generate widget references ([12faf06](https://github.com/folke/zaly/commit/12faf06d74aec996a8961219ecc3a71f57cbabc2))
+* **vhs:** updated vhs and asccinema casts ([9945188](https://github.com/folke/zaly/commit/9945188e9cfcecfb1d922734fb529a9674c8fbfd))
+
+
+### ✅ Tests
+
+* fix prompt tests ([19fbf9b](https://github.com/folke/zaly/commit/19fbf9b1436bbcdd99fb8c742e9adf3d5224f54e))
+* **tui:** verify the select counter fits its row budget ([10fedcd](https://github.com/folke/zaly/commit/10fedcd2e1c71476cdec5b90452ec84a61846fa7))
+
+
+### 📦 Build
+
+* bump bun to 1.4.5 ([bd35a07](https://github.com/folke/zaly/commit/bd35a07e44fd89cd0db7995399d5f953d26e328d))
+* bun z test --bun, now runs bun test with --parallel ([4efe35a](https://github.com/folke/zaly/commit/4efe35a32583cd4bfc9c1ed59a38eb0d1b70171c))
+
 ## [0.7.0](https://github.com/folke/zaly/compare/v0.6.0...v0.7.0) (2026-12-11)
 
 
