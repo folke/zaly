@@ -629,9 +629,9 @@ describe("Input — end-to-end via router + keymap", () => {
     ["alt-v", "\x1bv"],
   ])("%s invokes the clipboard paste action", (_binding, sequence) => {
     const { n, router } = mount()
-    const paste = vi.spyOn(n.actions, "input.paste").mockImplementation(() => {})
+    const p = vi.spyOn(n.actions, "input.paste").mockImplementation(() => {})
     for (const event of new Decoder().feed(sequence)) router.dispatch(event)
-    expect(paste).toHaveBeenCalledOnce()
+    expect(p).toHaveBeenCalledOnce()
   })
 
   test("counts carriage-return lines in a bracketed paste before submitting", () => {

@@ -1,6 +1,5 @@
-import { delimiter } from "node:path"
 import { platform } from "node:process"
-import { join } from "pathe"
+import { delimiter, join } from "pathe"
 import { safeStat } from "../utils.ts"
 
 // ── Environment helpers ────────────────────────────────────────────────
