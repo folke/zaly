@@ -131,7 +131,6 @@ of the conversation guide. Avoid empty navigation groups or placeholder pages.
   - We should mainly mention the different ways to authenticate
   - OpenAI Codex with ChatGPT subscription deserves a special mention
 - Which terminal/platform combinations do we actively document and test?
-  - for now, I'd limit to Linux / MacOS. Haven't tested Windows yet.
   - Ghostty & Kitty have full support for the inline KGP.
   - other terminals that are good, but without images: Alacritty, WezTerm, iTerm2
 - Should package/API documentation eventually get its own top-level section?

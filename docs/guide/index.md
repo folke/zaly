@@ -29,16 +29,10 @@ that hook.
 ## Requirements and terminal support {#terminal-support}
 
 - Node.js **22.18.0 or newer**.
-- Linux or macOS. Windows is currently **untested**, not declared unsupported.
+- Linux, macOS & Windows
 - A modern terminal
-
-| Terminal  | zaly experience                                                      |
-| --------- | -------------------------------------------------------------------- |
-| Ghostty   | Full inline image support through the Kitty Graphics Protocol (KGP). |
-| Kitty     | Full inline image support through KGP.                               |
-| Alacritty | Good text-only experience.                                           |
-| WezTerm   | Good text-only experience.                                           |
-| iTerm2    | Good text-only experience.                                           |
+  - [Ghostty](https://ghostty.org/), [Kitty](https://sw.kovidgoyal.net/kitty/) (images supported)
+  - [Alacritty](https://alacritty.org/), [WezTerm](https://wezterm.org/), [iTerm2](https://iterm2.com/), [Windows Terminal](https://learn.microsoft.com/windows/terminal/)
 
 ## Open a project
 
