@@ -3,7 +3,7 @@ import type { Player } from "asciinema-player"
 
 import { onBeforeUnmount, onMounted, ref } from "vue"
 
-const props = withDefaults(defineProps<{ src?: string; label?: string }>(), {
+const props = withDefaults(defineProps<{ src?: string; label?: string; title?: string }>(), {
   src: "/demos/quickstart.cast",
   label: "zaly quickstart: fix a calculation bug and run its tests",
 })
@@ -56,8 +56,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <figure class="home-demo" :aria-label="props.label">
-    <p v-if="failed" class="home-demo-error" role="status">Terminal demo unavailable.</p>
-    <div v-else ref="container" class="home-demo-player" />
+  <figure class="home-terminal" :aria-label="props.label">
+    <figcaption v-if="props.title" class="home-terminal-title">
+      <span v-for="dot in 3" :key="dot" class="home-terminal-dot" aria-hidden="true" />
+      <span class="home-terminal-caption" aria-hidden="true">zaly / {{ props.title }}</span>
+    </figcaption>
+    <div class="home-demo">
+      <p v-if="failed" class="home-demo-error" role="status">Terminal demo unavailable.</p>
+      <div v-else ref="container" class="home-demo-player" />
+    </div>
   </figure>
 </template>

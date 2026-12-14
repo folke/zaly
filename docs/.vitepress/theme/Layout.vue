@@ -10,7 +10,7 @@ import HomeInstall from "./HomeInstall.md"
       <div class="home-install vp-doc"><HomeInstall /></div>
     </template>
     <template #home-hero-image>
-      <HomeDemo />
+      <HomeDemo title="quickstart" />
     </template>
   </DefaultTheme.Layout>
 </template>

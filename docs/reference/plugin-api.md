@@ -21,7 +21,7 @@ Detached snapshot of the current resolved configuration; changes do not affect t
 ### api.log
 
 ```ts
-log: Logger<LogMeta<{}>>
+log: Logger<LogMeta>
 ```
 
 The host logger scoped to this plugin.
@@ -50,6 +50,14 @@ onDispose(fn: () => MaybePromise): void
 
 Register cleanup before unloading starts. Callbacks are awaited in reverse
 registration order, and all are attempted even if one fails.
+
+### api.healthCheck
+
+```ts
+healthCheck(check: (logger: Logger) => MaybePromise): void
+```
+
+Register a health check to be run by the host's doctor command.
 
 ## api.agent
 

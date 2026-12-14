@@ -55,6 +55,13 @@ Summarize older history while preserving recent messages.
 Action: `app.compact`
 
 
+## /doctor
+
+Run health checks
+
+Action: `app.doctor`
+
+
 ## /help
 
 Show or hide the keyboard shortcut help overlay.
