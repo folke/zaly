@@ -96,9 +96,13 @@ describe("key pattern validation", () => {
     expect(isKeyPattern("ctrl--")).toBe(true)
   })
 
-  test("rejects shifted printable punctuation/digits", () => {
-    expect(() => canonical("shift-2")).toThrow(/will not trigger/)
-    expect(() => canonical("shift-=")).toThrow(/will not trigger/)
+  test("accepts explicit Shift on digits and punctuation from extended keyboards", () => {
+    expect(canonical("shift-2")).toBe("shift-2")
+    expect(canonical("shift-=")).toBe("shift-=")
+    const event = k(";", { meta: true, shift: true })
+    expect(canonical(canonical(event))).toBe("meta-shift-;")
+    expect(keyMatches(event, "meta-shift-;")).toBe(true)
+    expect(keyMatches(event, "meta-:")).toBe(false)
   })
 
   test("accepts shifted letters and special keys", () => {

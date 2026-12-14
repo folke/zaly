@@ -119,12 +119,6 @@ function parsePattern(pattern: string): ParsedPattern {
   if (name === "") throw new KeyPatternError(pattern, "missing key name")
   if (name.includes("-") && name !== "-") throw new KeyPatternError(pattern, "too many keys")
   if (!isPrintableKeyName(name)) throw new KeyPatternError(pattern, `unknown key name: ${name}`)
-  if (mods.shift && !canUseShiftModifier(name)) {
-    throw new KeyPatternError(
-      pattern,
-      `shift-${name} will not trigger; bind the shifted character instead`
-    )
-  }
   return ret
 }
 
@@ -137,10 +131,6 @@ function normalizeKey(p: ParsedPattern): ParsedPattern {
 function isPrintableKeyName(s: string): boolean {
   // oxlint-disable-next-line typescript/no-misused-spread
   return SPECIAL_KEY_NAMES.has(s) || ([...s].length === 1 && !/[\p{C}]/u.test(s))
-}
-
-function canUseShiftModifier(name: string): boolean {
-  return /^[a-zA-Z]$/.test(name) || SPECIAL_KEY_NAMES.has(name)
 }
 
 export function isKeyPattern(s: string): s is KeyPattern {
