@@ -57,10 +57,10 @@
     "mitata": "^1.0.34"
   },
   "peerDependencies": {
-    "typebox": "^1.4.8"
+    "typebox": "^1.4.9"
   },
   "engines": {
-    "bun": ">=1.2",
+    "bun": ">=1.4.5",
     "node": ">=22.18.0"
   },
   "inlinedDependencies": {

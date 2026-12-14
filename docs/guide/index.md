@@ -1,3 +1,8 @@
+<script setup>
+import { useData } from "vitepress"
+const { theme } = useData()
+</script>
+
 # Getting Started
 
 zaly is an AI coding agent that works in your terminal. It can read and edit
@@ -28,7 +33,7 @@ that hook.
 
 ## Requirements and terminal support {#terminal-support}
 
-- Node.js **22.18.0 or newer**.
+- Node.js **{{ theme.runtime.node }} or newer**, or Bun **{{ theme.runtime.bun }} or newer**.
 - Linux, macOS & Windows
 - A modern terminal
   - [Ghostty](https://ghostty.org/), [Kitty](https://sw.kovidgoyal.net/kitty/) (images supported)

@@ -1,10 +1,13 @@
 # Contributing
 
-zaly is a Bun workspace monorepo. Use Node.js 22.18.0 or newer and Bun.
+zaly is a Bun workspace monorepo. The development toolchain is pinned in
+[`mise.toml`](./mise.toml) to the minimum supported Node.js and Bun versions.
 
 ## Development
 
-Run from the repository root:
+From the repository root, run `mise install` to install the pinned tools. If
+you haven't activated mise in your shell, prefix the commands below with
+`mise exec --` (for example, `mise exec -- bun z test --bun`).
 
 ```sh
 bun install --frozen-lockfile
@@ -19,6 +22,13 @@ Use `bun z ...` for project tooling; running it inside a package limits supporte
 commands to that package. Use `bun z test --bun <path>` to run a focused test on
 both runtimes. Extra arguments in that mode must be supported by both runners.
 Root lint also requires `actionlint` on your PATH.
+
+To change the runtime baseline, edit `mise.toml`, run `mise install`, then run
+`mise exec -- bun z sync-runtime` and `mise exec -- bun install` to refresh the
+manifests and lockfile. The sync updates package `engines` and the root
+`packageManager` and runtime type pins. `bun z update` also runs the sync and
+excludes the runtime type packages from general dependency upgrades. Keep the
+CI runtime pins in sync when changing the baseline.
 
 Keep changes focused and add tests for behavior changes. Import test APIs from
 `vitest`, not `bun:test`, so tests work in both runtimes. Commit generated changes

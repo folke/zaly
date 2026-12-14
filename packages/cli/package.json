@@ -73,7 +73,7 @@
     "unplugin-replace": "^0.9.1"
   },
   "engines": {
-    "bun": ">=1.2",
+    "bun": ">=1.4.5",
     "node": ">=22.18.0"
   },
   "inlinedDependencies": {

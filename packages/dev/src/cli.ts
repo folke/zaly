@@ -66,6 +66,13 @@ const main = defineCommand({
         await exec(["tsdown", "--cwd", workspace, ...(pkg ? ["--filter", pkg.name] : [])])
       },
     }),
+    "sync-runtime": defineCommand({
+      meta: { name: "sync-runtime", description: "Sync workspace runtime requirements from mise.toml" },
+      run: async () => {
+        const { syncRuntime } = await import("./sync-runtime.ts")
+        await syncRuntime()
+      },
+    }),
     update: defineCommand({
       meta: {
         name: "update",
@@ -73,10 +80,12 @@ const main = defineCommand({
         description: "Update the current package (or all when run from root)",
       },
       run: async () => {
-        await exec(["bun", "update", "-r", "--latest"])
+        const { runtimeTypeExclusions, syncRuntime } = await import("./sync-runtime.ts")
+        await syncRuntime()
+        await exec(["bun", "update", "-r", "--latest", ...runtimeTypeExclusions])
         for (const pkg of await resolvePkgs()) {
           console.log(`Updating ${pkg.name}...`)
-          await exec(["bun", "update", "--cwd", pkg.dir, "--latest"])
+          await exec(["bun", "update", "--cwd", pkg.dir, "--latest", ...runtimeTypeExclusions])
         }
       },
     }),

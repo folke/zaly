@@ -61,7 +61,7 @@
     "semver": "^7.8.6"
   },
   "engines": {
-    "bun": ">=1.2",
+    "bun": ">=1.4.5",
     "node": ">=22.18.0"
   },
   "inlinedDependencies": {

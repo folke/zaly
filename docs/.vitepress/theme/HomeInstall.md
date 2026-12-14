@@ -1,3 +1,8 @@
+<script setup>
+import { useData } from "vitepress"
+const { theme } = useData()
+</script>
+
 ::: code-group
 
 ```sh [bun]
@@ -14,4 +19,4 @@ pnpm add -g @zaly/cli
 
 :::
 
-Then run `zaly` in your project. [Node.js 22.18+ · Linux, macOS & Windows](/guide/)
+Then run `zaly` in your project. [Node.js {{ theme.runtime.node }}+ or Bun {{ theme.runtime.bun }}+ · Linux, macOS & Windows](/guide/)

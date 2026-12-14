@@ -1,8 +1,11 @@
+import type { DefaultTheme } from "vitepress"
+
 import { defineConfig } from "vitepress"
 import { groupIconMdPlugin, groupIconVitePlugin } from "vitepress-plugin-group-icons"
+import cli from "../../packages/cli/package.json" with { type: "json" }
 import { widgetPages } from "./widget-pages.ts"
 
-export default defineConfig({
+export default defineConfig<DefaultTheme.Config & { runtime: { bun: string; node: string } }>({
   title: "zaly",
   description: "Terminal coding agent with instant resume and TypeScript plugins.",
   cleanUrls: true,
@@ -40,6 +43,10 @@ export default defineConfig({
     ],
   },
   themeConfig: {
+    runtime: {
+      bun: cli.engines.bun.replace(/^>=\s*/, ""),
+      node: cli.engines.node.replace(/^>=\s*/, ""),
+    },
     logo: { light: "/logo/wordmark-light.svg", dark: "/logo/wordmark-dark.svg", alt: "zaly" },
     siteTitle: false,
     nav: [

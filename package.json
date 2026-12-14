@@ -39,18 +39,17 @@
   },
   "devDependencies": {
     "@arethetypeswrong/core": "^0.18.5",
-    "@types/bun": "^1.4.5",
-    "@types/node": "^26.6.12",
+    "@types/bun": "1.4.5",
+    "@types/node": "22.18.0",
     "@typescript/native-preview": "^7.0.0-dev.20260707.2",
     "@vitest/coverage-v8": "5.1.2",
     "@zaly/dev": "workspace:*",
     "asciinema-player": "^3.19.0",
-    "knip": "^6.55.0",
-    "oxfmt": "^0.82.0",
-    "oxlint": "^1.97.0",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
     "publint": "^0.3.25",
-    "tsdown": "^0.23.9",
-    "tsrs": "^7.1.0-rc.3",
+    "tsdown": "^0.23.10",
+    "tsrs": "^7.1.0-rc.4",
     "typedoc": "^0.28.20",
     "typedoc-plugin-markdown": "^4.14.1",
     "typedoc-vitepress-theme": "^1.1.4",
@@ -63,10 +62,11 @@
     "@types/markdown-it": "14.1.2"
   },
   "engines": {
-    "bun": ">=1.2",
+    "bun": ">=1.4.5",
     "node": ">=22.18.0"
   },
   "patchedDependencies": {
     "@microsoft/api-extractor@7.61.0": "patches/@microsoft%2Fapi-extractor@7.61.0.patch"
-  }
+  },
+  "packageManager": "bun@1.4.5"
 }
