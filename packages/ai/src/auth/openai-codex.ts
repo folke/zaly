@@ -105,7 +105,7 @@ export const codexOauth: OAuthOptions = {
   },
 }
 
-function decodeJwt(token: string): JwtPayload | undefined {
+export function decodeJwt(token: string): JwtPayload | undefined {
   const parts = token.split(".")
   if (parts.length !== 3) return undefined
   try {
@@ -115,9 +115,12 @@ function decodeJwt(token: string): JwtPayload | undefined {
   }
 }
 
-function buildCodexHeaders(creds: OAuthToken): Record<string, string> {
+export function buildCodexHeaders(
+  creds: OAuthToken,
+  explicitAccountId?: string
+): Record<string, string> {
   const payload = decodeJwt(creds.access)
-  const accountId = payload?.[JWT_AUTH_CLAIM]?.chatgpt_account_id
+  const accountId = explicitAccountId ?? payload?.[JWT_AUTH_CLAIM]?.chatgpt_account_id
   if (typeof accountId !== "string" || accountId === "") {
     throw new Error("Failed to extract chatgpt_account_id from access token")
   }

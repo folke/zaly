@@ -11,9 +11,13 @@ const resource = "https://api.openai.com/v1"
 const dynamic = "dynamic_agent_client"
 const tokenUrl = `${issuer}/api/accounts/oauth/token`
 const scope = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"
-type Registration = { clientId: string; subject: string }
+type Registration = { clientId: string; email?: string; hostId?: string; subject: string }
 type Host = { hostId: string; registration?: Registration }
 type Grant = OAuthTokenResponse & { id_token?: string }
+export type LoginChatGPTOptions = {
+  /** Allocate a fresh OSS dynamic host/client registration for adding an extra account. */
+  freshRegistration?: boolean
+}
 
 export const chatgptOAuth: OAuthOptions = {
   apiKey: (token) => ({ key: token.access, source: "oauth" }),
@@ -38,7 +42,11 @@ function decode(part: string) {
   return JSON.parse(Buffer.from(part, "base64url").toString()) as Record<string, unknown>
 }
 
-async function identity(jwt: string, clientId: string, nonce?: string) {
+async function identityDetails(
+  jwt: string,
+  clientId: string,
+  nonce?: string
+): Promise<{ email?: string; subject: string }> {
   const pieces = jwt.split(".")
   if (pieces.length !== 3) throw new Error("Invalid ChatGPT ID token")
   const [header, payload, signature] = pieces
@@ -80,7 +88,13 @@ async function identity(jwt: string, clientId: string, nonce?: string) {
     (nonce !== undefined && c.nonce !== nonce)
   )
     throw new Error("Invalid ChatGPT identity, audience, nonce or expiration")
-  return c.sub
+  const email = typeof c.email === "string" && c.email.trim() ? c.email.trim() : undefined
+  return { ...(email ? { email } : {}), subject: c.sub }
+}
+
+async function identity(jwt: string, clientId: string, nonce?: string) {
+  const details = await identityDetails(jwt, clientId, nonce)
+  return details.subject
 }
 
 function credentials(g: Grant, reg: Registration, previous?: OAuthToken): OAuthToken {
@@ -96,9 +110,17 @@ function credentials(g: Grant, reg: Registration, previous?: OAuthToken): OAuthT
     g.token_type?.toLowerCase() !== "bearer"
   )
     throw new Error("Incomplete ChatGPT token response")
+  const email = reg.email ?? previous?.chatgpt?.email
+  const hostId = reg.hostId ?? previous?.chatgpt?.hostId
   return {
     access: g.access_token,
-    chatgpt: { clientId: reg.clientId, scopes, subject: reg.subject },
+    chatgpt: {
+      clientId: reg.clientId,
+      ...(email ? { email } : {}),
+      ...(hostId ? { hostId } : {}),
+      scopes,
+      subject: reg.subject,
+    },
     expires: Date.now() + g.expires_in * 1000,
     refresh,
   }
@@ -118,11 +140,22 @@ export async function refreshChatGPT(token: OAuthToken) {
 }
 
 // OSS dynamic registration: the callback supplies the real client ID on first sign-in.
-export async function loginChatGPT(opts: OAuthCallbacks, path: string, previous?: Registration) {
-  const file = await loadJsonFile<Host>(`${path}.chatgpt`, { mode: 0o600 })
-  await file.update((old) => old ?? { hostId: `urn:uuid:${randomUUID()}` })
-  const host = file.$!
-  const reg = previous ?? host.registration
+export async function loginChatGPT(
+  opts: OAuthCallbacks,
+  path: string,
+  previous?: Registration,
+  loginOpts: LoginChatGPTOptions = {}
+) {
+  const fresh = loginOpts.freshRegistration === true
+  const file = fresh ? undefined : await loadJsonFile<Host>(`${path}.chatgpt`, { mode: 0o600 })
+  if (file) {
+    await file.update((old) => old ?? { hostId: `urn:uuid:${randomUUID()}` })
+  }
+  const host: Host = fresh
+    ? { hostId: `urn:uuid:${randomUUID()}` }
+    : (file?.$ ?? { hostId: `urn:uuid:${randomUUID()}` })
+  const effectiveHostId = fresh ? host.hostId : (previous?.hostId ?? host.hostId)
+  const reg = fresh ? undefined : (previous ?? host.registration)
   const state = randomUUID(),
     nonce = randomUUID()
   const { challenge, verifier } = await generatePkce()
@@ -158,7 +191,7 @@ export async function loginChatGPT(opts: OAuthCallbacks, path: string, previous?
       client_id: reg?.clientId ?? dynamic,
       code_challenge: challenge,
       code_challenge_method: "S256",
-      ext_agent_host_id: host.hostId,
+      ext_agent_host_id: effectiveHostId,
       nonce,
       redirect_uri,
       resource,
@@ -198,11 +231,18 @@ export async function loginChatGPT(opts: OAuthCallbacks, path: string, previous?
       signal
     )
     if (!g.id_token) throw new Error("Missing ChatGPT identity")
-    const subject = await identity(g.id_token, clientId, nonce)
+    const { email, subject } = await identityDetails(g.id_token, clientId, nonce)
     if (reg && reg.subject !== subject) throw new Error("ChatGPT account changed")
-    const registration = { clientId, subject }
+    const registration: Registration = {
+      clientId,
+      ...(email ? { email } : {}),
+      hostId: effectiveHostId,
+      subject,
+    }
     const token = credentials(g, registration)
-    await file.update({ ...host, registration })
+    if (file) {
+      await file.update({ ...host, registration: { clientId, subject } })
+    }
     return token
   } finally {
     server.close()

@@ -21,6 +21,7 @@ import type {
 
 import { safeStringify } from "@zaly/shared"
 import { resolveApiKey } from "../auth/manager.ts"
+import { QuotaLimitError } from "../error.ts"
 import {
   attachmentToMeta,
   compressImages,
@@ -781,40 +782,64 @@ function mapStatus(
 async function formatError(response: Response, friendly: Quirks["friendlyErrors"]): Promise<Error> {
   const text = await response.text().catch(() => "")
   const generic = `OpenAI Responses ${response.status}: ${text || response.statusText}`
-  if (friendly !== "codex") return new Error(generic)
 
-  // ChatGPT-backed codex backend returns structured error envelopes
-  // with usage-limit specifics worth surfacing. Falls back to the
-  // generic message when parsing fails.
-  try {
-    const parsed = JSON.parse(text) as {
-      error?: {
+  let parsedErr:
+    | {
         code?: string
         type?: string
         message?: string
         plan_type?: string
         resets_at?: number
       }
-    }
-    const err = parsed.error
-    if (err !== undefined) {
-      const code = err.code ?? err.type ?? ""
-      if (
-        /usage_limit_reached|usage_not_included|rate_limit_exceeded/i.test(code) ||
-        response.status === 429
-      ) {
-        const plan = err.plan_type !== undefined ? ` (${err.plan_type.toLowerCase()} plan)` : ""
-        const mins =
-          err.resets_at !== undefined
-            ? Math.max(0, Math.round((err.resets_at * 1000 - Date.now()) / 60_000))
-            : undefined
-        const when = mins !== undefined ? ` Try again in ~${mins} min.` : ""
-        return new Error(`ChatGPT usage limit reached${plan}.${when}`.trim())
-      }
-      if (err.message !== undefined && err.message !== "") return new Error(err.message)
-    }
+    | undefined
+  try {
+    const parsed = JSON.parse(text) as { error?: typeof parsedErr }
+    parsedErr = parsed.error
   } catch {
-    // fall through to generic
+    parsedErr = undefined
+  }
+
+  const code = parsedErr?.code ?? parsedErr?.type ?? ""
+  const resetsAt =
+    typeof parsedErr?.resets_at === "number" ? parsedErr.resets_at * 1000 : undefined
+  const isQuotaLimit =
+    /usage_limit_reached|usage_not_included|insufficient_quota|rate_limit_exceeded/i.test(code) ||
+    response.status === 429
+
+  if (friendly !== "codex") {
+    if (isQuotaLimit) {
+      return new QuotaLimitError(generic, {
+        ...(code ? { code } : {}),
+        ...(resetsAt !== undefined ? { resetsAt } : {}),
+        status: response.status,
+      })
+    }
+    return new Error(generic)
+  }
+
+  // ChatGPT-backed codex backend returns structured error envelopes
+  // with usage-limit specifics worth surfacing. Falls back to the
+  // generic message when parsing fails.
+  if (parsedErr !== undefined) {
+    if (isQuotaLimit) {
+      const plan =
+        parsedErr.plan_type !== undefined ? ` (${parsedErr.plan_type.toLowerCase()} plan)` : ""
+      const mins =
+        resetsAt !== undefined
+          ? Math.max(0, Math.round((resetsAt - Date.now()) / 60_000))
+          : undefined
+      const when = mins !== undefined ? ` Try again in ~${mins} min.` : ""
+      return new QuotaLimitError(`ChatGPT usage limit reached${plan}.${when}`.trim(), {
+        ...(code ? { code } : {}),
+        ...(resetsAt !== undefined ? { resetsAt } : {}),
+        status: response.status,
+      })
+    }
+    if (parsedErr.message !== undefined && parsedErr.message !== "")
+      return new Error(parsedErr.message)
+  }
+  if (response.status === 429) {
+    return new QuotaLimitError(generic, { status: response.status })
   }
   return new Error(generic)
 }

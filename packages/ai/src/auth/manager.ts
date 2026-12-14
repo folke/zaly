@@ -2,16 +2,42 @@ import type { MaybePromise } from "@zaly/shared"
 import type { JsonFile } from "@zaly/shared/json"
 import type { Logger } from "@zaly/shared/logger"
 import type { ModelSpec, ModelProvider, ProviderOptions } from "../types.ts"
+import type { SwitchCodexViaCcswapOptions, SwitchCodexViaCcswapResult } from "./codex-ccswap.ts"
 import type { OAuthCallbacks, OAuthLogin, OAuthOptions, OAuthToken } from "./oauth/types.ts"
 
 import { loadJsonFile } from "@zaly/shared/json"
+import { switchCodexViaCcswap } from "./codex-ccswap.ts"
 
 type StoredApiKey = Omit<ApiKey, "source">
+
+export type StoredOAuthAccount = {
+  exhaustedUntil?: number
+  headers?: Record<string, string>
+  id: string
+  key: string
+  label?: string
+  token: OAuthToken
+}
+
+export type OAuthAccountInfo = {
+  active: boolean
+  exhaustedUntil?: number
+  id: string
+  label: string
+}
+
+export type QuotaRotateResult = {
+  accountId?: string
+  accountLabel?: string
+  switched: boolean
+}
 
 export type ApiKeySecret = {
   type: "api-key"
 } & StoredApiKey
 export type OAuthSecret = {
+  accounts?: StoredOAuthAccount[]
+  activeAccountId?: string
   type: "oauth"
   token: OAuthToken
 } & StoredApiKey
@@ -43,11 +69,71 @@ export type AuthManagerOpts = {
    * - `false`: Disable bash resolving.
    * - `string[]`: Use a custom bash shell with the provided arguments. */
   bash?: boolean | string[]
+  /** Override on-demand `ccswap codex` switcher (used in tests or to disable). */
+  codexSwitcher?:
+    | false
+    | ((opts: SwitchCodexViaCcswapOptions) => Promise<SwitchCodexViaCcswapResult | undefined>)
   /** Whether to resolve environment variables in secrets. Defaults to `true`. */
   env?: boolean
 }
 
 const REFRESH_LEEWAY_MS = 60_000
+const DEFAULT_QUOTA_COOLDOWN_MS = 15 * 60_000
+
+function deriveAccountId(secret: Pick<OAuthSecret, "activeAccountId" | "headers" | "token">): string {
+  if (secret.activeAccountId) return secret.activeAccountId
+  if (secret.token.chatgpt?.subject) return secret.token.chatgpt.subject
+  const headerAccount = secret.headers?.["chatgpt-account-id"]
+  if (headerAccount) return headerAccount
+  return "default"
+}
+
+function deriveAccountLabel(account: {
+  id: string
+  label?: string
+  token: OAuthToken
+}): string {
+  if (account.label) return account.label
+  if (account.token.chatgpt?.email) return account.token.chatgpt.email
+  if (account.id.length > 20) return `${account.id.slice(0, 8)}…${account.id.slice(-4)}`
+  return account.id
+}
+
+function normalizeOAuthAccounts(secret: OAuthSecret): {
+  accounts: StoredOAuthAccount[]
+  activeId: string
+} {
+  const activeId = deriveAccountId(secret)
+  if (Array.isArray(secret.accounts) && secret.accounts.length > 0) {
+    const accounts = secret.accounts.map((a) => ({ ...a }))
+    const hasActive = accounts.some((a) => a.id === activeId)
+    if (hasActive) return { accounts, activeId }
+    return { accounts, activeId: accounts[0]!.id }
+  }
+  const single: StoredOAuthAccount = {
+    ...(secret.headers ? { headers: secret.headers } : {}),
+    id: activeId,
+    key: secret.key,
+    ...(secret.token.chatgpt?.email ? { label: secret.token.chatgpt.email } : {}),
+    token: secret.token,
+  }
+  return { accounts: [single], activeId }
+}
+
+function composeOAuthSecret(
+  accounts: StoredOAuthAccount[],
+  activeId: string
+): OAuthSecret {
+  const active = accounts.find((a) => a.id === activeId) ?? accounts[0]!
+  return {
+    accounts,
+    activeAccountId: active.id,
+    ...(active.headers ? { headers: active.headers } : {}),
+    key: active.key,
+    token: active.token,
+    type: "oauth",
+  }
+}
 
 function needsRefresh(token: OAuthToken): boolean {
   return !!token.refresh && token.expires - Date.now() < REFRESH_LEEWAY_MS
@@ -171,25 +257,100 @@ export class AuthManager {
 
     if (provider.id === "openai-chatgpt" && oauth) {
       const path = this.#json.path
-      return [
+      const old = this.get(provider.id)
+      const saveChatGPTAccount = async (token: OAuthToken, apiKey: ApiKey) => {
+        const accountId = token.chatgpt?.subject ?? "default"
+        const accountLabel = token.chatgpt?.email
+        await this.#json!.update((prev) => {
+          const existing = prev?.[provider.id]
+          const base =
+            existing?.type === "oauth" ? normalizeOAuthAccounts(existing).accounts : []
+          const nextEntry: StoredOAuthAccount = {
+            id: accountId,
+            key: apiKey.key,
+            ...(accountLabel ? { label: accountLabel } : {}),
+            token,
+          }
+          const idx = base.findIndex((a) => a.id === accountId)
+          if (idx !== -1) base[idx] = nextEntry
+          else base.push(nextEntry)
+          return {
+            ...prev,
+            [provider.id]: composeOAuthSecret(base, accountId),
+          }
+        })
+      }
+
+      if (old?.type !== "oauth") {
+        return [
+          {
+            desc: "Continue with ChatGPT",
+            login: async (opts) => {
+              const { loginChatGPT } = await import("./chatgpt.ts")
+              const cur = this.get(provider.id)
+              const token = await loginChatGPT(
+                opts,
+                path,
+                cur?.type === "oauth" ? cur.token.chatgpt : undefined
+              )
+              if (opts.signal?.aborted) return
+              const key = await oauth.apiKey(token)
+              await saveChatGPTAccount(token, key)
+              return key
+            },
+            method: "oauth-browser",
+          },
+        ]
+      }
+
+      const existingAccounts = this.listAccounts(provider.id)
+      const methods: AuthLogin[] = [
         {
-          desc: "Continue with ChatGPT",
+          desc: "Continue with ChatGPT (add another account)",
           login: async (opts) => {
             const { loginChatGPT } = await import("./chatgpt.ts")
-            const old = this.get(provider.id)
+            const token = await loginChatGPT(opts, path, undefined, { freshRegistration: true })
+            if (opts.signal?.aborted) return
+            const key = await oauth.apiKey(token)
+            await saveChatGPTAccount(token, key)
+            return key
+          },
+          method: "oauth-browser",
+        },
+        {
+          desc: "Continue with ChatGPT (re-authenticate current account)",
+          login: async (opts) => {
+            const { loginChatGPT } = await import("./chatgpt.ts")
+            const cur = this.get(provider.id)
             const token = await loginChatGPT(
               opts,
               path,
-              old?.type === "oauth" ? old.token.chatgpt : undefined
+              cur?.type === "oauth" ? cur.token.chatgpt : undefined
             )
             if (opts.signal?.aborted) return
             const key = await oauth.apiKey(token)
-            await this.set(provider.id, { key: key.key, token, type: "oauth" })
+            await saveChatGPTAccount(token, key)
             return key
           },
           method: "oauth-browser",
         },
       ]
+      for (const acc of existingAccounts) {
+        if (acc.active) continue
+        methods.push({
+          desc: `Switch ChatGPT account → ${acc.label}`,
+          login: async () => {
+            const ok = await this.switchAccount(provider.id, acc.id)
+            if (!ok) return
+            const next = this.get(provider.id)
+            if (next?.type === "oauth") {
+              return { headers: next.headers, key: next.key, source: "oauth" }
+            }
+          },
+          method: "oauth-browser",
+        })
+      }
+      return methods
     }
     if (oauth?.browser)
       logins.push({
@@ -312,7 +473,25 @@ export class AuthManager {
         current = await refreshToken(token, oauth)
       }
       const { source: _source, ...key } = await oauth.apiKey(current)
-      result = { ...key, token: current, type: "oauth" }
+      if (Array.isArray(stored.accounts) && stored.accounts.length > 0) {
+        const { accounts, activeId } = normalizeOAuthAccounts(stored)
+        const updated: StoredOAuthAccount[] = []
+        for (const a of accounts) {
+          if (a.id === activeId) {
+            updated.push({
+              ...a,
+              ...(key.headers ? { headers: key.headers } : {}),
+              key: key.key,
+              token: current,
+            })
+          } else {
+            updated.push(a)
+          }
+        }
+        result = composeOAuthSecret(updated, activeId)
+      } else {
+        result = { ...key, token: current, type: "oauth" }
+      }
       return { ...secrets, [id]: result }
     })
     if (result?.type === "api-key")
@@ -338,6 +517,122 @@ export class AuthManager {
 
   get(name: string): AuthSecret | undefined {
     return this.#secrets[name]
+  }
+
+  /** Return all stored OAuth accounts for `providerId` (works for legacy single-account secrets too). */
+  listAccounts(providerId: string): OAuthAccountInfo[] {
+    const secret = this.get(providerId)
+    if (secret?.type !== "oauth") return []
+    const { accounts, activeId } = normalizeOAuthAccounts(secret)
+    const out: OAuthAccountInfo[] = []
+    for (const a of accounts) {
+      out.push({
+        active: a.id === activeId,
+        ...(a.exhaustedUntil !== undefined ? { exhaustedUntil: a.exhaustedUntil } : {}),
+        id: a.id,
+        label: deriveAccountLabel(a),
+      })
+    }
+    return out
+  }
+
+  /** Switch the active stored OAuth account for `providerId`. */
+  async switchAccount(providerId: string, accountId: string): Promise<boolean> {
+    if (!this.#json) return false
+    let switched = false
+    await this.#json.update((prev) => {
+      const secret = prev?.[providerId]
+      if (secret?.type !== "oauth") return
+      const { accounts } = normalizeOAuthAccounts(secret)
+      if (!accounts.some((a) => a.id === accountId)) return
+      switched = true
+      return {
+        ...prev,
+        [providerId]: composeOAuthSecret(accounts, accountId),
+      }
+    })
+    return switched
+  }
+
+  /** Synchronous fast check: true when a locally stored alternate account exists. */
+  canRotateOnQuota(provider: Pick<ModelProvider, "id">): boolean {
+    if (provider.id !== "openai-chatgpt" && provider.id !== "openai-codex") return false
+    const accounts = this.listAccounts(provider.id)
+    if (accounts.length <= 1) return false
+    const now = Date.now()
+    return accounts.some((a) => !a.active && (!a.exhaustedUntil || a.exhaustedUntil <= now))
+  }
+
+  /**
+   * Rotate away from an exhausted OAuth account on a quota/429 error.
+   * - `openai-chatgpt`: marks current slot exhausted and switches to an available stored slot.
+   * - `openai-codex`: tries stored slots first, then falls back to on-demand `ccswap codex switch`
+   *   and imports the switched `~/.codex/auth.json` token into the auth store.
+   */
+  async rotateAccountOnQuota(
+    provider: Pick<ModelProvider, "id">,
+    opts: { cooldownMs?: number; now?: number; resetsAt?: number; triedIds?: Set<string> } = {}
+  ): Promise<QuotaRotateResult> {
+    if (provider.id !== "openai-chatgpt" && provider.id !== "openai-codex") {
+      return { switched: false }
+    }
+    if (!this.#json) return { switched: false }
+    const now = opts.now ?? Date.now()
+    const tried = opts.triedIds ?? new Set<string>()
+    const exhaustedUntil =
+      opts.resetsAt && opts.resetsAt > now
+        ? opts.resetsAt
+        : now + (opts.cooldownMs ?? DEFAULT_QUOTA_COOLDOWN_MS)
+
+    let rotated: QuotaRotateResult = { switched: false }
+
+    await this.#json.update((prev) => {
+      const secret = prev?.[provider.id]
+      if (secret?.type !== "oauth") return
+      const { accounts, activeId } = normalizeOAuthAccounts(secret)
+      tried.add(activeId)
+      const updated: StoredOAuthAccount[] = []
+      for (const a of accounts) {
+        updated.push(a.id === activeId ? { ...a, exhaustedUntil } : a)
+      }
+      const candidate = updated.find(
+        (a) => a.id !== activeId && !tried.has(a.id) && (!a.exhaustedUntil || a.exhaustedUntil <= now)
+      )
+      if (!candidate) {
+        return {
+          ...prev,
+          [provider.id]: composeOAuthSecret(updated, activeId),
+        }
+      }
+      tried.add(candidate.id)
+      rotated = {
+        accountId: candidate.id,
+        accountLabel: deriveAccountLabel(candidate),
+        switched: true,
+      }
+      return {
+        ...prev,
+        [provider.id]: composeOAuthSecret(updated, candidate.id),
+      }
+    })
+
+    if (rotated.switched) return rotated
+
+    if (provider.id === "openai-codex" && this.#opts.codexSwitcher !== false) {
+      const switcher = this.#opts.codexSwitcher ?? switchCodexViaCcswap
+      const res = await switcher({ now, triedIds: tried })
+      if (res) {
+        tried.add(res.accountId)
+        await this.set(provider.id, res.secret)
+        return {
+          accountId: res.accountId,
+          accountLabel: res.accountLabel,
+          switched: true,
+        }
+      }
+    }
+
+    return { switched: false }
   }
 
   async set(name: string, secret: AuthSecret): Promise<void> {

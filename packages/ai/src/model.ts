@@ -30,6 +30,7 @@ import { BaseCollection } from "@zaly/shared/collection"
 import { AuthManager } from "./auth/manager.ts"
 import { attachmentToMeta } from "./content/compose.ts"
 import { createTransform } from "./content/transform.ts"
+import { QuotaLimitError } from "./error.ts"
 import { getModel, loadCatalog, parseModelId } from "./models/catalog.ts"
 import { resolveReasoning } from "./models/reasoning.ts"
 import { collect } from "./provider.ts"
@@ -68,27 +69,38 @@ export class Model<T extends AnyProvider = string> {
   // here too. `undefined` when the model accepts everything — common
   // case, short-circuits in `#transform`.
   readonly #ct: ContentTransform<AnyPart>
+  readonly #auth?: AuthManager
+  readonly #logger?: Logger
 
-  constructor(opts: { id: string; spec: ModelSpec; provider: Provider<T> }) {
+  constructor(opts: {
+    auth?: AuthManager
+    id: string
+    logger?: Logger
+    spec: ModelSpec
+    provider: Provider<T>
+  }) {
     this.id = opts.id
     this.spec = opts.spec
     this.provider = opts.provider
+    this.#auth = opts.auth
+    this.#logger = opts.logger
     this.#ct = createTransform<AnyPart>()
     const unsupported = ATTACHMENT_KINDS.filter((k) => !this.canAttach(k))
     if (unsupported.length > 0) this.#ct = this.#ct.pipe(attachmentToMeta(...unsupported))
   }
 
-  #transform(messages: Message[], opts: StreamOptions): Message[] {
+  #transform(messages: Message[], opts: StreamOptions, dropReasoning = false): Message[] {
     const toolIds = pairedToolIds(messages)
     let ct = this.#ct
     ct = ct
       .map("tool-result", (part) => (toolIds.has(part.id) ? part : undefined))
       .map("tool-call", (part) => (toolIds.has(part.id) ? part : undefined))
     const ret: Message[] = []
-    const reasoning = this.spec.reasoning === true && opts.reasoning !== "off"
+    const reasoning = !dropReasoning && this.spec.reasoning === true && opts.reasoning !== "off"
     for (const m of messages) {
       let mct = ct
-      // Drop reasoning if model ids don't match or reasoning is disabled
+      // Drop reasoning if model ids don't match, reasoning is disabled,
+      // or we just rotated to a different account (encrypted reasoning tokens are account-scoped).
       if (m.role === "assistant") {
         if (!reasoning || m.meta?.modelId !== this.id) mct = mct.drop("reasoning")
         if (m.meta?.modelId !== this.id)
@@ -113,7 +125,11 @@ export class Model<T extends AnyProvider = string> {
    *
    *  If the model has catalog cost data, `finish` events get a
    *  populated `usage.cost` breakdown. */
-  #stream(ctx: Context, opts: StreamOptions = {}): AsyncIterable<StreamEvent> {
+  #stream(
+    ctx: Context,
+    opts: StreamOptions = {},
+    internal: { dropReasoning?: boolean } = {}
+  ): AsyncIterable<StreamEvent> {
     const streamOpts: StreamOptions = {
       ...opts,
       caching: opts.caching ?? true,
@@ -125,7 +141,7 @@ export class Model<T extends AnyProvider = string> {
      *  when the model accepts everything (`#transform === undefined`).
      *  Synchronous because the underlying steps are sync and we want
      *  `stream()` to stay sync at the call site. */
-    const messages = this.#transform(ctx.messages, streamOpts)
+    const messages = this.#transform(ctx.messages, streamOpts, internal.dropReasoning === true)
 
     return this.provider.stream({
       ctx: { ...ctx, messages },
@@ -135,17 +151,43 @@ export class Model<T extends AnyProvider = string> {
   }
 
   async stream(ctx: Context, opts: ModelStreamOptions = {}): Promise<AssistantMessage> {
-    const ret = await collect(this.#stream(ctx, opts), opts)
-    const meta = {
-      ...ret.message.meta, // just in case so that we capture future provider-level meta
-      finishReason: ret.finishReason,
-      modelId: this.id,
-      usage: {
-        ...ret.usage,
-        cost: this.spec.cost ? computeCost(ret.usage, this.spec.cost) : undefined,
-      },
+    const triedAccounts = new Set<string>()
+    let dropReasoning = false
+    for (let attempt = 0; ; attempt++) {
+      try {
+        // oxlint-disable-next-line no-await-in-loop
+        const ret = await collect(this.#stream(ctx, opts, { dropReasoning }), opts)
+        const meta = {
+          ...ret.message.meta, // just in case so that we capture future provider-level meta
+          finishReason: ret.finishReason,
+          modelId: this.id,
+          usage: {
+            ...ret.usage,
+            cost: this.spec.cost ? computeCost(ret.usage, this.spec.cost) : undefined,
+          },
+        }
+        return { ...ret.message, meta }
+      } catch (error) {
+        if (
+          !(error instanceof QuotaLimitError) ||
+          !this.#auth ||
+          attempt >= 3 ||
+          opts.signal?.aborted === true
+        ) {
+          throw error
+        }
+        // oxlint-disable-next-line no-await-in-loop
+        const rotated = await this.#auth.rotateAccountOnQuota(this.spec.provider, {
+          resetsAt: error.resetsAt,
+          triedIds: triedAccounts,
+        })
+        if (!rotated.switched) throw error
+        dropReasoning = true
+        this.#logger?.info(
+          `Quota limit hit on ${this.spec.provider.id}; switched account to ${rotated.accountLabel ?? rotated.accountId ?? "next"} and retrying`
+        )
+      }
     }
-    return { ...ret.message, meta }
   }
 
   canAttach(modality: Modality): boolean {
@@ -176,13 +218,23 @@ export async function loadModel(
     // Default retry on the request side — pre-stream only (`withRetry`
     // never restarts a body that's already started consuming, which
     // would waste already-generated tokens). Covers connection
-    // resets, 5xx, 429s. Mid-stream SSE failures still propagate.
-    // Callers can pass their own `fetch` to opt out / customise.
-    fetch: withRetry(spec.fetch ?? fetch),
+    // resets, 5xx, 429s. When an alternate saved account is available
+    // for quota rotation, let 429 propagate immediately to `Model.stream`
+    // so it switches accounts instead of retrying the exhausted one.
+    fetch: withRetry(spec.fetch ?? fetch, {
+      shouldRetry: ({ error, response }) => {
+        if (error !== undefined) {
+          return !(error instanceof Error && error.name === "AbortError")
+        }
+        if (response === undefined) return false
+        if (response.status === 429) return !auth.canRotateOnQuota(spec.provider)
+        return response.status >= 500 && response.status < 600
+      },
+    }),
     headers: spec.headers,
   })
 
-  return new Model({ id, provider, spec })
+  return new Model({ auth, id, logger: ctx?.logger, provider, spec })
 }
 
 /** Compute per-field USD cost from token counts + a price table.

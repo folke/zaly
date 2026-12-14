@@ -15,7 +15,13 @@ export type OAuthTokenResponse = {
 
 export type OAuthToken = {
   access: string
-  chatgpt?: { clientId: string; subject: string; scopes: string[] }
+  chatgpt?: {
+    clientId: string
+    email?: string
+    hostId?: string
+    scopes: string[]
+    subject: string
+  }
   refresh?: string
   /** Wall-clock ms epoch the access token expires at. */
   expires: number

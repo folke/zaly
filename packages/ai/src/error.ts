@@ -62,3 +62,29 @@ export function isErrorInfo(value: unknown): value is ErrorInfo {
   const v = value as Record<string, unknown>
   return typeof v.code === "string" && typeof v.message === "string"
 }
+
+export type QuotaLimitErrorOptions = {
+  code?: string
+  resetsAt?: number
+  status?: number
+}
+
+/**
+ * Structured error thrown when a provider rejects a request due to an
+ * account quota / usage limit (HTTP 429 or usage-limit error envelope).
+ * Carries optional `resetsAt` (unix ms) so `AuthManager` can cool down
+ * the exhausted account and rotate to another saved account.
+ */
+export class QuotaLimitError extends Error {
+  readonly code?: string
+  readonly resetsAt?: number
+  readonly status?: number
+
+  constructor(message: string, opts: QuotaLimitErrorOptions = {}) {
+    super(message)
+    this.name = "QuotaLimitError"
+    this.code = opts.code
+    this.resetsAt = opts.resetsAt
+    this.status = opts.status
+  }
+}

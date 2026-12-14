@@ -13,6 +13,7 @@ import { show } from "@zaly/tui/widgets/show"
 import { text } from "@zaly/tui/widgets/text"
 
 type AuthStatus = {
+  accountCount?: number
   source: AuthSource | "no-auth"
   details?: string
 }
@@ -38,7 +39,13 @@ export async function listProviders(app: App): Promise<void> {
   const authStatus = async (p: ModelProvider): Promise<AuthStatus | undefined> => {
     if (!p.oauth && !p.env?.length && !p.apiKey) return { source: "no-auth" }
     const a = await auth.getAuth(p, { verify: false })
-    return a ? { details: a.details, source: a.source } : undefined
+    if (!a) return undefined
+    const accountCount = a.source === "oauth" ? auth.listAccounts(p.id).length : undefined
+    return {
+      ...(accountCount && accountCount > 1 ? { accountCount } : {}),
+      details: a.details,
+      source: a.source,
+    }
   }
 
   const items = await Promise.all(
@@ -93,8 +100,12 @@ export async function listProviders(app: App): Promise<void> {
       // const icon = item.enabled ? s.accent(`●`) : s.muted("○")
       let statusText = "not connected"
       const source = item.status?.source
-      if (source === "oauth") statusText = "oauth"
-      else if (source === "env") statusText = "env"
+      if (source === "oauth") {
+        statusText =
+          item.status?.accountCount && item.status.accountCount > 1
+            ? `oauth (${String(item.status.accountCount)} accounts)`
+            : "oauth"
+      } else if (source === "env") statusText = "env"
       else if (source === "store") statusText = "API key"
       else if (source === "no-auth") statusText = "no auth"
       else if (source === "model") statusText = "model API Key"
