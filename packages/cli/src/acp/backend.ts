@@ -149,6 +149,8 @@ export type AcpBranchEvents = {
 export type AcpCreateBranchOptions = {
   /** Excerpt from the main thread injected only when the agent lacks `session/fork`. */
   fallbackContext?: string
+  /** Reasoning level for the branch only; the parent session keeps its own. */
+  reasoning?: string
   /** Override the read-only side-branch instruction sent on the first turn. */
   systemHint?: string
 }
@@ -956,6 +958,7 @@ export class AcpBackend extends Emitter<AcpBackendEvents> {
 
     let sessionId = ""
     let forked = false
+    let state: AcpSessionState = {}
     if (this.supportsForkSession && this.#sessionId) {
       try {
         const res = await this.#client.forkSession({
@@ -965,6 +968,7 @@ export class AcpBackend extends Emitter<AcpBackendEvents> {
         })
         sessionId = res.sessionId
         forked = true
+        state = res
       } catch (error) {
         this.#logger?.warn(
           `ACP session/fork failed (${toError(error).message}); falling back to session/new with context`
@@ -976,7 +980,10 @@ export class AcpBackend extends Emitter<AcpBackendEvents> {
       const res = await this.#client.newSession({ cwd: this.cwd, ...extras })
       sessionId = res.sessionId
       forked = false
+      state = res
     }
+
+    if (opts?.reasoning) await this.#setBranchReasoning(sessionId, state, opts.reasoning)
 
     const branch = new AcpBranchSession({
       client: this.#client,
@@ -991,6 +998,30 @@ export class AcpBackend extends Emitter<AcpBackendEvents> {
     })
     this.#branchSessions.set(sessionId, branch)
     return branch
+  }
+
+  /**
+   * Set the reasoning level on a branch session without touching the parent's
+   * state. Best effort: a branch left at the agent's own level still answers.
+   */
+  async #setBranchReasoning(
+    sessionId: string,
+    state: AcpSessionState,
+    level: string
+  ): Promise<void> {
+    const own =
+      state.configOptions?.find((o) => o.category === "thought_level") ??
+      state.configOptions?.find((o) => o.id === "thought_level")
+    const opt = own ?? this.#findConfigOption("thought_level")
+    if (!opt?.options?.some((o) => o.value === level)) return
+    if (own?.currentValue === level) return
+    try {
+      await this.#client.setConfigOption(sessionId, opt.id, level)
+    } catch (error) {
+      this.#logger?.warn(
+        `Failed to set reasoning \`${level}\` on ACP branch session: ${toError(error).message}`
+      )
+    }
   }
 
   async #closeAllBranches(): Promise<void> {

@@ -7,7 +7,7 @@ import { accessSync, constants, existsSync, readFileSync, rmSync, writeFileSync 
 import { homedir, tmpdir } from "node:os"
 import { delimiter, join } from "pathe"
 import { SIDE_BRANCH_SYSTEM_HINT } from "../acp/backend.ts"
-import { buildMainContextExcerpt } from "./btw.ts"
+import { buildMainContextExcerpt, capBtwReasoning } from "./btw.ts"
 
 export const BTW_HYPRLAND_CLASS = "org.omarchy.zaly-btw"
 export const BTW_HYPRLAND_SPECIAL_WS = "zaly-btw"
@@ -673,7 +673,10 @@ export async function prepareBtwLaunchPayload(
     const acp = app.acp
     const excerpt = buildMainContextExcerpt(app)
     const model = acp.currentModelId ?? app.ctx.flags.model
-    const reasoning = acp.currentReasoningId ?? app.ctx.flags.reasoning
+    const reasoning = capBtwReasoning(
+      acp.currentReasoningId ?? app.ctx.flags.reasoning,
+      acp.listReasoningLevels().map((r) => r.id)
+    )
     const agentMode = acp.currentModeId ?? app.ctx.flags.agentMode
     const agentTools = acp.bridgeTools.length > 0
     return {
@@ -707,7 +710,7 @@ export async function prepareBtwLaunchPayload(
   }
 
   const model = app.agent.model?.id ?? app.ctx.flags.model
-  const reasoning = app.agent.ctx.reasoning
+  const reasoning = capBtwReasoning(app.agent.ctx.reasoning)
   return {
     cwd,
     ...(initialPrompt ? { initialPrompt } : {}),

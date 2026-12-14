@@ -18,7 +18,14 @@ import { afterEach, describe, expect, test, vi } from "vitest"
 import { mockMountCtx } from "../../tui/test/renderer/mock.ts"
 import { AcpBackend, isMutatingAcpPermissionRequest } from "../src/acp/backend.ts"
 import { appActions } from "../src/app/actions.ts"
-import { buildMainContextExcerpt, formatBranchTitle, parseBtwCommandArgs } from "../src/app/btw.ts"
+import { prepareBtwLaunchPayload } from "../src/app/btw-launcher.ts"
+import {
+  buildMainContextExcerpt,
+  capBtwReasoning,
+  createAcpBtwTransport,
+  formatBranchTitle,
+  parseBtwCommandArgs,
+} from "../src/app/btw.ts"
 import { CopyHistory } from "../src/app/copy-history.ts"
 import { BtwController, computeBtwOverlayDimensions } from "../src/app/widgets/btw.ts"
 import { footer } from "../src/app/widgets/footer.ts"
@@ -85,6 +92,7 @@ async function waitFor(check: () => void, timeoutMs = 2000): Promise<void> {
 function writeFakeAcpServer(opts: {
   slowParent?: boolean
   supportsFork?: boolean
+  thoughtLevels?: string[]
   triggerPermissions?: boolean
 }): string {
   const dir = mkdtempSync(join(tmpdir(), "zaly-btw-acp-"))
@@ -98,11 +106,29 @@ import { createInterface } from "node:readline";
 const SUPPORTS_FORK = ${JSON.stringify(opts.supportsFork ?? true)};
 const SLOW_PARENT = ${JSON.stringify(opts.slowParent ?? false)};
 const TRIGGER_PERMISSIONS = ${JSON.stringify(opts.triggerPermissions ?? false)};
+const THOUGHT_LEVELS = ${JSON.stringify(opts.thoughtLevels ?? [])};
 
 const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
 const sessions = new Map();
 const closedSessions = [];
 const cancelledSessions = [];
+const thoughtSetCalls = [];
+
+function sessionConfig(s) {
+  if (THOUGHT_LEVELS.length === 0) return {};
+  return {
+    configOptions: [
+      {
+        id: "thought_level",
+        category: "thought_level",
+        name: "Thinking",
+        type: "select",
+        currentValue: s.thought,
+        options: THOUGHT_LEVELS.map((value) => ({ value, name: value })),
+      },
+    ],
+  };
+}
 let nextSid = 1;
 let nextRpcId = 9000;
 const pendingServerReqs = new Map();
@@ -155,12 +181,29 @@ rl.on("line", async (line) => {
 
   if (method === "session/new") {
     const sid = "sess-" + (nextSid++);
-    sessions.set(sid, { history: [], forkedFrom: null });
+    const created = { history: [], forkedFrom: null, thought: THOUGHT_LEVELS.at(-1) };
+    sessions.set(sid, created);
     send({
       jsonrpc: "2.0",
       id,
-      result: { sessionId: sid },
+      result: { sessionId: sid, ...sessionConfig(created) },
     });
+    return;
+  }
+
+  if (method === "session/set_config_option") {
+    const target = sessions.get(params.sessionId);
+    target.thought = params.value;
+    thoughtSetCalls.push(params.sessionId);
+    send({
+      jsonrpc: "2.0",
+      method: "session/update",
+      params: {
+        sessionId: params.sessionId,
+        update: { sessionUpdate: "config_option_update", ...sessionConfig(target) },
+      },
+    });
+    send({ jsonrpc: "2.0", id, result: sessionConfig(target) });
     return;
   }
 
@@ -171,11 +214,12 @@ rl.on("line", async (line) => {
       return;
     }
     const sid = "fork-" + (nextSid++);
-    sessions.set(sid, { history: [...src.history], forkedFrom: params.sessionId });
+    const fork = { history: [...src.history], forkedFrom: params.sessionId, thought: src.thought };
+    sessions.set(sid, fork);
     send({
       jsonrpc: "2.0",
       id,
-      result: { sessionId: sid },
+      result: { sessionId: sid, ...sessionConfig(fork) },
     });
     return;
   }
@@ -274,6 +318,8 @@ rl.on("line", async (line) => {
       forkedFrom: s.forkedFrom,
       turns: s.history.length,
       history: s.history,
+      thought: s.thought,
+      thoughtSetCalls,
     });
     send({
       jsonrpc: "2.0",
@@ -524,6 +570,102 @@ describe("ACP side-branch sessions (session/fork + fallback + isolation)", () =>
     const parsed2 = JSON.parse(reply2) as { history: string[] }
     expect(parsed2.history[1]).toBe("And jitter?")
     await branch.close()
+  })
+})
+
+describe("/btw reasoning cap", () => {
+  test("caps the parent level at medium and lands on a level the agent offers", () => {
+    expect(capBtwReasoning("xhigh")).toBe("medium")
+    expect(capBtwReasoning("max")).toBe("medium")
+    expect(capBtwReasoning("medium")).toBe("medium")
+    expect(capBtwReasoning("low")).toBe("low")
+    expect(capBtwReasoning("off")).toBe("off")
+    expect(capBtwReasoning(undefined)).toBeUndefined()
+
+    expect(capBtwReasoning("xhigh", ["low", "medium", "high", "xhigh"])).toBe("medium")
+    // No `medium` on offer: fall to the closest lower level.
+    expect(capBtwReasoning("xhigh", ["low", "high", "xhigh"])).toBe("low")
+    // Nothing lower on offer (or only `off`): keep the parent level.
+    expect(capBtwReasoning("xhigh", ["off", "high", "xhigh"])).toBe("xhigh")
+    expect(capBtwReasoning("high", [])).toBe("high")
+    // Agent-specific ids outside the known scale are left alone.
+    expect(capBtwReasoning("turbo", ["turbo", "medium"])).toBe("turbo")
+  })
+
+  test("runs the ACP side branch at medium while the parent keeps its higher level", async () => {
+    const script = writeFakeAcpServer({
+      supportsFork: true,
+      thoughtLevels: ["low", "medium", "high", "xhigh"],
+    })
+    const backend = await AcpBackend.connect({
+      agent: { command: [process.execPath, script], id: "fake", label: "fake" },
+      cwd: process.cwd(),
+      stateFile: false,
+    })
+    cleanups.push(() => backend.dispose())
+    expect(backend.currentReasoningId).toBe("xhigh")
+
+    const app = {
+      acp: backend,
+      copyHistory: new CopyHistory(),
+      ctx: { flags: {} },
+      state: { cwd: process.cwd() },
+    } as unknown as App
+
+    // External Ghostty panel: the handoff payload carries the capped level.
+    const payload = await prepareBtwLaunchPayload(app)
+    expect(payload.reasoning).toBe("medium")
+
+    // Inline overlay: only the forked session is lowered.
+    const transport = await createAcpBtwTransport(app)
+    cleanups.push(() => transport.close())
+    const noop = { onReasoningDelta() {}, onStatus() {}, onTextDelta() {}, onTool() {} }
+    const branchReply = JSON.parse(await transport.prompt("side question", noop)) as {
+      sid: string
+      thought: string
+      thoughtSetCalls: string[]
+    }
+    expect(branchReply.thought).toBe("medium")
+    expect(branchReply.thoughtSetCalls).toEqual([branchReply.sid])
+
+    expect(backend.currentReasoningId).toBe("xhigh")
+    const parentReply = JSON.parse(await backend.runSingle("main turn")) as { thought: string }
+    expect(parentReply.thought).toBe("xhigh")
+  })
+
+  test("leaves a parent level at or below medium untouched on the side branch", async () => {
+    const script = writeFakeAcpServer({
+      supportsFork: true,
+      thoughtLevels: ["low", "medium", "high", "xhigh"],
+    })
+    const backend = await AcpBackend.connect({
+      agent: { command: [process.execPath, script], id: "fake", label: "fake" },
+      cwd: process.cwd(),
+      stateFile: false,
+    })
+    cleanups.push(() => backend.dispose())
+    await backend.setReasoning("low")
+
+    const app = {
+      acp: backend,
+      copyHistory: new CopyHistory(),
+      ctx: { flags: {} },
+      state: { cwd: process.cwd() },
+    } as unknown as App
+
+    const payload = await prepareBtwLaunchPayload(app)
+    expect(payload.reasoning).toBe("low")
+
+    const transport = await createAcpBtwTransport(app)
+    cleanups.push(() => transport.close())
+    const noop = { onReasoningDelta() {}, onStatus() {}, onTextDelta() {}, onTool() {} }
+    const branchReply = JSON.parse(await transport.prompt("side question", noop)) as {
+      thought: string
+      thoughtSetCalls: string[]
+    }
+    expect(branchReply.thought).toBe("low")
+    // Only the parent's own switch to `low`; the fork already inherited it.
+    expect(branchReply.thoughtSetCalls).toEqual([backend.sessionId])
   })
 })
 

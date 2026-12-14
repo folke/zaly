@@ -1,5 +1,5 @@
 import type { Agent, AgentStatus } from "@zaly/agent"
-import type { ToolCallPart } from "@zaly/ai"
+import type { ReasoningEffort, ToolCallPart } from "@zaly/ai"
 import type { Accessor, Signal } from "@zaly/tui"
 import type { AcpBranchSession } from "../acp/backend.ts"
 import type { App } from "./app.ts"
@@ -7,7 +7,39 @@ import type { App } from "./app.ts"
 import { toError } from "@zaly/shared"
 import { memo, signal } from "@zaly/tui"
 import { SIDE_BRANCH_SYSTEM_HINT } from "../acp/backend.ts"
+import { REASONING_EFFORTS } from "../types.ts"
 import { normalizeCopyText } from "./copy-history.ts"
+
+/** Highest reasoning effort a `/btw` side branch starts at. */
+export const BTW_MAX_REASONING: ReasoningEffort = "medium"
+
+function reasoningRank(id: string): number {
+  return REASONING_EFFORTS.indexOf(id as ReasoningEffort)
+}
+
+/**
+ * Side questions want a quick answer more than deep reasoning, so a branch
+ * starts at the parent's level capped at {@link BTW_MAX_REASONING}. `available`
+ * lists the levels an ACP agent offers, so the cap lands on one it accepts. A
+ * level outside the known scale, or one no offered level can lower, is kept.
+ */
+export function capBtwReasoning(level: ReasoningEffort): ReasoningEffort
+export function capBtwReasoning(
+  level: string | undefined,
+  available?: readonly string[]
+): string | undefined
+export function capBtwReasoning(
+  level: string | undefined,
+  available?: readonly string[]
+): string | undefined {
+  if (level === undefined) return undefined
+  const max = reasoningRank(BTW_MAX_REASONING)
+  if (reasoningRank(level) <= max) return level
+  if (!available) return BTW_MAX_REASONING
+  // `off` is skipped: capping should lower the effort, not switch thinking off.
+  const lower = available.filter((id) => reasoningRank(id) > 0 && reasoningRank(id) <= max)
+  return lower.toSorted((a, b) => reasoningRank(b) - reasoningRank(a))[0] ?? level
+}
 
 export type BtwBranchStatus = "creating" | "error" | "idle" | "running-tools" | "streaming"
 
@@ -174,8 +206,13 @@ export async function createAcpBtwTransport(app: App): Promise<BtwTransport> {
   const acp = app.acp
   if (!acp) throw new Error("ACP backend is not connected")
   const fallbackContext = acp.supportsForkSession ? undefined : buildMainContextExcerpt(app)
+  const reasoning = capBtwReasoning(
+    acp.currentReasoningId,
+    acp.listReasoningLevels().map((r) => r.id)
+  )
   const branch: AcpBranchSession = await acp.createBranchSession({
     fallbackContext,
+    ...(reasoning ? { reasoning } : {}),
     systemHint: SIDE_BRANCH_SYSTEM_HINT,
   })
   return {
@@ -278,7 +315,7 @@ export async function createLocalBtwTransport(app: App): Promise<BtwTransport> {
       return [...rendered.map((p) => p.text), SIDE_BRANCH_SYSTEM_HINT]
     },
     request: {
-      reasoning: parent.ctx.reasoning,
+      reasoning: capBtwReasoning(parent.ctx.reasoning),
     },
     search: () => ctx.$.search,
     session: sideSession,
