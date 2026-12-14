@@ -278,7 +278,7 @@ function handleCsi(params: string, final: string, out: InputEvent[]): void {
   }
 
   if (final === "~") {
-    // Decode modifyOtherKeys reports if the terminal already sends them; don't enable it.
+    // Decode xterm-format modifyOtherKeys reports.
     const modified = /^27;(\d+);(\d+)$/.exec(params)
     if (modified) {
       pushModifiedKey(out, Number(modified[2]), Number(modified[1]))

@@ -16,6 +16,9 @@ customization is required to get started.
 The input at the bottom is where you write messages. **Enter** submits;
 **Shift+Enter**, **Alt+Enter**, or **Ctrl+J** inserts a newline. See
 [keybindings](../reference/keybindings.md) if a shortcut doesn’t work.
+In tmux, if Shift+Enter is not distinct from Enter, try `set -s extended-keys on`
+in your tmux config. The outer terminal also needs to report modified keys.
+
 Type `/` for action completion and `@` to reference project files.
 
 Use `/history` to pick an earlier input. Press **Ctrl+V** to attach a clipboard

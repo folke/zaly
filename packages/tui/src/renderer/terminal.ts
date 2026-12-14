@@ -68,7 +68,7 @@ export class Terminal {
   readonly #hookSignals: boolean
 
   #started = false
-  #kittyKeyboard = false
+  #keyboardMode?: "kitty" | "extended"
   #reserveBottom: number
   #mouse = false
   #progress: ProgressState = { type: "inactive" }
@@ -201,9 +201,15 @@ export class Terminal {
   }
 
   enableKittyKeyboard(): void {
-    if (!this.#started || this.#kittyKeyboard) return
+    if (!this.#started || this.#keyboardMode) return
     this.write(`${CSI}>1u`)
-    this.#kittyKeyboard = true
+    this.#keyboardMode = "kitty"
+  }
+
+  enableExtendedKeys(): void {
+    if (!this.#started || this.#keyboardMode) return
+    this.write(`${CSI}>4;2m`)
+    this.#keyboardMode = "extended"
   }
 
   deleteImages(opts: { data?: boolean } = {}): void {
@@ -217,7 +223,8 @@ export class Terminal {
     if (!this.#started) return
 
     try {
-      if (this.#kittyKeyboard) this.write(`${CSI}<1u`)
+      if (this.#keyboardMode === "kitty") this.write(`${CSI}<1u`)
+      if (this.#keyboardMode === "extended") this.write(`${CSI}>4;0m`)
       this.deleteImages({ data: !opts.preserveImageData })
       this.setProgress()
 
@@ -232,7 +239,7 @@ export class Terminal {
       )
       if (this.#altScreen) this.write(`${CSI}?1049l`)
     } finally {
-      this.#kittyKeyboard = false
+      this.#keyboardMode = undefined
       this.#started = false
     }
 

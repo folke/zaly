@@ -461,7 +461,9 @@ export class Renderer extends Emitter<RenderEvents> {
     void this.queries
       .keyboardFlags({ signal: probe.signal })
       .then((flags) => {
-        if (flags !== undefined && !probe.signal.aborted) this.terminal.enableKittyKeyboard()
+        if (probe.signal.aborted) return
+        if (flags !== undefined) this.terminal.enableKittyKeyboard()
+        else if (this.queries.isTmux) this.terminal.enableExtendedKeys()
       })
       .catch((error) => this.logger.child("input").debug("Kitty keyboard probe failed:", error))
   }

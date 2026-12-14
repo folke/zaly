@@ -62,6 +62,29 @@ test("negotiates Kitty Shift+Enter and restores keyboard mode during terminal ha
   expect(stdout.all).toMatch(/\x1b\[<1u[\s\S]*\x1b\[\?1049l/)
 })
 
+test("requests tmux extended keys when Kitty negotiation gets no reply", async () => {
+  const stdin = Object.assign(new EventEmitter(), { isTTY: true })
+  const stdout = new MockWriter()
+  const r = await createRenderer({ hookSignals: false, stdin, stdout })
+  Object.defineProperty(r.queries, "isTmux", { value: true })
+  const keyboard = vi.spyOn(r.queries, "keyboardFlags").mockResolvedValue(undefined)
+  const composer = input({ cursor: 2, value: "hi" })
+  r.ui.root.add(composer)
+  r.start()
+  try {
+    await r.render()
+    expect(stdout.all).toContain("\x1b[>4;2m")
+    expect(stdout.all).not.toContain("\x1b[>1u")
+    r.input.focus(composer)
+    stdin.emit("data", "\x1b[27;2;13~")
+    expect(composer.state.value).toBe("hi\n")
+  } finally {
+    r.stop()
+    keyboard.mockRestore()
+  }
+  expect(stdout.all).toContain("\x1b[>4;0m")
+})
+
 test("does not enable Kitty keyboard mode after the renderer stops", async () => {
   const stdin = Object.assign(new EventEmitter(), { isTTY: true })
   const stdout = new MockWriter()
