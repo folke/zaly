@@ -1,7 +1,7 @@
 import type { MountCtx } from "../core/ctx.ts"
 import type { Node } from "../core/node.ts"
 import type { SuspenseBoundary } from "../core/reactive.ts"
-import type { EntryPlacement } from "../image/kitty.ts"
+import type { DirectKittySupport, EntryPlacement } from "../image/kitty.ts"
 import type { RenderFrame } from "./frame.ts"
 import type { Renderer } from "./renderer.ts"
 import type { Point } from "./surface.ts"
@@ -17,8 +17,10 @@ import {
 } from "../core/reactive.ts"
 import {
   allocatePlacementId,
+  cropDirectPlacement,
   deleteDirectPlacement,
   encodeDirectPlacement,
+  getKitty,
   parsePlacementRows,
 } from "../image/kitty.ts"
 import { formatText } from "../layout/text.ts"
@@ -273,13 +275,20 @@ export class Stream extends Surface<StreamEvents> {
       const state = this.#state[i]
       for (const p of state.graphics?.placements ?? []) {
         const anchor = base + p.offset
-        if (anchor < start || anchor >= end) continue
+        const first = Math.max(anchor, start)
+        const last = Math.min(anchor + Math.max(1, p.height), end)
+        if (first >= last) continue
+        const placement =
+          first === anchor && last === anchor + Math.max(1, p.height)
+            ? p
+            : cropDirectPlacement(p, first - anchor, last - first)
+        if (!placement) continue
         const key = `${state.id}:${p.image}:${p.id}`
         // Virtual copies must not relocate placements in native scrollback.
         const screenId = this.terminal.altScreen
           ? p.id
           : (this.#snapshot.placements?.get(key)?.screenId ?? String(allocatePlacementId()))
-        placements.set(key, { ...p, row: top + anchor - start, screenId })
+        placements.set(key, { ...placement, row: top + first - start, screenId })
       }
     }
     return placements
@@ -427,6 +436,8 @@ export class Stream extends Surface<StreamEvents> {
     const ends: number[] = []
     let commitLimit: number | undefined
     let total = this.#rowEnds[this.#retained - 1] ?? 0
+    const support = getKitty()?.support
+    const directGraphics = support && !support.inline
     this.#rowEnds.length = this.#retained
     for (const s of this.#state.slice(this.#retained)) {
       const live = s.live
@@ -444,13 +455,15 @@ export class Stream extends Surface<StreamEvents> {
         ends.push(rows.length)
       }
       s.visibleRows = rows.slice(start)
-      const source = [...s.committedRows, ...s.visibleRows]
-      if (
-        !s.graphics ||
-        source.length !== s.graphics.source.length ||
-        source.some((row, i) => row !== s.graphics?.source[i])
-      )
-        s.graphics = parsePlacementRows(source)
+      if (directGraphics) {
+        const source = [...s.committedRows, ...s.visibleRows]
+        if (
+          !s.graphics ||
+          source.length !== s.graphics.source.length ||
+          source.some((row, i) => row !== s.graphics?.source[i])
+        )
+          s.graphics = parsePlacementRows(source)
+      }
       total += s.committedRows.length + s.visibleRows.length
       this.#rowEnds.push(total)
     }
@@ -483,13 +496,16 @@ export class Stream extends Surface<StreamEvents> {
 
     const historyChanged = this.#historyLength !== historyLength
     const managed = this.#scrollTop > 0 || this.terminal.altScreen
+    const support = getKitty()?.support
+    const direct = support?.inline ? undefined : support
     const start = (this.#scrollTop || maxTop) - 1
     if (this.#scrollTop > 0 && historyChanged) this.emitScroll()
     const newVisible = managed
-      ? this.#sliceRows(start, liveHeight, true)
+      ? this.#sliceRows(start, liveHeight, !!direct)
       : liveRows.slice(-liveHeight)
     const top = liveHeight - newVisible.length + 1
-    const placements = managed ? this.#projectPlacements(start, newVisible.length, top) : undefined
+    const placements =
+      managed && direct ? this.#projectPlacements(start, newVisible.length, top) : undefined
 
     const next: StreamSnapshot = {
       bottom: liveHeight,
@@ -508,7 +524,7 @@ export class Stream extends Surface<StreamEvents> {
       old,
     }
 
-    this.#paint(plan)
+    this.#paint(plan, direct)
 
     this.#snapshot = next
     this.#advanceCommits(count, ends)
@@ -517,9 +533,13 @@ export class Stream extends Surface<StreamEvents> {
     if (!this.pending) void this.emit("idle")
   }
 
-  #paint(plan: StreamRenderPlan): void {
+  #paint(plan: StreamRenderPlan, support?: DirectKittySupport): void {
+    const stats = this.$r.debug ? this.$r.stats : undefined
+    stats?.set("kgp-visible", plan.next.placements?.size ?? 0)
     for (const [key, p] of plan.old.placements ?? []) {
-      if (plan.next.placements?.has(key)) continue
+      const next = plan.next.placements?.get(key)
+      if (next && !(support?.needsPlacementDelete && p.seq !== next.seq)) continue
+      stats?.inc("kgp-delete")
       plan.frame.queue((terminal) => terminal.write(deleteDirectPlacement(p, p.screenId)))
     }
 
@@ -529,20 +549,23 @@ export class Stream extends Surface<StreamEvents> {
     if (!this.terminal.altScreen) this.#commitToScrollback(plan)
 
     this.#clearAboveVisible(plan)
-    const scrolled = this.#paintVirtualScroll(plan)
+    const delta = this.#paintVirtualScroll(plan, support?.nativeScroll === true)
     this.#paintVisible(plan)
     for (const [key, p] of plan.next.placements ?? []) {
       const old = plan.old.placements?.get(key)
       if (
-        !scrolled &&
         (this.terminal.altScreen || plan.commit.length === 0) &&
         plan.old.visible.length > 0 &&
         plan.old.bottom === plan.next.bottom &&
-        old?.row === p.row &&
+        old?.row === p.row + delta &&
+        (delta === 0 || p.nativeScroll) &&
         old.col === p.col &&
         old.seq === p.seq
-      )
+      ) {
+        stats?.inc(delta === 0 ? "kgp-unchanged" : "kgp-native-scroll")
         continue
+      }
+      stats?.inc(old ? "kgp-update" : "kgp-place")
       plan.frame.flush()
       const seq = encodeDirectPlacement(p, p.screenId)
       plan.frame.queue((terminal) =>
@@ -582,16 +605,17 @@ export class Stream extends Surface<StreamEvents> {
     }
   }
 
-  #paintVirtualScroll(plan: StreamRenderPlan): boolean {
-    if (plan.commit.length > 0) return false
-    if (!plan.old.virtual || !plan.next.virtual) return false
-    if (plan.old.bottom !== plan.next.bottom) return false
-    if (plan.old.visible.length !== plan.next.visible.length) return false
-    if (plan.next.visible.length === 0) return false
+  #paintVirtualScroll(plan: StreamRenderPlan, nativeImageScroll: boolean): number {
+    if (!nativeImageScroll && (plan.old.placements?.size || plan.next.placements?.size)) return 0
+    if (plan.commit.length > 0) return 0
+    if (!plan.old.virtual || !plan.next.virtual) return 0
+    if (plan.old.bottom !== plan.next.bottom) return 0
+    if (plan.old.visible.length !== plan.next.visible.length) return 0
+    if (plan.next.visible.length === 0) return 0
 
     const delta = plan.next.scrollTop - plan.old.scrollTop
     const lines = Math.abs(delta)
-    if (lines === 0 || lines >= plan.next.visible.length) return false
+    if (lines === 0 || lines >= plan.next.visible.length) return 0
 
     if (delta > 0) {
       plan.frame.scrollUp(1, plan.next.bottom, lines, (terminal) => {
@@ -603,7 +627,7 @@ export class Stream extends Surface<StreamEvents> {
         terminal.write(terminal.moveTo(1, 1) + terminal.scrollDown(lines))
       })
     }
-    return true
+    return delta
   }
 
   #paintVisible(plan: StreamRenderPlan): void {

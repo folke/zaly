@@ -32,7 +32,15 @@ export type KittyPlacement = {
   data: string[]
 }
 
-export type ImageSupport = {
+export type DirectKittySupport = {
+  inline?: false
+  nativeScroll?: boolean
+  needsPlacementDelete?: boolean
+}
+
+export type KittySupport = { inline: true } | DirectKittySupport
+
+type Support = {
   terminal?: { name: string; version?: string }
   remote?: boolean
   wrap?: (seq: string) => string
@@ -43,13 +51,14 @@ export type ImageSupport = {
       error: string
       terminal?: { name: string; version?: string }
     }
-  | {
+  | ({
       ok: true
       error?: never
       terminal: { name: string; version?: string }
-      inline?: boolean
-    }
+    } & KittySupport)
 )
+
+export type ImageSupport<T extends boolean = boolean> = Extract<Support, { ok: T }>
 
 export type KittyResponse =
   | {
@@ -83,12 +92,15 @@ export const DIACRITICS = [ 0x0305, 0x030d, 0x030e, 0x0310, 0x0312, 0x033d, 0x03
 export const PLACEHOLDER = String.fromCodePoint(0x10_ee_ee)
 const CHUNK_SIZE = 4096
 const transmitCache = new Map<string, CacheEntry>()
+const imageHeights = new Map<number, number>()
 
-const known: Record<string, { inline?: boolean } | false | undefined> = {
+const known: Record<string, KittySupport | false | undefined> = {
   ghostty: { inline: true },
   kitty: { inline: true },
-  rio: { inline: false },
+  konsole: { inline: false },
+  rio: { inline: true },
   wezterm: { inline: false },
+  zellij: { inline: false, nativeScroll: true, needsPlacementDelete: true },
 }
 
 let prom: Promise<Kitty> | undefined = undefined
@@ -111,6 +123,10 @@ export class Kitty {
   constructor(support: ImageSupport) {
     this.#support = support
     this.#wrap = support.wrap ?? ((s) => s)
+  }
+
+  get support(): ImageSupport<true> | undefined {
+    return this.#support.ok ? this.#support : undefined
   }
 
   get supported(): boolean {
@@ -257,6 +273,7 @@ export class Kitty {
             : this.transmitFile(id, png.path),
       }
       transmitCache.set(key, entry)
+      imageHeights.set(id, "height" in png ? png.height : info.height)
     }
     if (entry.sent) {
       entry.seq = "" // Clear the transmit memory
@@ -303,6 +320,7 @@ export class Kitty {
 /** Drop the per-src transmit cache. Mostly for tests. */
 export function resetTransmitCache(): void {
   transmitCache.clear()
+  imageHeights.clear()
 }
 
 export function resetKittyGraphics(): void {
@@ -345,7 +363,15 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary)
 }
 
-export type EntryPlacement = { col: number; offset: number; image: string; id: string; seq: string }
+export type EntryPlacement = {
+  height: number
+  nativeScroll: boolean
+  col: number
+  offset: number
+  image: string
+  id: string
+  seq: string
+}
 
 const directPlacement =
   /(?:\x1bPtmux;\x1b\x1b_Ga=p,i=\d+,p=\d+[^\x1b]*\x1b\x1b\\\x1b\\|\x1b_Ga=p,i=\d+,p=\d+[^\x1b]*\x1b\\)/g
@@ -356,7 +382,15 @@ export function parsePlacementRows(source: string[]) {
     row.includes("\x1b_Ga=p,i=")
       ? row.replace(directPlacement, (seq, start: number) => {
           const [, image, id] = /a=p,i=(\d+),p=(\d+)/.exec(seq)!
-          placements.push({ col: stringWidth(row.slice(0, start)) + 1, id, image, offset, seq })
+          placements.push({
+            col: stringWidth(row.slice(0, start)) + 1,
+            height: Number(/,r=(\d+)/.exec(seq)?.[1] ?? 0),
+            id,
+            image,
+            nativeScroll: !seq.startsWith("\x1bPtmux;"),
+            offset,
+            seq,
+          })
           return ""
         })
       : row
@@ -374,6 +408,21 @@ export function deleteDirectPlacement(p: EntryPlacement, id: string): string {
 
 export function encodeDirectPlacement(p: EntryPlacement, id: string): string {
   return p.seq.replace(`,p=${p.id},`, `,p=${id},`)
+}
+
+/** Crop in source pixels and display only the corresponding cell rows. */
+export function cropDirectPlacement(
+  p: EntryPlacement,
+  skip: number,
+  rows: number
+): EntryPlacement | undefined {
+  const pixels = imageHeights.get(Number(p.image))
+  if (!pixels) return
+  const y = Math.floor((skip * pixels) / p.height)
+  const end = Math.floor(((skip + rows) * pixels) / p.height)
+  if (end <= y) return
+  const seq = p.seq.replace(/,r=\d+/, `,r=${rows},y=${y},h=${end - y}`)
+  return { ...p, height: rows, nativeScroll: false, seq }
 }
 
 async function detect(tq: TerminalQueries): Promise<ImageSupport> {
@@ -412,10 +461,14 @@ async function detect(tq: TerminalQueries): Promise<ImageSupport> {
 
   return {
     ...support,
-    inline: kgp?.inline,
+    ...kgp,
     ok: true,
     terminal: { name: v.name, version: v.version },
   }
+}
+
+export function getKitty(): Kitty | undefined {
+  return kitty
 }
 
 export function loadKittyGraphics(tq: TerminalQueries): MaybePromise<Kitty> {

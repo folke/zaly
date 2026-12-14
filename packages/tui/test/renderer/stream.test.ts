@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, test } from "vitest"
+import { afterEach, describe, expect, test, vi } from "vitest"
 import { Node } from "../../src/core/node.ts"
 import { createAsync, memo } from "../../src/core/reactive.ts"
+import { loadKittyGraphics, resetKittyGraphics } from "../../src/image/kitty.ts"
 import { Renderer } from "../../src/renderer/renderer.ts"
 import { text } from "../../src/widgets/text.ts"
 import { MockReader, MockWriter } from "./mock.ts"
@@ -9,6 +10,7 @@ const terminals: Renderer["terminal"][] = []
 afterEach(() => {
   for (const terminal of terminals) terminal.stop()
   terminals.length = 0
+  resetKittyGraphics()
 })
 
 function mount(cols = 20, rows = 10, altScreen = false) {
@@ -42,8 +44,24 @@ async function drain() {
   for (let i = 0; i < 18; i++) await Promise.resolve()
 }
 
+async function detectGraphics(renderer: Renderer, name: string) {
+  const probe = vi.spyOn(renderer.queries, "xtVersion").mockResolvedValue({
+    kind: "dcs",
+    name,
+    payload: `>|${name}`,
+    sequence: `\x1bP>|${name}\x1b\\`,
+    type: "term-response",
+  })
+  try {
+    return await loadKittyGraphics(renderer.queries)
+  } finally {
+    probe.mockRestore()
+  }
+}
+
 test("reuses non-inline placements across stream repaints", async () => {
-  const { stdout, stream } = mount(20, 5, true)
+  const { renderer, stdout, stream } = mount(20, 5, true)
+  await detectGraphics(renderer, "wezterm")
   const place = "\x1b_Ga=p,i=42,p=7,C=1,c=4,q=2,r=1\x1b\\"
   class ImageRow extends Node {
     protected _render() {
@@ -65,6 +83,64 @@ test("reuses non-inline placements across stream repaints", async () => {
   await stream.render()
   expect(stdout.all).toContain(`\x1b[4;3H${place}`)
   expect(stdout.all).not.toContain("\x1b_Ga=d")
+})
+
+test("uses native scroll for fully visible images and crops at either edge", async () => {
+  const { renderer, stdout, stream } = mount(20, 5, true)
+  const kitty = await detectGraphics(renderer, "zellij")
+  // PNG passthrough uses the supplied dimensions; this test only records commands.
+  const { imageId } = (await kitty.transmitOnce({
+    data: new Uint8Array([42]),
+    format: "png",
+    height: 100,
+    type: "image",
+    width: 100,
+  }))!
+  const place = `\x1b_Ga=p,i=${imageId},p=7,C=1,c=4,q=2,r=2\x1b\\`
+  class ImageRows extends Node {
+    protected _render() {
+      return [`${place}    `, "    "]
+    }
+  }
+  stream.append(() => text("a\nb\nc\nd"))
+  stream.append(() => new ImageRows({}))
+  stream.append(() => text("e\nf\ng\nh"))
+  await stream.render()
+
+  await stream.scrollUp(2)
+  await stream.render()
+  stdout.clear()
+  await stream.scrollUp(1)
+  await stream.render()
+  expect(stdout.all).toContain("\x1b[1T")
+  expect(stdout.all).not.toContain("\x1b_G")
+
+  stdout.clear()
+  await stream.scrollDown(1)
+  await stream.render()
+  expect(stdout.all).toContain("\x1b[1S")
+  expect(stdout.all).not.toContain("\x1b_G")
+
+  stdout.clear()
+  await stream.scrollTop()
+  await stream.render()
+  // Only the first image row fits above the bottom edge.
+  expect(stdout.log.findLast((line) => line.includes("r=1,y=0,h=50"))).toContain(
+    `\x1b[5;1H${place.replace("r=2", "r=1,y=0,h=50")}`
+  )
+
+  stdout.clear()
+  await stream.scrollDown(1)
+  await stream.render()
+  const restored = `\x1b[4;1H${place}`
+  expect(stdout.all).toContain(restored)
+  const deletion = `\x1b_Ga=d,d=i,i=${imageId},p=7,q=2\x1b\\`
+  expect(stdout.all.slice(0, stdout.all.indexOf(restored))).toContain(deletion)
+
+  stdout.clear()
+  await stream.scrollBottom()
+  await stream.render()
+  expect(stdout.all).toContain(`\x1b[1;1H${place.replace("r=2", "r=1,y=50,h=50")}`)
 })
 
 describe("Stream selection coordinates", () => {

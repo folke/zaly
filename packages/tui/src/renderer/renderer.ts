@@ -319,7 +319,13 @@ export class Renderer extends Emitter<RenderEvents> {
     ) {
       this.#ctx = createCtx({
         theme: peek(this.#theme.get), // Untrack to prevent dep leaks from `ctx.theme` reads in render.
-        transmit: (seq) => this.terminal.enqueueTransmit(seq),
+        transmit: (seq) => {
+          if (this.#debug && seq) {
+            this.stats.inc("transmit-payloads")
+            this.stats.inc("transmit-bytes", Buffer.byteLength(seq))
+          }
+          this.terminal.enqueueTransmit(seq)
+        },
         version: this.#ctxVersion,
         width: this.terminal.cols,
       })
