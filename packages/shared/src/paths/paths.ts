@@ -1,6 +1,5 @@
 import type { EnvPaths } from "./env.ts"
 
-import { homedir } from "node:os"
 import { join } from "pathe"
 import { encodePath, normPath } from "../path.ts"
 import { findUp, gitRoot } from "../utils.ts"
@@ -55,25 +54,23 @@ export type ProjectPaths = {
   dotZaly: string
   git?: string
   root: string
-  stop: string
   env: EnvPaths
 }
 
 export function projectPaths(cwd?: string): ProjectPaths {
   cwd = normPath(cwd)
   let git: string | undefined
-  let stop: string | undefined
   let dotZaly: string | undefined
   let dotAgents: string[] | undefined
   let env: EnvPaths | undefined
   return {
     cwd,
     get dotAgents(): string[] {
-      return (dotAgents ??= findUp(cwd, ".agents", { all: true, stop: this.stop, type: "dir" }))
+      return (dotAgents ??= findUp(cwd, ".agents", { all: true, stop: this.root, type: "dir" }))
     },
     get dotZaly(): string {
       return (dotZaly ??=
-        findUp(cwd, ".zaly", { stop: this.stop, type: "dir" }) ?? join(this.root, ".zaly"))
+        findUp(cwd, ".zaly", { stop: this.root, type: "dir" }) ?? join(this.root, ".zaly"))
     },
     get env() {
       return (env ??= envPaths(this.dotZaly))
@@ -83,9 +80,6 @@ export function projectPaths(cwd?: string): ProjectPaths {
     },
     get root() {
       return this.git ?? cwd
-    },
-    get stop() {
-      return (stop ??= this.git ?? homedir())
     },
   }
 }
