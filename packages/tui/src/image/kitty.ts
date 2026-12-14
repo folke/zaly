@@ -17,6 +17,7 @@ import type { MaybePromise } from "@zaly/shared"
 import type { ImageInfo } from "@zaly/shared/image"
 import type { TerminalQueries, TerminalQuery } from "../input/queries.ts"
 
+import { stringWidth } from "@zaly/shared/ansi"
 import { isSSH } from "@zaly/shared/env"
 
 export type KittyPlacement = {
@@ -344,29 +345,35 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary)
 }
 
-export function bumpPlacements(
-  rows: string[]
-): undefined | { delete: () => string; rows: string[] } {
-  // We only need to bump placements when:
-  // - kitty graphics are loaded (when not loaded, there can't be any placements yet)
-  // - we're not using inline placements (when using inline, the placement is part of the row and doesn't need to be bumped)
-  if (!kitty || kitty.inline) return
+export type EntryPlacement = { col: number; offset: number; image: string; id: string; seq: string }
 
-  const placements: { i: number; p: number }[] = []
-  const ret = rows.map((row) =>
-    row.replace(/\x1b_Ga=p,i=(\d+),p=(\d+)/g, (_, i) => {
-      const imageId = parseInt(i, 10)
-      const placementId = allocatePlacementId()
-      placements.push({ i: imageId, p: placementId })
-      return `\x1b_Ga=p,i=${imageId},p=${placementId}`
-    })
+const directPlacement =
+  /(?:\x1bPtmux;\x1b\x1b_Ga=p,i=\d+,p=\d+[^\x1b]*\x1b\x1b\\\x1b\\|\x1b_Ga=p,i=\d+,p=\d+[^\x1b]*\x1b\\)/g
+
+export function parsePlacementRows(source: string[]) {
+  const placements: EntryPlacement[] = []
+  const rows = source.map((row, offset) =>
+    row.includes("\x1b_Ga=p,i=")
+      ? row.replace(directPlacement, (seq, start: number) => {
+          const [, image, id] = /a=p,i=(\d+),p=(\d+)/.exec(seq)!
+          placements.push({ col: stringWidth(row.slice(0, start)) + 1, id, image, offset, seq })
+          return ""
+        })
+      : row
   )
-  if (!placements.length) return
-  const k = kitty
-  return {
-    delete: () => placements.map((p) => k.deletePlacement(p.i, p.p)).join(""),
-    rows: ret,
-  }
+  return { placements, rows, source }
+}
+
+export function deleteDirectPlacement(p: EntryPlacement, id: string): string {
+  const remove = `\x1b_Ga=d,d=i,i=${p.image},p=${id},q=2\x1b\\`
+  const seq = p.seq.startsWith("\x1bPtmux;")
+    ? `\x1bPtmux;${remove.replaceAll("\x1b", "\x1b\x1b")}\x1b\\`
+    : remove
+  return seq
+}
+
+export function encodeDirectPlacement(p: EntryPlacement, id: string): string {
+  return p.seq.replace(`,p=${p.id},`, `,p=${id},`)
 }
 
 async function detect(tq: TerminalQueries): Promise<ImageSupport> {

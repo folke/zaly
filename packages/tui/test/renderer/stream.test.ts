@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "vitest"
+import { Node } from "../../src/core/node.ts"
 import { createAsync, memo } from "../../src/core/reactive.ts"
 import { Renderer } from "../../src/renderer/renderer.ts"
 import { text } from "../../src/widgets/text.ts"
@@ -10,9 +11,9 @@ afterEach(() => {
   terminals.length = 0
 })
 
-function mount(cols = 20, rows = 10) {
+function mount(cols = 20, rows = 10, altScreen = false) {
   const stdout = new MockWriter(cols, rows)
-  const renderer = new Renderer({ hookSignals: false, stdin: new MockReader(), stdout })
+  const renderer = new Renderer({ altScreen, hookSignals: false, stdin: new MockReader(), stdout })
   const { stream, terminal } = renderer
   terminals.push(terminal)
   terminal.start()
@@ -40,6 +41,31 @@ async function drain() {
   // tick, which is exactly the point.
   for (let i = 0; i < 18; i++) await Promise.resolve()
 }
+
+test("reuses non-inline placements across stream repaints", async () => {
+  const { stdout, stream } = mount(20, 5, true)
+  const place = "\x1b_Ga=p,i=42,p=7,C=1,c=4,q=2,r=1\x1b\\"
+  class ImageRow extends Node {
+    protected _render() {
+      return [`  ${place}    `]
+    }
+  }
+  stream.append(() => new ImageRow({}))
+  await stream.render()
+  expect(stdout.all).toContain(`\x1b[5;3H${place}`)
+  expect(stream.rows).toEqual(["      "])
+
+  stdout.clear()
+  stream.invalidate()
+  await stream.render()
+  expect(stdout.all).not.toContain("\x1b_G")
+
+  stdout.clear()
+  stream.append(() => text("new row"))
+  await stream.render()
+  expect(stdout.all).toContain(`\x1b[4;3H${place}`)
+  expect(stdout.all).not.toContain("\x1b_Ga=d")
+})
 
 describe("Stream selection coordinates", () => {
   test("maps visible short stream rows between screen and stream coordinates", async () => {
