@@ -92,6 +92,25 @@ type SandboxSpawnOpts<O, E> = Omit<SpawnOpts<O, E>, "bash" | "shell"> & {
 
 const settled = () => undefined
 
+/** Report sandbox prerequisites without initializing a sandbox. */
+export async function sandboxHealth(logger: Logger): Promise<void> {
+  const unavailable = Sandbox.unavailable
+  if (unavailable) {
+    logger.warn(unavailable)
+    return
+  }
+  const { SandboxManager } = await import("@anthropic-ai/sandbox-runtime")
+  const { errors, warnings } = await SandboxManager.checkDependenciesAsync()
+  if (process.platform === "darwin" && !which("/usr/bin/sandbox-exec", { update: true }))
+    errors.push("`/usr/bin/sandbox-exec` not found.")
+  for (const warning of warnings) logger.warn(warning)
+  for (const error of errors) logger.error(error)
+  if (errors.length === 0) {
+    const tools = process.platform === "linux" ? "`bwrap`, `socat`, and `rg`" : "`sandbox-exec`"
+    logger.success(`Sandbox dependencies found: ${tools}.`)
+  }
+}
+
 /** One invocation, including its runtime lease and scratch directory. */
 export class Sandbox {
   static get unavailable(): string | undefined {

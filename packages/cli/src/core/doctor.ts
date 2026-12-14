@@ -3,9 +3,10 @@ import type { LogLevel } from "@zaly/shared/logger"
 import type { Node } from "@zaly/tui"
 import type { CliContext } from "./ctx.ts"
 
+import { sandboxHealth } from "@zaly/agent"
 import { compareVersions } from "@zaly/config"
 import { Logger, maxLogLevel } from "@zaly/shared/logger"
-import { which } from "@zaly/shared/process"
+import { bash, which } from "@zaly/shared/process"
 import { health as clipboardHealth } from "@zaly/tui/clipboard"
 import { TuiReporter } from "@zaly/tui/services/logger"
 import { box } from "@zaly/tui/widgets/box"
@@ -78,7 +79,12 @@ export class Doctor {
     )
 
     const checks = [...this.#ctx.plugins.health]
-    checks.push(...Object.entries(builtinChecks).map(([name, check]) => ({ check, name })))
+    checks.push(
+      ...Object.entries(builtinChecks).map(([name, check]) => ({
+        check: (logger: Logger) => check(logger, this.#ctx),
+        name,
+      }))
+    )
 
     // Run all checks in parallel
     const ret = await Promise.all(
@@ -130,6 +136,7 @@ export const builtinChecks: Record<string, (logger: Logger, ctx: CliContext) => 
       logger.success(`${name} ${version} (requires ${minimum} or newer)`)
     else logger.error(`${name} ${version} is unsupported; requires ${minimum} or newer.`)
   },
+  sandbox: sandboxHealth,
   tools: async (h) => {
     const hh = h.child("find & grep")
     const rg = which("rg")
