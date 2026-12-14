@@ -534,7 +534,8 @@ export class Stream extends Surface<StreamEvents> {
       })
     } else {
       plan.frame.scrollDown(1, plan.next.bottom, lines, (terminal) => {
-        terminal.write(terminal.scrollDown(lines))
+        // Zellij ignores SD when the cursor is outside the scroll region.
+        terminal.write(terminal.moveTo(1, 1) + terminal.scrollDown(lines))
       })
     }
   }
