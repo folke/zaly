@@ -1,7 +1,11 @@
 import type { HexColor } from "../style/types.ts"
 import type { Theme } from "../themes/types.ts"
 import type { TerminalResponseEvent } from "./decoder.ts"
-import type { InputRouter } from "./router.ts"
+
+import { spawnCmd } from "@zaly/shared/process"
+import { StringDecoder } from "node:string_decoder"
+import { Decoder } from "./decoder.ts"
+import { InputRouter } from "./router.ts"
 
 export type TerminalQuery<T = TerminalResponseEvent> = TerminalQueryOpts & {
   request: string
@@ -11,7 +15,8 @@ export type TerminalQuery<T = TerminalResponseEvent> = TerminalQueryOpts & {
 export type TerminalQueryOpts = {
   signal?: AbortSignal
   timeout?: number
-  wrap?: (seq: string) => string
+  /** Send this query to the outer terminal, enabling tmux pane passthrough if needed. */
+  wrap?: boolean
 }
 
 type TerminalQueryWriter = {
@@ -27,8 +32,56 @@ export class TerminalQueries {
     this.#terminal = terminal
   }
 
-  query<T>(query: TerminalQuery<T>): Promise<T | undefined> {
-    if (query.signal?.aborted) return Promise.resolve(undefined)
+  #passthrough?: Promise<unknown>
+
+  get isTmux(): boolean {
+    return !!process.env.TMUX
+  }
+
+  /** Encode output after a wrapped query has enabled pane passthrough. */
+  wrap = (seq: string): string =>
+    this.isTmux ? `\x1bPtmux;${seq.replaceAll("\x1b", "\x1b\x1b")}\x1b\\` : seq
+
+  static async withTTY<T>(fn: (queries?: TerminalQueries) => Promise<T>): Promise<T> {
+    const { stdin, stdout } = process
+    if (!stdin.isTTY || !stdout.isTTY) return fn()
+    const raw = stdin.isRaw
+    const flowing = stdin.readableFlowing
+    const decoder = new Decoder()
+    const utf8 = new StringDecoder()
+    const router = new InputRouter()
+    const onData = (chunk: Buffer | string) => {
+      for (const event of decoder.feed(typeof chunk === "string" ? chunk : utf8.write(chunk))) {
+        if (event.type === "term-response") router.dispatch(event)
+      }
+    }
+    stdin.setRawMode(true)
+    stdin.on("data", onData)
+    try {
+      return await fn(new TerminalQueries(router, stdout))
+    } finally {
+      stdin.off("data", onData)
+      stdin.setRawMode(raw)
+      if (!flowing) stdin.pause()
+    }
+  }
+
+  async query<T>(query: TerminalQuery<T>): Promise<T | undefined> {
+    if (query.signal?.aborted) return
+    if (query.wrap && this.isTmux) {
+      const pane = process.env.TMUX_PANE
+      this.#passthrough ??= spawnCmd(
+        "tmux",
+        "set",
+        "-p",
+        ...(pane ? ["-t", pane] : []),
+        "allow-passthrough",
+        "on",
+        { timeout: 1000 }
+      )
+      await this.#passthrough
+    }
+    if (query.signal?.aborted) return
     const timeout = query.timeout ?? 200
     const ac = new AbortController()
     return new Promise((resolve) => {
@@ -41,7 +94,6 @@ export class TerminalQueries {
       }
       const cancel = () => finish()
       const timer = setTimeout(cancel, timeout)
-      timer.unref()
       this.#router.on(
         "term-response",
         ({ event }) => {
@@ -51,7 +103,7 @@ export class TerminalQueries {
         { signal: ac.signal }
       )
       query.signal?.addEventListener("abort", cancel, { once: true })
-      this.#terminal.write(query.wrap?.(query.request) ?? query.request)
+      this.#terminal.write(query.wrap ? this.wrap(query.request) : query.request)
     })
   }
 

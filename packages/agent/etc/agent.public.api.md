@@ -702,6 +702,9 @@ export type ResourceAccess = {
     path: string;
 };
 
+// @public
+export function sandboxHealth(logger: Logger): Promise<void>;
+
 // @public (undocumented)
 export type Search = Omit<SearchProvider, "available"> & {
     provider: SearchProvider;

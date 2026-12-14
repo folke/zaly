@@ -932,6 +932,9 @@ export type SuspenseBoundary = {
 export const SuspenseContext: Context<SuspenseBoundary | undefined>;
 
 // @public (undocumented)
+export function terminalHealth(logger: Logger, queries?: TerminalQueries): Promise<void>;
+
+// @public (undocumented)
 export type TerminalPaletteSnapshot = {
     appearance?: Theme["appearance"];
     ansi: (HexColor | undefined)[];
@@ -949,6 +952,8 @@ export class TerminalQueries {
     // (undocumented)
     colorScheme(opts?: TerminalQueryOpts): Promise<"dark" | "light" | undefined>;
     // (undocumented)
+    get isTmux(): boolean;
+    // (undocumented)
     keyboardFlags(opts?: TerminalQueryOpts): Promise<number | undefined>;
     // (undocumented)
     palette(opts?: TerminalQueryOpts): Promise<TerminalPaletteSnapshot>;
@@ -962,6 +967,9 @@ export class TerminalQueries {
     secondaryDeviceAttributes(opts?: TerminalQueryOpts): Promise<(TerminalResponseEvent & {
         attrs: number[];
     }) | undefined>;
+    // (undocumented)
+    static withTTY<T>(fn: (queries?: TerminalQueries) => Promise<T>): Promise<T>;
+    wrap: (seq: string) => string;
     // (undocumented)
     xtVersion(opts?: TerminalQueryOpts): Promise<(TerminalResponseEvent & {
         name: string;
@@ -979,7 +987,7 @@ export type TerminalQuery<T = TerminalResponseEvent> = TerminalQueryOpts & {
 export type TerminalQueryOpts = {
     signal?: AbortSignal;
     timeout?: number;
-    wrap?: (seq: string) => string;
+    wrap?: boolean;
 };
 
 // @public

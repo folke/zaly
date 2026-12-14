@@ -20,6 +20,9 @@ import { SearchOptions } from '@zaly/agent';
 import { ShikiSelection } from '@zaly/tui';
 import { Simplify } from '@zaly/shared';
 
+// @public
+export function compareVersions(a: string, b: string): Promise<number>;
+
 // @public (undocumented)
 export type Config = Simplify<DeepPartial<ResolvedConfig>>;
 
@@ -155,7 +158,6 @@ export const defaultSettings: {
         expr: true;
     };
     system: {
-        bash: string[];
         git: string[];
         npm: string[];
     };
@@ -246,7 +248,7 @@ export type ResolvedConfig = {
         env?: Record<string, string>;
     };
     system: {
-        bash: string[];
+        bash?: string[];
         git: string[];
         npm: string[];
     };

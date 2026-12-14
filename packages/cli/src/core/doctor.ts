@@ -7,6 +7,7 @@ import { sandboxHealth } from "@zaly/agent"
 import { compareVersions } from "@zaly/config"
 import { Logger, maxLogLevel } from "@zaly/shared/logger"
 import { bash, which } from "@zaly/shared/process"
+import { terminalHealth, TerminalQueries } from "@zaly/tui"
 import { health as clipboardHealth } from "@zaly/tui/clipboard"
 import { TuiReporter } from "@zaly/tui/services/logger"
 import { box } from "@zaly/tui/widgets/box"
@@ -137,6 +138,12 @@ export const builtinChecks: Record<string, (logger: Logger, ctx: CliContext) => 
     else logger.error(`${name} ${version} is unsupported; requires ${minimum} or newer.`)
   },
   sandbox: sandboxHealth,
+  terminal: (logger, ctx) => {
+    const queries = ctx.renderer?.queries
+    return queries
+      ? terminalHealth(logger, queries)
+      : TerminalQueries.withTTY((tty) => terminalHealth(logger, tty))
+  },
   tools: async (h) => {
     const hh = h.child("find & grep")
     const rg = which("rg")

@@ -92,7 +92,6 @@ const known: Record<string, { inline?: boolean } | false | undefined> = {
 
 let prom: Promise<Kitty> | undefined = undefined
 let kitty: Kitty | undefined = undefined
-const wrapTmux = (seq: string): string => `\x1bPtmux;${seq.replaceAll("\x1b", "\x1b\x1b")}\x1b\\`
 
 /** Allocate a fresh 24-bit image id (1..0xFFFFFFFE). */
 export function allocateImageId(): number {
@@ -373,27 +372,11 @@ export function bumpPlacements(
 async function detect(tq: TerminalQueries): Promise<ImageSupport> {
   const support: Omit<ImageSupport, "ok" | "error"> = {
     remote: isSSH,
-    tmux: !!process.env.TMUX,
-    // Escape sequences must be wrapped in a special way for tmux to pass them
-    // through to the underlying terminal.
-    wrap: process.env.TMUX ? wrapTmux : undefined,
+    tmux: tq.isTmux,
+    wrap: tq.wrap,
   }
-  if (support.tmux) {
-    try {
-      const { spawnCmd } = await import("@zaly/shared/process")
-      // TMUX needs to have allow-passthrough set to all images to work properly
-      await spawnCmd("tmux", "set", "-p", "allow-passthrough", "on")
-      support.wrap = wrapTmux
-    } catch (error) {
-      return {
-        ...support,
-        error: `Failed to set allow-passthrough in tmux: ${error instanceof Error ? error.message : String(error)}`,
-        ok: false,
-      }
-    }
-  }
-
-  const v = await tq.xtVersion({ wrap: support.wrap })
+  const v = await tq.xtVersion({ wrap: true }).catch((error: unknown) => ({ error: String(error) }))
+  if (v && "error" in v) return { ...support, error: v.error, ok: false }
   if (!v) return { error: "Failed to query terminal name & version", ok: false, ...support }
 
   support.terminal = { name: v.name, version: v.version }
