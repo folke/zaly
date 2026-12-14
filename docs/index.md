@@ -136,7 +136,7 @@ changes the conversation, not your files.
 
 Session with **35,000+ messages** and **4,300** in the active conversation.
 
-<HomeDemo title="context" src="/demos/context.cast" label="zaly demo: resume a long-running session and inspect model context" />
+<HomeDemo lazy title="context" src="/demos/context.cast" label="zaly demo: resume a long-running session and inspect model context" />
 
 </div>
 </section>
@@ -158,7 +158,7 @@ Session with **35,000+ messages** and **4,300** in the active conversation.
 
 Request Rust output, with syntax highlighting when stdout is a terminal.
 
-<HomeDemo title="print" src="/demos/print.cast" label="zaly demo: generate a syntax-highlighted Rust function from the command line" />
+<HomeDemo lazy title="print" src="/demos/print.cast" label="zaly demo: generate a syntax-highlighted Rust function from the command line" />
 
 </div>
 </section>

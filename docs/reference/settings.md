@@ -476,8 +476,6 @@ Values:
 
 Command used by the bash tool.
 
-**Default:** `["bash"]`
-
 ## `system.git`
 
 **Type:** `Array<string>`
