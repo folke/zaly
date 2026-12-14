@@ -50,8 +50,8 @@ TypeScript plugins. Built for long-running sessions.
 - **Keep tools running in the background** — Long-running tools can yield the
   conversation back to you while their output and results stay visible.
 - **Choose your model and set permissions** — Switch models mid-session and
-  control tool access with permission rules. Shell sandboxing is available on
-  Linux and macOS.
+  control tool access with permission rules. zaly runs on Linux, macOS, and
+  Windows. OS-level shell sandboxing is available on Linux and macOS only.
 - **Run it from a script** — Use `zaly -p` for non-interactive prompts and
   `--format` to request a specific output format.
 

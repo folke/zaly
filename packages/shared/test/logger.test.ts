@@ -131,7 +131,7 @@ describe("Logger", () => {
     expect(child.sinks.size).toBe(0)
   })
 
-  test("child entries include merged metadata and colon-scoped name", () => {
+  test("child entries include merged metadata and local name", () => {
     const calls: unknown[] = []
     const root = new Logger({ app: "zaly", name: "root" })
     const child = root.child({ component: "agent", name: "child" })
@@ -141,7 +141,7 @@ describe("Logger", () => {
 
     expect(calls[0]).toMatchObject({
       level: "warn",
-      meta: { app: "zaly", component: "agent", name: "root:child" },
+      meta: { app: "zaly", component: "agent", name: "child" },
       msg: ["hello"],
     })
   })
@@ -228,7 +228,7 @@ describe("Logger", () => {
         throw new Error("boom")
       }, "child")
     ).toBeUndefined()
-    expect(calls[0]).toMatchObject({ level: "error", meta: { name: "root:child" } })
+    expect(calls[0]).toMatchObject({ level: "error", meta: { name: "child" } })
   })
 
   test("try returns undefined and logs async failures", async () => {

@@ -7,6 +7,7 @@ import { createAgent, searchRegistry } from "@zaly/agent"
 import { Session } from "@zaly/agent/session"
 import { defineTool, justText, runTool } from "@zaly/ai"
 import { Emitter } from "@zaly/shared"
+import { Logger } from "@zaly/shared/logger"
 import { effect, signal } from "@zaly/tui"
 import { Dialog } from "@zaly/tui/services/dialog"
 import { defaultTheme, themeRegistry } from "@zaly/tui/themes"
@@ -360,6 +361,31 @@ describe("loadPlugin", () => {
     expect(result.plugin.running).toBe(false)
     expect(h.$cleanup.toReversed().every((fn) => fn.mock.calls.length === 1)).toBe(true)
     expect(() => result.plugin.api).toThrow("is not loaded")
+  })
+
+  test("health checks share a plugin group and isolate failures", async () => {
+    const result = await loadPlugin(moduleFile("export default function plugin() {}"), host())
+    if (!result.ok) throw result.error
+    const { plugin } = result
+    try {
+      expect(plugin.health).toBeUndefined()
+      const failure = new Error("probe failed")
+      plugin.api.healthCheck(() => {
+        throw failure
+      })
+      plugin.api.healthCheck(async (logger) => {
+        await Promise.resolve()
+        logger.success("probe passed")
+      })
+      const health = plugin.health
+      expect(health?.name).toBe(`plugin:${plugin.name}`)
+      const entries: unknown[][] = []
+      const logger = new Logger().attach("test", (entry) => entries.push(entry.msg))
+      await health?.check(logger)
+      expect(entries).toEqual([[failure], ["probe passed"]])
+    } finally {
+      await plugin.dispose()
+    }
   })
 
   test("registerAction infers handler arguments and unregisters on unload", async () => {

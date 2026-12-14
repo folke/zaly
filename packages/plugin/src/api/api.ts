@@ -1,5 +1,6 @@
 import type { ResolvedConfig } from "@zaly/config"
 import type { MaybePromise } from "@zaly/shared"
+import type { Logger } from "@zaly/shared/logger"
 import type { Plugin } from "../host/plugin.ts"
 
 import { AgentApi } from "./agent.ts"
@@ -129,5 +130,11 @@ export class PluginApi {
   get terminal() {
     this.#plugin.assertLoaded()
     return (this.#terminal ??= new TerminalApi(this.#plugin))
+  }
+
+  /** Register a health check to be run by the host's doctor command. */
+  healthCheck(check: (logger: Logger) => MaybePromise): void {
+    this.#plugin.assertActive()
+    this.#plugin.checks.push(check)
   }
 }

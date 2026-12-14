@@ -65,7 +65,7 @@ export class CliContext extends BaseLogger {
     this.#logger.attach("cli", (entry) => {
       if (this.#logger.sinks.has("tui")) return
       this.#startupLogs.push(entry)
-      void this.#reporter().then((c) => c.$log(entry))
+      void this.reporter().then((c) => c.$log(entry))
     })
   }
 
@@ -181,7 +181,7 @@ export class CliContext extends BaseLogger {
     })
   }
 
-  #reporter() {
+  reporter() {
     return this.#cache.need("console", async () => {
       const { CliReporter } = await import("./reporter.ts")
       const c = new CliReporter(this)

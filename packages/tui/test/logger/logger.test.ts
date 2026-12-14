@@ -28,16 +28,17 @@ describe("Logger — stream attached", () => {
     expect(s.nodes).toHaveLength(0)
   })
 
-  test("custom factory is used", () => {
+  test("wrap receives the log entry and can replace its node", () => {
     const s = fakeStream()
-    const custom = vi.fn(
-      (level: string, msg: unknown[]) => new Text({ content: `[${level}] ${msg.join(" ")}` })
-    )
-    const reporter = new TuiReporter({ factory: custom })
+    const custom = vi.fn(() => new Text({ content: "wrapped" }))
+    const reporter = new TuiReporter({ wrap: custom })
     const logger = new Logger().attach("tui", reporter)
     reporter.attach(s)
     logger.warn("a", "b")
-    expect(custom).toHaveBeenCalledWith("warn", ["a", "b"])
+    expect(custom).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ level: "warn", msg: ["a", "b"] })
+    )
     expect(s.nodes[0]).toBeInstanceOf(Text)
   })
 })

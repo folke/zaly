@@ -1,5 +1,6 @@
 import type { Plugin, PluginHost, PluginHostEvents } from "@zaly/plugin/host"
 import type { CliContext } from "./ctx.ts"
+import type { HealthCheck } from "./doctor.ts"
 import type { Span } from "./timings.ts"
 
 import { loadPlugin } from "@zaly/plugin/host"
@@ -39,6 +40,10 @@ export class PluginManager {
 
   get loading(): Promise<void> {
     return this.#loading
+  }
+
+  get health(): HealthCheck[] {
+    return this.#plugins.map((p) => p.health).filter((check): check is HealthCheck => !!check)
   }
 
   async load(span?: Span): Promise<void> {

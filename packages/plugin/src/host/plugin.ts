@@ -25,6 +25,7 @@ class Plugin {
   #ac = new AbortController()
   #host: PluginHost
   #logger: Logger
+  checks: ((logger: Logger) => MaybePromise)[] = []
 
   protected constructor(path: string, host: PluginHost) {
     this.#path = normPath(path)
@@ -55,6 +56,15 @@ class Plugin {
   get name() {
     const p = parse(this.path)
     return p.name === "index" ? basename(p.dir) : p.name
+  }
+
+  get health() {
+    if (this.checks.length)
+      return {
+        check: (logger: Logger) =>
+          Promise.all(this.checks.map(async (check) => logger.try(() => check(logger)))),
+        name: `plugin:${this.name}`,
+      }
   }
 
   /** Throws if the plugin is not loaded. */

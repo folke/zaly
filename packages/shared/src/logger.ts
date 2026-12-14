@@ -8,7 +8,7 @@ export type LogApi = Record<LogLevel, LogFn> & {
   $log: LogLevelFn
 }
 
-export type LogMeta<T extends object = {}> = { name: string } & Partial<T>
+export type LogMeta = { name: string }
 
 export type LogEntry<T extends LogMeta = LogMeta> = {
   meta: T
@@ -17,12 +17,12 @@ export type LogEntry<T extends LogMeta = LogMeta> = {
   msg: unknown[]
 }
 
-export type LogReporter = {
-  $log: (entry: LogEntry<any>) => void
+export type LogReporter<T extends LogMeta = LogMeta> = {
+  $log: (entry: LogEntry<T>, logger: Logger<T>) => void
 }
 
-export type LogSinkFn = (data: LogEntry<any>) => void
-export type LogSink = LogSinkFn | LogReporter
+export type LogSinkFn<T extends LogMeta> = (data: LogEntry<T>, logger: Logger<T>) => void
+export type LogSink<T extends LogMeta> = LogSinkFn<T> | LogReporter<T>
 
 export type TryResult<R> = R extends PromiseLike<infer U> ? Promise<U | undefined> : R | undefined
 export type TrackResult<R> = R extends PromiseLike<infer U> ? Promise<U> : R
@@ -65,6 +65,13 @@ const LOG_PRIORITY: Record<LogLevel, number> = {
   fatal: 5,
 }
 
+export function maxLogLevel(levels: LogLevel[]): LogLevel {
+  return levels.reduce(
+    (max, level) => (LOG_PRIORITY[level] > LOG_PRIORITY[max] ? level : max),
+    "trace"
+  )
+}
+
 export function isLogLevel(level: string): level is LogLevel {
   return (LOG_LEVELS as readonly string[]).includes(level)
 }
@@ -93,7 +100,7 @@ export abstract class BaseLogger implements LogApi {
 }
 
 export class Logger<T extends LogMeta = LogMeta> extends BaseLogger {
-  #sinks = new Map<string, LogSink>()
+  #sinks = new Map<string, LogSink<any>>()
   #level: LogLevel
   #meta: T
   #parent?: Logger<any>
@@ -106,11 +113,11 @@ export class Logger<T extends LogMeta = LogMeta> extends BaseLogger {
     this.#filter = opts.filter
   }
 
-  get sinks(): ReadonlyMap<string, LogSink> {
+  get sinks(): ReadonlyMap<string, LogSink<any>> {
     return this.#sinks
   }
 
-  attach(name: string, sink: LogSink): this {
+  attach(name: string, sink: LogSink<T>): this {
     this.root.#sinks.set(name, sink)
     return this
   }
@@ -140,20 +147,16 @@ export class Logger<T extends LogMeta = LogMeta> extends BaseLogger {
     return this.#meta.name
   }
 
-  get meta(): Readonly<LogMeta<T>> {
+  get meta(): Readonly<T> {
     return { ...this.#meta }
   }
 
   child(name: string, opts?: LoggerOptions): Logger<T>
-  child<D extends LogMeta = LogMeta>(meta: D, opts?: LoggerOptions): Logger<T & D>
-  child<D extends LogMeta = LogMeta>(m: string | D, opts?: LoggerOptions): Logger<T & D> {
+  child<D extends LogMeta = LogMeta>(meta: D, opts?: LoggerOptions): Logger<Omit<T, keyof D> & D>
+  child<D extends LogMeta = LogMeta>(m: string | D, opts?: LoggerOptions) {
     const meta = (typeof m === "string" ? { name: m } : m) as D
-    const child = new Logger<T & D>(
-      {
-        ...this.#meta,
-        ...meta,
-        name: `${this.#meta.name}:${meta.name}`,
-      },
+    const child = new Logger<Omit<T, keyof D> & D>(
+      { ...this.#meta, ...meta },
       { filter: this.#filter, level: this.#level, ...opts }
     )
     child.#parent = this
@@ -163,23 +166,28 @@ export class Logger<T extends LogMeta = LogMeta> extends BaseLogger {
   $log = (level: LogLevel, ...msg: unknown[]) => {
     const root = this.root
     if (!shouldLog(level, this.level)) return
-    const entry: LogEntry = { level, meta: { ...this.#meta }, msg, ts: Date.now() }
+    const entry: LogEntry = {
+      level,
+      meta: { ...this.#meta },
+      msg,
+      ts: Date.now(),
+    }
     if (this.#filter?.(entry) === false) return
     for (const sink of root.#sinks.values()) {
-      if (typeof sink === "function") sink(entry)
-      else sink.$log(entry)
+      if (typeof sink === "function") sink(entry, this)
+      else sink.$log(entry, this)
     }
   }
 
-  try<R, D extends LogMeta>(fn: () => R, meta?: string | D): TryResult<R> {
+  try<R, D extends LogMeta = LogMeta>(fn: () => R, meta?: string | D): TryResult<R> {
     return this.#try(fn, meta, { throw: false })
   }
 
-  track<R, D extends LogMeta>(fn: () => R, meta?: string | D): TrackResult<R> {
+  track<R, D extends LogMeta = LogMeta>(fn: () => R, meta?: string | D): TrackResult<R> {
     return this.#try(fn, meta, { throw: true }) as TrackResult<R>
   }
 
-  #try<R, D extends LogMeta>(
+  #try<R, D extends LogMeta = LogMeta>(
     fn: () => R,
     meta?: string | D,
     opts?: { throw?: boolean }

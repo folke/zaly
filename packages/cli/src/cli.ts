@@ -188,6 +188,7 @@ export function mainCommand(cli = new Cli()) {
     // each subcommand the shared `cli` so it can read `cli.config`.
     subCommands: {
       models: () => import("./commands/models.ts").then((m) => m.modelsCommand(cli)),
+      doctor: () => import("./commands/doctor.ts").then((m) => m.doctorCommand(cli)),
     },
 
     // Citty fires `run` AFTER a subcommand returns, so guard against the

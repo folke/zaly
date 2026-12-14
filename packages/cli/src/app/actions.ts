@@ -2,10 +2,13 @@ import type { ReasoningEffort } from "@zaly/ai"
 import type { ActionDef } from "@zaly/tui"
 import type { Option } from "@zaly/tui/widgets/select"
 import type { App } from "./app.ts"
+import type { BubbleType } from "./widgets/bubble.ts"
 
 import { reasoningLevels } from "@zaly/ai"
 import { prettyPath } from "@zaly/shared"
+import { maxLogLevel } from "@zaly/shared/logger"
 import { defineAction } from "@zaly/tui"
+import { bubble } from "./widgets/bubble.ts"
 
 export type AppAction = keyof ReturnType<typeof appActions>
 
@@ -141,6 +144,20 @@ export function appActions({ app }: { app: App }) {
         await app.yank(sel)
       },
       keys: ["ctrl-y"],
+    },
+    "app.doctor": {
+      cmd: "doctor",
+      desc: "Run health checks",
+      fn: async () => {
+        const { Doctor } = await import("../core/doctor.ts")
+        const doctor = new Doctor(app.ctx)
+        const ret = await doctor.check()
+        const level = maxLogLevel(ret.map((r) => r.level))
+        let style: BubbleType = "info"
+        if (level === "warn") style = "warn"
+        else if (level === "error") style = "error"
+        app.renderer.stream.append(() => bubble({ style }, doctor.widget(ret)))
+      },
     },
     "app.help": {
       cmd: "help",

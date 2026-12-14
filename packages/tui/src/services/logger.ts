@@ -11,19 +11,20 @@ export interface LoggerStream {
   append: (node: () => Node, log: LogEntry) => unknown
 }
 
-export type LogEntryFactory = (level: LogLevel, msg: unknown[]) => Node
+export type LogEntryFactory = (entry: LogEntry) => Node
 
 export type LogStyleOverride = Omit<LogState, "level" | "content">
 
-export interface TuiReporterOpts extends InspectOpts {
+export type LogNodeOpts = Omit<LogState, "content"> &
+  Omit<InspectOpts, "style"> & { msg: unknown[] }
+
+export type TuiReporterOpts = Omit<InspectOpts, "style"> & {
   /** Render string messages as markdown when they look like it.
    *  Default: `true`. */
   markdown?: boolean
   /** Per-level overrides for the default `log()` widget style fields. */
   styles?: Partial<Record<LogLevel, LogStyleOverride>>
-  /** Override the node produced per entry. Default uses `log()`. */
-  factory?: LogEntryFactory
-  wrap?: (node: Node) => Node
+  wrap?: (node: Node, entry: LogEntry) => Node
   /** Fallback writer for when no stream is attached. Defaults to
    *  `process.stdout/stderr`. Injectable for tests. */
   write?: (text: string, kind: "stdout" | "stderr") => void
@@ -41,11 +42,9 @@ function defaultWrite(text: string, kind: "stdout" | "stderr"): void {
 export class TuiReporter implements LogReporter {
   #stream?: LoggerStream
   #opts: TuiReporterOpts
-  #factory: LogEntryFactory
 
   constructor(opts: TuiReporterOpts = {}) {
     this.#opts = opts
-    this.#factory = opts.factory ?? ((level, msg) => this.#defaultFactory(level, msg))
   }
 
   attach(stream: LoggerStream): this {
@@ -61,20 +60,32 @@ export class TuiReporter implements LogReporter {
   $log(entry: LogEntry): void {
     if (this.#stream) {
       this.#stream.append(() => {
-        const node = this.#factory(entry.level, entry.msg)
-        return this.#opts.wrap?.(node) ?? node
+        const node = this.#node(entry)
+        return this.#opts.wrap?.(node, entry) ?? node
       }, entry)
       return
     }
     this.#writeFallback(entry.level, entry.msg)
   }
 
-  #defaultFactory(level: LogLevel, msg: unknown[]): Node {
+  #node(entry: LogEntry): Node {
+    const { level, msg } = entry
+    return TuiReporter.node({
+      ...this.#opts,
+      ...this.#opts.defaultStyle,
+      ...this.#opts.styles?.[level],
+      level,
+      msg,
+    })
+  }
+
+  static node(opts: LogNodeOpts): Node {
+    let msg = opts.msg
     const nodes = msg.filter((m): m is Node => m instanceof Node)
     msg = msg.filter((m) => !(m instanceof Node))
 
     // Convert Error objects to their message unless stacktrace is requested.
-    msg = this.#opts.stacktrace ? msg : msg.map((v) => (v instanceof Error ? v.message : v))
+    msg = opts.stacktrace ? msg : msg.map((v) => (v instanceof Error ? v.message : v))
 
     // If all remaining messages are strings, join them into one string for the log content.
     if (msg.length && msg.every((m) => typeof m === "string")) msg = [msg.join(" ")]
@@ -84,15 +95,12 @@ export class TuiReporter implements LogReporter {
     // Text allow markdown if the message looks like markdown and the option is enabled.
     let text = msg.length === 1 && typeof msg[0] === "string" ? msg[0] : undefined
     if (msg.length === 0) text = ""
-    const markdown = (this.#opts.markdown ?? true) && text !== undefined && isMarkdown(text)
-    const overrides = this.#opts.styles?.[level] ?? {}
+    const markdown = (opts.markdown ?? true) && text !== undefined && isMarkdown(text)
     return log(
       {
-        ...this.#opts.defaultStyle,
-        content: text ?? ((ctx) => inspectFormat(msg, { ...this.#opts, style: ctx.style })),
-        level,
+        ...opts,
+        content: text ?? ((ctx) => inspectFormat(msg, { ...opts, style: ctx.style })),
         markdown,
-        ...overrides,
       },
       ...nodes
     )
