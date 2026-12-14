@@ -129,7 +129,7 @@ export type ResolvedConfig = {
   /** System integrations and external commands used by zaly. */
   system: {
     /** Command used by the bash tool. */
-    bash: string[]
+    bash?: string[]
     /** Command used for git packs. */
     git: string[]
     /** Package manager command used for npm packs. */

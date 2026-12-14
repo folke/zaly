@@ -105,7 +105,21 @@ export class Doctor {
   }
 }
 
-export const builtinChecks: Record<string, (logger: Logger) => MaybePromise> = {
+export const builtinChecks: Record<string, (logger: Logger, ctx: CliContext) => MaybePromise> = {
+  bash: async (logger, ctx) => {
+    const configured = ctx.$.system.bash
+    if (configured?.length === 0) {
+      logger.error("No Bash executable specified in `config.system.bash`.")
+      return
+    }
+    const [command] = configured ?? bash()
+    const executable = which(command, { update: true })
+    if (executable) logger.success(`Using Bash executable: \`${executable}\``)
+    else
+      logger.error(
+        `Bash executable not found: \`${command}\`. Check \`config.system.bash\` or install Bash.`
+      )
+  },
   clipboard: clipboardHealth,
   runtime: async (logger) => {
     const { bun, node } = process.versions
