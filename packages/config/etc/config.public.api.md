@@ -74,6 +74,8 @@ export class ConfigManager extends Emitter<ConfigEvents> {
     // (undocumented)
     get project(): ConfigFile<"project">;
     // (undocumented)
+    prompt(): Promise<string>;
+    // (undocumented)
     refresh(): Promise<this>;
     // (undocumented)
     get resources(): ResourceManager;

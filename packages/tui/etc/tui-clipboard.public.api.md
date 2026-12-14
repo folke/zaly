@@ -4,6 +4,9 @@
 
 ```ts
 
+import { Logger } from '@zaly/shared/logger';
+import { MaybePromise } from '@zaly/shared';
+
 // @public
 export const clipboard: {
     read: typeof readClipboard;
@@ -39,6 +42,9 @@ export interface ClipboardText {
     // (undocumented)
     text: string;
 }
+
+// @public
+export const health: (logger: Logger) => MaybePromise;
 
 // (No @packageDocumentation comment for this package)
 

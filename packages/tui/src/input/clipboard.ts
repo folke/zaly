@@ -1,3 +1,6 @@
+import type { MaybePromise } from "@zaly/shared"
+import type { Logger } from "@zaly/shared/logger"
+
 import { isSSH } from "@zaly/shared/env"
 import { Spawn, spawnText, spawnWithInput, which } from "@zaly/shared/process"
 import { mkdtempSync, writeFileSync } from "node:fs"
@@ -76,16 +79,28 @@ interface Provider {
 
 // ---- public API ------------------------------------------------------
 
-let cached: Provider | undefined
-let cacheResolved = false
+type Detection = { provider?: Provider; missing: string[]; limitations: string[] }
 
-/** Detect + cache the clipboard provider for this process. Returns
- *  `undefined` when no provider is available. */
+let cached: Detection | undefined
+
 function getClipboard(): Provider | undefined {
-  if (cacheResolved) return cached
-  cached = detect()
-  cacheResolved = true
-  return cached
+  return (cached ??= detect()).provider
+}
+
+/** Report clipboard capabilities without reading or writing clipboard contents. */
+export const health = (logger: Logger): MaybePromise => {
+  cached ??= detect()
+  const { provider, missing, limitations } = cached
+  if (provider) {
+    logger.success(`Using **${provider.id}** for clipboard reads.`)
+    for (const command of missing) logger.warn(`**${command}** not found in \`$PATH\`.`)
+    for (const limitation of limitations) logger.warn(limitation)
+  } else {
+    const details = missing.length ? ` Not found in \`$PATH\`: ${missing.join(", ")}.` : ""
+    logger.error(`No system clipboard integration available for reads.${details}`)
+  }
+  if (isSSH || !provider?.writeText)
+    logger.info("Clipboard writes use OSC 52 (terminal support required).")
 }
 
 /**
@@ -121,7 +136,6 @@ async function readClipboard(kind?: ClipboardKind): Promise<ClipboardContent | u
  *  display started after process boot). */
 function resetClipboardCache(): void {
   cached = undefined
-  cacheResolved = false
 }
 
 /**
@@ -184,31 +198,48 @@ function writeOsc52(text: string): void {
 
 // ---- detection -------------------------------------------------------
 
-function detect(): Provider | undefined {
-  if (platform === "darwin" && which("pbpaste")) return macos()
+function detect(): Detection {
+  const missing: string[] = []
+  const limitations: string[] = []
+  const has = (command: string) => {
+    if (which(command, { update: true })) return true
+    missing.push(command)
+    return false
+  }
+  const use = (provider: Provider): Detection => ({ limitations, missing, provider })
 
-  // Wayland before X11 — XWayland means both vars can be set on a
-  // Wayland session, and wl-paste is the right tool there.
-  if (process.env.WAYLAND_DISPLAY && which("wl-paste")) return wayland()
-
-  // X11: prefer xsel (nicer selection handling, per Neovim), then xclip.
-  if (process.env.DISPLAY) {
-    if (which("xsel")) return xsel()
-    if (which("xclip")) return xclip()
+  if (platform === "darwin" && has("pbpaste")) {
+    const rich = has("osascript")
+    if (!rich) limitations.push("Image and file clipboard reads are unavailable.")
+    return use(macos(rich, !isSSH && has("pbcopy")))
   }
 
-  // WSL exposes Windows' clipboard via win32yank if the user installed it.
-  if (which("win32yank.exe")) return wsl()
+  // Prefer Wayland over XWayland when both displays are available.
+  if (process.env.WAYLAND_DISPLAY && has("wl-paste")) return use(wayland(!isSSH && has("wl-copy")))
 
-  // Plain Windows: PowerShell is always present on supported versions.
-  if (platform === "win32") return windows()
+  if (process.env.DISPLAY) {
+    if (which("xsel", { update: true })) {
+      const rich = has("xclip")
+      if (!rich) limitations.push("Image and file clipboard reads are unavailable.")
+      return use(xsel(rich))
+    }
+    if (which("xclip", { update: true })) return use(xclip())
+    missing.push("xsel", "xclip")
+  }
 
-  return undefined
+  if (which("win32yank.exe", { update: true })) {
+    limitations.push("**win32yank** provides text-only clipboard access.")
+    return use(wsl())
+  }
+  if (process.env.WSL_DISTRO_NAME || process.env.WSL_INTEROP) missing.push("win32yank.exe")
+
+  if (platform === "win32" && has("powershell")) return use(windows(!isSSH && has("clip")))
+  return { limitations, missing }
 }
 
 // ---- backends --------------------------------------------------------
 
-function macos(): Provider {
+function macos(rich: boolean, write: boolean): Provider {
   return {
     id: "pbpaste",
     read: async (kind) => {
@@ -216,6 +247,7 @@ function macos(): Provider {
       // specified we probe in richness order: image → files → text.
       // Each AppleScript is wrapped in `try…on error` so a miss is
       // an empty string, not a spawn failure.
+      if (!rich) return !kind || kind === "text" ? macosText() : undefined
       if (kind === "image") return macosImage()
       if (kind === "files") return macosFiles()
       if (kind === "text") return macosText()
@@ -225,7 +257,7 @@ function macos(): Provider {
       if (files) return files
       return macosText()
     },
-    writeText: (text) => spawnWithInput("pbcopy", [], text),
+    writeText: write ? (text) => spawnWithInput("pbcopy", [], text) : undefined,
   }
 }
 
@@ -278,7 +310,7 @@ async function macosFiles(): Promise<ClipboardFiles | undefined> {
   return paths.length > 0 ? { kind: "files", paths } : undefined
 }
 
-function wayland(): Provider {
+function wayland(write: boolean): Provider {
   return {
     id: "wl-paste",
     read: async (kind) => {
@@ -298,7 +330,9 @@ function wayland(): Provider {
       }
       return waylandText()
     },
-    writeText: (text) => spawnWithInput("wl-copy", ["--type", "text/plain"], text),
+    writeText: write
+      ? (text) => spawnWithInput("wl-copy", ["--type", "text/plain"], text)
+      : undefined,
   }
 }
 
@@ -317,11 +351,10 @@ async function waylandText(): Promise<ClipboardText | undefined> {
   return text === undefined ? undefined : { kind: "text", text }
 }
 
-function xsel(): Provider {
+function xsel(xclipFallback: boolean): Provider {
   // xsel doesn't support MIME-typed targets (no image or file-list
   // reads). When xclip is also installed, delegate non-text reads to
   // it and keep xsel for text only.
-  const xclipFallback = which("xclip")
   return {
     id: xclipFallback ? "xsel+xclip" : "xsel",
     read: async (kind) => {
@@ -332,7 +365,7 @@ function xsel(): Provider {
         const rich = await xclipRead()
         if (rich && rich.kind !== "text") return rich
       }
-      return xselText()
+      return kind ? undefined : xselText()
     },
     writeText: (text) => spawnWithInput("xsel", ["--nodetach", "-i", "-b"], text),
   }
@@ -403,7 +436,7 @@ function wsl(): Provider {
   }
 }
 
-function windows(): Provider {
+function windows(write: boolean): Provider {
   return {
     id: "powershell",
     read: async (kind) => {
@@ -416,7 +449,7 @@ function windows(): Provider {
       if (files) return files
       return windowsText()
     },
-    writeText: (text) => spawnWithInput("clip", [], text),
+    writeText: write ? (text) => spawnWithInput("clip", [], text) : undefined,
   }
 }
 

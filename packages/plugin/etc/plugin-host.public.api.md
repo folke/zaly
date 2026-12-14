@@ -37,6 +37,8 @@ export class Plugin {
     assertActive(): void;
     assertLoaded(): void;
     // (undocumented)
+    checks: ((logger: Logger) => MaybePromise)[];
+    // (undocumented)
     cleanup<R extends MaybePromise>(fn: () => R): () => R | undefined;
     // (undocumented)
     get config(): ConfigManager;
@@ -47,11 +49,16 @@ export class Plugin {
     // (undocumented)
     get exiting(): boolean;
     // (undocumented)
+    get health(): {
+        check: (logger: Logger) => Promise<(void | undefined)[]>;
+        name: string;
+    } | undefined;
+    // (undocumented)
     get host(): PluginHost;
     // (undocumented)
     static load(path: string, host: PluginHost): Promise<PluginLoadResult>;
     // (undocumented)
-    get logger(): Logger<LogMeta<    {}>>;
+    get logger(): Logger<LogMeta>;
     // (undocumented)
     get name(): string;
     // (undocumented)

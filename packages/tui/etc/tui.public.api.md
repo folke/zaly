@@ -10,6 +10,7 @@ import { BundledLanguage } from 'shiki/types';
 import { BundledTheme } from 'shiki/types';
 import { Emitter } from '@zaly/shared';
 import { Logger } from '@zaly/shared/logger';
+import { LogMeta } from '@zaly/shared/logger';
 import { MaybePromise } from '@zaly/shared';
 import { Simplify } from '@zaly/shared';
 import { TryResult } from '@zaly/shared/logger';
@@ -459,9 +460,7 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
     // (undocumented)
     get layoutNodes(): readonly Node[];
     // (undocumented)
-    protected get logger(): Logger<    {
-    name: string;
-    } & Partial<{}> & {
+    protected get logger(): Logger<Omit<LogMeta, "id" | "name" | "node"> & {
     id: string | undefined;
     name: string;
     node: string;

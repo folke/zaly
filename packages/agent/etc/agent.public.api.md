@@ -648,6 +648,8 @@ export class PromptCollection extends BaseCollection<AnyPrompt[], Prompt[], Prom
     // (undocumented)
     missing(prompts?: string[]): string[];
     // (undocumented)
+    register(def: Prompt): () => void;
+    // (undocumented)
     render(ctx: PromptCtx & {
         prompts?: string[];
     }): Promise<Prompt<string>[]>;
@@ -669,7 +671,7 @@ export interface PromptCtx {
 }
 
 // @public (undocumented)
-export type PromptLoader = (ctx: PromptCtx) => Promise<string>;
+export type PromptLoader = (ctx: PromptCtx) => MaybePromise<string>;
 
 // @public (undocumented)
 export const promptRegistry: Registry<PromptLoader, {

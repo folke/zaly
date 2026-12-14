@@ -63,18 +63,18 @@ export class Logger<T extends LogMeta = LogMeta> extends BaseLogger {
     $log: (level: LogLevel, ...msg: unknown[]) => void;
     constructor(meta?: T, opts?: LoggerOptions);
     // (undocumented)
-    attach(name: string, sink: LogSink): this;
+    attach(name: string, sink: LogSink<T>): this;
     // (undocumented)
     child(name: string, opts?: LoggerOptions): Logger<T>;
     // (undocumented)
-    child<D extends LogMeta = LogMeta>(meta: D, opts?: LoggerOptions): Logger<T & D>;
+    child<D extends LogMeta = LogMeta>(meta: D, opts?: LoggerOptions): Logger<Omit<T, keyof D> & D>;
     // (undocumented)
     detach(name: string): this;
     // (undocumented)
     get level(): LogLevel;
     set level(level: LogLevel);
     // (undocumented)
-    get meta(): Readonly<LogMeta<T>>;
+    get meta(): Readonly<T>;
     // (undocumented)
     get name(): string;
     // (undocumented)
@@ -82,11 +82,11 @@ export class Logger<T extends LogMeta = LogMeta> extends BaseLogger {
     // (undocumented)
     get root(): Logger<any>;
     // (undocumented)
-    get sinks(): ReadonlyMap<string, LogSink>;
+    get sinks(): ReadonlyMap<string, LogSink<any>>;
     // (undocumented)
-    track<R, D extends LogMeta>(fn: () => R, meta?: string | D): TrackResult<R>;
+    track<R, D extends LogMeta = LogMeta>(fn: () => R, meta?: string | D): TrackResult<R>;
     // (undocumented)
-    try<R, D extends LogMeta>(fn: () => R, meta?: string | D): TryResult<R>;
+    try<R, D extends LogMeta = LogMeta>(fn: () => R, meta?: string | D): TryResult<R>;
 }
 
 // @public (undocumented)
@@ -102,20 +102,23 @@ export type LogLevel = (typeof LOG_LEVELS)[number];
 export type LogLevelFn = (level: LogLevel, ...msg: unknown[]) => void;
 
 // @public (undocumented)
-export type LogMeta<T extends object = {}> = {
+export type LogMeta = {
     name: string;
-} & Partial<T>;
-
-// @public (undocumented)
-export type LogReporter = {
-    $log: (entry: LogEntry<any>) => void;
 };
 
 // @public (undocumented)
-export type LogSink = LogSinkFn | LogReporter;
+export type LogReporter<T extends LogMeta = LogMeta> = {
+    $log: (entry: LogEntry<T>, logger: Logger<T>) => void;
+};
 
 // @public (undocumented)
-export type LogSinkFn = (data: LogEntry<any>) => void;
+export type LogSink<T extends LogMeta> = LogSinkFn<T> | LogReporter<T>;
+
+// @public (undocumented)
+export type LogSinkFn<T extends LogMeta> = (data: LogEntry<T>, logger: Logger<T>) => void;
+
+// @public (undocumented)
+export function maxLogLevel(levels: LogLevel[]): LogLevel;
 
 // @public (undocumented)
 export function shouldLog(level: string, minLevel?: LogLevel): boolean;

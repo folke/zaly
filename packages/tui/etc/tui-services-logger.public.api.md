@@ -9,13 +9,18 @@ import { LogLevel } from '@zaly/shared/logger';
 import { LogReporter } from '@zaly/shared/logger';
 
 // @public (undocumented)
-export type LogEntryFactory = (level: LogLevel, msg: unknown[]) => Node;
+export type LogEntryFactory = (entry: LogEntry) => Node;
 
 // @public
 export interface LoggerStream {
     // (undocumented)
     append: (node: () => Node, log: LogEntry) => unknown;
 }
+
+// @public (undocumented)
+export type LogNodeOpts = Omit<LogState, "content"> & Omit<InspectOpts, "style"> & {
+    msg: unknown[];
+};
 
 // @public (undocumented)
 export type LogStyleOverride = Omit<LogState, "level" | "content">;
@@ -29,19 +34,18 @@ export class TuiReporter implements LogReporter {
     attach(stream: LoggerStream): this;
     // (undocumented)
     detach(): this;
+    // (undocumented)
+    static node(opts: LogNodeOpts): Node;
 }
 
 // @public (undocumented)
-export interface TuiReporterOpts extends InspectOpts {
-    // (undocumented)
-    defaultStyle?: LogStyleOverride;
-    factory?: LogEntryFactory;
+export type TuiReporterOpts = Omit<InspectOpts, "style"> & {
     markdown?: boolean;
     styles?: Partial<Record<LogLevel, LogStyleOverride>>;
-    // (undocumented)
-    wrap?: (node: Node) => Node;
+    wrap?: (node: Node, entry: LogEntry) => Node;
     write?: (text: string, kind: "stdout" | "stderr") => void;
-}
+    defaultStyle?: LogStyleOverride;
+};
 
 // (No @packageDocumentation comment for this package)
 

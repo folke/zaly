@@ -198,7 +198,8 @@ export class PluginApi {
     get config(): ResolvedConfig;
     get events(): EventsApi;
     get exiting(): boolean;
-    get log(): Logger<LogMeta<    {}>>;
+    healthCheck(check: (logger: Logger) => MaybePromise): void;
+    get log(): Logger<LogMeta>;
     get models(): ModelsApi;
     onDispose(fn: () => MaybePromise): void;
     get prompts(): PromptsApi;

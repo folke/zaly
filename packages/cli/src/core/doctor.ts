@@ -3,10 +3,13 @@ import type { LogLevel } from "@zaly/shared/logger"
 import type { Node } from "@zaly/tui"
 import type { CliContext } from "./ctx.ts"
 
+import { compareVersions } from "@zaly/config"
 import { Logger, maxLogLevel } from "@zaly/shared/logger"
 import { which } from "@zaly/shared/process"
+import { health as clipboardHealth } from "@zaly/tui/clipboard"
 import { TuiReporter } from "@zaly/tui/services/logger"
 import { box } from "@zaly/tui/widgets/box"
+import pkg from "../../package.json" with { type: "json" }
 
 export type HealthResult =
   | {
@@ -103,16 +106,15 @@ export class Doctor {
 }
 
 export const builtinChecks: Record<string, (logger: Logger) => MaybePromise> = {
-  clipboard: async (h) => {
-    const hh = h.child("clipboard cli tools")
-    const pb = which("pbcopy")
-    if (pb) hh.success(`Found **pbcopy** at \`${pb}\``)
-    else hh.error("**pbcopy** not found in `$PATH`")
-    h.child("empty")
-      .child("nested")
-      .try(() => {
-        throw new Error("nested error")
-      })
+  clipboard: clipboardHealth,
+  runtime: async (logger) => {
+    const { bun, node } = process.versions
+    const name = bun ? "Bun" : "Node.js"
+    const version = bun || node
+    const minimum = pkg.engines[bun ? "bun" : "node"].replace(/^>=\s*/, "")
+    if ((await compareVersions(version, minimum)) >= 0)
+      logger.success(`${name} ${version} (requires ${minimum} or newer)`)
+    else logger.error(`${name} ${version} is unsupported; requires ${minimum} or newer.`)
   },
   tools: async (h) => {
     const hh = h.child("find & grep")

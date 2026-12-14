@@ -1,4 +1,6 @@
-import { expect, test, vi } from "vitest"
+import type { HealthCheck } from "../src/core/doctor.ts"
+
+import { expect, test } from "vitest"
 import { CliContext } from "../src/core/ctx.ts"
 import { Doctor } from "../src/core/doctor.ts"
 
@@ -6,7 +8,7 @@ test("Doctor keeps check order, filters quiet groups, and rolls up nested errors
   const ctx = new CliContext()
   ctx.logger.level = "warn"
   const error = new Error("probe failed")
-  const health = vi.spyOn(ctx.plugins, "health", "get").mockReturnValue([
+  const checks: HealthCheck[] = [
     {
       name: "plugin:first",
       check: async (logger) => {
@@ -24,7 +26,8 @@ test("Doctor keeps check order, filters quiet groups, and rolls up nested errors
         throw error
       },
     },
-  ])
+  ]
+  Object.defineProperty(ctx.plugins, "health", { value: checks })
   try {
     const report = await new Doctor(ctx).check()
     const groups = report.filter((group) => group.name.startsWith("plugin:"))
@@ -49,7 +52,6 @@ test("Doctor keeps check order, filters quiet groups, and rolls up nested errors
     ])
     expect(groups[2].children).toEqual([{ type: "check", level: "error", msg: [error] }])
   } finally {
-    health.mockRestore()
     await ctx.cleanup()
   }
 })
