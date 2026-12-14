@@ -26,6 +26,8 @@ export type BaseEvents = {
   childremoved: { child: Node }
 }
 
+let nextNodeId = 0
+
 /**
  * Public Node handle. Calling `render(ctx)` returns the node's rows from the
  * per-node cache, recomputing only if state read inside `_render` has changed
@@ -63,7 +65,7 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
   #state: SignalStore<T>
   #ctx?: MountCtx
   #renderHeight = signal<number | undefined>(undefined)
-  #id?: string
+  readonly #id = ++nextNodeId
   #actionTargets = new Set<Node>()
   #mountAc?: AbortController
   actions?: NodeActionMap
@@ -166,21 +168,9 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
     return this.#ctx !== undefined
   }
 
-  /**
-   * Read or set the node's `id`. Called without args, returns the
-   * current id. Called with a string, sets it and returns `this` for
-   * chaining — useful when building trees inline:
-   *
-   * ```ts
-   * input({...}).id("chat-input").focus().on("submit", ...)
-   * ```
-   */
-  id(): string | undefined
-  id(value: string): this
-  id(value?: string): string | undefined | this {
-    if (value === undefined) return this.#id
-    this.#id = value
-    return this
+  /** Stable identity for this node within the process. */
+  get id(): number {
+    return this.#id
   }
 
   /** Cache intrinsic sizing independently of painted rows. Measurement tracks

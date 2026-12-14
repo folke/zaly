@@ -445,9 +445,7 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
     getLayout(ctx: RenderCtx): Promise<Layout | undefined>;
     // (undocumented)
     hide(): this;
-    id(): string | undefined;
-    // (undocumented)
-    id(value: string): this;
+    get id(): number;
     // (undocumented)
     invalidate(): this;
     // (undocumented)
@@ -459,7 +457,7 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
     get layoutNodes(): readonly Node[];
     // (undocumented)
     protected get logger(): Logger<Omit<LogMeta, "id" | "name" | "node"> & {
-    id: string | undefined;
+    id: number;
     name: string;
     node: string;
     }> | undefined;

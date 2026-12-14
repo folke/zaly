@@ -88,10 +88,10 @@ Children already parented elsewhere are automatically detached from their old pa
 ## IDs and focus
 
 ```ts
-input({}).id("composer").focus()
+input({}).focus()
 ```
 
-- `id()` / `id("name")` — read or set the node's id.
+- `node.id` — stable, read-only numeric identity.
 - `.focus()` / `.blur()` — move the router's focus. Deferred until mount when called pre-mount.
 
 ## See also

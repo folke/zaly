@@ -27,7 +27,6 @@ type StreamSnapshot = {
   bottom: number
   deleteVirtualPlacements?: () => string
   historyLength: number
-  rows: string[]
   scrollTop: number
   top: number
   virtual: boolean
@@ -46,8 +45,16 @@ type RenderState = {
    *  Scrollback is immutable, so later renders may only replace rows after
    *  this committed prefix. */
   commit: number
+  id: number
+  committedRows: string[]
+  visibleRows: string[]
+  live?: LiveState
+  rows?: string[]
+  width?: number
+}
+
+type LiveState = {
   dirty: boolean
-  live: boolean
   node: Node
   /** Per-state Suspense boundary. Installed at `append` time inside
    *  the appended subtree's Owner scope, so descendant `createAsync`
@@ -56,9 +63,6 @@ type RenderState = {
    *  `whenIdle()` so rows promoted to scrollback reflect resolved
    *  async values. */
   boundary: SuspenseBoundary
-  /** Undefined until the first render pass populates it. */
-  rows?: string[]
-  width?: number
   freeze: () => void
 }
 
@@ -83,11 +87,8 @@ export type StreamOptions = {
  * of the terminal's scroll region and commit to scrollback as newer
  * content arrives.
  *
- * We keep previously-appended nodes in `#state` as long as any of their
- * rows are still on-screen, so `rows` (the getter) can report the full
- * visible slice, and so the overlay surface can reconstruct what was
- * underneath it. Only the current tail is `live` — committed nodes are
- * frozen.
+ * Rendered entries outlive their nodes. Committed rows retain the exact
+ * projection written to native scrollback, even after the viewport resizes.
  *
  * Scrollback commits happen via `\n` at `scrollBottom`: the only
  * guaranteed-portable way to move a row into scrollback (xterm.js and
@@ -118,14 +119,14 @@ export class Stream extends Surface<StreamEvents> {
   #snapshot: StreamSnapshot = {
     bottom: 0,
     historyLength: 0,
-    rows: [],
     scrollTop: 0,
     top: 1,
     virtual: false,
     visible: [],
   }
   #opts: StreamOptions
-  #scrollback: string[] = []
+  #rowEnds: number[] = []
+  #retained = 0
   /** 0 = follow live bottom; otherwise 1-based top row inside history. */
   #scrollTop = 0
   #scrollAnim?: { cancel: () => void }
@@ -171,25 +172,20 @@ export class Stream extends Surface<StreamEvents> {
     )
 
     const invalidate = () => {
-      state.dirty = true
+      live.dirty = true
       this.invalidate()
     }
 
-    const state = {
+    const live: LiveState = {
       boundary,
-      commit: 0,
       dirty: true,
       freeze: () => {
-        if (state.node.mounted) state.node.unmount()
-        state.node.off("invalidate", invalidate)
-      },
-      get live() {
-        return this.boundary.active() || this.dirty || !!this.node.state.sticky
+        if (resolved.mounted) resolved.unmount()
+        resolved.off("invalidate", invalidate)
       },
       node: resolved,
     }
-
-    this.#state.push(state)
+    this.#state.push({ commit: 0, committedRows: [], id: resolved.id, live, visibleRows: [] })
     const ctx = this.mountCtx
     if (this.running && ctx) resolved.mount(ctx)
 
@@ -228,7 +224,32 @@ export class Stream extends Surface<StreamEvents> {
   }
 
   getRow(row: number): string | undefined {
-    return this.#snapshot.rows[row - 1]
+    return this.#sliceRows(row - 1, 1)[0]
+  }
+
+  #sliceRows(start: number, count: number): string[] {
+    if (!Number.isInteger(start) || start < 0 || count <= 0) return []
+    let lo = 0
+    let hi = this.#rowEnds.length
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2)
+      if (this.#rowEnds[mid] <= start) lo = mid + 1
+      else hi = mid
+    }
+    const rows: string[] = []
+    for (let i = lo; i < this.#rowEnds.length && rows.length < count; i++) {
+      const state = this.#state[i]
+      const base = this.#rowEnds[i - 1] ?? 0
+      for (let row = Math.max(start, base); row < this.#rowEnds[i] && rows.length < count; row++) {
+        const offset = row - base
+        rows.push(
+          offset < state.committedRows.length
+            ? state.committedRows[offset]
+            : state.visibleRows[offset - state.committedRows.length]
+        )
+      }
+    }
+    return rows
   }
 
   fromScreen(point: Point): Point | undefined {
@@ -340,12 +361,14 @@ export class Stream extends Surface<StreamEvents> {
     // rows, keep its layout width: offsets into that layout cannot be
     // applied to a fresh wrap at a different width.
     await Promise.all(
-      this.#state.map(async (s) => {
+      this.#state.slice(this.#retained).map(async (s) => {
+        const live = s.live
+        if (!live) return
         const prev = s.rows ?? []
         const width = s.commit === 0 ? ctx.width : (s.width ?? ctx.width)
         const frozen = prev.slice(0, s.commit)
-        s.dirty = false
-        const rendered = await s.node.render(width === ctx.width ? ctx : { ...ctx, width })
+        live.dirty = false
+        const rendered = await live.node.render(width === ctx.width ? ctx : { ...ctx, width })
         const mutableStart = s.commit === 0 ? 0 : findFrozenPrefixEnd(rendered, frozen)
         s.width = width
         s.rows = [...frozen, ...rendered.slice(mutableStart)]
@@ -361,24 +384,35 @@ export class Stream extends Surface<StreamEvents> {
     // Push sticky nodes to the end so they paint last and end up at the bottom
     const states: RenderState[] = []
     const sticky: RenderState[] = []
-    for (const s of this.#state) {
-      if (s.node.state.sticky) sticky.push(s)
+    for (const s of this.#state.slice(this.#retained)) {
+      if (s.live?.node.state.sticky) sticky.push(s)
       else states.push(s)
     }
-    states.push(...sticky)
-    this.#state = [...states]
+    this.#state.splice(this.#retained, states.length + sticky.length, ...states, ...sticky)
 
     const rows: string[] = []
     const ends: number[] = []
     let commitLimit: number | undefined
-    for (const s of this.#state) {
-      if (commitLimit === undefined && s.live) commitLimit = rows.length
+    let total = this.#rowEnds[this.#retained - 1] ?? 0
+    this.#rowEnds.length = this.#retained
+    for (const s of this.#state.slice(this.#retained)) {
+      const live = s.live
+      if (
+        commitLimit === undefined &&
+        live &&
+        (live.boundary.active() || live.dirty || live.node.state.sticky)
+      )
+        commitLimit = rows.length
+      const start = rows.length
       const narrow = (s.width ?? ctx.width) > ctx.width
       for (const row of s.rows?.slice(s.commit) ?? []) {
         if (narrow) rows.push(...formatText(row.trimEnd(), { width: ctx.width, wrap: "char" }))
         else rows.push(row)
         ends.push(rows.length)
       }
+      s.visibleRows = rows.slice(start)
+      total += s.committedRows.length + s.visibleRows.length
+      this.#rowEnds.push(total)
     }
     return { commitLimit: commitLimit ?? rows.length, ends, rows }
   }
@@ -402,33 +436,21 @@ export class Stream extends Surface<StreamEvents> {
     const count = firstUncommitted === -1 ? ends.length : firstUncommitted
     const liveStart = count > 0 ? ends[count - 1] : 0
     const commit = allRows.slice(0, liveStart)
-    this.#scrollback.push(...commit)
     const liveRows = allRows.slice(liveStart)
-    const historyLength = this.#scrollback.length + liveRows.length
+    const historyLength = this.#rowEnds.at(-1) ?? 0
     const maxTop = Math.max(1, historyLength - liveHeight + 1)
     if (this.#scrollTop > maxTop) this.#scrollTop = 0
 
-    const rows = [...this.#scrollback, ...liveRows]
-    // Fullscreen can backfill from retained history when reflow or a taller
-    // viewport leaves room. Normal-screen mode must not repeat committed rows
-    // that already exist in the terminal's physical scrollback.
-    let newVisible = (this.terminal.altScreen ? rows : liveRows).slice(-liveHeight)
     const historyChanged = this.#historyLength !== historyLength
-
     let deleteImages: (() => string) | undefined
-
+    let newVisible: string[]
     if (this.#scrollTop > 0) {
       if (historyChanged) this.emitScroll()
-      const start = this.#scrollTop - 1
-      const sbl = this.#scrollback.length
-      // Slice starts in the live region
-      if (start >= sbl) newVisible = liveRows.slice(start - sbl, start - sbl + liveHeight)
-      else {
-        // Slice overlaps with scrollback
-        newVisible = this.#scrollback.slice(start, start + liveHeight)
-        if (newVisible.length < liveHeight)
-          newVisible.push(...liveRows.slice(0, liveHeight - newVisible.length))
-      }
+      newVisible = this.#sliceRows(this.#scrollTop - 1, liveHeight)
+    } else {
+      newVisible = this.terminal.altScreen
+        ? this.#sliceRows(maxTop - 1, liveHeight)
+        : liveRows.slice(-liveHeight)
     }
 
     // Relocate kitty placements for virtual scrolling or alt-screen.
@@ -444,7 +466,6 @@ export class Stream extends Surface<StreamEvents> {
       bottom: liveHeight,
       deleteVirtualPlacements: deleteImages,
       historyLength,
-      rows,
       scrollTop: this.#scrollTop === 0 ? maxTop : this.#scrollTop,
       top: liveHeight - newVisible.length + 1,
       virtual: this.#scrollTop > 0,
@@ -461,8 +482,8 @@ export class Stream extends Surface<StreamEvents> {
     this.#paint(plan)
 
     this.#snapshot = next
-    this.#advanceCommits(count)
-    this.#dropCommittedStates()
+    this.#advanceCommits(count, ends)
+    this.#releaseCommittedNodes()
 
     if (!this.pending) void this.emit("idle")
   }
@@ -544,32 +565,29 @@ export class Stream extends Surface<StreamEvents> {
     }
   }
 
-  #advanceCommits(commitCount: number): void {
-    // Mark newly-promoted rows on their owning states. This keeps the
-    // immutable scrollback boundary local to each retained node, so later
-    // mutations above the boundary can't shift already-promoted rows and
-    // make us write the same semantic row to scrollback again.
-    let remaining = commitCount
-    for (const s of this.#state) {
-      if (remaining <= 0) break
-      const len = s.rows?.length ?? 0
-      const n = Math.min(remaining, Math.max(0, len - s.commit))
+  #advanceCommits(count: number, ends: number[]): void {
+    let committed = 0
+    for (const s of this.#state.slice(this.#retained)) {
+      if (committed >= count) break
+      const n = Math.min(count - committed, Math.max(0, (s.rows?.length ?? 0) - s.commit))
+      if (n === 0) continue
+      const projected = ends[committed + n - 1] - (ends[committed - 1] ?? 0)
+      s.committedRows.push(...s.visibleRows.splice(0, projected))
       s.commit += n
-      remaining -= n
+      committed += n
     }
   }
 
-  #dropCommittedStates(): void {
-    // Drop states whose rows have entirely entered scrollback. Their
-    // committed rows leave `allRows` on the next tick; the global committed
-    // count is derived from retained states, so no separate adjustment is
-    // needed.
-    while (this.#state.length > 0) {
-      const first = this.#state[0]
-      const len = first.rows?.length ?? 0
-      if (first.live || first.commit < len) break
-      this.#state.shift()
-      first.freeze()
+  #releaseCommittedNodes(): void {
+    while (this.#retained < this.#state.length) {
+      const state = this.#state[this.#retained]
+      const live = state.live
+      if (live && (live.boundary.active() || live.dirty || live.node.state.sticky)) break
+      if (state.commit < (state.rows?.length ?? 0)) break
+      live?.freeze()
+      state.live = undefined
+      state.rows = undefined
+      this.#retained++
     }
   }
 
@@ -578,7 +596,7 @@ export class Stream extends Surface<StreamEvents> {
   }
 
   get active() {
-    return this.#state.some((s) => s.boundary.active())
+    return this.#state.slice(this.#retained).some((s) => s.live?.boundary.active())
   }
 
   /**
@@ -599,7 +617,6 @@ export class Stream extends Surface<StreamEvents> {
     this.#snapshot = {
       ...this.#snapshot,
       bottom: this.terminal.scrollBottom,
-      rows: [],
       scrollTop: 0,
       top: 1,
       virtual: false,
@@ -611,23 +628,28 @@ export class Stream extends Surface<StreamEvents> {
 
   reset(opts: { keepNodes?: boolean } = {}): void {
     this.resetPaint()
-    this.#scrollback = []
+    this.#rowEnds = []
+    this.#state = this.#state.slice(this.#retained)
+    this.#retained = 0
     this.#snapshot.historyLength = 0
     this.#scrollTop = 0
-    for (const s of this.#state) s.commit = 0
+    for (const s of this.#state) {
+      s.commit = 0
+      s.committedRows = []
+    }
     if (!opts.keepNodes) {
-      for (const s of this.#state) s.freeze()
+      for (const s of this.#state) s.live?.freeze()
       this.#state = []
     }
   }
 
   protected mountAll(ctx: MountCtx): void {
-    for (const s of this.#state) if (!s.node.mounted) s.node.mount(ctx)
+    for (const s of this.#state) if (s.live && !s.live.node.mounted) s.live.node.mount(ctx)
   }
 
   protected unmountAll(): void {
     // Tracked state (`#state`) is preserved so a subsequent `onStart()`
     // finds the same tree and remounts it.
-    for (const s of this.#state) if (s.node.mounted) s.node.unmount()
+    for (const s of this.#state) if (s.live?.node.mounted) s.live.node.unmount()
   }
 }

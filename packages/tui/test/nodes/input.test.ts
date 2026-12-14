@@ -123,9 +123,11 @@ describe("Input — initial state", () => {
     expect(input().type).toBe("input")
   })
 
-  test("instance `id` threads through state", () => {
-    const n = input().id("editor")
-    expect(n.id()).toBe("editor")
+  test("each node gets a stable incremental ID", () => {
+    const n = input()
+    const id = n.id
+    expect(input().id).toBeGreaterThan(id)
+    expect(n.id).toBe(id)
   })
 })
 
