@@ -28,6 +28,8 @@ export async function packRelease(pkgs: Pkg[], opts: { dir: string; root: string
       "npx",
       "--yes",
       PACKER,
+      // Bun remains the workspace package manager; pnpm is only the release packer.
+      "--pm-on-fail=ignore",
       "--recursive",
       ...packages.flatMap((pkg) => ["--filter", pkg.name]),
       "pack",
