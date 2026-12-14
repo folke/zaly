@@ -1,12 +1,13 @@
-# @zaly/tui/services/logger (5)
+# @zaly/tui/services/logger (6)
 
 ## Classes (1)
 
 - TuiReporter
 
-## Types (4)
+## Types (5)
 
 - LogEntryFactory
+- LogNodeOpts
 - LogStyleOverride
 - LoggerStream
 - TuiReporterOpts

@@ -204,11 +204,6 @@ export class Stream extends Surface<StreamEvents> {
     return this.terminal.scrollBottom
   }
 
-  /** Tracked nodes (oldest first). Used by renderer traversals. */
-  get nodes(): readonly Node[] {
-    return this.#state.map((s) => s.node)
-  }
-
   /** Wait for pending stream work, or until the renderer stops. */
   async waitIdle(): Promise<void> {
     if (!this.running || !this.pending) return

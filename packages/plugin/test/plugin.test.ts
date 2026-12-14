@@ -1370,17 +1370,17 @@ describe("PluginApi", () => {
       const first = api.ui.overlay(() => text("first"), { removeOnClose: false })!
       const second = api.ui.overlay({ render: () => "second" })!
       await h.flush()
-      expect(h.renderer.overlay.nodes).toEqual([first, second])
+      expect(h.renderer.overlay.active).toEqual([first, second])
 
       const closeFirst = vi.spyOn(first, "close")
       first.close()
       expect(first.mounted).toBe(false)
-      expect(h.renderer.overlay.nodes).toEqual([second])
+      expect(h.renderer.overlay.active).toEqual([second])
 
       await plugin.dispose()
       expect(closeFirst).toHaveBeenCalledOnce()
       expect(second.mounted).toBe(false)
-      expect(h.renderer.overlay.nodes).toHaveLength(0)
+      expect(h.renderer.overlay.active).toHaveLength(0)
     } finally {
       await plugin.dispose()
       h.dispose()

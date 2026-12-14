@@ -1,4 +1,8 @@
-# @zaly/tui/clipboard (6)
+# @zaly/tui/clipboard (7)
+
+## Functions (1)
+
+- health
 
 ## Constants (1)
 

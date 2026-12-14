@@ -47,8 +47,6 @@ interface MountCtx {
   overlay: { open; close }
   input: { bind; focus; blur }
   actions: Actions // registry
-  getNode(id): Node | undefined
-  findNode(match): Node[]
 }
 ```
 
@@ -87,15 +85,13 @@ b.add(text("two"))
 
 Children already parented elsewhere are automatically detached from their old parent first. Adding a node to itself is rejected (would cycle on traversal).
 
-## Ids, find, focus
+## IDs and focus
 
 ```ts
 input({}).id("composer").focus()
 ```
 
 - `id()` / `id("name")` — read or set the node's id.
-- `ctx.getNode("composer")` — find by id anywhere in the mounted tree.
-- `ctx.findNode(match)` — string matches `node.type`; pass a function for richer predicates.
 - `.focus()` / `.blur()` — move the router's focus. Deferred until mount when called pre-mount.
 
 ## See also

@@ -19,7 +19,7 @@ describe("Prompt", () => {
       editor.actions["input.submit"]()
       expect(await answer).toBe("Folke")
       await h.flush()
-      expect(h.renderer.overlay.nodes).toHaveLength(0)
+      expect(h.renderer.overlay.active).toHaveLength(0)
       expect(h.renderer.input.focused).toBe(composer)
       expect(composer.state.value).toBe(draft)
       expect(composer.consume().value).toBe("draftsaved paste")
@@ -66,11 +66,11 @@ describe("Prompt", () => {
         await h.flush()
         expect(h.viewport().join("\n")).toContain("Continue")
         expect(h.viewport().join("\n")).toContain("Keep everything")
-        const node = h.renderer.overlay.nodes[0]
+        const node = h.renderer.overlay.active[0]
         node.action("confirm.submit")
         expect(await answer).toBe(value)
         await h.flush()
-        expect(h.renderer.overlay.nodes).toHaveLength(0)
+        expect(h.renderer.overlay.active).toHaveLength(0)
       } finally {
         h.dispose()
       }
@@ -83,10 +83,10 @@ describe("Prompt", () => {
     try {
       const answer = prompt[method]("Question")
       await h.flush()
-      h.renderer.overlay.nodes[0].action("overlay.close")
+      h.renderer.overlay.active[0].action("overlay.close")
       expect(await answer).toBeUndefined()
       await h.flush()
-      expect(h.renderer.overlay.nodes).toHaveLength(0)
+      expect(h.renderer.overlay.active).toHaveLength(0)
     } finally {
       h.dispose()
     }
@@ -98,7 +98,7 @@ describe("Prompt", () => {
     try {
       const answer = prompt.confirm({ prompt: "Continue?", default: false })
       await h.flush()
-      const node = h.renderer.overlay.nodes[0]
+      const node = h.renderer.overlay.active[0]
       node.action("confirm.toggle")
       node.action("confirm.submit")
       expect(await answer).toBe(true)

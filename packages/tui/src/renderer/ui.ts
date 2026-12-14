@@ -119,11 +119,6 @@ export class UI extends Surface {
     this.invalidate()
   }
 
-  /** UI's tracked node set is just the footer root. */
-  get nodes(): readonly Node[] {
-    return [this.#root]
-  }
-
   protected mountAll(ctx: MountCtx): void {
     if (!this.#root.mounted) this.#root.mount(ctx)
   }

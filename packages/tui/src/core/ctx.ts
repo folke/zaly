@@ -78,15 +78,6 @@ export interface MountCtx {
    *  here; programmatic callers do the same. */
   readonly actions: Actions
 
-  /** Look up a node anywhere in the tree by its `id`. First match
-   *  wins; `undefined` when nothing matches. Same semantics as
-   *  `Renderer.getNode`. */
-  readonly getNode: (id: string) => Node | undefined
-  /** Find every node matching a predicate. Strings match `node.type`;
-   *  pass a function for richer predicates. Same semantics as
-   *  `Renderer.findNode`. */
-  readonly findNode: (match: string | ((n: Node) => boolean)) => Node[]
-
   logger: Logger
 }
 

@@ -405,8 +405,6 @@ export function memo<T>(fn: () => T): Accessor<T>;
 // @public
 export interface MountCtx {
     readonly actions: Actions;
-    readonly findNode: (match: string | ((n: Node) => boolean)) => Node[];
-    readonly getNode: (id: string) => Node | undefined;
     readonly input: {
         readonly terminalFocus: boolean;
         readonly events: Emitter<InputRouterEvents>;
@@ -522,9 +520,6 @@ export type NodeAction<T extends Node = Node> = ActionFn<ArgsOpts, T> | (ActionD
 export type NodeActionMap<T extends Node = Node> = Record<string, NodeAction<T>>;
 
 // @public
-export type NodeVisitor = (node: Node) => void | "stop";
-
-// @public
 export function onCleanup(fn: () => void): void;
 
 // @public
@@ -545,7 +540,6 @@ export class OverlaySurface extends Surface<OverlaySurfaceEvents> {
     get dirty(): boolean;
     // (undocumented)
     protected mountAll(ctx: MountCtx): void;
-    get nodes(): readonly Node[];
     // (undocumented)
     open<T extends Overlay = Overlay>(overlay: () => T): T;
     // (undocumented)
@@ -621,10 +615,8 @@ export class Renderer extends Emitter<RenderEvents> {
     // (undocumented)
     get debug(): boolean;
     set debug(debug: boolean);
-    findNode(match: string | ((node: Node) => boolean)): Node[];
     // (undocumented)
     readonly frame: Frame;
-    getNode(id: string): Node | undefined;
     globalActions: {
         "global.quit": {
             fn: () => void;
@@ -665,7 +657,6 @@ export class Renderer extends Emitter<RenderEvents> {
     get transparent(): boolean;
     // (undocumented)
     readonly ui: UI;
-    walk(visit: NodeVisitor): void;
     withTerminal<T>(fn: () => Promise<T>): Promise<T>;
 }
 
@@ -873,7 +864,6 @@ export class Stream extends Surface<StreamEvents> {
     get liveHeight(): number;
     // (undocumented)
     protected mountAll(ctx: MountCtx): void;
-    get nodes(): readonly Node[];
     onResize(): void;
     // (undocumented)
     get pending(): boolean;
@@ -1091,7 +1081,6 @@ export class UI extends Surface {
     get height(): number;
     // (undocumented)
     protected mountAll(ctx: MountCtx): void;
-    get nodes(): readonly Node[];
     onResize(): void;
     _render(frame: RenderFrame): Promise<void>;
     get root(): Box;

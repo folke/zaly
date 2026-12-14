@@ -174,10 +174,6 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
    * ```ts
    * input({...}).id("chat-input").focus().on("submit", ...)
    * ```
-   *
-   * The id is used by `ctx.getNode(id)` / `Renderer.getNode(id)` for
-   * tree lookups, and by the input router as a per-instance scope for
-   * keymap bindings (alongside the class-level `type`).
    */
   id(): string | undefined
   id(value: string): this

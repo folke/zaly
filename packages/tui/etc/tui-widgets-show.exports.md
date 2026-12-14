@@ -1,7 +1,8 @@
-# @zaly/tui/widgets/show (5)
+# @zaly/tui/widgets/show (6)
 
-## Functions (1)
+## Functions (2)
 
+- fragment
 - show
 
 ## Types (4)

@@ -1,5 +1,4 @@
 import type { MountCtx, RenderCtx } from "../core/ctx.ts"
-import type { Node } from "../core/node.ts"
 import type { Owner, Reactive, SignalStore } from "../core/reactive.ts"
 import type { ActionDef } from "../input/actions.ts"
 import type { TuiReporterOpts } from "../services/logger.ts"
@@ -87,9 +86,6 @@ export type RenderLayout = {
 }
 
 export type SurfaceType = "stream" | "ui" | "overlay"
-
-/** Visitor signature for `Renderer.walk`. Return `"stop"` to halt. */
-export type NodeVisitor = (node: Node) => void | "stop"
 
 export class RenderStats {
   #stats: Record<string, number> = {}
@@ -525,54 +521,6 @@ export class Renderer extends Emitter<RenderEvents> {
     this.ui.onResize()
   }
 
-  /** Look up a node by its `id`. Returns `undefined` if nothing matches. */
-  getNode(id: string): Node | undefined {
-    let found: Node | undefined
-    this.walk((n) => {
-      if (n.id() !== id) return undefined
-      found = n
-      return "stop"
-    })
-    return found
-  }
-
-  /**
-   * Find every node matching a predicate. When passed a string, it's
-   * interpreted as `node.type === string` — the common "find all
-   * Inputs" case. For anything richer, pass a function.
-   */
-  findNode(match: string | ((node: Node) => boolean)): Node[] {
-    const pred = typeof match === "string" ? (n: Node): boolean => n.type === match : match
-    const out: Node[] = []
-    this.walk((n) => {
-      if (pred(n)) out.push(n)
-    })
-    return out
-  }
-
-  /**
-   * Walk every node in the combined stream + UI tree, depth-first,
-   * parents before children. Return `"stop"` from the visitor to halt.
-   */
-  walk(visit: NodeVisitor): void {
-    // Roots: the UI tree (single root Box) + every live stream node.
-    // Each root gets a depth-first visit, parent first. A `"stop"`
-    // return from the visitor shortcuts the whole traversal — not
-    // just the current subtree — so callers can bail early.
-    const stopped = { v: false }
-    const visitNode = (n: Node): void => {
-      if (stopped.v) return
-      if (visit(n) === "stop") {
-        stopped.v = true
-        return
-      }
-      for (const c of n.children) visitNode(c)
-    }
-    visitNode(this.ui.root)
-    for (const n of this.stream.nodes) visitNode(n)
-    for (const n of this.overlay.nodes) visitNode(n)
-  }
-
   /** Build a MountCtx for a given surface. Each call creates a fresh
    *  object but closes over the same underlying services, so nodes
    *  across surfaces share a single overlay surface, router, etc. */
@@ -581,8 +529,6 @@ export class Renderer extends Emitter<RenderEvents> {
     const input = this.input
     return {
       actions: this.actions,
-      findNode: (m) => this.findNode(m),
-      getNode: (id) => this.getNode(id),
       input: {
         bind: (binding) => this.actions.bind(binding),
         blur: (node) => this.input.blur(node),

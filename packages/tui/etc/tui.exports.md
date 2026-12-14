@@ -1,4 +1,4 @@
-# @zaly/tui (127)
+# @zaly/tui (128)
 
 ## Classes (3)
 
@@ -6,7 +6,7 @@
 - Owner
 - TerminalQueries
 
-## Functions (40)
+## Functions (41)
 
 - canonical
 - codeToAnsi
@@ -41,6 +41,7 @@
 - shikiTheme
 - shikiThemes
 - signal
+- terminalHealth
 - toAccessor
 - untrack
 - unwrap
@@ -105,7 +106,6 @@
 - MountCtx
 - NodeAction
 - NodeActionMap
-- NodeVisitor
 - Progressive
 - RGB
 - Reactive
@@ -113,6 +113,7 @@
 - RenderContextValue
 - RenderCtx
 - RenderEvents
+- RenderLayout
 - RendererOptions
 - RoutedKey
 - RoutedPaste

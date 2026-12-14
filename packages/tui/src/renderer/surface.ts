@@ -1,5 +1,4 @@
 import type { MountCtx } from "../core/ctx.ts"
-import type { Node } from "../core/node.ts"
 import type { RenderFrame } from "./frame.ts"
 import type { Renderer, SurfaceType } from "./renderer.ts"
 
@@ -103,9 +102,6 @@ export abstract class Surface<E extends {} = never> extends Emitter<SurfaceEvent
   /** Unmount every node this surface currently tracks. Called by
    *  `onStop` before `#mountCtx` is cleared. */
   protected abstract unmountAll(): void
-
-  /** Every node this surface currently tracks, for renderer traversals. */
-  abstract get nodes(): readonly Node[]
 
   /** Paint the surface into the renderer frame. Direct callers (tests) may
    *  omit a frame; in that case a one-off frame is created and flushed. */

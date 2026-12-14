@@ -25,8 +25,6 @@ export function mockMountCtx(
   return {
     actions,
     logger,
-    findNode: () => [],
-    getNode: () => undefined,
     input: {
       get terminalFocus() {
         return router.terminalFocus

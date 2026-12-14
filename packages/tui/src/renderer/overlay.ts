@@ -1,5 +1,4 @@
 import type { MountCtx } from "../core/ctx.ts"
-import type { Node } from "../core/node.ts"
 import type { Overlay } from "../widgets/overlay.ts"
 import type { RenderFrame } from "./frame.ts"
 import type { Point } from "./surface.ts"
@@ -108,11 +107,6 @@ export class OverlaySurface extends Surface<OverlaySurfaceEvents> {
     overlay.hide()
     this.remove(overlay)
     return this
-  }
-
-  /** Every currently-open overlay node, for renderer traversals. */
-  get nodes(): readonly Node[] {
-    return this.#overlays
   }
 
   protected mountAll(ctx: MountCtx): void {
