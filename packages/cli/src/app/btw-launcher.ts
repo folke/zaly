@@ -184,9 +184,10 @@ export function resolveZalySpawnCommand(
 }
 
 /**
- * Decide whether `/btw` should open a right-docked Ghostty panel or fall back
- * to the inline TUI overlay. Respects `ZALY_BTW_MODE=inline|ghostty` and falls
- * back automatically inside SSH/headless sessions or when Ghostty is absent.
+ * Decide whether `/btw` should open a right-docked Ghostty panel or use the
+ * inline TUI overlay. Defaults to the inline overlay so `/btw` behaves
+ * consistently across local terminals, SSH, and remote multiplexers (e.g. Rex);
+ * set `ZALY_BTW_MODE=ghostty` to opt into launching an external Ghostty panel.
  */
 export function detectBtwLaunchTarget(
   opts: {
@@ -204,10 +205,7 @@ export function detectBtwLaunchTarget(
   const home = opts.home ?? homedir()
 
   const mode = env.ZALY_BTW_MODE?.trim().toLowerCase()
-  if (mode === "inline") return { kind: "inline" }
-
-  const inSsh = Boolean(env.SSH_CONNECTION ?? env.SSH_TTY)
-  if (inSsh && mode !== "ghostty") return { kind: "inline" }
+  if (mode !== "ghostty") return { kind: "inline" }
 
   if (platform === "linux") {
     const hasGui = Boolean(env.HYPRLAND_INSTANCE_SIGNATURE ?? env.WAYLAND_DISPLAY ?? env.DISPLAY)

@@ -1034,7 +1034,7 @@ export function appActions({ app }: { app: App }) {
     }),
     "session.btw": {
       cmd: "btw",
-      desc: "Open a right-docked Ghostty `/btw` panel forked from this conversation (--new, --close, --inline, --list).",
+      desc: "Open an inline `/btw` side-branch overlay forked from this conversation (--new, --close, --list).",
       fn: async ({ rawArgs, source }) => {
         if (!app.ready) {
           app.notify("Wait until the session finishes loading before opening a side branch.", {
@@ -1044,7 +1044,10 @@ export function appActions({ app }: { app: App }) {
         }
         const btw = app.btw
         if (!btw) return
-        const canTryExternalBase = !btw.preferInline && Boolean(app.ctx)
+        const canTryExternalBase =
+          !btw.preferInline &&
+          Boolean(app.ctx) &&
+          app.ctx.systemEnv.ZALY_BTW_MODE?.trim().toLowerCase() === "ghostty"
 
         if (source === "key" && !canTryExternalBase) {
           await btw.toggle()

@@ -195,10 +195,49 @@ describe("btw external Ghostty launcher", () => {
     })
   })
 
-  test("detects Ghostty target on Omarchy/Linux, macOS, and falls back in SSH/inline mode", () => {
+  test("defaults to inline overlay and only targets Ghostty when ZALY_BTW_MODE=ghostty", () => {
+    // Default is inline on Linux GUI and macOS alike
     expect(
       detectBtwLaunchTarget({
         env: { HYPRLAND_INSTANCE_SIGNATURE: "sig-1", PATH: "/usr/bin" },
+        findBin: (name) => (name === "ghostty" ? "/usr/bin/ghostty" : undefined),
+        platform: "linux",
+      })
+    ).toEqual({ kind: "inline" })
+
+    expect(
+      detectBtwLaunchTarget({
+        env: { PATH: "/usr/bin" },
+        exists: (p) => p === "/Applications/Ghostty.app",
+        home: "/Users/kei",
+        platform: "darwin",
+      })
+    ).toEqual({ kind: "inline" })
+
+    expect(
+      detectBtwLaunchTarget({
+        env: { HYPRLAND_INSTANCE_SIGNATURE: "sig-1", SSH_TTY: "/dev/pts/1" },
+        findBin: () => "/usr/bin/ghostty",
+        platform: "linux",
+      })
+    ).toEqual({ kind: "inline" })
+
+    expect(
+      detectBtwLaunchTarget({
+        env: { HYPRLAND_INSTANCE_SIGNATURE: "sig-1", ZALY_BTW_MODE: "inline" },
+        findBin: () => "/usr/bin/ghostty",
+        platform: "linux",
+      })
+    ).toEqual({ kind: "inline" })
+
+    // Explicit opt-in to external Ghostty panel
+    expect(
+      detectBtwLaunchTarget({
+        env: {
+          HYPRLAND_INSTANCE_SIGNATURE: "sig-1",
+          PATH: "/usr/bin",
+          ZALY_BTW_MODE: "ghostty",
+        },
         findBin: (name) => (name === "ghostty" ? "/usr/bin/ghostty" : undefined),
         platform: "linux",
       })
@@ -210,7 +249,7 @@ describe("btw external Ghostty launcher", () => {
 
     expect(
       detectBtwLaunchTarget({
-        env: { PATH: "/usr/bin" },
+        env: { PATH: "/usr/bin", ZALY_BTW_MODE: "ghostty" },
         exists: (p) => p === "/Applications/Ghostty.app",
         home: "/Users/kei",
         platform: "darwin",
@@ -219,15 +258,6 @@ describe("btw external Ghostty launcher", () => {
       appPath: "/Applications/Ghostty.app",
       kind: "ghostty-macos",
     })
-
-    // SSH falls back to inline unless explicitly overridden
-    expect(
-      detectBtwLaunchTarget({
-        env: { HYPRLAND_INSTANCE_SIGNATURE: "sig-1", SSH_TTY: "/dev/pts/1" },
-        findBin: () => "/usr/bin/ghostty",
-        platform: "linux",
-      })
-    ).toEqual({ kind: "inline" })
 
     expect(
       detectBtwLaunchTarget({
@@ -245,9 +275,10 @@ describe("btw external Ghostty launcher", () => {
       kind: "ghostty-linux",
     })
 
+    // Ghostty opt-in still falls back to inline when Ghostty or GUI is absent
     expect(
       detectBtwLaunchTarget({
-        env: { HYPRLAND_INSTANCE_SIGNATURE: "sig-1", ZALY_BTW_MODE: "inline" },
+        env: { PATH: "/usr/bin", ZALY_BTW_MODE: "ghostty" },
         findBin: () => "/usr/bin/ghostty",
         platform: "linux",
       })
