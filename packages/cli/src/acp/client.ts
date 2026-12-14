@@ -67,10 +67,24 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && Boolean(value) && !Array.isArray(value)
 }
 
-function formatRpcError(method: string, error: JsonRpcError): Error {
-  const err = new Error(`ACP ${method} failed (${error.code}): ${error.message}`)
-  err.name = "AcpRpcError"
-  return err
+export class AcpRpcError extends Error {
+  readonly code: number
+  readonly data?: unknown
+  readonly method: string
+  readonly rpcMessage: string
+
+  constructor(method: string, error: JsonRpcError) {
+    super(`ACP ${method} failed (${error.code}): ${error.message}`)
+    this.name = "AcpRpcError"
+    this.code = error.code
+    this.data = error.data
+    this.method = method
+    this.rpcMessage = error.message
+  }
+}
+
+function formatRpcError(method: string, error: JsonRpcError): AcpRpcError {
+  return new AcpRpcError(method, error)
 }
 
 /**

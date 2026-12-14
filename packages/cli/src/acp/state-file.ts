@@ -24,10 +24,42 @@ export type AcpLiveState = {
 }
 
 export const QUOTA_ERROR_RE =
-  /RESOURCE_EXHAUSTED|Individual quota reached|quota reached|usage limit reached/i
+  /RESOURCE_EXHAUSTED|Individual quota reached|quota reached|usage limit reached|usage_limit_reached|hit your limit|out of extra usage|quota_exhausted/i
+
+const QUOTA_RPC_ERROR_KINDS = new Set(["billing_error", "quota_exhausted", "rate_limit"])
+const QUOTA_RESUME_AGENTS = new Set(["agy", "claude"])
 
 export function isQuotaErrorText(text?: string): boolean {
   return typeof text === "string" && QUOTA_ERROR_RE.test(text)
+}
+
+/**
+ * True when an ACP JSON-RPC error represents an account quota / usage limit.
+ * Checks structured `error.data.errorKind` (emitted by `claude-agent-acp`)
+ * first, then falls back to matching the RPC error message itself.
+ * Never call this on normal assistant reply text.
+ */
+export function isQuotaRpcError(error: unknown): boolean {
+  if (typeof error === "object" && error !== null && "data" in error) {
+    const data = (error as { data?: unknown }).data
+    if (typeof data === "object" && data !== null) {
+      const kind = (data as { errorKind?: unknown }).errorKind
+      if (typeof kind === "string" && QUOTA_RPC_ERROR_KINDS.has(kind)) {
+        return true
+      }
+    }
+  }
+  let message: string | undefined
+  if (error instanceof Error) {
+    message = error.message
+  } else if (typeof error === "string") {
+    message = error
+  }
+  return isQuotaErrorText(message)
+}
+
+export function supportsQuotaResumeAgent(agentId: string): boolean {
+  return QUOTA_RESUME_AGENTS.has(agentId)
 }
 
 export function defaultAcpStatePath(pid = process.pid): string {
@@ -116,8 +148,8 @@ export class AcpStateFile {
 }
 
 /**
- * Trigger the user-level `agy-quota-resume` service when an `agy` ACP turn
- * stops on a quota limit inside a Rex pane (`REX_BLOCK` is set).
+ * Trigger the user-level `agy-quota-resume` service when a supported ACP turn
+ * (`agy` / `claude`) stops on a quota limit inside a Rex pane (`REX_BLOCK` is set).
  */
 export function triggerQuotaResumeService(env: NodeJS.ProcessEnv = process.env): void {
   if (!env.REX_BLOCK) return

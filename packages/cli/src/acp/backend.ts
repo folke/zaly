@@ -45,7 +45,8 @@ import {
   AcpStateFile,
   defaultAcpStatePath,
   defaultRexRestoreDir,
-  isQuotaErrorText,
+  isQuotaRpcError,
+  supportsQuotaResumeAgent,
   triggerQuotaResumeService,
 } from "./state-file.ts"
 
@@ -1444,7 +1445,7 @@ export class AcpBackend extends Emitter<AcpBackendEvents> {
     this.#persistState("idle")
     if (
       !wasStuck &&
-      this.agent.id === "agy" &&
+      supportsQuotaResumeAgent(this.agent.id) &&
       this.#stateFile !== undefined &&
       this.#opts.triggerQuotaResume !== false
     ) {
@@ -1590,9 +1591,6 @@ export class AcpBackend extends Emitter<AcpBackendEvents> {
           this.#elicitationSummaries.clear()
           void this.emit("step-end", {})
           void this.emit("state", {})
-          if (isQuotaErrorText(this.#lastReplyText)) {
-            this.#markQuotaStuck(this.#lastReplyText.trim())
-          }
           this.#setStatus("idle")
           void this.emit("stop", { ...this.#lastStop, status: this.#status })
         } else {
@@ -1601,7 +1599,7 @@ export class AcpBackend extends Emitter<AcpBackendEvents> {
       } catch (error) {
         const err = toError(error)
         this.#lastStop = { error: err, kind: "error", reason: err.message }
-        if (isQuotaErrorText(err.message)) {
+        if (isQuotaRpcError(error)) {
           this.#markQuotaStuck(err.message)
         }
         this.#inFlight.delete(id)
@@ -1655,16 +1653,13 @@ export class AcpBackend extends Emitter<AcpBackendEvents> {
         void this.emit("state", {})
         lastKind = res.stopReason === "cancelled" ? "aborted" : "natural"
         this.#lastStop = { kind: lastKind, reason: res.stopReason }
-        if (isQuotaErrorText(this.#lastReplyText)) {
-          this.#markQuotaStuck(this.#lastReplyText.trim())
-        }
       } catch (error) {
         const err = toError(error)
         this.#discardQueue()
         void this.emit("step-end", {})
         this.#lastStop = { error: err, kind: "error", reason: err.message }
         this.#setStatus("idle")
-        if (isQuotaErrorText(err.message)) {
+        if (isQuotaRpcError(error)) {
           this.#markQuotaStuck(err.message)
         }
         void this.emit("stop", { ...this.#lastStop, status: this.#status })

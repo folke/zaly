@@ -16,6 +16,7 @@ import { join } from "pathe"
 import { afterEach, expect, test, vi } from "vitest"
 import { mockMountCtx } from "../../tui/test/renderer/mock.ts"
 import { AcpBackend, acpAgentState, findAcpModel } from "../src/acp/backend.ts"
+import { AcpRpcError } from "../src/acp/client.ts"
 import { AcpTokenUsage, mapToolCallUpdate, messagesToAcpPrompt } from "../src/acp/mapper.ts"
 import {
   AcpMcpServer,
@@ -30,7 +31,12 @@ import {
   resolveClaudeAcpCommand,
   splitCommand,
 } from "../src/acp/presets.ts"
-import { isQuotaErrorText, rexRestoreStatePath } from "../src/acp/state-file.ts"
+import {
+  isQuotaErrorText,
+  isQuotaRpcError,
+  rexRestoreStatePath,
+  supportsQuotaResumeAgent,
+} from "../src/acp/state-file.ts"
 import { appActions } from "../src/app/actions.ts"
 import { allowAcp } from "../src/app/permissions.ts"
 import { attachStream } from "../src/app/stream.ts"
@@ -517,6 +523,145 @@ rl.on("line", (line) => {
 
   await backend.dispose()
   expect(existsSync(statePath)).toBe(false)
+})
+
+test("AcpBackend does not mark quotaStuck when a normal reply merely mentions quota error text", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "zaly-acp-no-false-quota-"))
+  cleanups.push(() => rmSync(dir, { force: true, recursive: true }))
+
+  const fakeServer = join(dir, "reply-acp.mjs")
+  writeFileSync(
+    fakeServer,
+    `
+import { createInterface } from "node:readline"
+const rl = createInterface({ input: process.stdin })
+const send = (obj) => process.stdout.write(JSON.stringify(obj) + "\\n")
+rl.on("line", (line) => {
+  const msg = JSON.parse(line)
+  if (msg.method === "initialize") {
+    send({ jsonrpc: "2.0", id: msg.id, result: { protocolVersion: 1, agentCapabilities: { loadSession: true } } })
+  } else if (msg.method === "session/new") {
+    send({ jsonrpc: "2.0", id: msg.id, result: { sessionId: "sess-normal-1" } })
+  } else if (msg.method === "session/prompt") {
+    send({
+      jsonrpc: "2.0",
+      method: "session/update",
+      params: {
+        sessionId: "sess-normal-1",
+        update: {
+          sessionUpdate: "agent_message_chunk",
+          content: { type: "text", text: "Explaining RESOURCE_EXHAUSTED and Individual quota reached." },
+        },
+      },
+    })
+    send({ jsonrpc: "2.0", id: msg.id, result: { stopReason: "end_turn" } })
+  } else if (msg.method === "session/close") {
+    send({ jsonrpc: "2.0", id: msg.id, result: {} })
+  }
+})
+`
+  )
+
+  for (const agentId of ["agy", "claude"] as const) {
+    const statePath = join(dir, `${agentId}.json`)
+    const backend = new AcpBackend({
+      agent: { command: [process.execPath, fakeServer], id: agentId, label: agentId },
+      cwd: dir,
+      env: { ...process.env, REX_BLOCK: "block:test-normal" },
+      stateFile: statePath,
+      triggerQuotaResume: false,
+    })
+    cleanups.push(() => backend.dispose())
+
+    await backend.start()
+    backend.send({ content: "explain quota errors", role: "user" })
+    await backend.waitIdle()
+
+    expect(backend.quotaStuck).toBe(false)
+    expect(backend.quotaError).toBeUndefined()
+    const live = JSON.parse(readFileSync(statePath, "utf8"))
+    expect(live.quotaStuck).toBe(false)
+    expect(live.quotaError).toBeUndefined()
+  }
+})
+
+test("AcpBackend marks quotaStuck on claude structured rate_limit RPC error and preserves error.data", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "zaly-acp-claude-quota-"))
+  cleanups.push(() => rmSync(dir, { force: true, recursive: true }))
+
+  const statePath = join(dir, "claude-live.json")
+  const fakeServer = join(dir, "claude-quota-acp.mjs")
+  writeFileSync(
+    fakeServer,
+    `
+import { createInterface } from "node:readline"
+const rl = createInterface({ input: process.stdin })
+const send = (obj) => process.stdout.write(JSON.stringify(obj) + "\\n")
+let count = 0
+rl.on("line", (line) => {
+  const msg = JSON.parse(line)
+  if (msg.method === "initialize") {
+    send({ jsonrpc: "2.0", id: msg.id, result: { protocolVersion: 1, agentCapabilities: { loadSession: true } } })
+  } else if (msg.method === "session/new") {
+    send({ jsonrpc: "2.0", id: msg.id, result: { sessionId: "sess-claude-1" } })
+  } else if (msg.method === "session/prompt") {
+    count += 1
+    if (count === 1) {
+      send({
+        jsonrpc: "2.0",
+        id: msg.id,
+        error: {
+          code: -32603,
+          message: "Internal error",
+          data: { errorKind: "rate_limit", rateLimit: { status: "rejected", resetsAt: 1800000000 } },
+        },
+      })
+    } else {
+      send({
+        jsonrpc: "2.0",
+        id: msg.id,
+        error: { code: -32603, message: "network timeout", data: { errorKind: "server_error" } },
+      })
+    }
+  } else if (msg.method === "session/close") {
+    send({ jsonrpc: "2.0", id: msg.id, result: {} })
+  }
+})
+`
+  )
+
+  const backend = new AcpBackend({
+    agent: { command: [process.execPath, fakeServer], id: "claude", label: "claude" },
+    cwd: dir,
+    env: { ...process.env, REX_BLOCK: "block:test-claude" },
+    stateFile: statePath,
+    triggerQuotaResume: false,
+  })
+  cleanups.push(() => backend.dispose())
+
+  await backend.start()
+  backend.send({ content: "first prompt", role: "user" })
+  await backend.waitIdle()
+
+  expect(backend.quotaStuck).toBe(true)
+  const rpcError = backend.lastStop?.error
+  expect(rpcError).toBeInstanceOf(AcpRpcError)
+  expect((rpcError as AcpRpcError).data).toEqual({
+    errorKind: "rate_limit",
+    rateLimit: { resetsAt: 1_800_000_000, status: "rejected" },
+  })
+  const stuck = JSON.parse(readFileSync(statePath, "utf8"))
+  expect(stuck.agent).toBe("claude")
+  expect(stuck.quotaStuck).toBe(true)
+
+  backend.send({ content: "second prompt (non-quota error)", role: "user" })
+  await backend.waitIdle()
+  expect(backend.quotaStuck).toBe(false)
+  expect(isQuotaRpcError(backend.lastStop?.error)).toBe(false)
+  expect(isQuotaRpcError(new Error("You've hit your limit · resets 3pm"))).toBe(true)
+  expect(supportsQuotaResumeAgent("agy")).toBe(true)
+  expect(supportsQuotaResumeAgent("claude")).toBe(true)
+  expect(supportsQuotaResumeAgent("opencode")).toBe(false)
 })
 
 test("CliContext respects config.agent default and allows --agent local override", async () => {
