@@ -1,4 +1,5 @@
 import type { Model } from "@zaly/ai"
+import type { MaybePromise } from "@zaly/shared"
 import type { Session } from "../session/session.ts"
 
 import { BaseCollection } from "@zaly/shared/collection"
@@ -10,7 +11,7 @@ export interface PromptCtx {
   session: Session
 }
 
-export type PromptLoader = (ctx: PromptCtx) => Promise<string>
+export type PromptLoader = (ctx: PromptCtx) => MaybePromise<string>
 export type Prompt<T extends string | PromptLoader = string | PromptLoader> = {
   name: string
   text: T
@@ -69,6 +70,13 @@ class PromptCollection extends BaseCollection<AnyPrompt[], Prompt[], Prompt> {
       }))
     )
     return ret.map((p) => ({ name: p.name, text: p.text.trim() })).filter((p) => p.text.length > 0)
+  }
+
+  override register(def: Prompt): () => void {
+    const ret = super.register(def)
+    const active = this.active
+    if (def.default !== false && !active.includes(def.name)) this.active = [...active, def.name]
+    return ret
   }
 }
 

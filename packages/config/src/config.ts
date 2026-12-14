@@ -5,7 +5,7 @@ import type { ResourceType } from "./resource/resource.ts"
 import type { Config, ResolvedConfig, State } from "./types.ts"
 
 import { validatePermissionPaths } from "@zaly/agent"
-import { Emitter, normPath } from "@zaly/shared"
+import { Emitter, normPath, prettyPath } from "@zaly/shared"
 import { JsonFile } from "@zaly/shared/json"
 import { zalyPaths } from "@zaly/shared/paths"
 import { dirname } from "pathe"
@@ -156,6 +156,31 @@ export class ConfigManager extends Emitter<ConfigEvents> {
     if (this.#loaded) await this.emit("refresh", { config: this.config })
     this.#loaded = true
     return this
+  }
+
+  async prompt() {
+    const prompt = ["## Config"]
+    const add = (key: string, path?: string | string[]) => {
+      if (!path) return
+      const paths = (Array.isArray(path) ? path : [path]).map((p) => prettyPath(p))
+      if (paths.length === 0) return
+      const value = Array.isArray(path) ? JSON.stringify(paths) : paths[0]
+      prompt.push(`- ${key}: ${value}`)
+    }
+
+    add("user config", zalyPaths.env.config)
+    add("project config", this.paths.env.config)
+    add("configured plugins", this.$.plugins)
+    const resources = await Promise.all([
+      this.resources.commands(),
+      this.resources.plugins(),
+      this.resources.skills(),
+    ])
+    add("loaded commands", resources[0])
+    add("loaded plugins", resources[1])
+    add("loaded skills", resources[2])
+    prompt.push(`- See docs/config/resources.md for details on resource packs and plugins.`)
+    return prompt.join("\n")
   }
 }
 

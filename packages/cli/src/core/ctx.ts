@@ -329,7 +329,13 @@ export class CliContext extends BaseLogger {
   prompts() {
     return this.#cache.need("prompts", async () => {
       const { promptCollection } = await import("@zaly/agent")
-      return promptCollection()
+      const ret = await promptCollection()
+      ret.register({
+        default: true,
+        name: "config",
+        text: async () => await this.config.prompt(),
+      })
+      return ret
     })
   }
 
