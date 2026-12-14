@@ -90,6 +90,7 @@ testWithFakeNpx(
     expect(result.args).toEqual([
       "--yes",
       PACKER,
+      "--pm-on-fail=ignore",
       "--recursive",
       "--filter",
       "@test/a",
