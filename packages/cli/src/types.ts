@@ -1,15 +1,6 @@
-import type {
-  Agent,
-  AgentStatus,
-  PermissionPresetName,
-  PromptCollection,
-  TaskInfo,
-  TokenUsage,
-  ToolCollection,
-} from "@zaly/agent"
+import type { Agent, PermissionPresetName, PromptCollection, ToolCollection } from "@zaly/agent"
 import type { Session } from "@zaly/agent/session"
-import type { AuthManager, Model, ModelCollection, ReasoningEffort } from "@zaly/ai"
-import type { FooterConfig } from "@zaly/config"
+import type { AuthManager, ModelCollection, ReasoningEffort } from "@zaly/ai"
 import type { Plugin } from "@zaly/plugin/host"
 import type { Simplify } from "@zaly/shared"
 import type { ThemeCollection } from "@zaly/tui/themes"
@@ -31,28 +22,6 @@ export type Flags = Simplify<
     tools?: string[]
   }
 >
-
-export type AppState = {
-  footer: FooterConfig
-  cwd: string
-  gitBranch?: string
-  /** Whether the agent is currently processing a request. */
-  busy: boolean
-  /** True if the agent is busy, or the app is doing something like OAuth login. */
-  loading: boolean
-  /** The currently active model. */
-  model?: Model
-  /** The current status of the agent and app */
-  status: AgentStatus | "error" | "loading" | "ready"
-  /** Snapshot of active tasks, including pending work. */
-  tasks?: readonly TaskInfo[]
-  /** The current token usage statistics. */
-  usage?: TokenUsage
-  /** The current reasoning effort. */
-  reasoning?: ReasoningEffort
-  /** The current scroll position of the render stream */
-  scroll: { offset: number; total: number; below: number }
-}
 
 export type CliSlots = {
   themes: ThemeCollection
@@ -105,3 +74,5 @@ export const PERMISSION_PRESETS: PermissionPresetName[] = [
   "permissive",
   "yolo",
 ]
+
+export const VERSION = typeof __VERSION__ === "string" ? __VERSION__ : "dev"

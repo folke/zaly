@@ -62,7 +62,7 @@ export const appUi = ({
       ),
       divider(),
       slot("footer:above"),
-      footer(app.state, widgets),
+      footer(app),
       slot("footer:below")
     ),
     slot("ui:below")

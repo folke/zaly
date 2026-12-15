@@ -84,13 +84,26 @@ export type MessageWidget<T extends Role = Role> = {
   bubble?: BubbleProp<MessageProps<T>>
 } & WidgetFactory<MessageProps<T>>
 
-export type FooterProps = {
+export type AppStartup = {
+  /** When the app has finished loading the agent, and all plugins, tools, and themes. */
+  done: boolean
+  /** ms since process start, set when each milestone is reached */
+  at: {
+    frame?: number // first frame painted
+    plugins?: number // all plugins loaded
+    session?: number // session loaded
+    agent?: number // agent initialized
+    ready?: number // prompt can be sent
+    replay?: number // replay finished
+  }
+  plugins?: { count: number; ms: number } // time spent loading plugins (a duration)
+}
+
+export type AgentState = {
+  /** The current working directory of the agent. */
   cwd: string
-  gitBranch?: string
   /** Whether the agent is currently processing a request. */
   busy: boolean
-  /** True if the agent is busy, or the app is doing something like OAuth login. */
-  loading: boolean
   /** The currently active model. */
   model?: Model
   /** The current status of the agent and app */
@@ -101,15 +114,25 @@ export type FooterProps = {
   usage?: TokenUsage
   /** The current reasoning effort. */
   reasoning?: ReasoningEffort
+}
+
+export type AppState = AgentState & {
+  /** The current git branch, if any. */
+  gitBranch?: string
+  /** True if the agent is busy, or the app is doing something like OAuth login. */
+  working: boolean
   /** The current scroll position of the render stream */
   scroll: { offset: number; total: number; below: number }
+  /** Startup milestones and timestamps for each milestone. */
+  startup: AppStartup
 }
+
 export type FooterWidget = {
   type: "footer"
   kind: string
   priority?: number
   desc?: string
-} & WidgetFactory<FooterProps>
+} & WidgetFactory<AppState>
 
 export type UiSlot = "ui:above" | "ui:below" | "footer:above" | "footer:below"
 export type UiWidget = {

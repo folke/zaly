@@ -1,5 +1,5 @@
 import type { Agent, AgentContextEvents, AgentEvents, TaskInfo, TasksEvents } from "@zaly/agent"
-import type { AppState } from "../src/types.ts"
+import type { App, InternalAppState } from "../src/app/app.ts"
 
 import { defaultSettings } from "@zaly/config"
 import { WidgetCollection } from "@zaly/plugin/widgets"
@@ -33,17 +33,19 @@ async function setup() {
     ctx: new Emitter<AgentContextEvents>(),
     tasks,
   })
-  const state = createStore<AppState>({
+  const state = createStore<InternalAppState>({
     busy: false,
     footer: structuredClone(defaultSettings.ui.footer),
     cwd: process.cwd(),
-    loading: false,
+    working: false,
     scroll: { below: 0, offset: 0, total: 0 },
+    startup: { at: {}, done: true },
     status: "ready",
   })
   agentState(agent as unknown as Agent, state)
   const widgets = new WidgetCollection()
-  const line = footer(state, widgets)
+  const config = new Emitter<{ refresh: { config: typeof defaultSettings } }>()
+  const line = footer({ ctx: { $: defaultSettings, config, widgets }, state } as unknown as App)
   line.mount(mockMountCtx("ui"))
   cleanups.push(() => line.unmount())
   const ctx = await createCtx({ width: 120 })

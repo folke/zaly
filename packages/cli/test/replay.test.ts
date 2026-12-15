@@ -172,7 +172,7 @@ test.each([18, 19, 20])("replay preserves edit results with %i later messages", 
 
   const session = await Session.load({ store: new MemoryStore() })
   for (const message of messages) await session.add(message)
-  await replay(session, app)
+  await replay({ app, session })
   const ctx = await createCtx({ width: 100 })
   const rows = await Promise.all(
     nodes.map(async (node) => {
@@ -224,7 +224,7 @@ test("replay renders user-only Bash commands and output outside model context", 
     await session.addCustom({ kind: "composer:messages", data: { cwd: process.cwd(), messages } })
     expect(session.messages).toEqual([])
 
-    await replay(session, app)
+    await replay({ app, session })
 
     const ctx = await createCtx({ width: 100 })
     const rows = await Promise.all(nodes.map((node) => node.render(ctx)))
@@ -291,7 +291,7 @@ test("completed tail tools stay sticky and expanded until replay releases them",
       },
     },
   } as unknown as App
-  await replay(session, app)
+  await replay({ app, session })
   expect(frames).toHaveLength(2)
   expect(frames[0].sticky).toBe(true)
   expect(frames[0].output).toContain("finished body")
@@ -334,7 +334,7 @@ test("replay renders retained state records, not state carried by a compaction c
         },
       },
     } as unknown as App
-    await replay(session, app)
+    await replay({ app, session })
     expect(rendered).toHaveBeenCalledWith("retained state")
     expect(rendered).not.toHaveBeenCalledWith("checkpoint only")
   } finally {
@@ -378,7 +378,7 @@ test.each([false, true])(
         },
       },
     } as unknown as App
-    await replay(session, app)
+    await replay({ app, session })
     const ctx = await createCtx({ width: 100 })
     const firstRows = await nodes[0].render(ctx)
     const secondRows = await nodes[1].render(ctx)

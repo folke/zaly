@@ -1,8 +1,10 @@
 import type { Agent } from "@zaly/agent"
-import type { ConfigManager } from "@zaly/config"
+import type { Session } from "@zaly/agent/session"
+import type { ConfigManager, FooterConfig } from "@zaly/config"
+import type { AppStartup, AppState } from "@zaly/plugin"
 import type { ActionDef, Actions, Node, Renderer, SignalStore } from "@zaly/tui"
 import type { CliContext } from "../core/ctx.ts"
-import type { AppState } from "../types.ts"
+import type { Span } from "../core/timings.ts"
 import type { Composer } from "./composer.ts"
 
 import { createRenderer, createStore, effect, memo, signal, toAccessor } from "@zaly/tui"
@@ -11,6 +13,10 @@ import { Notifier } from "@zaly/tui/services/notifier"
 import { Picker } from "@zaly/tui/services/picker"
 import { agentState, loadAgent } from "../core/agent.ts"
 import { appUi, autocompleteOverlay } from "./widgets/ui.ts"
+
+export type InternalAppState = AppState & {
+  footer: FooterConfig
+}
 
 /**
  * App = the long-lived glue between Agent and Renderer. Startup is
@@ -33,23 +39,23 @@ export class App {
   // Logs added during the loading phase are sticky until the agent is ready,
   // so that the user can see them (will be at the bottom of the stream)
   #stickyLogs: Node[] = []
-  #state: SignalStore<AppState>
+  #state: SignalStore<InternalAppState>
   #working = signal(0)
 
   private constructor(ctx: CliContext) {
     this.#ctx = ctx
-    this.#state = createStore<AppState>(
+    this.#state = createStore<InternalAppState>(
       {
         busy: true,
         cwd: ctx.config.paths.cwd,
         footer: structuredClone(ctx.config.$.ui.footer),
-        loading: true,
         scroll: { below: 0, offset: 0, total: 0 },
+        startup: { at: {}, done: false },
         status: "loading",
+        working: true,
       },
       { equals: { usage: false } }
     )
-    this.ctx.config.on("refresh", () => (this.#state.footer = structuredClone(ctx.$.ui.footer)))
   }
 
   notify: Notifier["notify"] = (msg, opts) => this.#notifier.notify(msg, opts)
@@ -79,7 +85,7 @@ export class App {
     return this.#ctx.agent
   }
 
-  get state(): AppState {
+  get state(): InternalAppState {
     return this.#state
   }
 
@@ -93,6 +99,15 @@ export class App {
 
   get ctx(): CliContext {
     return this.#ctx
+  }
+
+  track(k: Partial<AppStartup> | keyof AppStartup["at"]): void {
+    const patch = typeof k === "string" ? { at: { [k]: performance.now() } } : k
+    this.#state.startup = {
+      ...this.#state.startup,
+      ...patch,
+      at: { ...this.#state.startup.at, ...patch.at },
+    }
   }
 
   /** True if bootstrapping is complete and the app is interactive. */
@@ -214,9 +229,9 @@ export class App {
     )
 
     effect(() => {
-      this.#state.loading = this.#state.busy || this.#working.get() > 0
+      this.#state.working = this.#state.busy || this.#working.get() > 0
     })
-    effect(() => this.#renderer.terminal.setProgress(this.#state.loading ? "loading" : undefined))
+    effect(() => this.#renderer.terminal.setProgress(this.#state.working ? "loading" : undefined))
 
     this.#renderer.start()
 
@@ -290,32 +305,42 @@ export class App {
    *  before model resolution finishes. */
   async #initSessionAndAgent(): Promise<void> {
     await this.ctx.timings.span("startup", async (t) => {
-      if (!this.ctx.timings.parallel) {
-        const session = await t.span("session", () => this.ctx.session())
-        if (this.isExiting()) return
-        await t.span("plugins", (tt) => this.ctx.plugins.load(tt))
-        if (this.isExiting()) return
-        await t.span("agent", () => this.initAgent())
-        if (this.isExiting()) return
-        await t.span("replay", () =>
-          import("./replay.ts").then(({ replay }) => replay(session, this))
+      let serial = Promise.resolve<void>(undefined)
+
+      const run = <T>(name: keyof AppStartup["at"], fn: (span: Span) => Promise<T>) => {
+        const start = async () => {
+          if (this.isExiting()) return
+          const result = await t.span(name, fn)
+          this.track(name)
+          return result
+        }
+
+        if (this.ctx.timings.parallel) return start()
+
+        const result = serial.then(start)
+        serial = result.then(
+          () => undefined,
+          () => undefined
         )
-        return
+        return result
       }
 
-      const session = t.span("session", () => this.ctx.session())
-      const plugins = t.span("plugins", (tt) => this.ctx.plugins.load(tt))
+      const session = run("session", () => this.ctx.session()) as Promise<Session>
+      const plugins = run("plugins", (tt) =>
+        this.ctx.plugins.load({ span: tt, state: this.#state })
+      )
+      const agent = session.then(() => run("agent", () => this.initAgent()))
 
-      const agent = session.then(() => {
-        if (!this.isExiting()) return t.span("agent", () => this.initAgent())
-      })
-      const history = Promise.all([session, plugins]).then(([s]) => {
-        if (!this.isExiting())
-          return t.span("replay", () => import("./replay.ts").then(({ replay }) => replay(s, this)))
-      })
+      const history = Promise.all([session, plugins]).then(([s]) =>
+        run("replay", () =>
+          import("./replay.ts").then(({ replay }) =>
+            replay({ app: this, session: s })
+          )
+        )
+      )
 
-      // A failed replay must not let shutdown miss an agent still being created.
-      for (const result of await Promise.allSettled([agent, history])) {
+      // Dependent phases can fail while independent startup work is still running.
+      for (const result of await Promise.allSettled([agent, history, plugins])) {
         if (result.status === "rejected") throw result.reason
       }
     })
@@ -327,6 +352,7 @@ export class App {
     this.#loading = false
     this.#state.busy = false
     this.#state.status = "ready"
+    this.track({ done: true })
     for (const node of this.#stickyLogs) node.state.sticky = false
     this.#stickyLogs = []
   }
@@ -345,7 +371,7 @@ export class App {
       const { replay } = await import("./replay.ts")
       if (this.isExiting()) return
       this.renderer.stream.reset()
-      await replay(session, this)
+      await replay({ app: this, session })
     })
 
     await this.loadResources()
@@ -357,7 +383,7 @@ export class App {
 
   async reload(): Promise<void> {
     await this.#ctx.config.refresh()
-    await this.#ctx.plugins.load()
+    await this.#ctx.plugins.load({ state: this.#state })
     await this.loadResources()
     this.notify("Plugins & resources **reloaded**.")
   }

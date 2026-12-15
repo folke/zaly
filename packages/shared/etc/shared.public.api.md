@@ -140,6 +140,9 @@ export function prettyPath(path: string, to?: string): string;
 export function randomHash(len?: number): string;
 
 // @public (undocumented)
+export function readonly<T extends object>(source: T, name?: string): Readonly<T>;
+
+// @public (undocumented)
 export function safeFn<T extends AnyFn>(fn: T): (...args: Parameters<T>) => SafeReturn<T>;
 
 // @public (undocumented)

@@ -1,6 +1,6 @@
 import type { Agent, AgentOptions } from "@zaly/agent"
+import type { AgentState } from "@zaly/plugin"
 import type { CliContext } from "../core/ctx.ts"
-import type { AgentState } from "./types.ts"
 
 /**
  * Build a fresh Agent from a resolved `Config` and a pre-loaded

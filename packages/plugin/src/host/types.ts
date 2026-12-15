@@ -10,7 +10,7 @@ import type { NotifProps } from "@zaly/tui/services/notifier"
 import type { Picker } from "@zaly/tui/services/picker"
 import type { ThemeCollection } from "@zaly/tui/themes"
 import type { Overlay } from "@zaly/tui/widgets/overlay"
-import type { StreamWidget } from "../types.ts"
+import type { AppState, StreamWidget } from "../types.ts"
 import type { WidgetCollection } from "../widgets.ts"
 
 /** Internal host capabilities used to implement PluginApi.
@@ -34,6 +34,7 @@ export type PluginHost = {
   themes: ThemeCollection
   widgets: WidgetCollection
   append: (w: StreamWidget) => MaybePromise
+  state?: AppState
 }
 
 export type PluginHostEvents = {

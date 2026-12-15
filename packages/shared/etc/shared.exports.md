@@ -1,10 +1,10 @@
-# @zaly/shared (47)
+# @zaly/shared (48)
 
 ## Classes (1)
 
 - Emitter
 
-## Functions (30)
+## Functions (31)
 
 - atomicWriteFile
 - clamp
@@ -24,6 +24,7 @@
 - normPath
 - prettyPath
 - randomHash
+- readonly
 - safeFn
 - safeParseJson
 - safeReadFile

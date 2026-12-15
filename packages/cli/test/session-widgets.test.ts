@@ -52,7 +52,7 @@ async function renderSession(session: Session, collection = widgets()) {
     },
   } as unknown as App
   try {
-    await replay(session, app)
+    await replay({ app, session })
     const ctx = await createCtx({ width: 120 })
     const output = await Promise.all(
       nodes.map(async (node) => {

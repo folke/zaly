@@ -1,10 +1,10 @@
 import type { FooterConfig } from "@zaly/config"
-import type { CustomWidget, FooterProps } from "@zaly/plugin"
+import type { AppState, CustomWidget } from "@zaly/plugin"
 import type { WidgetCollection } from "@zaly/plugin/widgets"
 import type { Node, ThemeKey } from "@zaly/tui"
 import type { BoxStyle } from "@zaly/tui/widgets/box"
 import type { WidgetFactory } from "@zaly/tui/widgets/widget"
-import type { AppState } from "../../types.ts"
+import type { App } from "../app.ts"
 
 import { formatNumber as fmt, prettyPath } from "@zaly/shared"
 import { memo, onCleanup, signal } from "@zaly/tui"
@@ -15,7 +15,7 @@ import { spinner } from "@zaly/tui/widgets/spinner"
 import { text } from "@zaly/tui/widgets/text"
 import { widget } from "@zaly/tui/widgets/widget"
 
-type FooterWidget = WidgetFactory<FooterProps> & { desc?: string }
+type FooterWidget = WidgetFactory<AppState> & { desc?: string }
 type FooterItem = { id: string; widget: (props: AppState) => Node }
 type ResolvedFooter = { left: FooterItem[]; right: FooterItem[]; sep: CustomWidget<"footer"> }
 type FooterRevs = Map<string, { widget: FooterWidget; rev: number }>
@@ -94,7 +94,7 @@ const builtin = {
   },
   spinner: {
     desc: "Animated activity indicator, with a check mark when idle",
-    widget: (props) => spinner({ color: "accent", idle: "✓", running: memo(() => props.loading) }),
+    widget: (props) => spinner({ color: "accent", idle: "✓", running: memo(() => props.working) }),
   },
   status: {
     desc: "Agent status, hidden when ready",
@@ -150,7 +150,7 @@ export function getFooterWidgets(widgets: WidgetCollection): Map<string, CustomW
   return new Map([...builtinWidgets, ...registered])
 }
 
-function createWidgets(props: FooterProps, spec: readonly FooterWidget[]) {
+function createWidgets(props: AppState, spec: readonly FooterWidget[]) {
   const nodes = spec.map((w) => widget(w)(props))
   return nodes.length === 1
     ? nodes[0]
@@ -234,19 +234,23 @@ function resolveFooter(
  * auto-subscribe at render time — change a signal, only this line
  * re-renders. Usage section is suppressed before the first step.
  */
-export const footer = widget((props: AppState, widgets: WidgetCollection) => {
+export const footer = widget((app: App) => {
+  const { ctx, state: props } = app
   const revs: FooterRevs = new Map()
-
   const [gen, setGen] = signal(0)
+
   const ac = new AbortController()
-  widgets.on("changed", (ev) => ev.widget.type === "footer" && setGen((g) => g + 1), {
+  ctx.widgets.on("changed", (ev) => ev.widget.type === "footer" && setGen((g) => g + 1), {
+    signal: ac.signal,
+  })
+  ctx.config.on("refresh", () => (props.footer = structuredClone(ctx.$.ui.footer)), {
     signal: ac.signal,
   })
   onCleanup(() => ac.abort())
 
   const resolved = memo(() => {
     gen() // track generation
-    return resolveFooter(props.footer, widgets, revs)
+    return resolveFooter(props.footer, ctx.widgets, revs)
   })
   const left = memo(() => resolved().left)
   const right = memo(() => resolved().right)

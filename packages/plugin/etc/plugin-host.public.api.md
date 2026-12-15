@@ -89,6 +89,7 @@ export type PluginHost = {
     themes: ThemeCollection;
     widgets: WidgetCollection;
     append: (w: StreamWidget) => MaybePromise;
+    state?: AppState;
 };
 
 // @public (undocumented)

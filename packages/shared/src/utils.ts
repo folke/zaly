@@ -198,3 +198,18 @@ export type MaybeGetter<T> = T | (() => T)
 export function toValue<T>(value: MaybeGetter<T>): T {
   return typeof value === "function" ? (value as () => T)() : value
 }
+
+export function readonly<T extends object>(source: T, name?: string): Readonly<T> {
+  const deny = (): never => {
+    throw new TypeError(`${name ?? "object"} is read-only`)
+  }
+
+  return new Proxy(source, {
+    defineProperty: deny,
+    deleteProperty: deny,
+    get: (target, key) => Reflect.get(target, key),
+    preventExtensions: deny,
+    set: deny,
+    setPrototypeOf: deny,
+  })
+}

@@ -95,12 +95,52 @@ export class AgentApi {
 }
 
 // @public (undocumented)
+export type AgentState = {
+    cwd: string;
+    busy: boolean;
+    model?: Model;
+    status: AgentStatus | "error" | "loading" | "ready";
+    tasks?: readonly TaskInfo[];
+    usage?: TokenUsage;
+    reasoning?: ReasoningEffort;
+};
+
+// @public (undocumented)
 export type ApiEvent<T extends ApiEventType = ApiEventType> = T extends ApiEventType ? {
     readonly type: T;
 } & EventPayload<T> & (T extends AbortableEventType ? AbortEvent : {}) : never;
 
 // @public (undocumented)
 export type ApiEventType = keyof PluginEvents;
+
+// @public (undocumented)
+export type AppStartup = {
+    done: boolean;
+    at: {
+        frame?: number;
+        plugins?: number;
+        session?: number;
+        agent?: number;
+        ready?: number;
+        replay?: number;
+    };
+    plugins?: {
+        count: number;
+        ms: number;
+    };
+};
+
+// @public (undocumented)
+export type AppState = AgentState & {
+    gitBranch?: string;
+    working: boolean;
+    scroll: {
+        offset: number;
+        total: number;
+        below: number;
+    };
+    startup: AppStartup;
+};
 
 // @public (undocumented)
 export type BubbleProp<P extends Props> = BubbleStyle | ((props: P) => BubbleStyle | undefined);
@@ -140,30 +180,12 @@ export class EventsApi {
 }
 
 // @public (undocumented)
-export type FooterProps = {
-    cwd: string;
-    gitBranch?: string;
-    busy: boolean;
-    loading: boolean;
-    model?: Model;
-    status: AgentStatus | "error" | "loading" | "ready";
-    tasks?: readonly TaskInfo[];
-    usage?: TokenUsage;
-    reasoning?: ReasoningEffort;
-    scroll: {
-        offset: number;
-        total: number;
-        below: number;
-    };
-};
-
-// @public (undocumented)
 export type FooterWidget = {
     type: "footer";
     kind: string;
     priority?: number;
     desc?: string;
-} & WidgetFactory<FooterProps>;
+} & WidgetFactory<AppState>;
 
 // @public (undocumented)
 export type Listener<T extends ApiEventType> = (event: ApiEvent<T>, ctx: PluginApi) => void | Promise<void>;
@@ -379,6 +401,8 @@ export class UiApi {
     registerWidget<Data extends object>(widget: SessionNodeWidget<"custom", Data> | SessionNodeWidget<"state", Data>): () => void;
     // (undocumented)
     registerWidget(widget: CustomWidgets): () => void;
+    // (undocumented)
+    get state(): Readonly<AppState>;
     get terminal(): TerminalApi;
     get theme(): Theme;
     set theme(theme: Theme);
