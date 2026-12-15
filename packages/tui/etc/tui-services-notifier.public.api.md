@@ -10,7 +10,7 @@ import { LogLevel } from '@zaly/shared/logger';
 export class Notifier {
     constructor(ui: OverlaySurface);
     // (undocumented)
-    notify(msg: Reactive<string>, opts?: NotifProps): Overlay;
+    notify(msg: TextContent, opts?: NotifProps): Overlay;
 }
 
 // @public (undocumented)

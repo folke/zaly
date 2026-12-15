@@ -9,7 +9,7 @@ export const whichKey: (props: WhichKeyProps, ...children: Node[]) => Box<{}>;
 
 // @public (undocumented)
 export type WhichKeyProps = {
-    filter?: ActionFilter;
+    filter?: Reactive<ActionFilter>;
     node?: Node;
     labels?: Partial<Record<string, string>>;
 };
