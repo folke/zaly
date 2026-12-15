@@ -36,7 +36,6 @@ export type ProjectPaths = {
     dotZaly: string;
     git?: string;
     root: string;
-    stop: string;
     env: EnvPaths;
 };
 

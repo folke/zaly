@@ -1,4 +1,4 @@
-# @zaly/agent/session (25)
+# @zaly/agent/session (27)
 
 ## Classes (4)
 
@@ -18,11 +18,12 @@
 
 - BUILTIN_STATE
 
-## Types (16)
+## Types (18)
 
 - CustomEntry
 - MaskCheckpoint
 - PartialNode
+- SessionAction
 - SessionEvents
 - SessionFilter
 - SessionInfo
@@ -31,6 +32,7 @@
 - SessionMessage
 - SessionNode
 - SessionNodeView
+- SessionNodesOpts
 - SessionOptions
 - SessionSettings
 - SessionStore

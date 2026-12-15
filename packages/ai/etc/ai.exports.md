@@ -1,4 +1,4 @@
-# @zaly/ai (164)
+# @zaly/ai (166)
 
 ## Classes (5)
 
@@ -61,10 +61,11 @@
 - truncateText
 - withRetry
 
-## Constants (3)
+## Constants (4)
 
 - DEFAULT_CONTEXT_SIZE
 - DEFAULT_MAX_TOKENS
+- Type
 - zalyUserAgent
 
 ## Types Classes (1)
@@ -77,7 +78,7 @@
 - filterModel
 - filterModels
 
-## Types (102)
+## Types (103)
 
 - AnyContent
 - AnyPart
@@ -108,6 +109,7 @@
 - FinishReason
 - ImagePart
 - Inlined
+- JsonResult
 - JsonValue
 - LoginCallbacks
 - Message

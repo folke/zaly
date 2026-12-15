@@ -1,12 +1,14 @@
-# @zaly/agent (120)
+# @zaly/agent (122)
 
-## Classes (2)
+## Classes (3)
 
 - Commands
 - Skills
+- TokenUsage
 
-## Functions (19)
+## Functions (21)
 
+- addUsage
 - createAgent
 - createAgentSession
 - estimatePart
@@ -21,6 +23,7 @@
 - isUuidv7Like
 - messageTail
 - promptCollection
+- sandboxHealth
 - tokenStats
 - toolCollection
 - truncateText
@@ -34,7 +37,7 @@
 - searchRegistry
 - toolRegistry
 
-## Types Classes (8)
+## Types Classes (7)
 
 - Agent
 - AgentContext
@@ -42,12 +45,10 @@
 - PromptCollection
 - StopPolicy
 - Tasks
-- TokenUsage
 - ToolCollection
 
-## Types Functions (4)
+## Types Functions (3)
 
-- addUsage
 - createAgentContext
 - taskCompletionMessage
 - taskInfoPart
@@ -56,7 +57,7 @@
 
 - SEARCH_FRESHNESS
 
-## Types (82)
+## Types (83)
 
 - AgentContextEvents
 - AgentEvents
@@ -95,6 +96,7 @@
 - PermissionPreset
 - PermissionPresetName
 - PermissionRequest
+- PermissionScope
 - Prompt
 - PromptCtx
 - PromptLoader

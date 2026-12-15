@@ -1,15 +1,16 @@
-# @zaly/shared/logger (19)
+# @zaly/shared/logger (20)
 
 ## Classes (2)
 
 - BaseLogger
 - Logger
 
-## Functions (4)
+## Functions (5)
 
 - consoleSink
 - installLogger
 - isLogLevel
+- maxLogLevel
 - shouldLog
 
 ## Constants (1)
