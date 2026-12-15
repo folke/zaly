@@ -702,9 +702,6 @@ export type ResourceAccess = {
     path: string;
 };
 
-// @public
-export function sandboxHealth(logger: Logger): Promise<void>;
-
 // @public (undocumented)
 export type Search = Omit<SearchProvider, "available"> & {
     provider: SearchProvider;
@@ -1208,9 +1205,6 @@ export type TurnResult = {
 
 // @public
 export function uuidv7(): string;
-
-// @public (undocumented)
-export function validatePermissionPaths(input: unknown): void;
 
 // @public (undocumented)
 export type WriteTool = typeof writeTool;

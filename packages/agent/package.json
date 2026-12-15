@@ -28,6 +28,10 @@
       "bun": "./src/index.ts",
       "default": "./dist/index.mjs"
     },
+    "./health": {
+      "bun": "./src/health.ts",
+      "default": "./dist/health.mjs"
+    },
     "./session": {
       "bun": "./src/session/index.ts",
       "default": "./dist/session.mjs"
@@ -41,6 +45,7 @@
   "publishConfig": {
     "exports": {
       ".": "./dist/index.mjs",
+      "./health": "./dist/health.mjs",
       "./session": "./dist/session.mjs",
       "./session/claude": "./dist/session/claude.mjs",
       "./package.json": "./package.json"

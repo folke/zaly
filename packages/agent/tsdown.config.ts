@@ -18,6 +18,7 @@ export default defineConfig({
     },
   ],
   entry: {
+    health: "src/health.ts",
     index: "src/index.ts",
     session: "src/session/index.ts",
     "session/claude": "src/session/claude.ts",

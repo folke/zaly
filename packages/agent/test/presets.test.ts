@@ -143,6 +143,20 @@ test("a nested config stays protected without narrowing repo-wide preset writes"
   expect(manager("yolo", { projectConfigDir }).shell(cwd)).toBeUndefined()
 })
 
+test("configured paths resolve relative to the project config directory", () => {
+  const projectConfigDir = join(cwd, "app", ".zaly")
+  mkdirSync(projectConfigDir, { recursive: true })
+  const m = manager("strict", {
+    projectConfigDir,
+    write: { allow: ["docs"], deny: ["docs/private"] },
+  })
+  expect(m.check({ kind: "write", path: join(cwd, "app", "docs", "file") }).verdict).toBe("allow")
+  expect(
+    m.check({ kind: "write", path: join(cwd, "app", "docs", "private", "file") }).verdict
+  ).toBe("deny")
+  expect(m.check({ kind: "write", path: join(cwd, "docs", "file") }).verdict).toBe("ask")
+})
+
 test("a temporary project write grant also makes Git an explicit write root", () => {
   const m = manager("readonly")
   const grants = [{ kind: "write", path: cwd }] as const

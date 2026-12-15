@@ -1,4 +1,4 @@
-# @zaly/agent (122)
+# @zaly/agent (120)
 
 ## Classes (3)
 
@@ -6,7 +6,7 @@
 - Skills
 - TokenUsage
 
-## Functions (21)
+## Functions (19)
 
 - addUsage
 - createAgent
@@ -23,12 +23,10 @@
 - isUuidv7Like
 - messageTail
 - promptCollection
-- sandboxHealth
 - tokenStats
 - toolCollection
 - truncateText
 - uuidv7
-- validatePermissionPaths
 
 ## Constants (4)
 

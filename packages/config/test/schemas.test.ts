@@ -106,11 +106,13 @@ test("config validates permission path lists and rejects the legacy grammar", ()
     write: { allow: ["src/"] },
   }
   expect(validateConfig({ permissions }).permissions).toEqual(permissions)
-  expect(() => validateConfig({ permissions: { preset: "invalid" } })).toThrow(/permission preset/)
-  expect(() => validateConfig({ permissions: { deny: ["read(/docs)"] } })).toThrow(
-    /permissions.deny/
+  expect(() => validateConfig({ permissions: { preset: "invalid" } })).toThrow(
+    /permissions\/preset/
   )
-  expect(() => validateConfig({ permissions: { read: { deny: ["**/.env"] } } })).toThrow(
-    /literal path/
+  expect(() => validateConfig({ permissions: { deny: ["read(/docs)"] } })).toThrow(
+    /permissions\/deny/
+  )
+  expect(() => validateConfig({ permissions: { read: { deny: [42] } } })).toThrow(
+    /permissions\/read\/deny\/0/
   )
 })

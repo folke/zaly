@@ -52,6 +52,10 @@
       "bun": "./src/input/clipboard.ts",
       "default": "./dist/clipboard.mjs"
     },
+    "./keys": {
+      "bun": "./src/input/keys.ts",
+      "default": "./dist/keys.mjs"
+    },
     "./markdown": {
       "bun": "./src/markdown/index.ts",
       "default": "./dist/markdown.mjs"
@@ -209,6 +213,7 @@
       ".": "./dist/index.mjs",
       "./ansi": "./dist/ansi.mjs",
       "./clipboard": "./dist/clipboard.mjs",
+      "./keys": "./dist/keys.mjs",
       "./markdown": "./dist/markdown.mjs",
       "./services/dialog": "./dist/services/dialog.mjs",
       "./services/logger": "./dist/services/logger.mjs",

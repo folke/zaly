@@ -178,10 +178,10 @@ test("config loading does not fall back to defaults for invalid permission rules
   )
   await expect(
     ConfigFile.load({ ...zalyPaths.env, config: dir }, "user", new Logger())
-  ).rejects.toThrow(/permissions\.deny/)
+  ).rejects.toThrow(/permissions\/deny/)
 })
 
-test("permissions share the selected project config anchor and combine lists across layers", async () => {
+test("permissions retain raw paths and combine lists across layers", async () => {
   const dir = tmp()
   const project = normPath(dir, "repo", "project")
   const cwd = normPath(project, "src")
@@ -202,7 +202,7 @@ test("permissions share the selected project config anchor and combine lists acr
         write: { allow: ["docs"], deny: ["private"] },
       },
     })
-    expect(manager.$.permissions.write?.allow).toEqual([normPath(project, "docs")])
+    expect(manager.$.permissions.write?.allow).toEqual(["docs"])
     await manager.update(
       {
         permissions: {
@@ -222,10 +222,10 @@ test("permissions share the selected project config anchor and combine lists acr
         deny: ["other.example.com", "blocked.example.com"],
       },
       preset: "readonly",
-      read: { deny: [normPath(project, ".env")] },
+      read: { deny: [".env"] },
       write: {
-        allow: [normPath(project, "docs"), normPath(dir, "repo", "shared"), normPath(user, "docs")],
-        deny: [normPath(project, "generated"), normPath(project, "private")],
+        allow: ["docs", "../shared", normPath(user, "docs")],
+        deny: ["generated", "private"],
       },
     })
     expect(manager.user.$.permissions?.write?.allow).toEqual(["docs"])

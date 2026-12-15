@@ -3,7 +3,7 @@ import type { LogLevel } from "@zaly/shared/logger"
 import type { Node } from "@zaly/tui"
 import type { CliContext } from "./ctx.ts"
 
-import { sandboxHealth } from "@zaly/agent"
+import { sandboxHealth } from "@zaly/agent/health"
 import { compareVersions } from "@zaly/config"
 import { Logger, maxLogLevel } from "@zaly/shared/logger"
 import { bash, which } from "@zaly/shared/process"

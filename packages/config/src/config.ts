@@ -4,13 +4,12 @@ import type { ProjectPaths } from "@zaly/shared/paths"
 import type { ResourceType } from "./resource/resource.ts"
 import type { Config, ResolvedConfig, State } from "./types.ts"
 
-import { validatePermissionPaths } from "@zaly/agent"
 import { Emitter, normPath, prettyPath } from "@zaly/shared"
 import { JsonFile } from "@zaly/shared/json"
 import { zalyPaths } from "@zaly/shared/paths"
-import { dirname } from "pathe"
 import { defaultSettings } from "./defaults.ts"
 import { ConfigFile } from "./file.ts"
+import { resolvePermissions } from "./permissions.ts"
 import { ResourceManager } from "./resource/manager.ts"
 import { merge } from "./utils.ts"
 
@@ -78,31 +77,12 @@ export class ConfigManager extends Emitter<ConfigEvents> {
       this.#user.$,
       defaultSettings
     )
-    const projectBase = dirname(this.#project.dir)
-    const layers = [
+    const permissions = resolvePermissions(
+      config.permissions,
       this.#opts.settings?.permissions,
       this.#project.$.permissions,
-      this.#user.$.permissions,
-    ]
-    validatePermissionPaths(this.#opts.settings?.permissions)
-    const permissions: ResolvedConfig["permissions"] = { preset: config.permissions.preset }
-    for (const kind of ["bash", "read", "write", "network"] as const) {
-      const scoped = layers.flatMap((rules) => (rules?.[kind] ? [rules[kind]] : []))
-      if (!scoped.length) continue
-      permissions[kind] = {}
-      for (const effect of ["allow", "deny"] as const) {
-        if (!scoped.some((rules) => rules[effect] !== undefined)) continue
-        permissions[kind][effect] = [
-          ...new Set(
-            scoped.flatMap((rules) =>
-              (rules[effect] ?? []).map((path) =>
-                kind === "network" || path === "*" ? path : normPath(projectBase, path)
-              )
-            )
-          ),
-        ]
-      }
-    }
+      this.#user.$.permissions
+    )
     return (this.#config = { ...config, permissions })
   }
 

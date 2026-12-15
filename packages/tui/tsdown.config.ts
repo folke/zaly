@@ -22,6 +22,7 @@ export default defineConfig({
     text: "src/layout/text.ts",
     themes: "src/themes/registry.ts",
     "shiki/server": "src/shiki/server.ts",
+    keys: "src/input/keys.ts",
   },
   exports: {
     // `ansi`/`md` are entries only so tsdown emits them as separate

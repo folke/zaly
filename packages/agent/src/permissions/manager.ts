@@ -213,16 +213,21 @@ export class PermissionManager {
         })
       ),
     ]
+    const base = projectConfigDir ? dirname(normPath(projectConfigDir)) : this.root
+    const configured = (kind: FileAccess | "bash", effect: "allow" | "deny") =>
+      (this.#config[kind]?.[effect] ?? []).map((path) =>
+        path === "*" ? path : normPath(base, path)
+      )
     const grants = (kind: FileAccess) => [
       ...(defaults[kind]?.allow ?? []),
-      ...(this.#config[kind]?.allow ?? []),
+      ...configured(kind, "allow"),
     ]
     const readAllow = grants("read")
     const scope = (kind: FileAccess | "bash", allow: readonly string[]) => ({
       allow: resolve(allow, false),
       deny: resolve(
         [
-          ...(this.#config[kind]?.deny ?? []),
+          ...configured(kind, "deny"),
           ...(kind === "read" && !this.unrestricted ? protectedReadPaths() : []),
         ],
         true
@@ -243,7 +248,7 @@ export class PermissionManager {
       ]
     }
     return {
-      bash: scope("bash", this.#config.bash?.allow ?? []),
+      bash: scope("bash", configured("bash", "allow")),
       read: scope(
         "read",
         readAllow.filter((path) => path !== "*")
