@@ -1,14 +1,15 @@
 import type { Node } from "../core/node.ts"
+import type { Reactive } from "../core/reactive.ts"
 import type { ActionFilter, Actions } from "../input/actions.ts"
 
-import { memo, onCleanup, signal } from "../core/reactive.ts"
+import { memo, onCleanup, signal, unwrap } from "../core/reactive.ts"
 import { box } from "./box.ts"
 import { each } from "./each.ts"
 import { text } from "./text.ts"
 import { widget } from "./widget.ts"
 
 export type WhichKeyProps = {
-  filter?: ActionFilter
+  filter?: Reactive<ActionFilter>
   node?: Node
   labels?: Partial<Record<string, string>>
 }
@@ -28,7 +29,7 @@ export const whichKey = widget((props: WhichKeyProps, ...children: Node[]) => {
 
   const getWk = memo(() => {
     gen() // track
-    return actions?.whichKey({ filter, node: props.node }) ?? []
+    return actions?.whichKey({ filter: unwrap(filter), node: props.node }) ?? []
   })
 
   return box(

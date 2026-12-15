@@ -3,7 +3,7 @@ import type { App } from "../app.ts"
 import type { LayoutWidgets } from "./layout.ts"
 
 import { defaultSettings } from "@zaly/config"
-import { memo } from "@zaly/tui"
+import { memo, RenderContext, useContext } from "@zaly/tui"
 import { box } from "@zaly/tui/widgets/box"
 import { each } from "@zaly/tui/widgets/each"
 import { markdown } from "@zaly/tui/widgets/markdown"
@@ -52,7 +52,12 @@ const builtin = {
   welcome: {
     desc: "Welcome message with version and tips",
     widget: (props) => {
-      const ids = new Set(Object.keys(labels))
+      const ctx = useContext(RenderContext)
+
+      const ids = memo(
+        () =>
+          new Set((ctx?.layout?.cols ?? 0) > 80 ? Object.keys(labels) : ["app.cancel", "app.stop"])
+      )
 
       const showGetStarted = memo(() => props.startup.ready.agent && props.model === undefined)
 
@@ -66,7 +71,7 @@ const builtin = {
         ),
         whichKey(
           {
-            filter: (action) => ids.has(action.id),
+            filter: (action) => ids().has(action.id),
             labels,
           },
           text(({ style: s }) => s.accent("/") + s.muted(" commands")),
