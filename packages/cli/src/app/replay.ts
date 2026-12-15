@@ -3,12 +3,13 @@ import type { App } from "./app.ts"
 import type { MessageWidgets } from "./message.ts"
 
 import { messageWidgets, sessionNodeWidgets } from "./message.ts"
+import { header } from "./widgets/header.ts"
 
 const REPLAY_LIMIT = 200
 const STICKY_TAIL = 20
 
 /** Replay the conversation history for the current session, up to a certain limit. */
-export async function replay(opts: { app: App; session?: Session }) {
+export async function replay(opts: { app: App; session?: Session; header?: boolean }) {
   const { app } = opts
   const { renderer } = app
   const stopped = () => !renderer.running
@@ -32,6 +33,10 @@ export async function replay(opts: { app: App; session?: Session }) {
   )
 
   if (stopped()) return
+
+  // Render the welcome message after all async work is done, so that it
+  // doesn't briefly appear and then get replaced by the replayed messages
+  if (opts.header) renderer.stream.append(() => header(app))
 
   // Match tool calls to results before splitting; the boundary can fall between them.
   const rendered = new Map(

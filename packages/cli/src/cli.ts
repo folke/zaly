@@ -5,7 +5,7 @@ import type { CliArgsRaw } from "./types.ts"
 import { defineCommand } from "citty"
 import { CliContext } from "./core/ctx.ts"
 import { createTimings } from "./core/timings.ts"
-import { PERMISSION_PRESETS, REASONING_EFFORTS } from "./types.ts"
+import { PERMISSION_PRESETS, REASONING_EFFORTS, VERSION } from "./types.ts"
 
 /**
  * `Cli` normalizes parsed args and shares a lazily-created runtime context
@@ -85,7 +85,7 @@ export function mainCommand(cli = new Cli()) {
   return defineCommand({
     meta: {
       name: "zaly",
-      version: typeof __VERSION__ === "string" ? __VERSION__ : "dev",
+      version: VERSION,
       description: "Conversational coding agent",
     },
     args: {

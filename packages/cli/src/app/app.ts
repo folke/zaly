@@ -334,7 +334,7 @@ export class App {
       const history = Promise.all([session, plugins]).then(([s]) =>
         run("replay", () =>
           import("./replay.ts").then(({ replay }) =>
-            replay({ app: this, session: s })
+            replay({ app: this, header: true, session: s })
           )
         )
       )
