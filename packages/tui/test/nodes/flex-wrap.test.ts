@@ -120,6 +120,15 @@ describe("Box — flexWrap", () => {
     expect(await node.render(ctx(7))).toEqual(["a b d  ", "c      "])
   })
 
+  test("a non-wrapping fit row wraps text within its column without stacking siblings", async () => {
+    const node = box(
+      { flexDirection: "row", width: "fit", gap: 1 },
+      text("Z", { width: 1 }),
+      text("one two")
+    )
+    expect(await node.render(ctx(5))).toEqual(["Z one", "  two"])
+  })
+
   test("fit boxes use the widest wrapped line rather than the unwrapped sum", async () => {
     const node = box(
       { flexDirection: "row", flexWrap: "wrap", width: "fit", gap: 1 },

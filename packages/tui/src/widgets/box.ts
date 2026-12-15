@@ -324,8 +324,7 @@ export class Box<T extends object = {}> extends Node<BoxStyle & T> {
       lines.map(async (line) => {
         const natural =
           line.reduce((sum, i) => sum + naturals[i], 0) + gap * Math.max(0, line.length - 1)
-        const available = fit ? natural : innerWidth
-        const allocAvailable = wrap ? Math.min(innerWidth, available) : available
+        const allocAvailable = fit ? Math.min(innerWidth, natural) : innerWidth
         const widths = allocateRow(
           line.map((i) => items[i]),
           { contentWidth: allocAvailable, gap }

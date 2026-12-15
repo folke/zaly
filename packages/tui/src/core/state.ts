@@ -41,8 +41,27 @@ export interface LayoutState {
  * Box's row code needing per-widget casts.
  */
 export interface FlexState {
-  /** Requested width. `"fill"` requests whatever remains after fixed
-   *  children; a number requests exactly that many columns. */
+  /**
+   * Requested width in terminal columns, subject to `minWidth` and `maxWidth`.
+   *
+   * - A number (e.g. `20`) requests a fixed number of columns.
+   * - A percentage (e.g. `"50%"`) requests that fraction of the parent's
+   *   inner width, rounded down. `"100%"` requests the entire inner width,
+   *   not what's left after siblings and gaps. In a row, numbers and
+   *   percentages don't grow or shrink, so `"100%"` can overflow with siblings.
+   * - `"fill"` takes a share of the remaining width in a row after sibling
+   *   base widths and gaps are accounted for. Multiple growing children
+   *   share that space by `flexGrow` (`"fill"` defaults to weight 1).
+   * - `"fit"` lets the widget size itself to its content instead of stretching.
+   *   In a row, it starts at its natural width and can shrink to its minimum
+   *   (or grow if you set `flexGrow`).
+   * - Omitted: a row uses the child's natural width as its starting point.
+   *   Outside a row, the default depends on the widget: a `box` stretches
+   *   to the available width, while plain text takes only the space it needs.
+   *
+   * For a fixed-width label next to a flexible body, use `20` and `"fill"`,
+   * not `20` and `"100%"`.
+   */
   width?: Size
   /** Floor for allocated width. Combined with the node's intrinsic
    *  `Layout.minWidth` — the larger of the two wins. */
