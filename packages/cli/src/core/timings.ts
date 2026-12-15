@@ -6,16 +6,20 @@ type Timing = {
 }
 
 export type Span = {
+  duration: number
   span: <T>(name: string, fn: (span: Span) => T | PromiseLike<T>) => Promise<T>
 }
 
 export type Timings = ReturnType<typeof createTimings>
 export function createTimings({ parallel = true }: { parallel?: boolean } = {}) {
-  const origin = performance.now()
+  const origin = 0
   const roots: Timing[] = []
 
-  function scope(children: Timing[]): Span {
+  function scope(children: Timing[], parent?: Timing): Span {
     return {
+      get duration() {
+        return parent?.duration ?? performance.now() - (parent?.start ?? origin)
+      },
       async span(name, fn) {
         const timing: Timing = {
           children: [],
@@ -25,7 +29,7 @@ export function createTimings({ parallel = true }: { parallel?: boolean } = {}) 
         children.push(timing)
 
         try {
-          return await fn(scope(timing.children))
+          return await fn(scope(timing.children, timing))
         } finally {
           timing.duration = performance.now() - origin - timing.start
         }
@@ -72,5 +76,14 @@ export function createTimings({ parallel = true }: { parallel?: boolean } = {}) 
     return lines.join("\n")
   }
 
-  return { ...scope(roots), all, format, parallel }
+  const root = scope(roots)
+  return {
+    all,
+    get duration() {
+      return root.duration
+    },
+    format,
+    parallel,
+    span: root.span,
+  }
 }

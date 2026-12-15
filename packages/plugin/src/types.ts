@@ -85,16 +85,13 @@ export type MessageWidget<T extends Role = Role> = {
 } & WidgetFactory<MessageProps<T>>
 
 export type AppStartup = {
-  /** When the app has finished loading the agent, and all plugins, tools, and themes. */
-  done: boolean
   /** ms since process start, set when each milestone is reached */
-  at: {
-    frame?: number // first frame painted
+  ready: {
+    ui?: number // UI rendered and ready for input
     plugins?: number // all plugins loaded
     session?: number // session loaded
-    agent?: number // agent initialized
-    ready?: number // prompt can be sent
-    replay?: number // replay finished
+    agent?: number // agent loaded
+    replay?: number // replayed session messages and nodes
   }
   plugins?: { count: number; ms: number } // time spent loading plugins (a duration)
 }

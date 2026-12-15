@@ -64,7 +64,7 @@ test("failed plugin cleanup still flushes logs after closing the session", async
 test("the root cleanup hook disposes plugins after the models subcommand", async () => {
   const cli = new Cli()
   const command = mainCommand(cli)
-  const load = vi.fn(async () => {})
+  const load = vi.fn(async () => 0)
   const dispose = vi.fn(async () => {})
   const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true)
   try {

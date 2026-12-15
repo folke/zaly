@@ -52,7 +52,7 @@ export class PluginManager {
     return this.#plugins.map((p) => p.health).filter((check): check is HealthCheck => !!check)
   }
 
-  async load(opts: PluginLoadOptions = {}): Promise<void> {
+  async load(opts: PluginLoadOptions = {}): Promise<number> {
     const trigger = this.#loadRequested ? "reload" : "startup"
     this.#loadRequested = true
     const run = () => this.#load(opts, trigger)
@@ -60,16 +60,27 @@ export class PluginManager {
     await this.#loading
 
     void this.#ctx.events.emit("plugins", { plugins: this.#plugins })
+    return this.#plugins.length
   }
 
   async #load(opts: PluginLoadOptions, trigger: "startup" | "reload"): Promise<void> {
     await this.dispose()
+
+    // --no-plugins
+    if (this.#ctx.flags.plugins === false) return
+
     this.#ac = new AbortController()
     const ac = this.#ac
 
     const ctx = this.#ctx
     if (ctx.exiting) return
     const t = opts.span ?? ctx.timings
+
+    const paths = [...(await t.span("resources", () => ctx.config.resources.plugins()))]
+    if (this.#ctx.flags.plugin) paths.push(this.#ctx.flags.plugin)
+
+    // oxlint-disable-next-line typescript/no-unnecessary-condition
+    if (ctx.exiting || !paths.length) return
 
     const host = await t.span("host", async (): Promise<PluginHost> => ({
       get agent() {
@@ -101,10 +112,6 @@ export class PluginManager {
       widgets: ctx.widgets,
     }))
 
-    const paths = [...(await t.span("resources", () => ctx.config.resources.plugins()))]
-    if (this.#ctx.flags.plugin) paths.push(this.#ctx.flags.plugin)
-    // oxlint-disable-next-line typescript/no-unnecessary-condition
-    if (ctx.exiting) return
     const results = await t.span("load plugins", (tt) =>
       ctx.timings.all(
         paths.map((path) => () => tt.span(prettyPath(path), () => loadPlugin(path, host)))

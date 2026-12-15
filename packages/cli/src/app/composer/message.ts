@@ -9,6 +9,7 @@ import type {
 } from "../composer.ts"
 
 import { prettyPath } from "@zaly/shared"
+import { untrack } from "@zaly/tui"
 import { box } from "@zaly/tui/widgets/box"
 
 export class MessageComposer implements ComposerPlugin {
@@ -27,7 +28,11 @@ export class MessageComposer implements ComposerPlugin {
   }
 
   validate(_text: string, ctx: ComposerCtx): true | string {
-    if (!ctx.app.ready) return "App is not ready yet. Please wait a moment and try again."
+    // Must have an agent and replay must have been finished, or new messages would appear in the wrong order.
+    const ready = untrack(
+      () => !!ctx.app.state.startup.ready.replay && !!ctx.app.state.startup.ready.agent
+    )
+    if (!ready) return "App is not ready yet. Please wait a moment and try again."
     if (!ctx.app.agent.model)
       return "No active model. Please use `/model` to select a model and try again."
     return true

@@ -218,20 +218,22 @@ export class CliContext extends BaseLogger {
     if (this.#config) return this.#config
     await this.dotenv()
     const { loadConfig } = await import("@zaly/config")
-    this.#config = await loadConfig({
-      disabled: (["commands", "plugins", "skills", "themes"] as const).filter(
-        (t) => this.flags[t] === false
-      ),
-      logger: this.logger.child("config"),
-      settings: {
-        model: this.flags.model,
-        reasoning: this.flags.reasoning,
-        tools: this.flags.tools,
-        ui: {
-          theme: this.flags.theme,
+    this.#config = await this.timings.span("config", () =>
+      loadConfig({
+        disabled: (["commands", "plugins", "skills", "themes"] as const).filter(
+          (t) => this.flags[t] === false
+        ),
+        logger: this.logger.child("config"),
+        settings: {
+          model: this.flags.model,
+          reasoning: this.flags.reasoning,
+          tools: this.flags.tools,
+          ui: {
+            theme: this.flags.theme,
+          },
         },
-      },
-    })
+      })
+    )
     return this.#config
   }
 

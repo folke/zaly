@@ -9,7 +9,12 @@ const REPLAY_LIMIT = 200
 const STICKY_TAIL = 20
 
 /** Replay the conversation history for the current session, up to a certain limit. */
-export async function replay(opts: { app: App; session?: Session; header?: boolean }) {
+export async function replay(opts: {
+  app: App
+  session?: Session
+  header?: boolean
+  onTail?: () => void
+}): Promise<void> {
   const { app } = opts
   const { renderer } = app
   const stopped = () => !renderer.running
@@ -76,8 +81,9 @@ export async function replay(opts: { app: App; session?: Session; header?: boole
   // Render the tail first with sticky:true, so that the end state is visible immediately
   for (const node of tailWidgets) renderer.stream.append(node)
 
-  // Give the renderer some time to flush initial render
-  await new Promise((resolve) => setImmediate(resolve))
+  // Wait for initial tail render
+  await renderer.render()
+  opts.onTail?.() // signal caller that the tail is rendered
 
   // Now stream all the other nodes and yield to the event loop between each append,
   // so that the UI doesn't block
@@ -98,7 +104,4 @@ export async function replay(opts: { app: App; session?: Session; header?: boole
 
   // Wait for final render so that pending states update in the UI
   await renderer.render()
-
-  // Wait till all rendering is idle
-  await renderer.stream.waitIdle()
 }

@@ -292,11 +292,8 @@ test("completed tail tools stay sticky and expanded until replay releases them",
     },
   } as unknown as App
   await replay({ app, session })
-  expect(frames).toHaveLength(2)
-  expect(frames[0].sticky).toBe(true)
-  expect(frames[0].output).toContain("finished body")
-  expect(frames[1].sticky).toBe(false)
-  expect(frames[1].output).toContain("finished body")
+  expect(frames.map(({ sticky }) => sticky)).toEqual([true, true, false])
+  for (const { output } of frames) expect(output).toContain("finished body")
 })
 
 test("replay renders retained state records, not state carried by a compaction checkpoint", async () => {

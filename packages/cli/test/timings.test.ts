@@ -1,6 +1,31 @@
 import { expect, test, vi } from "vitest"
 import { createTimings } from "../src/core/timings.ts"
 
+test("span duration includes time outside children without counting overlapping work twice", async () => {
+  const now = vi.spyOn(performance, "now").mockReturnValue(10)
+  const timings = createTimings()
+  try {
+    const span = await timings.span("parent", async (parent) => {
+      now.mockReturnValue(20)
+      const first = Promise.withResolvers<void>()
+      const child = parent.span("first", () => first.promise)
+      now.mockReturnValue(30)
+      const second = parent.span("second", () => {})
+      now.mockReturnValue(60)
+      await second
+      first.resolve()
+      await child
+      now.mockReturnValue(80)
+      expect(parent.duration).toBe(70)
+      return parent
+    })
+    now.mockReturnValue(100)
+    expect(span.duration).toBe(70)
+  } finally {
+    now.mockRestore()
+  }
+})
+
 test("serial mode defers each task and its span until the previous task finishes", async () => {
   const timings = createTimings({ parallel: false })
   const first = Promise.withResolvers<number>()

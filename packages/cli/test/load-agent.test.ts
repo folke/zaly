@@ -10,7 +10,7 @@ import { loadAgent } from "../src/core/agent.ts"
 import { CliContext } from "../src/core/ctx.ts"
 
 async function withContext(run: (ctx: CliContext) => Promise<void>) {
-  const ctx = new CliContext()
+  const ctx = new CliContext({ skills: false })
   try {
     await ctx.loadConfig()
     await run(ctx)

@@ -54,8 +54,7 @@ const builtin = {
     widget: (props) => {
       const ids = new Set(Object.keys(labels))
 
-      const showGetStarted = memo(() => props.startup.done && props.model === undefined)
-      const showTips = memo(() => props.model !== undefined)
+      const showGetStarted = memo(() => props.startup.ready.agent && props.model === undefined)
 
       const tip = Math.floor(Math.random() * tips.length)
 
@@ -74,16 +73,11 @@ const builtin = {
           text(({ style: s }) => s.accent("@") + s.muted(" files")),
           text(({ style: s }) => s.accent("!") + s.muted(" bash"))
         ),
-        show(
-          {
-            children: () => markdown(GET_STARTED),
-            when: showGetStarted,
-          },
-          {
-            children: () => markdown(`> [!TIP]\n> ${tips[tip]}`),
-            when: showTips,
-          }
-        )
+        show({
+          children: () => markdown(GET_STARTED),
+          fallback: () => markdown(`> [!TIP]\n> ${tips[tip]}`),
+          when: showGetStarted,
+        })
       )
     },
   },

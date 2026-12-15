@@ -78,7 +78,7 @@ export class UiApi {
         busy,
         cwd: this.#plugin.api.agent.cwd,
         scroll: { below: 0, offset: 0, total: 0 },
-        startup: { at: {}, done: true },
+        startup: { ready: {} },
         status,
         working: busy,
       }

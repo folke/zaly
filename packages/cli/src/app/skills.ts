@@ -1,14 +1,11 @@
 import type { Action } from "@zaly/tui"
 import type { App } from "./app.ts"
 
-import { Skills } from "@zaly/agent"
-
-export async function loadSkills(app: App): Promise<void> {
-  const paths = app.config.$.skills.enabled ? await app.config.resources.skills() : []
-  const skills = await Skills.load({ paths })
+async function update(app: App): Promise<void> {
   const actions: Action[] = []
+  const skills = app.agent.ctx.skills
 
-  if (app.$.skills.actions) {
+  if (app.$.skills.actions && skills) {
     for (const skill of skills.catalog.values()) {
       actions.push({
         cmd: `${app.$.skills.actionPrefix ?? "skill:"}${skill.name}`,
@@ -29,5 +26,10 @@ export async function loadSkills(app: App): Promise<void> {
 
   app.actions.delete({ source: "skills" })
   app.actions.register(actions, { default: false })
-  app.agent.ctx.skills = skills
+}
+
+export async function attachSkills(app: App): Promise<void> {
+  app.ctx.config.on("refresh", () => update(app))
+  app.ctx.agent.ctx.on("skills", () => update(app))
+  return update(app)
 }

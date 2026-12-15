@@ -40,7 +40,7 @@ async function setup() {
     header: structuredClone(defaultSettings.ui.header),
     working: false,
     scroll: { below: 0, offset: 0, total: 0 },
-    startup: { at: {}, done: true },
+    startup: { ready: {} },
     status: "ready",
   })
   agentState(agent as unknown as Agent, state)

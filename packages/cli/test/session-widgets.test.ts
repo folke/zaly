@@ -83,7 +83,7 @@ test("replay interleaves kind messages with custom records and each state change
     await session.setState("plain", { label: "state-two" })
     const result = await renderSession(session)
     expect(result.output).toEqual(["❯ first", "● state-one", "● custom", "● second", "● state-two"])
-    expect(result.sticky).toEqual([5, 0])
+    expect(result.sticky).toEqual([5, 5, 0])
     expect(result.pending).toBe(false)
   } finally {
     await session.close()
@@ -114,7 +114,7 @@ test("replay limits visible timeline entries and retains a sticky tail for bare 
     expect(new Set(result.output)).toEqual(
       new Set(Array.from({ length: 200 }, (_, i) => `● entry-${i + 25}`))
     )
-    expect(result.sticky).toEqual([20, 0])
+    expect(result.sticky).toEqual([20, 20, 0])
     expect(result.pending).toBe(false)
   } finally {
     await session.close()
@@ -185,7 +185,7 @@ test("tool results remain paired across the interleaved sticky-tail boundary", a
     const result = await renderSession(session)
     expect(result.output).toHaveLength(21)
     expect(result.output.join("\n")).toContain("written body")
-    expect(result.sticky).toEqual([20, 0])
+    expect(result.sticky).toEqual([20, 20, 0])
   } finally {
     await session.close()
   }
