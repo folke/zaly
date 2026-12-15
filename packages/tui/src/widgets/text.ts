@@ -1,13 +1,18 @@
 import type { RenderCtx } from "../core/ctx.ts"
 import type { Reactive } from "../core/reactive.ts"
 import type { State } from "../core/state.ts"
+import type { StyleBuilder } from "../style/builder.ts"
 import type { Style } from "../style/types.ts"
 
 import { Node } from "../core/node.ts"
 import { unwrap } from "../core/reactive.ts"
 import { calcLayout, formatText } from "../layout/text.ts"
+import { styleBuilder } from "../style/builder.ts"
 
-export type TextCtx = Pick<RenderCtx, "style" | "width">
+export type TextCtx = {
+  width: number
+  style: StyleBuilder
+}
 
 /**
  * Text content — three forms, resolved at render time:
@@ -49,11 +54,12 @@ export class Text extends Node<TextStyle> {
   }
 }
 
-export function textContent(content: TextContent, ctx: TextCtx): string
-export function textContent(content: TextContent | undefined, ctx: TextCtx): undefined
-export function textContent(content: TextContent | undefined, ctx: TextCtx): string | undefined {
+export function textContent(content: TextContent, ctx?: TextCtx): string
+export function textContent(content: TextContent | undefined, ctx?: TextCtx): undefined
+export function textContent(content: TextContent | undefined, ctx?: TextCtx): string | undefined {
   if (content === undefined) return
   const raw = unwrap(content)
+  ctx ??= { style: styleBuilder(), width: 80 }
   return unwrap(typeof raw === "string" ? raw : raw(ctx))
 }
 

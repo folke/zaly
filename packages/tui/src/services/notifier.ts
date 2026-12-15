@@ -1,9 +1,9 @@
 import type { LogLevel } from "@zaly/shared/logger"
 import type { Node } from "../core/node.ts"
-import type { Reactive } from "../core/reactive.ts"
 import type { OverlayRenderState, OverlaySurface } from "../renderer/overlay.ts"
 import type { LogState } from "../widgets/log.ts"
 import type { Overlay } from "../widgets/overlay.ts"
+import type { TextContent } from "../widgets/text.ts"
 
 import { log } from "../widgets/log.ts"
 import { overlay } from "../widgets/overlay.ts"
@@ -36,7 +36,7 @@ export class Notifier {
     })
   }
 
-  #notif(msg: Reactive<string>, opts?: NotifProps) {
+  #notif(msg: TextContent, opts?: NotifProps) {
     return overlay(
       { padding: [0, 0], width: 40, x: -40, y: 1, zIndex: 1000 },
       log({
@@ -77,7 +77,7 @@ export class Notifier {
     }
   }
 
-  notify(msg: Reactive<string>, opts?: NotifProps): Overlay {
+  notify(msg: TextContent, opts?: NotifProps): Overlay {
     const node = this.#ui.add(() => this.#notif(msg, opts))
     this.#queue.push({ node, opts })
     setImmediate(() => this.#check())

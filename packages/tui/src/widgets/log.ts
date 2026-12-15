@@ -7,12 +7,12 @@ import type { TextContent } from "./text.ts"
 
 import { stringWidth } from "@zaly/shared/ansi"
 import { hasColors } from "@zaly/shared/env"
-import { memo, unwrap } from "../core/reactive.ts"
+import { memo } from "../core/reactive.ts"
 import { isMarkdown } from "../style/inspect.ts"
 import { box } from "./box.ts"
 import { markdown } from "./markdown.ts"
 import { show } from "./show.ts"
-import { text } from "./text.ts"
+import { text, textContent } from "./text.ts"
 import { widget } from "./widget.ts"
 
 export type LogStyle = "badge" | "icon" | "prompt" | "title" | "text" | "notif"
@@ -131,10 +131,11 @@ export const log = widget((state: State<LogState>, ...children: Node[]) => {
     width: "fill",
   } as const
 
-  const useMarkdown = memo(() => {
-    const content = unwrap(state.content)
-    return (state.markdown ?? true) && (typeof content !== "string" || isMarkdown(content))
-  })
+  // NOTE: Compute the content string. This will not use theming,
+  // but will be used to determine whether to render as Markdown or plain text.
+  const content = memo(() => textContent(state.content))
+
+  const useMarkdown = memo(() => (state.markdown ?? true) && isMarkdown(content()))
 
   const hasPrefix = !(getLogStyle(s) === "text" && !state.prefix && !state.title)
 
@@ -161,11 +162,16 @@ export const log = widget((state: State<LogState>, ...children: Node[]) => {
     }),
     box(
       { flexDirection: "column", flexGrow: 1, gap: 1 },
-      show({
-        children: () => markdown(state.content, { ...style, cwd: state.cwd }),
-        fallback: () => text(state.content, style),
-        when: useMarkdown,
-      }),
+      show(
+        {
+          guard: content,
+        },
+        {
+          children: () => markdown(state.content, { ...style, cwd: state.cwd }),
+          fallback: () => text(state.content, style),
+          when: useMarkdown,
+        }
+      ),
       ...children
     )
   )

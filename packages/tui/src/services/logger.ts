@@ -3,7 +3,7 @@ import type { InspectOpts } from "../style/inspect.ts"
 import type { LogState } from "../widgets/log.ts"
 
 import { Node } from "../core/node.ts"
-import { inspectFormat, isMarkdown } from "../style/inspect.ts"
+import { inspectFormat } from "../style/inspect.ts"
 import { log } from "../widgets/log.ts"
 
 /** Minimal stream surface the logger needs. Stream satisfies this. */
@@ -95,12 +95,11 @@ export class TuiReporter implements LogReporter {
     // Text allow markdown if the message looks like markdown and the option is enabled.
     let text = msg.length === 1 && typeof msg[0] === "string" ? msg[0] : undefined
     if (msg.length === 0) text = ""
-    const markdown = (opts.markdown ?? true) && text !== undefined && isMarkdown(text)
     return log(
       {
         ...opts,
         content: text ?? ((ctx) => inspectFormat(msg, { ...opts, style: ctx.style })),
-        markdown,
+        markdown: opts.markdown,
       },
       ...nodes
     )

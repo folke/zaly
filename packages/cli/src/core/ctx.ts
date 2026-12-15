@@ -3,12 +3,13 @@ import type { Session } from "@zaly/agent/session"
 import type { ModelOpts } from "@zaly/ai"
 import type { ConfigManager } from "@zaly/config"
 import type { LogEntry, LogLevel } from "@zaly/shared/logger"
-import type { Reactive, Renderer } from "@zaly/tui"
+import type { Node, Renderer } from "@zaly/tui"
 import type { Dialog } from "@zaly/tui/services/dialog"
 import type { NotifProps } from "@zaly/tui/services/notifier"
 import type { Picker } from "@zaly/tui/services/picker"
 import type { ThemeCollection } from "@zaly/tui/themes"
 import type { Overlay } from "@zaly/tui/widgets/overlay"
+import type { TextContent } from "@zaly/tui/widgets/text"
 import type { CliEvents, CliSlots, Flags } from "../types.ts"
 
 import { defaultTools } from "@zaly/config"
@@ -18,6 +19,7 @@ import { LazyCache } from "@zaly/shared/cache"
 import { isHeadless } from "@zaly/shared/env"
 import { BaseLogger, installLogger, Logger } from "@zaly/shared/logger"
 import { dotenv, zalyPaths } from "@zaly/shared/paths"
+import { text } from "@zaly/tui/widgets/text"
 import { join } from "pathe"
 import { PluginManager } from "./plugins.ts"
 import { createTimings } from "./timings.ts"
@@ -92,14 +94,12 @@ export class CliContext extends BaseLogger {
     }
   }
 
-  notify = (msg: Reactive<string>, opts: NotifProps = {}): Overlay | void => {
+  notify = (msg: TextContent, opts: NotifProps = {}): Overlay | void => {
     const level: LogLevel = opts.level ?? "info"
-    const ret: string[] = []
-    if (opts.title) ret.push(`# ${opts.title}`)
-    // PERF: don't import unwrap(), so do it manually here
-    msg = typeof msg === "string" ? msg : msg()
-    ret.push(msg)
-    this.#logger[level](ret.join("\n"))
+    const ret: (string | Node)[] = []
+    if (opts.title) ret.push(`# ${opts.title}\n`)
+    ret.push(typeof msg === "string" ? msg : text(msg))
+    this.#logger[level](...ret)
   }
 
   pick: Picker["pick"] = () => {
