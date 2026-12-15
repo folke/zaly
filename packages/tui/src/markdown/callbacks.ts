@@ -18,7 +18,7 @@ const alerts: Record<AlertType, { icon: string; style: AnyStyle }> = {
   WARNING: { icon: "⚠", style: "warn" },
 }
 
-const alertRe = /^\s*\[!(NOTE|TIP|WARNING|IMPORTANT|CAUTION)\]\s*$/
+const alertRe = /^\s*\[!(NOTE|TIP|WARNING|IMPORTANT|CAUTION)\]\s*(.*)?$/
 const tagRe = /^<\/?[a-z_][\w:.-]*(?:[ \t][^<>\r\n]*)?\/?>$/i
 const imageMarkerRe = /^<img id=\d+>$/
 
@@ -60,7 +60,7 @@ export function createCallbacks(ctx: MarkdownCtx, tags = true): MdCallbacks {
         const alertType = m[1] as AlertType
         const alert = alerts[alertType]
         lineStyle = alert.style
-        const name = capitalize(alertType.toLowerCase())
+        const name = m[2] || capitalize(alertType.toLowerCase())
         lines[0] = s.add(lineStyle)(`${alert.icon} ${name}`)
       }
 

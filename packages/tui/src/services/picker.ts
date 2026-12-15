@@ -16,6 +16,7 @@ import { markdown } from "../widgets/markdown.ts"
 import { overlay } from "../widgets/overlay.ts"
 import { picker } from "../widgets/picker.ts"
 import { text } from "../widgets/text.ts"
+import { whichKey } from "../widgets/whichkey.ts"
 
 export type ToggleItem = PickerItem & { enabled?: boolean }
 
@@ -96,21 +97,7 @@ export class Picker {
     if (opts === false || opts === undefined) return
     const filter = opts === true ? { hidden: false } : opts
     const labels = opts === true ? undefined : opts.labels
-    const ret = text((ctx) => {
-      const s = ctx.style
-      const bo = s.syntaxDelimiter.dim("<")
-      const bc = s.syntaxDelimiter.dim(">")
-      const wk = this.#ui.$r.actions.whichKey(select, { filter })
-      const parts = wk.map((a) => {
-        const name = s.muted(labels?.[a.id] ?? a.desc ?? a.cmd ?? a.id)
-        const keys = a.keys.map((k) => bo + s.syntaxSpecial.dim(k) + bc).join(s.delim.dim("/"))
-        return `${keys} ${name.toLowerCase()}`
-      })
-      return parts.join(s.delim(" • "))
-    })
-
-    select.once("mount", () => ret.invalidate())
-    return ret
+    return whichKey({ filter, labels, node: select })
   }
 
   #multi(select: Select<ToggleItem>, opts: { action?: boolean; render?: boolean } = {}) {

@@ -63,7 +63,7 @@ export type ActionFilter = {
     hidden?: boolean;
     source?: string;
     filter?: (info: Action) => boolean;
-};
+} | ((info: Action) => boolean);
 
 // @public (undocumented)
 export type ActionFn<T extends ArgsOpts = ArgsOpts, N = void> = (ctx: ActionCtx<T, N>) => MaybePromise<unknown>;
@@ -96,8 +96,9 @@ export class Actions extends Emitter<ActionEvents> {
     }): () => void;
     setTargetResolver(fn: () => Node | undefined): void;
     // (undocumented)
-    whichKey(node: Node, opts?: {
+    whichKey(opts?: {
         filter?: ActionFilter;
+        node?: Node;
     }): (Action & {
         keys: string[];
     })[];

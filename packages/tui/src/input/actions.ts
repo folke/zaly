@@ -75,17 +75,20 @@ export type Action<T extends ArgsOpts = ArgsOpts, N = void> = ActionDef<T, N> & 
 
 export type ActionMap = Record<string, ActionDef>
 
-export type ActionFilter = {
-  cmd?: string
-  id?: string | RegExp
-  hidden?: boolean
-  source?: string
-  filter?: (info: Action) => boolean
-}
+export type ActionFilter =
+  | {
+      cmd?: string
+      id?: string | RegExp
+      hidden?: boolean
+      source?: string
+      filter?: (info: Action) => boolean
+    }
+  | ((info: Action) => boolean)
 
 function filterAction(action?: Action, filter?: ActionFilter): action is Action {
   if (!action) return false
   if (!filter) return true
+  if (typeof filter === "function") return filter(action)
   if (filter.cmd && filter.cmd !== action.cmd) return false
   if (filter.id) {
     if (typeof filter.id === "string" && filter.id !== action.id) return false
@@ -334,12 +337,15 @@ export class Actions extends Emitter<ActionEvents> {
     this.#keymap = out
   }
 
-  whichKey(node: Node, opts: { filter?: ActionFilter } = {}): (Action & { keys: string[] })[] {
+  whichKey(opts: { filter?: ActionFilter; node?: Node } = {}): (Action & { keys: string[] })[] {
     const ret: (Action & { keys: string[] })[] = []
-    const actions = Object.keys(node.actions ?? {})
-      .map((id) => this.get(id))
-      .filter((a) => filterAction(a, opts.filter))
-      .toSorted((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
+    const actions = (
+      opts.node
+        ? Object.keys(opts.node.actions ?? {})
+            .map((id) => this.get(id))
+            .filter((a) => filterAction(a, opts.filter))
+        : this.list(opts.filter)
+    ).toSorted((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
     const used = new Set<string>()
     for (const action of actions) {
       const keys = (action.keys ?? []).map((k) => canonical(k)).filter((k) => !used.has(k))

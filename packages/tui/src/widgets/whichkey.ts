@@ -1,0 +1,63 @@
+import type { Node } from "../core/node.ts"
+import type { ActionFilter, Actions } from "../input/actions.ts"
+
+import { memo, onCleanup, signal } from "../core/reactive.ts"
+import { box } from "./box.ts"
+import { each } from "./each.ts"
+import { text } from "./text.ts"
+import { widget } from "./widget.ts"
+
+export type WhichKeyProps = {
+  filter?: ActionFilter
+  node?: Node
+  labels?: Partial<Record<string, string>>
+}
+
+export const whichKey = widget((props: WhichKeyProps, ...children: Node[]) => {
+  const filter = props.filter ?? { hidden: false }
+  const labels = props.labels ?? {}
+
+  const ac = new AbortController()
+  onCleanup(() => ac.abort())
+
+  let actions: Actions | undefined
+  const [gen, setGen] = signal(0)
+  const update = () => setGen((g) => g + 1)
+
+  if (props.node) props.node.once("mount", update, { signal: ac.signal })
+
+  const getWk = memo(() => {
+    gen() // track
+    return actions?.whichKey({ filter, node: props.node }) ?? []
+  })
+
+  return box(
+    {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      sep: memo(() => text(({ style }) => style.delim(" • "))),
+    },
+    ...children,
+    each({
+      children: (a) =>
+        text(({ style: s }) => {
+          const bo = s.syntaxDelimiter.dim("<")
+          const bc = s.syntaxDelimiter.dim(">")
+          const name = s.muted(labels[a.id] ?? a.desc ?? a.cmd ?? a.id)
+          const keys = a.keys.map((k) => bo + s.syntaxSpecial.dim(k) + bc).join(s.delim.dim("/"))
+          return `${keys} ${name.toLowerCase()}`
+        }),
+      items: getWk,
+    })
+  ).once(
+    "mount",
+    (_, t) => {
+      const a = t.ctx?.actions
+      if (a) {
+        actions = a.on("change", update, { signal: ac.signal })
+        update()
+      }
+    },
+    { signal: ac.signal }
+  )
+})

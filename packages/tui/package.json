@@ -180,6 +180,10 @@
       "bun": "./src/widgets/tree.ts",
       "default": "./dist/widgets/tree.mjs"
     },
+    "./widgets/whichkey": {
+      "bun": "./src/widgets/whichkey.ts",
+      "default": "./dist/widgets/whichkey.mjs"
+    },
     "./widgets/widget": {
       "bun": "./src/widgets/widget.ts",
       "default": "./dist/widgets/widget.mjs"
@@ -237,6 +241,7 @@
       "./widgets/spinner": "./dist/widgets/spinner.mjs",
       "./widgets/text": "./dist/widgets/text.mjs",
       "./widgets/tree": "./dist/widgets/tree.mjs",
+      "./widgets/whichkey": "./dist/widgets/whichkey.mjs",
       "./widgets/widget": "./dist/widgets/widget.mjs",
       "./package.json": "./package.json"
     },
