@@ -654,6 +654,12 @@ The current shared UI theme.
 
 Apply a shared UI theme. Requires an active plugin and is not rolled back on unload.
 
+### api.ui.state
+
+```ts
+state: Readonly<AppState>
+```
+
 ### api.ui.pick
 
 ```ts

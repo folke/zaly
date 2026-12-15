@@ -37,6 +37,7 @@ async function setup() {
     busy: false,
     footer: structuredClone(defaultSettings.ui.footer),
     cwd: process.cwd(),
+    header: structuredClone(defaultSettings.ui.header),
     working: false,
     scroll: { below: 0, offset: 0, total: 0 },
     startup: { at: {}, done: true },

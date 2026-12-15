@@ -1,4 +1,4 @@
-# @zaly/plugin (44)
+# @zaly/plugin (46)
 
 ## Types Classes (13)
 
@@ -16,7 +16,7 @@
 - ToolsApi
 - UiApi
 
-## Types (31)
+## Types (33)
 
 - AbortableEventType
 - AgentState
@@ -31,6 +31,8 @@
 - CustomWidgetType
 - CustomWidgets
 - FooterWidget
+- HeaderWidget
+- LayoutWidget
 - Listener
 - MessageProps
 - MessageWidget

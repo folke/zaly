@@ -105,7 +105,28 @@
           "description": "Maximum number of visible rows in the session tree."
         },
         "footer": {
-          "$ref": "#/definitions/Simplify%3CDeepPartial%3CFooterConfig%3E%3E"
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "left": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "right": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "header": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     },
@@ -403,25 +424,6 @@
         "vitesse-dark",
         "vitesse-light"
       ]
-    },
-    "Simplify<DeepPartial<FooterConfig>>": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "left": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "right": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "description": "Simplify a type by flattening its properties."
     },
     "PermissionPresetName": {
       "type": "string",

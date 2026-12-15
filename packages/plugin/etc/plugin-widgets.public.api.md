@@ -10,7 +10,6 @@ import { Emitter } from '@zaly/shared';
 export class WidgetCollection extends Emitter<WidgetCollectionEvents> {
     // (undocumented)
     get<T extends CustomWidgetType>(type: T, props: WidgetKindProps<T>): CustomWidget<T> | undefined;
-    // (undocumented)
     list<T extends CustomWidgetType>(type: T): CustomWidget<T>[];
     // (undocumented)
     register(widget: CustomWidget): () => void;

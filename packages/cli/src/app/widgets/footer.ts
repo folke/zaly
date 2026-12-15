@@ -1,24 +1,25 @@
-import type { FooterConfig } from "@zaly/config"
-import type { AppState, CustomWidget } from "@zaly/plugin"
-import type { WidgetCollection } from "@zaly/plugin/widgets"
-import type { Node, ThemeKey } from "@zaly/tui"
+import type { ResolvedConfig } from "@zaly/config"
+import type { ThemeKey } from "@zaly/tui"
 import type { BoxStyle } from "@zaly/tui/widgets/box"
-import type { WidgetFactory } from "@zaly/tui/widgets/widget"
 import type { App } from "../app.ts"
+import type { LayoutItem, LayoutWidgets } from "./layout.ts"
 
+import { defaultSettings } from "@zaly/config"
 import { formatNumber as fmt, prettyPath } from "@zaly/shared"
-import { memo, onCleanup, signal } from "@zaly/tui"
+import { memo } from "@zaly/tui"
 import { box } from "@zaly/tui/widgets/box"
 import { each } from "@zaly/tui/widgets/each"
 import { show } from "@zaly/tui/widgets/show"
 import { spinner } from "@zaly/tui/widgets/spinner"
 import { text } from "@zaly/tui/widgets/text"
 import { widget } from "@zaly/tui/widgets/widget"
+import { WidgetLayout } from "./layout.ts"
 
-type FooterWidget = WidgetFactory<AppState> & { desc?: string }
-type FooterItem = { id: string; widget: (props: AppState) => Node }
-type ResolvedFooter = { left: FooterItem[]; right: FooterItem[]; sep: CustomWidget<"footer"> }
-type FooterRevs = Map<string, { widget: FooterWidget; rev: number }>
+export type ResolvedFooter = {
+  left: LayoutItem[]
+  right: LayoutItem[]
+  sep: LayoutItem
+}
 
 const builtin = {
   branch: {
@@ -133,98 +134,28 @@ const builtin = {
     desc: "Zaly application name",
     widget: () => text((ctx) => ctx.style.primary.bold("zaly")),
   },
-} as const satisfies Record<string, FooterWidget>
+} as const satisfies LayoutWidgets
 
-const builtinWidgets = new Map<string, CustomWidget<"footer">>(
-  Object.entries<FooterWidget>(builtin).map(([kind, factory]) => [
-    kind,
-    { kind, type: "footer", ...(typeof factory === "function" ? { widget: factory } : factory) },
-  ])
-)
-
-export function getFooterWidgets(widgets: WidgetCollection): Map<string, CustomWidget<"footer">> {
-  const registered = new Map<string, CustomWidget<"footer">>()
-  for (const w of widgets.list("footer")) {
-    if (!registered.has(w.kind)) registered.set(w.kind, w)
-  }
-  return new Map([...builtinWidgets, ...registered])
-}
-
-function createWidgets(props: AppState, spec: readonly FooterWidget[]) {
-  const nodes = spec.map((w) => widget(w)(props))
-  return nodes.length === 1
-    ? nodes[0]
-    : box(
-        {
-          flexDirection: "row",
-          gap: 1,
-          visible: memo(() => nodes.some((node) => node.visible)),
-          width: "fit",
-        },
-        ...nodes
-      )
-}
-
-function resolveFooter(
-  config: FooterConfig,
-  widgets: WidgetCollection,
-  revs: FooterRevs
-): ResolvedFooter {
-  const registered = widgets.list("footer").map((w) => w.kind)
-
-  const all = getFooterWidgets(widgets)
-
-  // Update widget versions
-  for (const [name, w] of all.entries()) {
-    const rev = revs.get(name)?.rev ?? 0
-    if (w !== revs.get(name)?.widget) revs.set(name, { rev: rev + 1, widget: w })
+export class FooterLayout extends WidgetLayout<"footer"> {
+  constructor(app: App) {
+    super("footer", app, builtin)
   }
 
-  const parse = (spec: string[]) =>
-    spec
-      .map((s) => s.split(/\s+/).filter((w) => w === "*" || all.has(w)))
-      .filter((g) => g.length > 0)
-
-  const left = parse(config.left)
-  const right = parse(config.right)
-
-  const used = new Set([...left.flat(), ...right.flat()])
-  const extra = new Set(registered).difference(used)
-  extra.delete("sep")
-
-  const items = (spec: string[][]): FooterItem[] => {
-    const groups: string[][] = []
-
-    // Resolve any `*` groups in the spec to the extra registered widgets
-    for (const group of spec) {
-      let pending: string[] = []
-      for (const name of group) {
-        if (name !== "*") {
-          pending.push(name)
-          continue
-        }
-        if (pending.length) groups.push(pending)
-        pending = []
-        groups.push(...[...extra].map((w) => [w]))
-        extra.clear()
-      }
-      if (pending.length) groups.push(pending)
-    }
-
-    // Map to FooterItem objects with unique IDs and widget factories
-    return groups.map((group) => ({
-      id: JSON.stringify(group.map((name) => [name, revs.get(name)?.rev ?? 0])),
-      widget: (props) =>
-        createWidgets(
-          props,
-          group.map((w) => all.get(w)!)
-        ),
-    }))
+  get defaults() {
+    return [...defaultSettings.ui.footer.left, ...defaultSettings.ui.footer.right]
   }
-  return {
-    left: items(left),
-    right: items(right),
-    sep: all.get("sep")!,
+
+  update(config: ResolvedConfig) {
+    this.state.footer = structuredClone(config.ui.footer)
+  }
+
+  resolve(): ResolvedFooter {
+    const [left, right, [sep]] = this.$resolve([
+      this.state.footer.left,
+      this.state.footer.right,
+      ["sep"],
+    ])
+    return { left, right, sep }
   }
 }
 
@@ -235,23 +166,12 @@ function resolveFooter(
  * re-renders. Usage section is suppressed before the first step.
  */
 export const footer = widget((app: App) => {
-  const { ctx, state: props } = app
-  const revs: FooterRevs = new Map()
-  const [gen, setGen] = signal(0)
+  const { state: props } = app
 
-  const ac = new AbortController()
-  ctx.widgets.on("changed", (ev) => ev.widget.type === "footer" && setGen((g) => g + 1), {
-    signal: ac.signal,
-  })
-  ctx.config.on("refresh", () => (props.footer = structuredClone(ctx.$.ui.footer)), {
-    signal: ac.signal,
-  })
-  onCleanup(() => ac.abort())
+  const layout = new FooterLayout(app)
+  layout.attach()
 
-  const resolved = memo(() => {
-    gen() // track generation
-    return resolveFooter(props.footer, ctx.widgets, revs)
-  })
+  const resolved = memo(() => layout.resolve())
   const left = memo(() => resolved().left)
   const right = memo(() => resolved().right)
 

@@ -38,6 +38,7 @@ export class WidgetCollection extends Emitter<WidgetCollectionEvents> {
     }
   }
 
+  /** List all registered widgets of a given type, from highest to lowest priority. */
   list<T extends CustomWidgetType>(type: T): CustomWidget<T>[] {
     const widgets = (this.#widgets.get(type) ?? []) as CustomWidget<T>[]
     return widgets

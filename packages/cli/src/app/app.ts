@@ -1,6 +1,6 @@
 import type { Agent } from "@zaly/agent"
 import type { Session } from "@zaly/agent/session"
-import type { ConfigManager, FooterConfig } from "@zaly/config"
+import type { ConfigManager, ResolvedConfig } from "@zaly/config"
 import type { AppStartup, AppState } from "@zaly/plugin"
 import type { ActionDef, Actions, Node, Renderer, SignalStore } from "@zaly/tui"
 import type { CliContext } from "../core/ctx.ts"
@@ -15,7 +15,8 @@ import { agentState, loadAgent } from "../core/agent.ts"
 import { appUi, autocompleteOverlay } from "./widgets/ui.ts"
 
 export type InternalAppState = AppState & {
-  footer: FooterConfig
+  footer: ResolvedConfig["ui"]["footer"]
+  header: ResolvedConfig["ui"]["header"]
 }
 
 /**
@@ -49,6 +50,7 @@ export class App {
         busy: true,
         cwd: ctx.config.paths.cwd,
         footer: structuredClone(ctx.config.$.ui.footer),
+        header: structuredClone(ctx.config.$.ui.header),
         scroll: { below: 0, offset: 0, total: 0 },
         startup: { at: {}, done: false },
         status: "loading",
@@ -371,7 +373,7 @@ export class App {
       const { replay } = await import("./replay.ts")
       if (this.isExiting()) return
       this.renderer.stream.reset()
-      await replay({ app: this, session })
+      await replay({ app: this, header: true, session })
     })
 
     await this.loadResources()

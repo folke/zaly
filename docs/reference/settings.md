@@ -165,8 +165,6 @@ Maximum number of visible rows in the session tree.
 
 **Type:** `object`
 
-Simplify a type by flattening its properties.
-
 ## `ui.footer.left`
 
 **Type:** `Array<string>`
@@ -178,6 +176,12 @@ Simplify a type by flattening its properties.
 **Type:** `Array<string>`
 
 **Default:** `["model reasoning"]`
+
+## `ui.header`
+
+**Type:** `Array<string>`
+
+**Default:** `["logo welcome","*"]`
 
 ## `skills`
 

@@ -58,7 +58,11 @@ export type ResolvedConfig = {
     transparent: boolean
     /** Maximum number of visible rows in the session tree. */
     treeHeight: number
-    footer: FooterConfig
+    footer: {
+      left: string[]
+      right: string[]
+    }
+    header: string[]
   }
   skills: {
     /** Allow skills to be used by the agent. Defaults to true. */

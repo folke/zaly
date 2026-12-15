@@ -6,6 +6,7 @@ import type { ToggleItem } from "@zaly/tui/services/picker"
 import type { PickerItem } from "@zaly/tui/widgets/picker"
 import type { OptionRenderCtx, Select } from "@zaly/tui/widgets/select"
 import type { App } from "./app.ts"
+import type { WidgetLayout } from "./widgets/layout.ts"
 
 import { searchRegistry } from "@zaly/agent"
 import { defaultSettings } from "@zaly/config"
@@ -14,7 +15,8 @@ import { propGet } from "@zaly/shared/prop"
 import { createRef, inspect, signal, unwrap } from "@zaly/tui"
 import { isDeepStrictEqual as is } from "node:util"
 import { REASONING_EFFORTS } from "../types.ts"
-import { getFooterWidgets } from "./widgets/footer.ts"
+import { FooterLayout } from "./widgets/footer.ts"
+import { HeaderLayout } from "./widgets/header.ts"
 
 type ConfigProp<T = unknown> = PropPath<Config, T>
 type ConfigValue<T extends ConfigProp> = PropValue<Config, T>
@@ -88,12 +90,16 @@ function normalizeFooterGroup(group: string): string {
   return group.trim().split(/\s+/).filter(Boolean).join(" ")
 }
 
-async function pickFooter(side: "left" | "right", spec: string[], app: App): Promise<string[]> {
-  const all = getFooterWidgets(app.ctx.widgets)
+async function pickLayout(opts: {
+  spec: string[]
+  layout: WidgetLayout
+  preview: (selected: string[]) => void
+}): Promise<string[]> {
+  const { spec, layout } = opts
+  const all = layout.all
   const used = new Set(spec.map(normalizeFooterGroup).filter(Boolean))
-  const defaults = defaultSettings.ui.footer
   const available = [...all.keys()].filter((name) => name !== "sep")
-  const candidates = new Set([...used, ...defaults.left, ...defaults.right, ...available, "*"])
+  const candidates = new Set([...used, ...layout.defaults, ...available, "*"])
   const items: ToggleItem[] = [...candidates].map((group) => {
     const names = group.split(" ")
     const unknown = names.filter((name) => name !== "*" && !all.has(name))
@@ -107,9 +113,7 @@ async function pickFooter(side: "left" | "right", spec: string[], app: App): Pro
 
   const [ordered, setOrdered] = signal(items)
   const selected = () => ordered().flatMap((item) => (item.enabled && item.name ? [item.name] : []))
-  const preview = () => {
-    app.state.footer = { ...app.state.footer, [side]: selected() }
-  }
+  const preview = () => opts.preview(selected())
   let moved: ToggleItem | undefined
   const ref = createRef<Select<ToggleItem>>(undefined, {
     onSet: (select) => {
@@ -139,15 +143,15 @@ async function pickFooter(side: "left" | "right", spec: string[], app: App): Pro
     preview()
   }
 
-  await app.pick({
+  await layout.app.pick({
     actions: {
-      "footer.down": {
+      "layout.down": {
         desc: "Move widget down",
         fn: ({ node: select }) => move(select, 1),
         keys: ["ctrl-down", "ctrl-j"],
         priority: 10,
       },
-      "footer.toggle": {
+      "layout.toggle": {
         desc: "Toggle widget or group",
         fn: ({ node: select }) => {
           const active = select.item
@@ -159,22 +163,20 @@ async function pickFooter(side: "left" | "right", spec: string[], app: App): Pro
         keys: ["tab", "enter"],
         priority: 10,
       },
-      "footer.up": {
+      "layout.up": {
         desc: "Move widget up",
         fn: ({ node: select }) => move(select, -1),
         keys: ["ctrl-up", "ctrl-k"],
         priority: 10,
       },
     },
-    details:
-      "Toggle widgets with Tab/Enter; reorder with Ctrl-↑/↓ or Ctrl-K/J. Groups move and toggle together.",
     filter: false,
     items: ordered,
-    maxHeight: app.$.ui.listHeight,
+    maxHeight: layout.app.$.ui.listHeight,
     multi: { action: false },
     ref,
     sort: false,
-    title: "Pick Footer Widgets",
+    title: "Pick Widgets",
     whichKey: true,
   })
   return selected()
@@ -386,7 +388,11 @@ export async function editConfig(app: App, opts: { scope?: "user" | "project" } 
       name: "Footer Left",
       prop: ["ui", "footer", "left"],
       async toggle() {
-        this.value = await pickFooter("left", this.value ?? defaultSettings.ui.footer.left, app)
+        this.value = await pickLayout({
+          layout: new FooterLayout(app),
+          preview: (left) => (app.state.footer = { ...app.state.footer, left }),
+          spec: this.value ?? defaultSettings.ui.footer.left,
+        })
       },
     }),
     option({
@@ -394,7 +400,23 @@ export async function editConfig(app: App, opts: { scope?: "user" | "project" } 
       name: "Footer Right",
       prop: ["ui", "footer", "right"],
       async toggle() {
-        this.value = await pickFooter("right", this.value ?? defaultSettings.ui.footer.right, app)
+        this.value = await pickLayout({
+          layout: new FooterLayout(app),
+          preview: (right) => (app.state.footer = { ...app.state.footer, right }),
+          spec: this.value ?? defaultSettings.ui.footer.right,
+        })
+      },
+    }),
+    option({
+      desc: "Widgets to show in the header",
+      name: "Header",
+      prop: ["ui", "header"],
+      async toggle() {
+        this.value = await pickLayout({
+          layout: new HeaderLayout(app),
+          preview: (header) => (app.state.header = header),
+          spec: this.value ?? defaultSettings.ui.header,
+        })
       },
     }),
     option({
@@ -605,6 +627,9 @@ export async function editConfig(app: App, opts: { scope?: "user" | "project" } 
           const [section, key, side] = active.prop
           if (section === "ui" && key === "footer" && (side === "left" || side === "right")) {
             app.state.footer = { ...app.state.footer, [side]: defaultSettings.ui.footer[side] }
+          }
+          if (section === "ui" && key === "header") {
+            app.state.header = defaultSettings.ui.header
           }
           select.invalidate()
         },

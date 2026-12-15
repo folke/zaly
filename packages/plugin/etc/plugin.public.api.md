@@ -164,7 +164,7 @@ export type CustomWidget<T extends CustomWidgetType = CustomWidgetType> = Extrac
 }>;
 
 // @public (undocumented)
-export type CustomWidgets = MessageWidget | SessionNodeWidget<"custom"> | SessionNodeWidget<"state"> | ToolWidget | FooterWidget | UiWidget;
+export type CustomWidgets = MessageWidget | SessionNodeWidget<"custom"> | SessionNodeWidget<"state"> | ToolWidget | FooterWidget | HeaderWidget | UiWidget;
 
 // @public (undocumented)
 export type CustomWidgetType = CustomWidgets["type"];
@@ -180,8 +180,14 @@ export class EventsApi {
 }
 
 // @public (undocumented)
-export type FooterWidget = {
-    type: "footer";
+export type FooterWidget = LayoutWidget<"footer">;
+
+// @public (undocumented)
+export type HeaderWidget = LayoutWidget<"header">;
+
+// @public (undocumented)
+export type LayoutWidget<T extends string = string> = {
+    type: T;
     kind: string;
     priority?: number;
     desc?: string;

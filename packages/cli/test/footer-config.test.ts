@@ -39,7 +39,7 @@ async function runEditor(
       },
     },
     pick: async (opts: { title: string; items: unknown }) => {
-      if (opts.title === "Pick Footer Widgets") {
+      if (opts.title === "Pick Widgets") {
         await edit(opts as FooterOpts, state)
         return
       }
@@ -87,7 +87,7 @@ test("reordering refreshes the actual picker, retains selection, and previews im
     try {
       await settle()
       expect(select.item?.name).toBe("zaly")
-      action(select, "footer.down")
+      action(select, "layout.down")
       await settle()
       const items = unwrap(select.state.items)
       expect(items.slice(0, 3).map((item) => item.name)).toEqual(["cwd", "zaly", "*"])
@@ -96,12 +96,12 @@ test("reordering refreshes the actual picker, retains selection, and previews im
       expect(state.footer.left).toEqual(["cwd", "zaly", "*"])
       setPattern("zaly")
       await settle()
-      action(select, "footer.up")
+      action(select, "layout.up")
       await settle()
       expect(select.item?.name).toBe("zaly")
       expect(select.active).toBe(0)
       expect(state.footer.left).toEqual(["zaly", "cwd", "*"])
-      action(select, "footer.down")
+      action(select, "layout.down")
       await settle()
       const renderCtx = await createCtx({ width: 100 })
       const rows = await select.render(renderCtx)
@@ -121,12 +121,12 @@ test("toggling groups and new widgets previews both sides without saving early",
     try {
       await settle()
       select.active = 1
-      action(select, "footer.toggle")
+      action(select, "layout.toggle")
       expect(state.footer.left).toEqual(["zaly"])
       expect(state.footer.right).toBe(right)
       const items = unwrap(select.state.items)
       select.active = items.findIndex((item) => item.name === "plugin-probe")
-      action(select, "footer.toggle")
+      action(select, "layout.toggle")
       expect(state.footer.left).toEqual(["zaly", "plugin-probe"])
     } finally {
       await select.emit("unmount")

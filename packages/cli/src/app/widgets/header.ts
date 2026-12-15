@@ -1,7 +1,11 @@
+import type { ResolvedConfig } from "@zaly/config"
 import type { App } from "../app.ts"
+import type { LayoutWidgets } from "./layout.ts"
 
+import { defaultSettings } from "@zaly/config"
 import { memo } from "@zaly/tui"
 import { box } from "@zaly/tui/widgets/box"
+import { each } from "@zaly/tui/widgets/each"
 import { markdown } from "@zaly/tui/widgets/markdown"
 import { responsive } from "@zaly/tui/widgets/responsive"
 import { show } from "@zaly/tui/widgets/show"
@@ -9,6 +13,7 @@ import { text } from "@zaly/tui/widgets/text"
 import { whichKey } from "@zaly/tui/widgets/whichkey"
 import { widget } from "@zaly/tui/widgets/widget"
 import { VERSION } from "../../types.ts"
+import { WidgetLayout } from "./layout.ts"
 import { logo } from "./logo.ts"
 
 const labels = {
@@ -35,45 +40,86 @@ const tips = [
   `Having trouble with your terminal or clipboard? Run \`/doctor\`.`,
 ]
 
+const builtin = {
+  logo: {
+    desc: "zaly logo in ascii art",
+    widget: () =>
+      responsive({
+        children: () => logo(),
+        when: ({ cols }) => cols >= 60,
+      }),
+  },
+  welcome: {
+    desc: "Welcome message with version and tips",
+    widget: (props) => {
+      const ids = new Set(Object.keys(labels))
+
+      const showGetStarted = memo(() => props.startup.done && props.model === undefined)
+      const showTips = memo(() => props.model !== undefined)
+
+      const tip = Math.floor(Math.random() * tips.length)
+
+      return box(
+        { gap: 1 },
+        text(
+          ({ style: s }) =>
+            `${s.primary.bold("zaly") + s.muted(` (${VERSION})`)} can help you get set up, tweak your settings, or write a plugin.`
+        ),
+        whichKey(
+          {
+            filter: (action) => ids.has(action.id),
+            labels,
+          },
+          text(({ style: s }) => s.accent("/") + s.muted(" commands")),
+          text(({ style: s }) => s.accent("@") + s.muted(" files")),
+          text(({ style: s }) => s.accent("!") + s.muted(" bash"))
+        ),
+        show(
+          {
+            children: () => markdown(GET_STARTED),
+            when: showGetStarted,
+          },
+          {
+            children: () => markdown(`> [!TIP]\n> ${tips[tip]}`),
+            when: showTips,
+          }
+        )
+      )
+    },
+  },
+} satisfies LayoutWidgets
+
+export class HeaderLayout extends WidgetLayout<"header"> {
+  constructor(app: App) {
+    super("header", app, builtin)
+  }
+
+  get defaults() {
+    return [...defaultSettings.ui.header]
+  }
+
+  update(config: ResolvedConfig) {
+    this.state.header = structuredClone(config.ui.header)
+  }
+
+  resolve() {
+    const [ret] = this.$resolve([this.state.header])
+    return ret
+  }
+}
+
 export const header = widget((app: App) => {
-  const ids = new Set(Object.keys(labels))
+  const layout = new HeaderLayout(app)
+  layout.attach()
 
-  const showGetStarted = memo(() => app.state.startup.done && app.state.model === undefined)
-  const showTips = memo(() => app.state.model !== undefined)
-
-  const tip = Math.floor(Math.random() * tips.length)
+  const items = memo(() => layout.resolve())
 
   return box(
-    { flexDirection: "row", gap: 1, padding: [2, 1, 1, 0] },
-    responsive({
-      children: () => logo(),
-      when: ({ cols }) => cols >= 60,
-    }),
-    box(
-      { gap: 1 },
-      text(
-        ({ style: s }) =>
-          `${s.primary.bold("zaly") + s.muted(` (${VERSION})`)} can help you get set up, tweak your settings, or write a plugin.`
-      ),
-      whichKey(
-        {
-          filter: (action) => ids.has(action.id),
-          labels,
-        },
-        text(({ style: s }) => s.accent("/") + s.muted(" commands")),
-        text(({ style: s }) => s.accent("@") + s.muted(" files")),
-        text(({ style: s }) => s.accent("!") + s.muted(" bash"))
-      ),
-      show(
-        {
-          children: () => markdown(GET_STARTED),
-          when: showGetStarted,
-        },
-        {
-          children: () => markdown(`> [!TIP]\n> ${tips[tip]}`),
-          when: showTips,
-        }
-      )
-    )
+    { flexDirection: "column", gap: 1, padding: [2, 1, 1, 1] },
+    each({
+      children: (item) => item.widget(app.state),
+      items,
+      key: (item) => item.id,
+    })
   )
 })

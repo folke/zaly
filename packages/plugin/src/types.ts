@@ -127,12 +127,15 @@ export type AppState = AgentState & {
   startup: AppStartup
 }
 
-export type FooterWidget = {
-  type: "footer"
+export type LayoutWidget<T extends string = string> = {
+  type: T
   kind: string
   priority?: number
   desc?: string
 } & WidgetFactory<AppState>
+
+export type FooterWidget = LayoutWidget<"footer">
+export type HeaderWidget = LayoutWidget<"header">
 
 export type UiSlot = "ui:above" | "ui:below" | "footer:above" | "footer:below"
 export type UiWidget = {
@@ -148,6 +151,7 @@ export type CustomWidgets =
   | SessionNodeWidget<"state">
   | ToolWidget
   | FooterWidget
+  | HeaderWidget
   | UiWidget
 
 export type CustomWidgetType = CustomWidgets["type"]

@@ -118,6 +118,7 @@ export const defaultSettings: {
             left: string[];
             right: string[];
         };
+        header: string[];
         images: true;
         listHeight: number;
         mode: "fullscreen";
@@ -206,7 +207,11 @@ export type ResolvedConfig = {
         sessionTree: ("assistant" | "reasoning" | "tools" | "system")[];
         transparent: boolean;
         treeHeight: number;
-        footer: FooterConfig;
+        footer: {
+            left: string[];
+            right: string[];
+        };
+        header: string[];
     };
     skills: {
         enabled: boolean;
