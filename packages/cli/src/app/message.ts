@@ -25,6 +25,22 @@ export type MessageWidgets = {
 export type MessageWidgetsOpts = {
   cwd?: string | ((message: Message) => string | undefined)
   pending?: boolean
+  results?: ReadonlyMap<string, ToolResultPart>
+}
+
+export function indexToolResults(
+  messages: readonly Message[]
+): ReadonlyMap<string, ToolResultPart> {
+  // Pre-index tool results by call id. Single pass — tool messages
+  // always follow their assistant in the conversation, but the index
+  // decouples us from that ordering assumption.
+  const results = new Map<string, ToolResultPart>()
+  for (const m of messages) {
+    if (m.role !== "tool" || m.meta?.visible === false) continue
+    for (const part of m.content) results.set(part.id, part)
+  }
+
+  return results
 }
 
 export function messageWidgets(
@@ -35,14 +51,7 @@ export function messageWidgets(
   const reasoning = app.$.ui.reasoning
   const collapsed = new Set(app.$.ui.collapsedTools)
   const ret: MessageWidgets[] = []
-  // Pre-index tool results by call id. Single pass — tool messages
-  // always follow their assistant in the conversation, but the index
-  // decouples us from that ordering assumption.
-  const results = new Map<string, ToolResultPart>()
-  for (const m of messages) {
-    if (m.role !== "tool" || m.meta?.visible === false) continue
-    for (const part of m.content) results.set(part.id, part)
-  }
+  const results = opts.results ?? indexToolResults(messages)
 
   for (const m of messages) {
     if (m.meta?.visible === false) continue

@@ -1,4 +1,4 @@
-import type { Node } from "@zaly/tui"
+import type { DeferredEntry, Node } from "@zaly/tui"
 import type { App } from "../src/app/app.ts"
 
 import { Session } from "@zaly/agent/session"
@@ -6,7 +6,7 @@ import { justText } from "@zaly/ai"
 import { WidgetCollection } from "@zaly/plugin/widgets"
 import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx } from "@zaly/tui"
-import { expect, test } from "vitest"
+import { expect, test, vi } from "vitest"
 import { replay } from "../src/app/replay.ts"
 
 function widgets() {
@@ -29,7 +29,7 @@ function widgets() {
   return ret
 }
 
-async function renderSession(session: Session, collection = widgets()) {
+async function renderSession(session: Session, collection = widgets(), deferredKey?: string) {
   const nodes: Node[] = []
   const sticky: number[] = []
   const app = {
@@ -38,6 +38,7 @@ async function renderSession(session: Session, collection = widgets()) {
     config: { paths: { cwd: process.cwd() } },
     renderer: {
       running: true,
+      terminal: { altScreen: deferredKey !== undefined },
       render: async () => {
         sticky.push(nodes.filter((node) => node.state.sticky).length)
       },
@@ -46,6 +47,10 @@ async function renderSession(session: Session, collection = widgets()) {
           const node = create()
           nodes.push(node)
           return node
+        },
+        prependDeferred: (entries: readonly DeferredEntry[]) => {
+          const first = entries.find(({ key }) => key === deferredKey)!.create()
+          nodes.push(...(Array.isArray(first) ? first : [first as Node]))
         },
         waitIdle: async () => {},
       },
@@ -121,6 +126,44 @@ test("replay limits visible timeline entries and retains a sticky tail for bare 
   }
 })
 
+test("fullscreen replay registers the whole timeline without creating its widgets", async () => {
+  const session = await Session.load()
+  const collection = widgets()
+  let rendered = 0
+  collection.register({
+    kind: "deferred",
+    render: () => String(++rendered),
+    type: "session:custom",
+  })
+  const lookup = vi.spyOn(collection, "get")
+  const keys: string[] = []
+  const app = {
+    $: { ui: { collapsedTools: [], reasoning: false } },
+    ctx: { widgets: collection },
+    renderer: {
+      render: async () => {},
+      running: true,
+      stream: {
+        prependDeferred: (entries: readonly { key: string }[]) => {
+          keys.push(...entries.map(({ key }) => key))
+        },
+      },
+      terminal: { altScreen: true },
+    },
+  } as unknown as App
+  try {
+    const expected: string[] = []
+    for (let i = 0; i < 225; i++)
+      expected.push(await session.addCustom({ kind: "deferred", data: {} }))
+    await replay({ app, session })
+    expect(keys.filter((key) => expected.includes(key))).toEqual(expected)
+    expect(lookup).not.toHaveBeenCalled()
+    expect(rendered).toBe(0)
+  } finally {
+    await session.close()
+  }
+})
+
 test("replay excludes custom records on inactive branches", async () => {
   const session = await Session.load()
   try {
@@ -157,7 +200,7 @@ test("replay projects compaction summaries before the tail without rendering che
 test("tool results remain paired across the interleaved sticky-tail boundary", async () => {
   const session = await Session.load()
   try {
-    await session.add({
+    const assistant = await session.add({
       role: "assistant",
       content: [
         {
@@ -186,6 +229,10 @@ test("tool results remain paired across the interleaved sticky-tail boundary", a
     expect(result.output).toHaveLength(21)
     expect(result.output.join("\n")).toContain("written body")
     expect(result.sticky).toEqual([20, 20, 0])
+
+    const fullscreen = await renderSession(session, widgets(), assistant)
+    expect(fullscreen.output).toHaveLength(1)
+    expect(fullscreen.output[0]).toContain("written body")
   } finally {
     await session.close()
   }

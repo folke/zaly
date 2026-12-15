@@ -158,6 +158,7 @@ test.each([18, 19, 20])("replay preserves edit results with %i later messages", 
     config: { paths: { cwd: process.cwd() } },
     renderer: {
       running: true,
+      terminal: { altScreen: false },
       render: async () => {},
       stream: {
         append: (create: () => Node) => {
@@ -195,6 +196,7 @@ test("replay renders user-only Bash commands and output outside model context", 
     config: { paths: { cwd: process.cwd() } },
     renderer: {
       running: true,
+      terminal: { altScreen: false },
       render: async () => {},
       stream: {
         append: (create: () => Node) => nodes.push(create()),
@@ -273,6 +275,7 @@ test("completed tail tools stay sticky and expanded until replay releases them",
     config: { paths: { cwd: process.cwd() } },
     renderer: {
       running: true,
+      terminal: { altScreen: false },
       render: async () => {
         for (const node of nodes) {
           const rows = await node.render(ctx)
@@ -322,6 +325,7 @@ test("replay renders retained state records, not state carried by a compaction c
       config: { paths: { cwd: process.cwd() } },
       renderer: {
         running: true,
+        terminal: { altScreen: false },
         render: async () => {
           await Promise.all(nodes.map((node) => node.render(ctx)))
         },
@@ -364,6 +368,7 @@ test.each([false, true])(
       config: { paths: { cwd: resolve("unrelated-project") } },
       renderer: {
         running: true,
+        terminal: { altScreen: false },
         render: async () => {},
         stream: {
           append: (create: () => Node) => {

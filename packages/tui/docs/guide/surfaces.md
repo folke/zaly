@@ -5,14 +5,13 @@ The renderer owns three independent surfaces, each with its own paint strategy. 
 ## Stream
 
 ```ts
-renderer.stream.append(markdown("**hello**"))
+renderer.stream.append(() => markdown("**hello**"))
 ```
 
-The scroll region. Grows downward — new content rides into the viewport via `\n` at `scrollBottom`, and older content slides into the terminal's own scrollback. Real scrollback: the user can scroll up, search, and copy-paste it as text.
+The stream holds agent responses, chat transcripts, and log output. Use `stream.append(() => node)` for new output in either mode.
 
-- **Append-only from the outside.** The API is `stream.append(node)`; you don't place content anywhere, you emit it.
-- **Live tail.** The last `maxLive` nodes (default `3`) remain reactive — mutating `state.content` on a live node re-renders in place. Older nodes freeze: their bytes remain on screen but their cache is never regenerated.
-- **Best for:** agent responses, chat transcripts, log output, anything that's durable history.
+- **Native scrollback:** older rows move into the terminal's own history. Those rows can be searched and copied in the terminal, but the renderer can't change them once committed.
+- **Fullscreen:** the renderer owns the history. Use `stream.prependDeferred(entries)` to register older entries in chronological order without constructing their widgets. Each entry has a `key` and a `create` function returning one node or an array of nodes; `[]` contributes no rows. The renderer loads the entries needed for the viewport and caches their rows. Jumping between the top and bottom doesn't load the history in between. Scroll totals are estimates while some entries remain unrendered.
 
 ## UI
 

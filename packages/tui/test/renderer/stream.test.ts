@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest"
 import { Node } from "../../src/core/node.ts"
-import { createAsync, memo } from "../../src/core/reactive.ts"
+import { createAsync, memo, onCleanup } from "../../src/core/reactive.ts"
 import { loadKittyGraphics, resetKittyGraphics } from "../../src/image/kitty.ts"
 import { Renderer } from "../../src/renderer/renderer.ts"
 import { text } from "../../src/widgets/text.ts"
@@ -380,5 +380,187 @@ describe("Stream — async rendering", () => {
     resolveB("B:DONE")
     await drain()
     expect(stdout.all).toContain(">B:DONE<")
+  })
+})
+
+describe("Stream deferred fullscreen history", () => {
+  function history(count: number, content = (i: number) => `row ${i}`) {
+    const factories = Array.from({ length: count }, (_, i) => vi.fn(() => text(content(i + 1))))
+    const entries = factories.map((create, i) => ({ create, key: String(i + 1) }))
+    const loaded = () => factories.filter((factory) => factory.mock.calls.length > 0).length
+    return { entries, factories, loaded }
+  }
+
+  test("estimates deferred rows from the average materialized history entry", async () => {
+    const { stream } = mount(20, 4, true)
+    const { entries, loaded } = history(10, (i) => `${i}a\n${i}b`)
+    const event = Promise.withResolvers<{ below: number; offset: number; total: number }>()
+    stream.on("scroll", event.resolve)
+    stream.prependDeferred(entries)
+    await stream.render()
+
+    expect(await event.promise).toMatchObject({ below: 0, offset: 20, total: 20 })
+    expect(loaded()).toBe(2)
+  })
+
+  test("lazily renders grouped nodes in order and skips empty groups", async () => {
+    const { stream } = mount(20, 3, true)
+    const first = vi.fn(() => text("first"))
+    const empty = vi.fn(() => [] as const)
+    const group = vi.fn(() => [text("second"), text("third")] as const)
+    const tail = vi.fn(() => text("last"))
+    stream.prependDeferred([
+      { create: first, key: "first" },
+      { create: empty, key: "empty" },
+      { create: group, key: "group" },
+      { create: tail, key: "tail" },
+    ])
+    expect(group).not.toHaveBeenCalled()
+
+    await stream.render()
+    expect(stream.rows).toEqual(["second", "third", "last"])
+    expect(first).not.toHaveBeenCalled()
+    expect(empty).not.toHaveBeenCalled()
+
+    await stream.scrollTop()
+    await stream.render()
+    expect(stream.rows).toEqual(["first", "second", "third"])
+    await stream.scrollBottom()
+    await stream.render()
+    expect(stream.rows).toEqual(["second", "third", "last"])
+    for (const create of [first, empty, group, tail]) expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  test("keeps grouped nodes mounted until their async work settles", async () => {
+    const { stream, renderer } = mount(20, 3, true)
+    await renderer.emit("start")
+    const work = Promise.withResolvers<string>()
+    const cleanup = vi.fn()
+    const mounted = vi.fn()
+    const unmounted = vi.fn()
+    stream.prependDeferred([
+      {
+        create: () => {
+          onCleanup(cleanup)
+          return [
+            text("first").on("mount", mounted).on("unmount", unmounted),
+            text(createAsync(() => work.promise, { initialValue: "loading" }))
+              .on("mount", mounted)
+              .on("unmount", unmounted),
+          ]
+        },
+        key: "group",
+      },
+    ])
+
+    await stream.render()
+    expect(stream.rows).toEqual(["first", "loading"])
+    expect(mounted).toHaveBeenCalledTimes(2)
+    expect(unmounted).not.toHaveBeenCalled()
+    expect(cleanup).not.toHaveBeenCalled()
+
+    const idle = stream.waitIdle()
+    work.resolve("done")
+    await idle
+    expect(stream.rows).toEqual(["first", "done"])
+    expect(unmounted).toHaveBeenCalledTimes(2)
+    expect(cleanup).toHaveBeenCalledTimes(1)
+  })
+
+  test("fills the viewport from the tail, then loads older entries as needed", async () => {
+    const { stream, renderer } = mount(20, 5, true)
+    const { entries, factories, loaded } = history(100)
+    stream.prependDeferred(entries)
+    expect(loaded()).toBe(0)
+    await stream.render()
+
+    expect(stream.rows).toEqual(["row 96", "row 97", "row 98", "row 99", "row 100"])
+    expect(loaded()).toBe(5)
+
+    const from = stream.fromScreen({ col: 1, row: 1 })!
+    renderer.selection.selection = {
+      dragging: false,
+      from,
+      surface: "stream",
+      to: { ...from, col: 7 },
+    }
+    await stream.scrollUp(2)
+    await stream.render()
+    expect(stream.rows).toEqual(["row 94", "row 95", "row 96", "row 97", "row 98"])
+    const selected = renderer.selection.selection.from
+    expect(stream.toScreen(selected)?.row).toBe(3)
+    expect(stream.getRow(selected.row)).toBe("row 96")
+    expect(loaded()).toBe(7)
+
+    stream.append(() => text("new tail"))
+    await stream.render()
+    expect(stream.rows).toEqual(["row 94", "row 95", "row 96", "row 97", "row 98"])
+    await stream.scrollBottom()
+    await stream.render()
+    expect(stream.rows).toEqual(["row 97", "row 98", "row 99", "row 100", "new tail"])
+    expect(loaded()).toBe(7)
+    for (const factory of factories.slice(-7)) expect(factory).toHaveBeenCalledTimes(1)
+  })
+
+  test("keeps prepended entries before eager entries and scrolls through tall entries by row", async () => {
+    const { stream } = mount(20, 4, true)
+    const { entries, loaded } = history(20, (i) => `${i}a\n${i}b\n${i}c\n${i}d`)
+    stream.append(() => text("live"))
+    stream.prependDeferred(entries)
+    await stream.render()
+    expect(stream.rows).toEqual(["20b", "20c", "20d", "live"])
+    expect(loaded()).toBe(1)
+
+    await stream.scrollUp(1)
+    await stream.render()
+    expect(stream.rows).toEqual(["20a", "20b", "20c", "20d"])
+
+    await stream.scrollTop()
+    await stream.render()
+    expect(stream.rows).toEqual(["1a", "1b", "1c", "1d"])
+    expect(loaded()).toBe(2)
+
+    await stream.scrollBottom()
+    await stream.render()
+    expect(stream.rows).toEqual(["20b", "20c", "20d", "live"])
+    expect(loaded()).toBe(2)
+  })
+
+  test("reflows cached history on resize without loading offscreen entries", async () => {
+    const { stream, stdout } = mount(20, 2, true)
+    const { entries, factories, loaded } = history(10, () => "one two three four")
+    stream.prependDeferred(entries)
+    await stream.render()
+    expect(loaded()).toBe(2)
+
+    stdout.columns = 10
+    stream.onResize()
+    await stream.render()
+    expect(stream.rows.map((row) => row.trimEnd())).toEqual(["one two", "three four"])
+    expect(loaded()).toBe(2)
+    expect(factories[9]).toHaveBeenCalledTimes(2)
+    expect(factories[8]).toHaveBeenCalledTimes(1)
+  })
+
+  test("fills additional rows after a resize and drops unmaterialized entries on reset", async () => {
+    const { stream, terminal } = mount(20, 6, true)
+    terminal.setReserveBottom(4)
+    const { entries, loaded } = history(20)
+    stream.prependDeferred(entries)
+    await stream.render()
+    expect(stream.rows).toEqual(["row 19", "row 20"])
+    expect(loaded()).toBe(2)
+
+    terminal.setReserveBottom(0)
+    stream.onResize()
+    await stream.render()
+    expect(stream.rows).toEqual(["row 15", "row 16", "row 17", "row 18", "row 19", "row 20"])
+    expect(loaded()).toBe(6)
+
+    stream.reset()
+    stream.append(() => text("new session"))
+    await stream.render()
+    expect(stream.rows).toEqual(["new session"])
+    expect(loaded()).toBe(6)
   })
 })
