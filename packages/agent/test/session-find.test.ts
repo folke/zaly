@@ -92,7 +92,7 @@ describe("Session.nodes", () => {
         "kept",
         "newest",
       ])
-      expect(await session.node(compact)).toBeUndefined()
+      expect(session.node(compact)).toBeUndefined()
     } finally {
       await session.close()
     }
@@ -119,7 +119,7 @@ describe("Session.nodes", () => {
         expect(node).not.toHaveProperty("settings")
       }
       expect(session.messages[0]).toMatchObject({ id: compact, content: "summary" })
-      expect(await session.node(compact)).toBeUndefined()
+      expect(session.node(compact)).toBeUndefined()
     } finally {
       await session.close()
     }
@@ -152,7 +152,7 @@ describe("Session.nodes", () => {
       expect(reply).toMatchObject({
         message: { id: "reply", ts: 3, meta: { modelId: "historical" } },
       })
-      expect((await session.node("reply"))?.settings.cwd).toBe("/workspace")
+      expect(session.node("reply")?.settings.cwd).toBe("/workspace")
     } finally {
       await session.close()
     }

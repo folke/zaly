@@ -124,11 +124,11 @@ describe("Session state", () => {
       expect(compact.state?.every((node) => !("settings" in node))).toBe(true)
       expect(session.getState("review")).toEqual({ count: 2 })
       expect(session.settings.modelId).toBe("after")
-      expect((await session.node(keptFirst))?.settings).toMatchObject({
+      expect(session.node(keptFirst)?.settings).toMatchObject({
         cwd: "/before",
         modelId: "before",
       })
-      expect((await session.node(keptSecond))?.settings).toMatchObject({
+      expect(session.node(keptSecond)?.settings).toMatchObject({
         cwd: "/after",
         modelId: "after",
       })
@@ -171,7 +171,7 @@ describe("Session state", () => {
       await session.compact({ tail: 1, summary: summary() })
       expect(session.getState("review")).toEqual({ count: 1 })
       expect(session.settings.modelId).toBe("latest")
-      expect((await session.node(kept))?.settings.modelId).toBe("latest")
+      expect(session.node(kept)?.settings.modelId).toBe("latest")
       expect(
         states(await session.nodes())
           .filter((node) => node.kind === "review")
@@ -216,7 +216,7 @@ describe("Session state", () => {
       const second = await session.compact({ tail: 1, summary: summary("second summary") })
       expect(session.getState("review")).toEqual({ count: 1 })
       expect(session.getState("untouched")).toEqual({ value: 42 })
-      expect((await session.node(kept))?.settings.cwd).toBe("/workspace")
+      expect(session.node(kept)?.settings.cwd).toBe("/workspace")
       const compactNode = (await session.nodes({ filter: (node) => node.uuid === second }))[0]!
       if (compactNode.type !== "compact") throw new Error("expected compact")
       expect(
@@ -253,8 +253,8 @@ describe("Session state", () => {
       const second = await session.add({ role: "assistant", content: "second" })
       await session.compact({ tail: 2, summary: summary("one") })
       await session.compact({ tail: session.messages.length, summary: summary("two") })
-      expect((await session.node(first))?.settings.modelId).toBe("before")
-      expect((await session.node(second))?.settings.modelId).toBe("after")
+      expect(session.node(first)?.settings.modelId).toBe("before")
+      expect(session.node(second)?.settings.modelId).toBe("after")
       expect(session.settings.modelId).toBe("after")
       expect(session.messages.map((message) => message.content)).toEqual(["two", "first", "second"])
     } finally {
@@ -319,7 +319,7 @@ describe("Session state", () => {
         expect(restored.id).toBe(session.id)
         expect(restored.getState("review")).toEqual({ count: 42 })
         expect(restored.settings.modelId).toBe("after")
-        expect((await restored.node(kept))?.settings.modelId).toBe("before")
+        expect(restored.node(kept)?.settings.modelId).toBe("before")
         expect(await restored.nodes()).toEqual(await disk.nodes())
         const active = await restored.nodes({
           filter: (node) => node.type === "state" && node.kind === "review",

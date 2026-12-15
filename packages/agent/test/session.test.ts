@@ -276,7 +276,7 @@ describe("Session — summary boundaries", () => {
     const id = await s.add({ ...u("message"), id: "supplied-id", ts: 123 })
     expect(id).toBe("supplied-id")
     expect(s.messages[0]).toMatchObject({ id, ts: 123 })
-    expect(await s.node(id)).toMatchObject({ uuid: id, message: { id, ts: 123 } })
+    expect(s.node(id)).toMatchObject({ uuid: id, message: { id, ts: 123 } })
     const loaded = await Session.load({ store: new MemoryStore(await allNodes(s)) })
     expect(loaded.messages[0]).toMatchObject({ id, ts: 123 })
   })
@@ -908,7 +908,7 @@ describe("Session — versioned migrations", () => {
           expect(session.messages[0].meta).toMatchObject({ visible: expected, custom: "kept" })
           expect(session.messages[0]).not.toHaveProperty("hidden")
           expect(session.messages[0].meta).not.toHaveProperty("hidden")
-          expect((await session.node("entry"))?.v).toBe(3)
+          expect(session.node("entry")?.v).toBe(3)
           expect(session.settings).not.toHaveProperty("version")
         } finally {
           await session.close()
@@ -1150,7 +1150,7 @@ describe("Session — versioned migrations", () => {
     try {
       expect(session.messages[0].meta).toEqual(message.meta)
       expect(session.messages[0]).toHaveProperty("hidden", true)
-      expect((await session.node("entry"))?.v).toBe(version)
+      expect(session.node("entry")?.v).toBe(version)
     } finally {
       await session.close()
     }

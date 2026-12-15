@@ -231,7 +231,7 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
    *  cumulative meta as of that node's position. Returns the
    *  message-typed view, or `undefined` if the id doesn't refer to a
    *  message in this session. */
-  async node(id?: string | Message): Promise<(SessionNodeView & { type: "message" }) | undefined> {
+  node(id?: string | Message): (SessionNodeView & { type: "message" }) | undefined {
     const m = typeof id === "string" ? { id } : id
     if (!m?.id) return undefined
     const ret = this.#view.nodes.get(m.id)

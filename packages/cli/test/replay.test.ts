@@ -357,7 +357,7 @@ test.each([false, true])(
         tail: 1,
         summary: { role: "system", content: "summary" },
       })
-      expect(await session.node(compact)).toBeUndefined()
+      expect(session.node(compact)).toBeUndefined()
     }
     await session.update({ cwd: second })
     await session.add({ role: "assistant", content: "[second](README.md)" })

@@ -119,9 +119,9 @@ export class Session<T extends SessionStore = SessionStore> extends Emitter<Sess
     // (undocumented)
     get maskCheckpoint(): MaskCheckpoint | undefined;
     get messages(): readonly Message[];
-    node(id?: string | Message): Promise<(SessionNodeView & {
+    node(id?: string | Message): (SessionNodeView & {
         type: "message";
-    }) | undefined>;
+    }) | undefined;
     nodes(opts?: SessionNodesOpts): Promise<SessionNode[]>;
     // (undocumented)
     get path(): string | undefined;

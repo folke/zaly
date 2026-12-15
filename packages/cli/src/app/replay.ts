@@ -33,20 +33,10 @@ export async function replay(opts: ReplayOptions): Promise<void> {
   const records = history.toReversed()
   const messages = session.messages.filter((m) => m.meta?.visible !== false).slice(-limit)
 
-  // A resumed session may contain messages from several working directories.
-  const directories = new Map(
-    await Promise.all(
-      messages.map(async (message) => {
-        const node = message.id ? await session.node(message.id) : undefined
-        return [message.id, node?.settings.cwd] as const
-      })
-    )
-  )
-
   if (stopped()) return
 
   const cwd = (message: Message) =>
-    directories.get(message.id) ?? session.settings.cwd ?? app.config.paths.cwd
+    session.node(message)?.settings.cwd ?? session.settings.cwd ?? app.config.paths.cwd
   const render = fullscreen ? replayFullscreen : replayScrollback
   await render(opts, records, messages, cwd)
 }
