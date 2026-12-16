@@ -1,5 +1,6 @@
 import type { BashTool, FindTool, GrepTool } from "@zaly/agent"
 import type { ParamsOf } from "@zaly/ai"
+import type { ToolProps } from "@zaly/plugin"
 import type { ToolRenderer } from "./registry.ts"
 
 import { justText } from "@zaly/ai"
@@ -10,9 +11,44 @@ import { code } from "@zaly/tui/widgets/code"
 import { log } from "@zaly/tui/widgets/log"
 import { fragment, show } from "@zaly/tui/widgets/show"
 import { text } from "@zaly/tui/widgets/text"
+import { toolPreview } from "../params.ts"
 
 const PREVIEW_LINE_LIMIT = 10
 const ignore = new Set(["limit", "max_columns", "pattern", "paths", "glob"])
+
+function bashCmd(props: Readonly<ToolProps<BashTool>>) {
+  if (props.name === "bash") {
+    const p = props.params as Partial<ParamsOf<BashTool>>
+    return p.command ?? ""
+  } else if (props.name === "find" || props.name === "grep") {
+    const p = props.params as Partial<ParamsOf<FindTool | GrepTool>>
+    const cmd = [props.name]
+    const all = p as Record<string, string | string[] | undefined>
+    const positional = props.name === "find" ? all.glob : all.pattern
+    if (typeof positional === "string") cmd.push(positional)
+    else if (Array.isArray(positional)) cmd.push(...positional)
+    if (p.paths) cmd.push(...p.paths)
+    // oxlint-disable-next-line prefer-const
+    for (let [k, v] of Object.entries(p)) {
+      if (ignore.has(k)) continue
+      k = k.replace(/_/g, "-") // normalize kebab/underscore for flag generation
+      if (v === true) {
+        cmd.push(`--${k}`)
+      } else if (v === false) {
+        cmd.push(`--no-${k}`)
+      } else if (Array.isArray(v)) {
+        for (const a of v) {
+          cmd.push(`--${k}`, a)
+        }
+      } else {
+        cmd.push(`--${k}`, String(v))
+      }
+    }
+
+    return [cmd[0], ...cmd.slice(1).map((a) => (/\s/.test(a) ? JSON.stringify(a) : a))].join(" ")
+  }
+  return ""
+}
 
 /** Result renderer for the `bash` tool.
  *
@@ -29,43 +65,32 @@ const ignore = new Set(["limit", "max_columns", "pattern", "paths", "glob"])
  *       being mis-tokenized when the captured text happens to contain
  *       shell-shaped fragments. */
 export const bashRenderer: ToolRenderer<BashTool> = {
-  result(props) {
-    const command = memo(() => {
-      if (props.name === "bash") {
-        const p = props.params as Partial<ParamsOf<BashTool>>
-        return p.command ?? ""
-      } else if (props.name === "find" || props.name === "grep") {
-        const p = props.params as Partial<ParamsOf<FindTool | GrepTool>>
-        const cmd = [props.name]
-        const all = p as Record<string, string | string[] | undefined>
-        const positional = props.name === "find" ? all.glob : all.pattern
-        if (typeof positional === "string") cmd.push(positional)
-        else if (Array.isArray(positional)) cmd.push(...positional)
-        if (p.paths) cmd.push(...p.paths)
-        // oxlint-disable-next-line prefer-const
-        for (let [k, v] of Object.entries(p)) {
-          if (ignore.has(k)) continue
-          k = k.replace(/_/g, "-") // normalize kebab/underscore for flag generation
-          if (v === true) {
-            cmd.push(`--${k}`)
-          } else if (v === false) {
-            cmd.push(`--no-${k}`)
-          } else if (Array.isArray(v)) {
-            for (const a of v) {
-              cmd.push(`--${k}`, a)
-            }
-          } else {
-            cmd.push(`--${k}`, String(v))
-          }
-        }
-
-        return [cmd[0], ...cmd.slice(1).map((a) => (/\s/.test(a) ? JSON.stringify(a) : a))].join(
-          " "
-        )
-      }
-      return ""
+  bubble(props) {
+    const c = props.result?.meta?.code ?? 0
+    if (c === 1) return "warn"
+    if (c > 1) return "error"
+  },
+  call(props) {
+    const cmd = memo(() => bashCmd(props).replaceAll(/\n+/g, " "))
+    return show({
+      children: () =>
+        box(
+          { flexDirection: "row" },
+          text(({ style }) => `${style.primary.bold(props.name)}(`),
+          code({
+            code: cmd,
+            lang: "bash",
+            maxLineLength: 120,
+            style: false,
+          }),
+          text(")", { flexGrow: 1 })
+        ),
+      fallback: () => toolPreview(props.name),
+      when: memo(() => props.mode === "compact" && !!cmd() && props.result !== undefined),
     })
-
+  },
+  result(props) {
+    const command = memo(() => bashCmd(props))
     const violations = memo(() => {
       const vv = new Set((props.result?.meta?.violations ?? []).map((v) => v.line))
       if (props.name !== "bash" || !vv.size) return ""
@@ -79,8 +104,8 @@ export const bashRenderer: ToolRenderer<BashTool> = {
         { flexDirection: "column", padding: [0, 1], style: "code", width: "fit" },
         box(
           { flexDirection: "row", width: "fit" },
-          text("❯ ", { style: "primary" }),
-          code({ code: command, lang: "bash", style: false })
+          text("❯ ", { style: "primary", width: 2 }),
+          code({ code: command, lang: "bash", style: false, wrap: "word" })
         ),
         text({
           content: (ctx) =>

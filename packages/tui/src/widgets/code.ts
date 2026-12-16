@@ -35,6 +35,7 @@ export interface CodeState {
   numberOffset?: Reactive<number | undefined>
   offset?: Reactive<number | undefined>
   limit?: Reactive<number | undefined>
+  maxLineLength?: Reactive<number | undefined>
   more?: (more: number, msg: string) => string
   wrap?: WrapMode
 }
@@ -90,6 +91,7 @@ export const code = widget((props: State<CodeState>) => {
   const formatted = memo(() =>
     formatLines(body().split("\n"), {
       limit: unwrap(props.limit),
+      maxLineLength: unwrap(props.maxLineLength),
       more: props.more,
       numberOffset: unwrap(props.numberOffset),
       numbered: props.numbered,
@@ -103,7 +105,7 @@ export const code = widget((props: State<CodeState>) => {
       flexDirection: "column",
       padding: props.style === false ? undefined : [0, 1],
       style: props.style === false ? undefined : (props.style ?? "code"),
-      width: "fit",
+      width: props.width ?? "fit",
     },
     show({
       children: () => text((ctx) => ctx.style.codeTitle(title() ?? ""), { wrap: "none" }),

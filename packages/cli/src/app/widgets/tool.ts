@@ -3,7 +3,7 @@ import type { ParamsOf, Tool, ToolCallPart } from "@zaly/ai"
 import type { ToolProps, ToolResultSnapshot, WidgetMode } from "@zaly/plugin"
 import type { WidgetCollection } from "@zaly/plugin/widgets"
 import type { Accessor, Reactive, SignalStore } from "@zaly/tui"
-import type { BubbleType } from "./bubble.ts"
+import type { BubbleProps } from "./bubble.ts"
 
 import { parseJson, safeParseToolParams } from "@zaly/ai"
 import { throttle } from "@zaly/shared/throttle"
@@ -215,7 +215,7 @@ export class ToolView<T extends Tool = Tool> {
         return view.desc
       },
       get mode() {
-        return view.mode === "compact" ? "preview" : view.mode
+        return view.mode
       },
       get name() {
         return view.name
@@ -239,10 +239,13 @@ export const toolCall = widget((view: Readonly<ToolView>, widgets: WidgetCollect
   const custom = widgets.get("tool", { kind: view.name })
   const call = custom?.call ?? base.call
   const result = custom?.result ?? base.result
+  const bb = custom?.bubble ?? base.bubble
 
   const backgrounded = memo(() => view.toolResult?.partial === true && view.task?.status !== "done")
-  const status = memo((): BubbleType => {
+  const status = memo((): BubbleProps["style"] => {
     if (view.result?.isError) return "error"
+    const s = typeof bb === "function" ? bb(props) : bb
+    if (s) return s
     if (backgrounded()) return "warn"
     if (view.result === undefined) return "info"
     if (view.result.partial) return "info"

@@ -16,7 +16,8 @@ export function toolPreview(tool: string, params: Reactive<string | Record<strin
       style: ctx.style,
       width: Math.min(80, width - tool.length - 2),
     })
-    return `${style.primary.bold(tool)}(${p})`
+    const name = style.primary.bold(tool)
+    return p === "" ? name : `${name}(${p})`
   })
 }
 
@@ -29,6 +30,7 @@ export function toolParams(
   params: unknown = "",
   opts: InspectOpts & { quote?: boolean; width?: number } = {}
 ) {
+  if (params === "") return ""
   // Try to parse params as JSON if it's a string
   if (typeof params === "string")
     params = safeParseToolParams<Tool<Record<string, unknown>>>(params) ?? params

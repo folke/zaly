@@ -47,14 +47,21 @@ export function indexToolResults(
 /** Classify the last displayed block without resolving any widget factories. */
 export function endsCompact(message: Message, previous: boolean, reasoning: boolean): boolean {
   if (message.meta?.visible === false) return previous
-  // Internal context-pressure markers do not add a transcript block.
+  // Background task notifications and internal markers don't add transcript blocks.
+  if (
+    message.role === "system" &&
+    message.kind === "task" &&
+    Array.isArray(message.content) &&
+    message.content.some((part) => part.type === "meta" && part.tag === "task")
+  )
+    return previous
   if (
     message.role === "system" &&
     !message.kind &&
     Array.isArray(message.content) &&
     message.content.length === 1 &&
     message.content[0].type === "meta" &&
-    message.content[0].tag === "context-pressure"
+    (message.content[0].tag === "context-pressure" || message.content[0].tag === "heartbeat")
   )
     return previous
   // A custom renderer may replace the whole message. Conservatively start a new run.

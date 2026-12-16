@@ -1,6 +1,6 @@
 import type { SearchTool, TaskListTool } from "@zaly/agent"
 import type { Tool } from "@zaly/ai"
-import type { ToolProps } from "@zaly/plugin"
+import type { BubbleProp, ToolProps } from "@zaly/plugin"
 import type { WidgetFactory } from "@zaly/tui/widgets/widget"
 
 import { formatDuration } from "@zaly/shared"
@@ -29,6 +29,7 @@ import { writeRenderer } from "./write.ts"
 export type ToolRenderer<T extends Tool = Tool> = {
   call?: WidgetFactory<ToolProps<T>>
   result?: WidgetFactory<ToolProps<T>>
+  bubble?: BubbleProp<ToolProps<T>>
 }
 
 export type ToolResultLoader = () => ToolRenderer<any>

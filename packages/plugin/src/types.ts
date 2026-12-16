@@ -50,7 +50,7 @@ export type ToolProps<T extends Tool = Tool> = {
   readonly pending: boolean
   readonly result?: ToolResultSnapshot<T>
   readonly params: Readonly<Partial<ParamsOf<T>>>
-  readonly mode: Exclude<WidgetMode, "compact">
+  readonly mode: WidgetMode
 }
 export type ToolWidget<T extends Tool = Tool> = {
   type: "tool"
@@ -59,6 +59,7 @@ export type ToolWidget<T extends Tool = Tool> = {
   desc?: string
   call?: WidgetFactory<ToolProps<T>>
   result?: WidgetFactory<ToolProps<T>>
+  bubble?: BubbleProp<ToolProps<T>>
 }
 
 export type SessionNodeProps<
