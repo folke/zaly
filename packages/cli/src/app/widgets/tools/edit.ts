@@ -10,7 +10,7 @@ import { fileCall } from "./default.ts"
 /** Render patch-backed edits and legacy full-content snapshots through the
  *  same full-file syntax-highlighting path. */
 export const editRenderer: ToolRenderer<EditTool> = {
-  call: fileCall,
+  call: (props) => fileCall(props, { bytes: true }),
   result(props) {
     const path = memo(() => {
       const p = props.result?.meta?.path ?? props.params.path

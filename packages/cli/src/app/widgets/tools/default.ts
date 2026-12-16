@@ -7,7 +7,7 @@ import type { LogState } from "@zaly/tui/widgets/log"
 import type { ToolRenderer } from "./registry.ts"
 
 import { stringifyContent } from "@zaly/ai"
-import { prettyPath } from "@zaly/shared"
+import { formatSize, prettyPath } from "@zaly/shared"
 import { memo } from "@zaly/tui"
 import { box } from "@zaly/tui/widgets/box"
 import { code } from "@zaly/tui/widgets/code"
@@ -20,12 +20,23 @@ import { toolPreview } from "../params.ts"
 const PREVIEW_LINE_LIMIT = 10
 
 /// Show the pretty printed file path in the call preview.
-export function fileCall(props: Readonly<ToolProps<FileTool>>) {
+export function fileCall(props: Readonly<ToolProps<FileTool>>, opts: { bytes?: boolean } = {}) {
   const path = memo(() => {
     const p = props.result?.meta?.path
     return { path: p ? prettyPath(p) : (props.params.path ?? "") }
   })
-  return toolPreview(props.name, path)
+  const ret = toolPreview(props.name, path)
+  return opts.bytes ? box({ flexDirection: "row", gap: 1 }, ret, toolStreamingBytes(props)) : ret
+}
+
+export function toolStreamingBytes(props: Readonly<ToolProps>) {
+  const bytes = memo(
+    () => "↓ " + formatSize(Buffer.byteLength(JSON.stringify(props.params), "utf8"))
+  )
+  return show({
+    when: memo(() => props.pending),
+    children: () => text(bytes, { flexShrink: 0, style: "quiet" }),
+  })
 }
 
 export function genericRenderer<T extends Tool = Tool>(

@@ -55,8 +55,9 @@ export class ToolView<T extends Tool = Tool> {
       result: opts.result,
     })
     this.#args = memo(() => {
-      const { description: desc, ...params } = this.#state.params
-      return { desc: typeof desc === "string" ? desc : "", params: params as Partial<ParamsOf<T>> }
+      const params = { ...this.#state.params }
+      const desc = typeof params.description === "string" ? params.description : ""
+      return { desc, params: params as Partial<ParamsOf<T>> }
     })
   }
 
@@ -237,14 +238,12 @@ export const toolCall = widget((view: Readonly<ToolView>, widgets: WidgetCollect
   const props = view.attach()
   const base = toolRenderer(view.name)
   const custom = widgets.get("tool", { kind: view.name })
-  const call = custom?.call ?? base.call
-  const result = custom?.result ?? base.result
-  const bb = custom?.bubble ?? base.bubble
+  const r = { ...base, ...custom }
 
   const backgrounded = memo(() => view.toolResult?.partial === true && view.task?.status !== "done")
   const status = memo((): BubbleProps["style"] => {
     if (view.result?.isError) return "error"
-    const s = typeof bb === "function" ? bb(props) : bb
+    const s = typeof r.bubble === "function" ? r.bubble(props) : r.bubble
     if (s) return s
     if (backgrounded()) return "warn"
     if (view.result === undefined) return "info"
@@ -262,11 +261,11 @@ export const toolCall = widget((view: Readonly<ToolView>, widgets: WidgetCollect
     },
     box(
       { flexDirection: "column" },
-      widget(call)(props),
+      widget(r.call)(props),
       show(
         {
           children: () => text(({ style }) => style.dim(view.desc)),
-          when: memo(() => view.desc),
+          when: memo(() => view.desc && r.showDescription !== false),
         },
         {
           children: () =>
@@ -277,7 +276,7 @@ export const toolCall = widget((view: Readonly<ToolView>, widgets: WidgetCollect
             }),
           when: isError,
         },
-        { children: () => widget(result)(props), when: showResult },
+        { children: () => widget(r.result)(props), when: showResult },
         {
           children: () =>
             log({

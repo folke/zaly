@@ -11,7 +11,7 @@ import { fileCall } from "./default.ts"
  *  the post-write content (`meta.content`). New files show as fully-
  *  added — same shape as a GitHub "new file" diff view. */
 export const writeRenderer: ToolRenderer<WriteTool> = {
-  call: fileCall,
+  call: (props) => fileCall(props, { bytes: true }),
   result(props) {
     const path = memo(() => {
       const p = props.result?.meta?.path

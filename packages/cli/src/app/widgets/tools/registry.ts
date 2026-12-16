@@ -1,7 +1,6 @@
 import type { SearchTool, TaskListTool } from "@zaly/agent"
 import type { Tool } from "@zaly/ai"
-import type { BubbleProp, ToolProps } from "@zaly/plugin"
-import type { WidgetFactory } from "@zaly/tui/widgets/widget"
+import type { ToolWidget } from "@zaly/plugin"
 
 import { formatDuration } from "@zaly/shared"
 import { createRegistry } from "@zaly/shared/registry"
@@ -26,11 +25,10 @@ import { writeRenderer } from "./write.ts"
  * Call and result renderers receive the same ToolView. Read its reactive
  * getters inside memos/render callbacks; result is undefined until the tool completes.
  */
-export type ToolRenderer<T extends Tool = Tool> = {
-  call?: WidgetFactory<ToolProps<T>>
-  result?: WidgetFactory<ToolProps<T>>
-  bubble?: BubbleProp<ToolProps<T>>
-}
+export type ToolRenderer<T extends Tool = Tool> = Omit<
+  ToolWidget<T>,
+  "type" | "kind" | "priority" | "desc"
+>
 
 export type ToolResultLoader = () => ToolRenderer<any>
 

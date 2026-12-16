@@ -60,6 +60,8 @@ export type ToolWidget<T extends Tool = Tool> = {
   call?: WidgetFactory<ToolProps<T>>
   result?: WidgetFactory<ToolProps<T>>
   bubble?: BubbleProp<ToolProps<T>>
+  /** Whether the tool widget renders the call's description (it it has one) below the header. Defaults to true. */
+  showDescription?: boolean
 }
 
 export type SessionNodeProps<
