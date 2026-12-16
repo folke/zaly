@@ -12,9 +12,10 @@ import { log } from "@zaly/tui/widgets/log"
 import { fragment, show } from "@zaly/tui/widgets/show"
 import { text } from "@zaly/tui/widgets/text"
 import { toolPreview } from "../params.ts"
+import { defaultRenderer } from "./default.ts"
 
 const PREVIEW_LINE_LIMIT = 10
-const ignore = new Set(["limit", "max_columns", "pattern", "paths", "glob"])
+const ignore = new Set(["limit", "max_columns", "pattern", "paths", "glob", "description", "desc"])
 
 function bashCmd(props: Readonly<ToolProps<BashTool>>) {
   if (props.name === "bash") {
@@ -65,29 +66,46 @@ function bashCmd(props: Readonly<ToolProps<BashTool>>) {
  *       being mis-tokenized when the captured text happens to contain
  *       shell-shaped fragments. */
 export const bashRenderer: ToolRenderer<BashTool> = {
+  showDescription: false,
   bubble(props) {
     const c = props.result?.meta?.code ?? 0
     if (c === 1) return "warn"
     if (c > 1) return "error"
   },
   call(props) {
-    const cmd = memo(() => bashCmd(props).replaceAll(/\n+/g, " "))
-    return show({
-      children: () =>
-        box(
-          { flexDirection: "row" },
-          text(({ style }) => `${style.primary.bold(props.name)}(`),
-          code({
-            code: cmd,
-            lang: "bash",
-            maxLineLength: 120,
-            style: false,
-          }),
-          text(")", { flexGrow: 1 })
-        ),
-      fallback: () => toolPreview(props.name),
-      when: memo(() => props.mode === "compact" && !!cmd() && props.result !== undefined),
-    })
+    if (props.name !== "bash") return defaultRenderer.call(props)
+    const cmd = memo(() => bashCmd(props))
+    return show(
+      {
+        children: () =>
+          box(
+            { flexDirection: "row" },
+            text(({ style }) => `${style.primary.bold(props.name)}(`),
+            code({
+              code: memo(() => cmd().replaceAll(/\s+/g, " ").trim()),
+              lang: "bash",
+              maxLineLength: 120,
+              style: false,
+            }),
+            text(")", { flexGrow: 1 })
+          ),
+        fallback: () => toolPreview(props.name),
+        when: memo(() => props.mode === "compact" && !!cmd()),
+      },
+      {
+        children: () => text(({ style }) => style.dim(props.desc)),
+        when: memo(() => props.desc),
+      },
+      {
+        children: () =>
+          box(
+            { flexDirection: "row", width: "fit", padding: [0, 1], style: "code" },
+            text("❯ ", { style: "primary", width: 2 }),
+            code({ code: cmd, lang: "bash", style: false, wrap: "word" })
+          ),
+        when: memo(() => !props.result && !!cmd()),
+      }
+    )
   },
   result(props) {
     const command = memo(() => bashCmd(props))
