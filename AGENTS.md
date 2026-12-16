@@ -46,5 +46,6 @@ Project guidance for AI agents working in this repository.
 - Root `docs/` is reserved for the user-facing website. Package-specific contributor/embedding guides belong in `packages/<name>/docs/` where needed.
 - Keep READMEs concise and link to deeper guides. Contributor entry point: [CONTRIBUTING.md](./CONTRIBUTING.md).
 - Use conventional commits such as `fix(tui): ...` or `feat(agent): ...`.
+- Always ask the maintainer for explicit approval before committing a breaking change, even if they already asked you to commit the work. Explain what breaks and flag the release impact: release-please uses `!` and `BREAKING CHANGE:` markers to generate the changelog and determine the version bump, which can be a major bump after v1. This rule also applies before v1.
 - One root release/changelog and bare `v<version>` tags; release-please updates all seven public package versions. Don't bump versions individually.
 - Release, packing, publication, and recovery: [packages/dev/docs/releases.md](./packages/dev/docs/releases.md).
