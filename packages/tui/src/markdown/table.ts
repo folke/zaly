@@ -131,7 +131,11 @@ function formatTable(state: TableState, ctx: RenderCtx): string {
   const lines: string[] = [top]
   for (const row of state.header) lines.push(renderRow(row))
   if (state.header.length > 0 && state.body.length > 0) lines.push(sep)
-  for (const row of state.body) lines.push(renderRow(row))
+  const rows = state.body.map((row) => renderRow(row))
+  // Add row separators if any row has multiple lines
+  const compact = rows.every((r) => !r.includes("\n"))
+  if (compact) lines.push(rows.join("\n"))
+  else lines.push(rows.join(`\n${sep}\n`))
   lines.push(bot)
   return lines.join("\n")
 }
