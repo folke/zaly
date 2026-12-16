@@ -508,6 +508,28 @@ describe("Stream deferred fullscreen history", () => {
     stream.reset()
   })
 
+  test("keeps the top of an entry visible when it expands at the viewport start", async () => {
+    const { stream, renderer } = mount(20, 3, true)
+    await renderer.emit("start")
+    const [expanded, setExpanded] = signal(false)
+    appendHistory(stream, [
+      {
+        create: () => text(() => (expanded() ? "tool\noutput 1\noutput 2\noutput 3" : "tool")),
+        key: "tool",
+      },
+      ...history(6).entries,
+    ])
+    await stream.render()
+    await stream.scrollTop()
+    await stream.render()
+    expect(stream.rows).toEqual(["tool", "row 1", "row 2"])
+
+    setExpanded(true)
+    await stream.render()
+    expect(stream.rows).toEqual(["tool", "output 1", "output 2"])
+    stream.reset()
+  })
+
   test("keeps the next entry at the same screen row when a late attachment adds rows above it", async () => {
     const { stream, renderer } = mount(20, 3, true)
     await renderer.emit("start")

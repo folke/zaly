@@ -740,16 +740,14 @@ export class Stream extends Surface<StreamEvents> {
       const baseTop = reflow ? old.scrollTop : top
       let anchor = baseTop ? this.#historyAnchor(baseTop - 1) : undefined
       let inset = 0
-      if (!request?.edge && old.virtual && baseTop === old.scrollTop) {
+      if (anchor?.offset && !request?.edge && old.virtual && baseTop === old.scrollTop) {
         // A partly visible entry may grow after paint (e.g. an attachment).
         // Keep the next visible entry start at its previous screen row.
         const ends = this.#rowEnds
         const start = baseTop - 1
         const index = entryAt(ends, start)
         const next = ends[index]
-        const oldHeight = next - (ends[index - 1] ?? 0)
-        const grew = (anchor?.entry?.state?.visibleRows.length ?? 0) > oldHeight
-        if (next > start && next < start + old.visible.length && (anchor?.offset || grew)) {
+        if (next > start && next < start + old.visible.length) {
           anchor = this.#historyAnchor(next)
           inset = next - start
         }
