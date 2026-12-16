@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest"
 import { Node } from "../../src/core/node.ts"
-import { createAsync, memo, onCleanup } from "../../src/core/reactive.ts"
+import { createAsync, memo, onCleanup, signal } from "../../src/core/reactive.ts"
 import { loadKittyGraphics, resetKittyGraphics } from "../../src/image/kitty.ts"
 import { Renderer } from "../../src/renderer/renderer.ts"
 import { text } from "../../src/widgets/text.ts"
@@ -463,8 +463,146 @@ describe("Stream deferred fullscreen history", () => {
     work.resolve("done")
     await idle
     expect(stream.rows).toEqual(["first", "done"])
+    expect(unmounted).not.toHaveBeenCalled()
+    stream.reset()
     expect(unmounted).toHaveBeenCalledTimes(2)
     expect(cleanup).toHaveBeenCalledTimes(1)
+  })
+
+  test("keeps the visible block anchored when an earlier block in the same entry grows", async () => {
+    const { stream, renderer } = mount(20, 2, true)
+    await renderer.emit("start")
+    const [expanded, setExpanded] = signal(false)
+    stream.prependDeferred([
+      {
+        create: () => [text(() => (expanded() ? "first\noutput\nmore" : "first")), text("second")],
+        key: "group",
+      },
+      ...history(4).entries,
+    ])
+    await stream.render()
+    await stream.scrollTop()
+    await stream.render()
+    await stream.scrollDown(1)
+    await stream.render()
+    expect(stream.rows).toEqual(["second", "row 1"])
+    setExpanded(true)
+    await stream.render()
+    expect(stream.rows).toEqual(["second", "row 1"])
+    setExpanded(false)
+    await stream.render()
+    expect(stream.rows).toEqual(["second", "row 1"])
+    stream.reset()
+  })
+
+  test("keeps the next entry at the same screen row when a late attachment adds rows above it", async () => {
+    const { stream, renderer } = mount(20, 3, true)
+    await renderer.emit("start")
+    const [loaded, setLoaded] = signal(false)
+    stream.prependDeferred([
+      {
+        create: () =>
+          text(() => (loaded() ? "intro\nimage 1\nimage 2\nimage 3\nend" : "intro\nend")),
+        key: "attachment",
+      },
+      ...history(6).entries,
+    ])
+    await stream.render()
+    await stream.scrollTop()
+    await stream.render()
+    await stream.scrollDown(1)
+    await stream.render()
+    expect(stream.rows).toEqual(["end", "row 1", "row 2"])
+
+    setLoaded(true)
+    await stream.render()
+    expect(stream.rows).toEqual(["end", "row 1", "row 2"])
+    stream.reset()
+  })
+
+  test("moves one row when an attachment grows during an upward scroll", async () => {
+    const { stream, renderer } = mount(20, 3, true)
+    await renderer.emit("start")
+    const [loaded, setLoaded] = signal(false)
+    stream.prependDeferred([
+      {
+        create: () =>
+          text(() => (loaded() ? "intro\nimage 1\nimage 2\nimage 3\nend" : "intro\nend")),
+        key: "attachment",
+      },
+      ...history(6).entries,
+    ])
+    await stream.render()
+    await stream.scrollTop()
+    await stream.render()
+    await stream.scrollDown(2)
+    await stream.render()
+    expect(stream.rows).toEqual(["row 1", "row 2", "row 3"])
+
+    const scroll = stream.scrollUp(1)
+    setLoaded(true)
+    await scroll
+    await stream.render()
+    expect(stream.rows).toEqual(["end", "row 1", "row 2"])
+    stream.reset()
+  })
+
+  test("finishes half-page scrolls when a tall entry reflows mid-animation", async () => {
+    const { stream, renderer } = mount(20, 8, true)
+    await renderer.emit("start")
+    const [expanded, setExpanded] = signal(false)
+    const rows = Array.from({ length: 30 }, (_, i) => `row ${i + 1}`)
+    stream.prependDeferred([
+      {
+        create: () => text(() => [...rows, ...(expanded() ? ["extra"] : [])].join("\n")),
+        key: "tool",
+      },
+    ])
+    await stream.render()
+    await stream.scrollTop()
+    await stream.render()
+    const down = stream.scrollDown()
+    setExpanded(true)
+    await down
+    await stream.render()
+    expect(stream.rows).toEqual(rows.slice(4, 12))
+
+    const up = stream.scrollUp()
+    setExpanded(false)
+    await up
+    await stream.render()
+    expect(stream.rows).toEqual(rows.slice(0, 8))
+    stream.reset()
+  })
+
+  test("revives offscreen entries with current reactive state", async () => {
+    const { stream, renderer } = mount(20, 2, true)
+    await renderer.emit("start")
+    const [label, setLabel] = signal("initial")
+    const cleanup = vi.fn()
+    const tail = vi.fn(() => {
+      onCleanup(cleanup)
+      return text(() => label())
+    })
+    stream.prependDeferred([...history(20).entries, { create: tail, key: "tail" }])
+    await stream.render()
+    setLabel("visible update")
+    await stream.render()
+    expect(stream.rows).toEqual(["row 20", "visible update"])
+    expect(tail).toHaveBeenCalledTimes(1)
+
+    await stream.scrollTop()
+    await stream.render()
+    expect(cleanup).toHaveBeenCalledTimes(1)
+    setLabel("offscreen update")
+    await stream.render()
+    expect(tail).toHaveBeenCalledTimes(1)
+
+    await stream.scrollBottom()
+    await stream.render()
+    expect(stream.rows).toEqual(["row 20", "offscreen update"])
+    expect(tail).toHaveBeenCalledTimes(2)
+    stream.reset()
   })
 
   test("fills the viewport from the tail, then loads older entries as needed", async () => {
@@ -538,7 +676,7 @@ describe("Stream deferred fullscreen history", () => {
     await stream.render()
     expect(stream.rows.map((row) => row.trimEnd())).toEqual(["one two", "three four"])
     expect(loaded()).toBe(2)
-    expect(factories[9]).toHaveBeenCalledTimes(2)
+    expect(factories[9]).toHaveBeenCalledTimes(1)
     expect(factories[8]).toHaveBeenCalledTimes(1)
   })
 
