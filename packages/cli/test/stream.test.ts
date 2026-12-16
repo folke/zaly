@@ -1,7 +1,7 @@
 import type { AgentContextEvents, AgentEvents } from "@zaly/agent"
 import type { SessionEvents, SessionNode } from "@zaly/agent/session"
 import type { Message, StreamEvent, ToolCallPart } from "@zaly/ai"
-import type { Node } from "@zaly/tui"
+import type { Node, StreamAppendOptions } from "@zaly/tui"
 import type { App } from "../src/app/app.ts"
 
 import { justText } from "@zaly/ai"
@@ -9,6 +9,7 @@ import { WidgetCollection } from "@zaly/plugin/widgets"
 import { Emitter } from "@zaly/shared"
 import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx } from "@zaly/tui"
+import { Box } from "@zaly/tui/widgets/box"
 import { afterEach, expect, test, vi } from "vitest"
 import { attachStream } from "../src/app/stream.ts"
 
@@ -20,8 +21,9 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function setup() {
+async function setup({ lazy = false } = {}) {
   const nodes: Node[] = []
+  const entries: { create: () => Node | readonly Node[]; opts?: StreamAppendOptions }[] = []
   const ctx = await createCtx({ width: 160 })
   const agent = Object.assign(new Emitter<AgentEvents>(), {
     ctx: Object.assign(new Emitter<AgentContextEvents>(), { cwd: process.cwd() }),
@@ -34,10 +36,9 @@ async function setup() {
     $: { ui: { collapsedTools: [], reasoning: true } },
     renderer: {
       stream: {
-        append: (create: () => Node) => {
-          const node = create()
-          nodes.push(node)
-          return node
+        append: (create: () => Node | readonly Node[], opts?: StreamAppendOptions) => {
+          entries.push({ create, opts })
+          if (!lazy) nodes.push(...[create()].flat())
         },
       },
     },
@@ -50,6 +51,8 @@ async function setup() {
   }
   return {
     agent,
+    entries,
+    state: app.state,
     widgets: app.ctx.widgets,
     nodes,
     stream,
@@ -226,6 +229,99 @@ test("committing ordinary assistant and tool messages does not duplicate live pr
   expect(view.nodes).toHaveLength(2)
   expect(await view.output()).toContain("answer")
   expect(await view.output()).toContain("written content")
+})
+
+test("live transcript entries can be recreated with settled content and the current mode", async () => {
+  const view = await setup({ lazy: true })
+  const unregister = view.widgets.register({
+    type: "message",
+    kind: "notice",
+    render: (props) => `${props.mode}: ${justText(props.message.content)}`,
+  })
+  const unregisterSession = view.widgets.register({
+    type: "session:custom",
+    kind: "record",
+    render: () => "old record renderer",
+  })
+  const user: Message = { id: "notice", role: "user", kind: "notice", content: "queued" }
+  await view.agent.emit("pending", { messages: [user] })
+  view.stream.onMessage({ ...user, content: "committed" })
+  await view.event({ type: "text-delta", delta: "answer" })
+  await view.agent.emit("tool-calls", { calls: [call()] })
+  await view.agent.emit("tool-result", {
+    call: call(),
+    result: { content: "ok", meta: { path: "final.py", original: "" } },
+  })
+  view.stream.flush()
+
+  view.stream.onSessionNode({ type: "custom", kind: "record", uuid: "record", ts: 1, data: {} })
+  expect(view.entries).toHaveLength(4)
+  for (const { opts } of view.entries) expect(opts?.revive).toBe(true)
+  view.nodes.push(...view.entries.flatMap(({ create }) => create()))
+  const preview = await view.output()
+  expect(preview).toContain("preview: committed")
+  expect(preview).toContain("old record renderer")
+  expect(preview).toContain("answer")
+  expect(preview).toContain("final.py")
+  expect(preview).toContain("written content")
+
+  await Promise.all(view.nodes.splice(0).map((node) => node.emit("unmount")))
+  unregister()
+  unregisterSession()
+  view.widgets.register({
+    type: "message",
+    kind: "notice",
+    render: (props) => `new ${props.mode}: ${justText(props.message.content)}`,
+  })
+  view.widgets.register({
+    type: "session:custom",
+    kind: "record",
+    render: () => "new record renderer",
+  })
+  view.state.mode = "compact"
+  view.nodes.push(...view.entries.flatMap(({ create }) => create()))
+  const compact = await view.output()
+  expect(compact).toContain("new compact: committed")
+  expect(compact).toContain("new record renderer")
+  expect(compact).not.toContain("old record renderer")
+  expect(compact).toContain("answer")
+  expect(compact).toContain("final.py")
+  expect(compact).not.toContain("written content")
+})
+
+test("streamed compact blocks join across steps and keep their spacing on revival", async () => {
+  const view = await setup({ lazy: true })
+  await view.event({ type: "reasoning-delta", delta: "first thought" })
+  await view.event(call())
+  await view.agent.emit("step-end", { step: 0, outcome: "tool-calls" })
+  view.stream.onSessionNode({
+    type: "state",
+    kind: "hidden",
+    uuid: "hidden",
+    ts: 1,
+    data: {},
+  })
+  await view.event({ type: "reasoning-delta", delta: "next thought" })
+  await view.event({ type: "text-delta", delta: "assistant prose" })
+  await view.event(call("call-1"))
+  await view.agent.emit("pending", { messages: [{ role: "user", content: "new turn" }] })
+  await view.event({ type: "reasoning-delta", delta: "new thought" })
+  view.stream.flush()
+
+  const render = async () => {
+    view.nodes.push(...view.entries.flatMap(({ create }) => create()))
+    await view.output()
+    return view.nodes.map((node) => {
+      if (!(node instanceof Box)) throw new Error("Expected a transcript bubble")
+      return node.state.padding
+    })
+  }
+  const gap = [1, 0, 0, 0]
+  expect(await render()).toEqual([gap, gap, gap, gap, gap, gap, gap])
+  await Promise.all(view.nodes.splice(0).map((node) => node.emit("unmount")))
+  view.state.mode = "compact"
+  const joined = [0, 0, 0, 0]
+  expect(await render()).toEqual([gap, joined, joined, gap, gap, gap, gap])
 })
 
 test("partial JSON shows a write destination before finalization and reuses its widget", async () => {

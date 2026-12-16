@@ -20,6 +20,8 @@ export type ToolViewOpts<T extends Tool = Tool> = {
   call: ToolCallPart<T["name"], ParamsOf<T> | string>
   cwd: string
   result?: ToolResultSnapshot<T>
+  params?: ToolViewParams<T>
+  liveResult?: ToolResultSnapshot<T>
   tasks?: Tasks
   /** Keeps the widget live/sticky; replay can hold already-completed calls. */
   pending?: Accessor<boolean>
@@ -51,7 +53,8 @@ export class ToolView<T extends Tool = Tool> {
 
     this.#state = createStore({
       call: opts.call,
-      params: {},
+      liveResult: opts.liveResult,
+      params: opts.params ?? {},
       result: opts.result,
     })
     this.#args = memo(() => {
@@ -133,7 +136,25 @@ export class ToolView<T extends Tool = Tool> {
 
   /** Finalize call/response state and ignore argument repairs; live task observation continues. */
   close(): void {
+    if (this.#closed) return
+    // Lazy entries can finish before their widget has attached.
+    this.#updateParams(this.call.params)
     this.#state.closed = true
+  }
+
+  snapshot(): Pick<ToolViewOpts<T>, "call" | "result" | "params" | "liveResult"> {
+    this.close()
+    return {
+      call: this.call,
+      liveResult: this.#state.liveResult,
+      params: this.params,
+      result: this.toolResult,
+    }
+  }
+
+  #updateParams(args: unknown): void {
+    const parsed = safeParseToolParams<Tool<ToolViewParams<T>>>(args)
+    if (parsed && !Array.isArray(parsed)) this.#state.params = parsed
   }
 
   #attachTask(id: string, tasks: Tasks) {
@@ -197,10 +218,7 @@ export class ToolView<T extends Tool = Tool> {
       const args = this.call.params
       if (typeof args === "string") {
         untrack(repair)
-      } else {
-        const parsed = safeParseToolParams<Tool<ToolViewParams<T>>>(args)
-        if (parsed && !Array.isArray(parsed)) this.#state.params = parsed
-      }
+      } else this.#updateParams(args)
     })
     return this.#props()
   }

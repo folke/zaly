@@ -4,7 +4,7 @@ import type { Setter } from "@zaly/tui"
 import type { App } from "./app.ts"
 
 import { signal, toAccessor } from "@zaly/tui"
-import { messageWidgets, sessionNodeWidgets } from "./message.ts"
+import { hasSessionNodeWidget, messageWidgets, sessionNodeWidgets } from "./message.ts"
 import { assistantMessage } from "./widgets/assistant.ts"
 import { compactionMarker } from "./widgets/compaction.ts"
 import { reasoningMessage } from "./widgets/reasoning.ts"
@@ -30,10 +30,12 @@ type StreamingTool = {
   args: string
   finalized: boolean
   view?: ToolView
+  snapshot?: ReturnType<ToolView["snapshot"]>
 }
 
 class AgentStream {
   #active?: StreamingWidget
+  #joinPrevious = false
   #ac?: AbortController
   #pending = new Map<string, ForType<"message">>()
   #tools = new Map<string, StreamingTool>()
@@ -51,7 +53,11 @@ class AgentStream {
   flush(): void {
     this.#flushActive()
     this.#toolsPending.set(false)
-    for (const entry of this.#tools.values()) entry.view?.close()
+    for (const entry of this.#tools.values()) {
+      entry.snapshot = entry.view?.snapshot()
+      entry.view = undefined
+      entry.args = ""
+    }
     this.#tools.clear()
   }
 
@@ -60,6 +66,7 @@ class AgentStream {
     this.flush()
     for (const pending of this.#pending.values()) pending.setPending(false)
     this.#pending.clear()
+    this.#joinPrevious = false
   }
 
   set active(widget: StreamingWidget | undefined) {
@@ -84,6 +91,8 @@ class AgentStream {
     if (entry.view || !entry.name) return
     this.#flushActive()
     const name = entry.name
+    const join = this.#joinPrevious
+    this.#joinPrevious = true
     const initial: ToolCallPart = call ?? {
       id: entry.id ?? "",
       name,
@@ -91,19 +100,30 @@ class AgentStream {
       type: "tool-call",
     }
     const cwd = this.app.agent.ctx.cwd
-    const view: ToolView = new ToolView({
+    const tasks = this.app.agent.tasks
+    const mode = toAccessor(() =>
+      this.app.state.mode === "preview" && this.app.$.ui.collapsedTools.includes(name)
+        ? "compact"
+        : this.app.state.mode
+    )
+    entry.view = new ToolView({
       call: initial,
       cwd,
-      mode: toAccessor(() =>
-        this.app.state.mode === "preview" && this.app.$.ui.collapsedTools.includes(name)
-          ? "compact"
-          : this.app.state.mode
-      ),
-      pending: toAccessor(() => this.#toolsPending.get() && view.toolResult === undefined),
-      tasks: this.app.agent.tasks,
+      join,
+      mode,
+      pending: toAccessor(() => this.#toolsPending.get() && entry.view?.toolResult === undefined),
+      tasks,
     })
-    entry.view = view
-    this.app.renderer.stream.append(() => toolCall(view, this.app.ctx.widgets))
+    this.app.renderer.stream.append(
+      () => {
+        if (entry.view) return toolCall(entry.view, this.app.ctx.widgets)
+        if (!entry.snapshot) return []
+        const view = new ToolView({ ...entry.snapshot, cwd, join, mode, tasks })
+        view.close()
+        return toolCall(view, this.app.ctx.widgets)
+      },
+      { revive: true }
+    )
   }
 
   #findTool(call: ToolCallPart): StreamingTool | undefined {
@@ -151,10 +171,21 @@ class AgentStream {
     if (!active) {
       const [content, setContent] = signal("")
       const [pending, setPending] = signal(true)
-      this.app.renderer.stream.append(() =>
-        type === "text"
-          ? assistantMessage({ content, cwd: this.app.agent.ctx.cwd, pending })
-          : reasoningMessage({ content, cwd: this.app.agent.ctx.cwd, pending })
+      const cwd = this.app.agent.ctx.cwd
+      const join = this.#joinPrevious
+      this.#joinPrevious = type === "reasoning"
+      this.app.renderer.stream.append(
+        () =>
+          type === "text"
+            ? assistantMessage({ content, cwd, pending })
+            : reasoningMessage({
+                content,
+                cwd,
+                join,
+                mode: toAccessor(() => this.app.state.mode),
+                pending,
+              }),
+        { revive: true }
       )
       active = { setContent, setPending, type }
       this.active = active
@@ -173,7 +204,8 @@ class AgentStream {
           setPending: mf.setPending,
           type: "message",
         })
-      for (const w of mf.widgets) this.app.renderer.stream.append(w)
+      if (mf.widgets.length) this.#joinPrevious = false
+      for (const w of mf.widgets) this.app.renderer.stream.append(w, { revive: true })
     }
   }
 
@@ -187,20 +219,35 @@ class AgentStream {
     }
     const kind = message.kind ?? (message.role === "system" ? "system" : undefined)
     // Ordinary assistant/tool messages already have live previews.
-    if (!kind || !this.app.ctx.widgets.get("message", { kind, role: message.role })) return
-    const entries = messageWidgets([message], this.app, { cwd: this.app.agent.ctx.cwd })
-    if (!entries.length) return
+    if (
+      message.meta?.visible === false ||
+      !kind ||
+      !this.app.ctx.widgets.get("message", { kind, role: message.role })
+    )
+      return
     this.#flushActive()
-    for (const { widgets } of entries)
-      for (const create of widgets) this.app.renderer.stream.append(create)
+    this.#joinPrevious = false
+    const cwd = this.app.agent.ctx.cwd
+    this.app.renderer.stream.append(
+      () =>
+        messageWidgets([message], this.app, { cwd }).flatMap(({ widgets }) =>
+          widgets.map((create) => create())
+        ),
+      { revive: true }
+    )
   }
 
   onSessionNode(node: SessionNode<"custom" | "state">): void {
-    const entries = sessionNodeWidgets(node, this.app)
-    if (!entries.length) return
+    if (!hasSessionNodeWidget(node, this.app)) return
     this.#flushActive()
-    const todo = entries.flatMap(({ widgets }) => widgets)
-    for (const create of todo) this.app.renderer.stream.append(create)
+    this.#joinPrevious = false
+    this.app.renderer.stream.append(
+      () =>
+        sessionNodeWidgets(node, this.app).flatMap(({ widgets }) =>
+          widgets.map((create) => create())
+        ),
+      { revive: true }
+    )
   }
 
   attach(): this {
@@ -219,7 +266,10 @@ class AgentStream {
     )
     agent.session.on(
       "compact",
-      () => this.app.renderer.stream.append(() => compactionMarker()),
+      () => {
+        this.#joinPrevious = false
+        this.app.renderer.stream.append(() => compactionMarker())
+      },
       opts
     )
     agent.on("pending", ({ messages }) => this.onPending(messages), opts)

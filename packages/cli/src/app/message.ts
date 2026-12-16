@@ -8,6 +8,7 @@ import type { App } from "./app.ts"
 import { uuidv7 } from "@zaly/agent"
 import { toParts } from "@zaly/ai"
 import { memo, signal } from "@zaly/tui"
+import { fragment } from "@zaly/tui/widgets/show"
 import { widget } from "@zaly/tui/widgets/widget"
 import { assistantMessage } from "./widgets/assistant.ts"
 import { bubble } from "./widgets/bubble.ts"
@@ -95,50 +96,49 @@ export function messageWidgets(
     const cwd = typeof opts.cwd === "function" ? opts.cwd(m) : opts.cwd
     const [pending, setPending] = opts.pending ? signal(true) : []
     const kind = m.kind ?? (m.role === "system" ? "system" : undefined)
-    const custom = kind ? app.ctx.widgets.get("message", { kind, role: m.role }) : undefined
-    if (custom) {
+    if (m.role === "user" || (kind && app.ctx.widgets.get("message", { kind, role: m.role }))) {
       joinPrevious = false
       const [message, setMessage] = signal(m)
-      const props = {
-        get message() {
-          return message()
-        },
-        get mode() {
-          return app.state.mode
-        },
-      }
       ret.push({
         id: m.id,
         setMessage,
         setPending,
         widgets: [
-          customWidget({
-            defaultBubbleStyle: ["assistant", "user"].includes(m.role)
-              ? (m.role as BubbleStyle)
-              : "default",
-            factory: custom,
-            pending,
-            props,
-          }),
-        ],
-      })
-    } else if (m.role === "user") {
-      joinPrevious = false
-      const [message, setMessage] = signal<Message<"user">>(m)
-      ret.push({
-        id: m.id,
-        setMessage: (next) => {
-          if (next.role === "user") setMessage(next)
-        },
-        setPending,
-        widgets: [
-          () =>
-            userMessage({
-              composer: app.composer,
-              cwd,
-              message,
-              pending,
-            }),
+          () => {
+            const current = message()
+            const currentKind = current.kind ?? (current.role === "system" ? "system" : undefined)
+            const factory = currentKind
+              ? app.ctx.widgets.get("message", { kind: currentKind, role: current.role })
+              : undefined
+            if (factory)
+              return customWidget({
+                defaultBubbleStyle:
+                  current.role === "user" || current.role === "assistant"
+                    ? current.role
+                    : "default",
+                factory,
+                pending,
+                props: {
+                  get message() {
+                    return message()
+                  },
+                  get mode() {
+                    return app.state.mode
+                  },
+                },
+              })()
+            if (current.role === "user")
+              return userMessage({
+                composer: app.composer,
+                cwd,
+                message: memo(() => {
+                  const next = message()
+                  return next.role === "user" ? next : current
+                }),
+                pending,
+              })
+            return fragment()
+          },
         ],
       })
     } else if (m.role === "assistant") {
@@ -194,6 +194,33 @@ export function messageWidgets(
   return ret
 }
 
+function composerMessages(node: SessionNode<"custom" | "state">) {
+  if (node.type === "custom" && node.kind === "composer:messages")
+    return node.data as { messages?: Message[]; cwd?: string }
+}
+
+export function hasSessionNodeWidget(node: SessionNode<"custom" | "state">, app: App): boolean {
+  const state = composerMessages(node)
+  if (state) return state.messages?.some((message) => message.meta?.visible !== false) ?? false
+  return !!sessionNodeWidget(node, app)
+}
+
+function sessionNodeWidget(node: SessionNode<"custom" | "state">, app: App) {
+  return node.type === "custom"
+    ? app.ctx.widgets.get("session:custom", sessionNodeProps(node, app))
+    : app.ctx.widgets.get("session:state", sessionNodeProps(node, app))
+}
+
+function sessionNodeProps<T extends SessionNode<"custom" | "state">>(node: T, app: App) {
+  return {
+    kind: node.kind,
+    get mode() {
+      return app.state.mode
+    },
+    node,
+  }
+}
+
 /** Render immutable timeline records; unregistered kinds stay out of the transcript. */
 export function sessionNodeWidgets(
   node: SessionNode<"custom" | "state">,
@@ -201,8 +228,8 @@ export function sessionNodeWidgets(
   opts: Pick<MessageWidgetsOpts, "pending"> = {}
 ): MessageWidgets[] {
   // Handle special messages added by the composer that are user-only
-  if (node.type === "custom" && node.kind === "composer:messages") {
-    const state = node.data as { messages?: Message[]; cwd?: string }
+  const state = composerMessages(node)
+  if (state) {
     if (!state.messages?.length) return []
     return messageWidgets(state.messages, app, {
       cwd: state.cwd ?? app.config.paths.cwd,
@@ -213,23 +240,17 @@ export function sessionNodeWidgets(
   // Check for custom widgets for the node kind, and render them if available. Otherwise, skip the node.
   const [pending, setPending] = opts.pending ? signal(true) : []
 
-  const props = <T extends SessionNode<"custom" | "state">>(n: T) => ({
-    kind: n.kind,
-    get mode() {
-      return app.state.mode
-    },
-    node: n,
-  })
-
-  const render = <N extends SessionNode<"custom" | "state">>(
-    record: N,
-    factory: StreamFactory<{ readonly node: N; mode: WidgetMode }> | undefined
-  ) => factory && customWidget({ factory, pending, props: props(record) })
-
   const entry =
     node.type === "custom"
-      ? render(node, app.ctx.widgets.get("session:custom", props(node)))
-      : render(node, app.ctx.widgets.get("session:state", props(node)))
+      ? render(node, app.ctx.widgets.get("session:custom", sessionNodeProps(node, app)))
+      : render(node, app.ctx.widgets.get("session:state", sessionNodeProps(node, app)))
+
+  function render<N extends SessionNode<"custom" | "state">>(
+    record: N,
+    factory: StreamFactory<{ readonly node: N; mode: WidgetMode }> | undefined
+  ) {
+    return factory && customWidget({ factory, pending, props: sessionNodeProps(record, app) })
+  }
   if (!entry) return []
 
   return [{ id: node.uuid, setPending, widgets: [entry] }]
