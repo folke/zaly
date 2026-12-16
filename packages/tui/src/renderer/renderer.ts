@@ -600,14 +600,16 @@ export class Renderer extends Emitter<RenderEvents> {
     })()
   }
 
-  /** Force a paint if dirty, and wait until the loop is idle. Useful
-   *  for tests and external "redraw and tell me when done" flows.
-   *  Concurrent callers share the same in-flight promise — no extra
-   *  paints are queued. */
+  /** Request a paint and wait until the render loop is idle. */
   async render(): Promise<void> {
     if (!this.#running) return
     this.#schedule()
-    if (this.#rendering !== undefined) await this.#rendering
+    await this.waitForPaint()
+  }
+
+  /** Wait for scheduled paints without requesting another frame. @internal */
+  waitForPaint(): Promise<void> | undefined {
+    return this.#rendering
   }
 
   /** Render dirty surfaces into a shared full-viewport frame, then flush

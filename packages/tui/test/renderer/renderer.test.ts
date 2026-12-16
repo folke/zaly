@@ -12,6 +12,27 @@ async function renderer() {
   })
 }
 
+test("waiting for a scheduled paint does not request another frame", async () => {
+  const r = await renderer()
+  r.start()
+  try {
+    await r.render()
+    const before = r.stats.get().render
+    const pending = r.waitForPaint()
+    expect(pending).toBeUndefined()
+    await pending
+    expect(r.stats.get().render).toBe(before)
+
+    r.stream.invalidate()
+    const paint = r.waitForPaint()
+    expect(paint).toBeDefined()
+    await paint
+    expect(r.stats.get().render).toBe(before + 1)
+  } finally {
+    r.stop()
+  }
+})
+
 test("start and stop do not leak unhandled rejection listeners", async () => {
   const r = await renderer()
   const before = process.listenerCount("unhandledRejection")

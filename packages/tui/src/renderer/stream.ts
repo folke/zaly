@@ -409,7 +409,7 @@ export class Stream extends Surface<StreamEvents> {
       // oxlint-disable-next-line no-await-in-loop
       await this.#scroll(direction, true)
       // oxlint-disable-next-line no-await-in-loop
-      await this.$r.render()
+      await this.$r.waitForPaint()
     }
   }
 
@@ -1010,6 +1010,7 @@ export class Stream extends Surface<StreamEvents> {
       if (entry.index >= this.#commitIndex) continue
       if (entry.index < first || entry.index > last || entry.state?.empty) this.#release(entry)
     }
+    if (this.$r.debug) this.$r.stats.set("stream-mounted", this.#live.size)
 
     if (request && request === this.#deferredScroll) {
       this.#deferredScroll = undefined
