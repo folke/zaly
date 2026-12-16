@@ -588,6 +588,43 @@ describe("Stream deferred fullscreen history", () => {
     stream.reset()
   })
 
+  test("releases fullscreen entries after an unloaded scrollback gap", async () => {
+    const { stream, renderer } = mount(20, 4, true)
+    await renderer.emit("start")
+    appendHistory(stream, history(20).entries)
+    await stream.render()
+    await stream.scrollTop()
+    await stream.render()
+
+    const skipped = vi.fn(() => text("skipped"))
+    for (let i = 0; i < 10; i++) stream.append(skipped, { revive: true })
+    await stream.render()
+    expect(skipped).not.toHaveBeenCalled()
+    await stream.scrollBottom()
+    await stream.render()
+    expect(skipped).toHaveBeenCalledTimes(4)
+
+    let mounted = 0
+    for (let i = 0; i < 20; i++) {
+      stream.append(
+        () => {
+          mounted++
+          onCleanup(() => {
+            mounted--
+          })
+          return text(`new ${i}`)
+        },
+        { revive: true }
+      )
+      await stream.render()
+    }
+    expect(stream.rows).toEqual(["new 16", "new 17", "new 18", "new 19"])
+    expect(mounted).toBe(6)
+    expect(skipped).toHaveBeenCalledTimes(4)
+    stream.reset()
+    expect(mounted).toBe(0)
+  })
+
   test("revives offscreen entries with current reactive state", async () => {
     const { stream, renderer } = mount(20, 2, true)
     await renderer.emit("start")

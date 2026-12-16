@@ -901,9 +901,13 @@ export class Stream extends Surface<StreamEvents> {
           available -= projected
         }
         if (state.visibleRows.length) break
-      } else if (fullscreen && entry.scrollback && (!state || this.#height(entry) > available)) {
-        break
-      } else if (fullscreen && entry.scrollback) available -= this.#height(entry)
+      } else if (fullscreen && entry.scrollback) {
+        // Unloaded entries have no native rows to write or live work to wait for.
+        const height =
+          this.#rowEnds[this.#commitIndex] - (this.#rowEnds[this.#commitIndex - 1] ?? 0)
+        if (height > available) break
+        available -= height
+      }
       this.#commitIndex++
       if (!entry.revive || state?.empty) this.#release(entry)
     }
