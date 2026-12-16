@@ -625,6 +625,37 @@ describe("Stream deferred fullscreen history", () => {
     expect(mounted).toBe(0)
   })
 
+  test("caches a failed factory without blocking the rest of the stream", async () => {
+    const { stream, renderer } = mount(40, 4, true)
+    const report = vi.fn()
+    renderer.logger.attach("tui", report)
+    const error = new Error("broken plugin widget")
+    const cleanup = vi.fn()
+    const create = vi.fn(() => {
+      onCleanup(cleanup)
+      throw error
+    })
+    stream.append(() => text("before"))
+    stream.append(create, { revive: true })
+    stream.append(() => text("after"))
+    await stream.render()
+
+    const rows = stream.rows.map((row) => row.replace(/\x1b\[[\d;]*m/g, ""))
+    expect(rows).toEqual(["before", "[Widget creation failed]", "after"])
+    expect(cleanup).toHaveBeenCalledTimes(1)
+    expect(report).toHaveBeenCalledWith(
+      expect.objectContaining({ level: "error", msg: ["Stream widget creation failed:", error] }),
+      renderer.logger
+    )
+
+    stream.append(() => text("new output"))
+    await stream.render()
+    expect(stream.rows.at(-1)).toBe("new output")
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(report).toHaveBeenCalledTimes(1)
+    stream.reset()
+  })
+
   test("revives offscreen entries with current reactive state", async () => {
     const { stream, renderer } = mount(20, 2, true)
     await renderer.emit("start")

@@ -678,7 +678,25 @@ export class Stream extends Surface<StreamEvents> {
   async #loadEntry(entry: StreamEntry, ctx: RenderCtx, current: () => boolean): Promise<number> {
     const previous = entry.state
     if (previous?.live || !entry.create) return this.#height(entry)
-    const state = this.#createState(entry.create)
+    let state: RenderState & { live: LiveState }
+    try {
+      state = this.#createState(entry.create)
+    } catch (error) {
+      if (!current()) return 0
+      // Keep the failure in the transcript without retrying the factory on every paint.
+      entry.create = undefined
+      entry.state = {
+        commit: 0,
+        committedRows: [],
+        id: previous?.id ?? 0,
+        rows: [ctx.style.error("[Widget creation failed]".slice(0, ctx.width))],
+        visibleRows: [],
+        width: ctx.width,
+      }
+      this.#cacheRows(entry, ctx)
+      this.$r.logger.error("Stream widget creation failed:", error)
+      return this.#height(entry)
+    }
     try {
       this.#mountLive(state.live)
       await this.#renderState(state, ctx)

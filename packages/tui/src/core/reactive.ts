@@ -358,7 +358,14 @@ export function createRoot<T>(fn: (dispose: () => void) => T): T {
  *  ```
  */
 export function createNode<T extends Node>(fn: () => T): T {
-  return createRoot((dispose) => fn().once("unmount", dispose))
+  return createRoot((dispose) => {
+    try {
+      return fn().once("unmount", dispose)
+    } catch (error) {
+      dispose()
+      throw error
+    }
+  })
 }
 
 /** Register a cleanup against the active Owner. Fires when the Owner
