@@ -233,6 +233,11 @@ export function appActions({ app }: { app: App }) {
         await pickTheme(app)
       },
     },
+    "app.widget-mode": {
+      desc: "Toggle between compact and preview widget display modes.",
+      fn: () => (app.state.mode = app.state.mode === "preview" ? "compact" : "preview"),
+      keys: ["ctrl-o"],
+    },
     "composer.edit": {
       cmd: "edit",
       desc: "Edit the draft in an external editor.",

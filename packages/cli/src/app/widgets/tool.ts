@@ -1,6 +1,6 @@
 import type { TaskInfo, Tasks } from "@zaly/agent"
 import type { ParamsOf, Tool, ToolCallPart } from "@zaly/ai"
-import type { ToolProps, ToolResultSnapshot } from "@zaly/plugin"
+import type { ToolProps, ToolResultSnapshot, WidgetMode } from "@zaly/plugin"
 import type { WidgetCollection } from "@zaly/plugin/widgets"
 import type { Accessor, Reactive, SignalStore } from "@zaly/tui"
 import type { BubbleType } from "./bubble.ts"
@@ -23,7 +23,10 @@ export type ToolViewOpts<T extends Tool = Tool> = {
   tasks?: Tasks
   /** Keeps the widget live/sticky; replay can hold already-completed calls. */
   pending?: Accessor<boolean>
-  collapsed?: Reactive<boolean>
+  /** How the tool view is displayed in the transcript. Collapsed views do not show results. */
+  mode?: Reactive<WidgetMode>
+  /** When true in compact mode, the bubble won't add extra padding */
+  join?: boolean
 }
 
 export type ToolViewParams<T extends Tool = Tool> = { description?: string } & Partial<ParamsOf<T>>
@@ -82,12 +85,16 @@ export class ToolView<T extends Tool = Tool> {
     return this.#args().desc
   }
 
-  get collapsed() {
-    return unwrap(this.#opts.collapsed) ?? false
+  get mode() {
+    return unwrap(this.#opts.mode) ?? "preview"
   }
 
   get pending() {
     return !this.#closed && (unwrap(this.#opts.pending) ?? false)
+  }
+
+  get join() {
+    return unwrap(this.#opts.join) ?? false
   }
 
   get call() {
@@ -207,6 +214,9 @@ export class ToolView<T extends Tool = Tool> {
       get desc() {
         return view.desc
       },
+      get mode() {
+        return view.mode === "compact" ? "preview" : view.mode
+      },
       get name() {
         return view.name
       },
@@ -239,10 +249,14 @@ export const toolCall = widget((view: Readonly<ToolView>, widgets: WidgetCollect
     return "success"
   })
   const isError = memo(() => view.result?.isError ?? false)
-  const showResult = memo(() => !view.collapsed && view.result !== undefined && !isError())
+  const showResult = memo(() => view.mode !== "compact" && view.result !== undefined && !isError())
 
   return bubble(
-    { pending: memo(() => view.pending), style: status },
+    {
+      compact: memo(() => view.join && view.mode === "compact"),
+      pending: memo(() => view.pending),
+      style: status,
+    },
     box(
       { flexDirection: "column" },
       widget(call)(props),

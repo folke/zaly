@@ -49,6 +49,7 @@ export class App {
         cwd: ctx.config.paths.cwd,
         footer: structuredClone(ctx.config.$.ui.footer),
         header: structuredClone(ctx.config.$.ui.header),
+        mode: "preview",
         scroll: { below: 0, offset: 0, total: 0 },
         startup: { ready: {} },
         status: "loading",

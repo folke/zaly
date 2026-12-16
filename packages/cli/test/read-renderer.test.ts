@@ -124,7 +124,7 @@ test("read range reacts to completion and clamps to EOF even when the result is 
       type: "tool-call",
       params: { path: "file.ts", offset: 8, limit: 100 },
     },
-    collapsed: true,
+    mode: "compact",
   })
   const node = toolCall(view, new WidgetCollection())
   const ctx = await createCtx({ width: 100 })
@@ -143,7 +143,7 @@ test.each(["read", "edit", "write"] as const)(
     const view = new ToolView({
       cwd: process.cwd(),
       call: { id: name, name, type: "tool-call", params: { path: "./folder/../file.ts" } },
-      collapsed: true,
+      mode: "compact",
     })
     const node = toolCall(view, new WidgetCollection())
     const ctx = await createCtx({ width: 100 })

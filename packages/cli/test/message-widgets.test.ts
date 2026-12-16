@@ -9,14 +9,25 @@ import { createCtx, createRender } from "@zaly/tui"
 import { text } from "@zaly/tui/widgets/text"
 import { afterEach, expect, test, vi } from "vitest"
 import { mockMountCtx } from "../../tui/test/renderer/mock.ts"
-import { messageWidgets, sessionNodeWidgets } from "../src/app/message.ts"
+import { endsCompact, messageWidgets, sessionNodeWidgets } from "../src/app/message.ts"
 
 const app = {
   $: { ui: { reasoning: false, collapsedTools: [] } },
   ctx: { widgets: new WidgetCollection() },
+  state: { mode: "preview" },
 } as unknown as App
 
 afterEach(() => Object.assign(app.ctx, { widgets: new WidgetCollection() }))
+
+test("context pressure does not break a compact run", () => {
+  const marker: Message = {
+    content: [{ data: {}, tag: "context-pressure", type: "meta" }],
+    role: "system",
+  }
+  expect(endsCompact(marker, true, true)).toBe(true)
+  expect(endsCompact(marker, false, true)).toBe(false)
+  expect(endsCompact({ ...marker, kind: "custom" }, true, true)).toBe(false)
+})
 
 async function renderMessages(messages: Message[]) {
   const groups = messageWidgets(messages, app)

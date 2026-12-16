@@ -51,6 +51,7 @@ import { SessionNodesOpts } from '@zaly/agent/session';
 import { Simplify } from '@zaly/shared';
 import { Static } from 'typebox/type';
 import { TaskInfo } from '@zaly/agent';
+import { TextContent } from '@zaly/tui/widgets/text';
 import { Theme } from '@zaly/tui';
 import { TObject } from 'typebox/type';
 import { TokenUsage } from '@zaly/agent';
@@ -115,13 +116,11 @@ export type ApiEventType = keyof PluginEvents;
 
 // @public (undocumented)
 export type AppStartup = {
-    done: boolean;
-    at: {
-        frame?: number;
+    ready: {
+        ui?: number;
         plugins?: number;
         session?: number;
         agent?: number;
-        ready?: number;
         replay?: number;
     };
     plugins?: {
@@ -140,6 +139,7 @@ export type AppState = AgentState & {
         below: number;
     };
     startup: AppStartup;
+    mode: WidgetMode;
 };
 
 // @public (undocumented)
@@ -199,6 +199,7 @@ export type Listener<T extends ApiEventType> = (event: ApiEvent<T>, ctx: PluginA
 // @public (undocumented)
 export type MessageProps<T extends Role = Role> = {
     readonly message: Message<T>;
+    readonly mode: WidgetMode;
 };
 
 // @public (undocumented)
@@ -299,6 +300,7 @@ export type SessionNodeProps<T extends "state" | "custom", Data extends object =
     readonly node: Omit<SessionNode<T>, "data"> & {
         readonly data: Readonly<Partial<Data>>;
     };
+    readonly mode: WidgetMode;
 };
 
 // @public (undocumented)
@@ -364,6 +366,7 @@ export type ToolProps<T extends Tool = Tool> = {
     readonly pending: boolean;
     readonly result?: ToolResultSnapshot<T>;
     readonly params: Readonly<Partial<ParamsOf<T>>>;
+    readonly mode: Exclude<WidgetMode, "compact">;
 };
 
 // @public (undocumented)
@@ -398,7 +401,7 @@ export class UiApi {
     confirm(opts: string | ConfirmProps): Promise<boolean | undefined>;
     input(opts: string | InputProps): Promise<string | undefined>;
     get interactive(): boolean;
-    notify(msg: string, opts?: NotifProps): Overlay | void;
+    notify(msg: TextContent, opts?: NotifProps): Overlay | void;
     overlay<T extends WidgetFactory>(w: T, opts?: Partial<OverlayState>): Overlay<[NodeOf<T>]> | undefined;
     pick<T extends Option = Option>(opts: PickOpts<T>): Promise<T | undefined>;
     registerAction<T extends ArgsOpts = ArgsOpts>(action: Action<T>): () => void;
@@ -432,6 +435,9 @@ export type WidgetKindProps<T extends CustomWidgetType> = T extends CustomWidget
 } : {
     kind: string;
 } & P : never : never;
+
+// @public (undocumented)
+export type WidgetMode = "preview" | "compact" | "full";
 
 // (No @packageDocumentation comment for this package)
 

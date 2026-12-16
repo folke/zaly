@@ -1,4 +1,4 @@
-# @zaly/plugin (46)
+# @zaly/plugin (47)
 
 ## Types Classes (13)
 
@@ -16,7 +16,7 @@
 - ToolsApi
 - UiApi
 
-## Types (33)
+## Types (34)
 
 - AbortableEventType
 - AgentState
@@ -51,3 +51,4 @@
 - UiSlot
 - UiWidget
 - WidgetKindProps
+- WidgetMode

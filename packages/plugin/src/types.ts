@@ -14,6 +14,8 @@ import type {
 import type { AnyStyle } from "@zaly/tui"
 import type { Props, WidgetFactory } from "@zaly/tui/widgets/widget"
 
+export type WidgetMode = "preview" | "compact" | "full"
+
 export type BubbleProp<P extends Props> = BubbleStyle | ((props: P) => BubbleStyle | undefined)
 
 export type BubbleStyle =
@@ -48,6 +50,7 @@ export type ToolProps<T extends Tool = Tool> = {
   readonly pending: boolean
   readonly result?: ToolResultSnapshot<T>
   readonly params: Readonly<Partial<ParamsOf<T>>>
+  readonly mode: Exclude<WidgetMode, "compact">
 }
 export type ToolWidget<T extends Tool = Tool> = {
   type: "tool"
@@ -63,6 +66,7 @@ export type SessionNodeProps<
   Data extends object = Record<string, unknown>,
 > = {
   readonly node: Omit<SessionNode<T>, "data"> & { readonly data: Readonly<Partial<Data>> }
+  readonly mode: WidgetMode
 }
 export type SessionNodeWidget<
   T extends "state" | "custom",
@@ -75,7 +79,10 @@ export type SessionNodeWidget<
   bubble?: BubbleProp<SessionNodeProps<T, Data>>
 } & WidgetFactory<SessionNodeProps<T, Data>>
 
-export type MessageProps<T extends Role = Role> = { readonly message: Message<T> }
+export type MessageProps<T extends Role = Role> = {
+  readonly message: Message<T>
+  readonly mode: WidgetMode
+}
 export type MessageWidget<T extends Role = Role> = {
   type: "message"
   kind: string | RegExp | ((props: { role: T; kind: string }) => boolean)
@@ -122,6 +129,8 @@ export type AppState = AgentState & {
   scroll: { offset: number; total: number; below: number }
   /** Startup milestones and timestamps for each milestone. */
   startup: AppStartup
+  /** The current widget display mode. */
+  mode: WidgetMode
 }
 
 export type LayoutWidget<T extends string = string> = {

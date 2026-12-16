@@ -154,6 +154,7 @@ test.each([18, 19, 20])("replay preserves edit results with %i later messages", 
   const nodes: Node[] = []
   const app = {
     $: { ui: { reasoning: false, collapsedTools: [] } },
+    state: { mode: "preview" },
     ctx: { widgets: new WidgetCollection() },
     config: { paths: { cwd: process.cwd() } },
     renderer: {
@@ -192,6 +193,7 @@ test("replay renders user-only Bash commands and output outside model context", 
   const nodes: Node[] = []
   const app = {
     $: { ui: { reasoning: false, collapsedTools: [] } },
+    state: { mode: "preview" },
     ctx: { widgets: new WidgetCollection() },
     config: { paths: { cwd: process.cwd() } },
     renderer: {
@@ -271,6 +273,7 @@ test("completed tail tools stay sticky and expanded until replay releases them",
   const ctx = await createCtx({ width: 100 })
   const app = {
     $: { ui: { reasoning: false, collapsedTools: [] } },
+    state: { mode: "preview" },
     ctx: { widgets: new WidgetCollection() },
     config: { paths: { cwd: process.cwd() } },
     renderer: {
@@ -321,6 +324,7 @@ test("replay renders retained state records, not state carried by a compaction c
     const ctx = await createCtx({ width: 100 })
     const app = {
       $: { ui: { reasoning: false, collapsedTools: [] } },
+      state: { mode: "preview" },
       ctx: { widgets },
       config: { paths: { cwd: process.cwd() } },
       renderer: {
@@ -364,6 +368,7 @@ test.each([false, true])(
     const nodes: Node[] = []
     const app = {
       $: { ui: { reasoning: false, collapsedTools: [] } },
+      state: { mode: "preview" },
       ctx: { widgets: new WidgetCollection() },
       config: { paths: { cwd: resolve("unrelated-project") } },
       renderer: {

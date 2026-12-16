@@ -29,6 +29,7 @@ async function setup() {
   })
   const app = {
     agent,
+    state: { mode: "preview" },
     ctx: { widgets: new WidgetCollection() },
     $: { ui: { collapsedTools: [], reasoning: true } },
     renderer: {

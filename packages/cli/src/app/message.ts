@@ -1,6 +1,6 @@
 import type { SessionNode } from "@zaly/agent/session"
 import type { Message, ToolResultPart } from "@zaly/ai"
-import type { BubbleProp, BubbleStyle } from "@zaly/plugin"
+import type { BubbleProp, BubbleStyle, WidgetMode } from "@zaly/plugin"
 import type { Accessor, Node, Setter } from "@zaly/tui"
 import type { Props, WidgetFactory } from "@zaly/tui/widgets/widget"
 import type { App } from "./app.ts"
@@ -23,6 +23,7 @@ export type MessageWidgets = {
 }
 
 export type MessageWidgetsOpts = {
+  joinPrevious?: boolean
   cwd?: string | ((message: Message) => string | undefined)
   pending?: boolean
   results?: ReadonlyMap<string, ToolResultPart>
@@ -43,15 +44,43 @@ export function indexToolResults(
   return results
 }
 
+/** Classify the last displayed block without resolving any widget factories. */
+export function endsCompact(message: Message, previous: boolean, reasoning: boolean): boolean {
+  if (message.meta?.visible === false) return previous
+  // Internal context-pressure markers do not add a transcript block.
+  if (
+    message.role === "system" &&
+    !message.kind &&
+    Array.isArray(message.content) &&
+    message.content.length === 1 &&
+    message.content[0].type === "meta" &&
+    message.content[0].tag === "context-pressure"
+  )
+    return previous
+  // A custom renderer may replace the whole message. Conservatively start a new run.
+  if (message.kind || message.role === "user" || message.role === "system") return false
+  if (message.role !== "assistant") return previous
+  for (const part of toParts(message.content)) {
+    if (part.type === "text" && part.text !== "") previous = false
+    else if (
+      part.type === "tool-call" ||
+      (part.type === "reasoning" && part.text !== "" && reasoning)
+    )
+      previous = true
+  }
+  return previous
+}
+
 export function messageWidgets(
   messages: readonly Message[],
   app: App,
   opts: MessageWidgetsOpts = {}
 ): MessageWidgets[] {
   const reasoning = app.$.ui.reasoning
-  const collapsed = new Set(app.$.ui.collapsedTools)
+  let joinPrevious = opts.joinPrevious ?? false
   const ret: MessageWidgets[] = []
   const results = opts.results ?? indexToolResults(messages)
+  const collapsedTools = new Set(app.$.ui.collapsedTools)
 
   for (const m of messages) {
     if (m.meta?.visible === false) continue
@@ -61,10 +90,14 @@ export function messageWidgets(
     const kind = m.kind ?? (m.role === "system" ? "system" : undefined)
     const custom = kind ? app.ctx.widgets.get("message", { kind, role: m.role }) : undefined
     if (custom) {
+      joinPrevious = false
       const [message, setMessage] = signal(m)
       const props = {
         get message() {
           return message()
+        },
+        get mode() {
+          return app.state.mode
         },
       }
       ret.push({
@@ -83,6 +116,7 @@ export function messageWidgets(
         ],
       })
     } else if (m.role === "user") {
+      joinPrevious = false
       const [message, setMessage] = signal<Message<"user">>(m)
       ret.push({
         id: m.id,
@@ -101,19 +135,38 @@ export function messageWidgets(
         ],
       })
     } else if (m.role === "assistant") {
-      const widgets = toParts(m.content)
+      const parts = toParts(m.content)
+      if (kind) joinPrevious = false
+      const widgets = parts
         .map((part) => {
-          if (part.type === "text" && part.text !== "")
+          if (part.type === "text" && part.text !== "") {
+            joinPrevious = false
             return () => assistantMessage({ content: part.text, cwd, pending })
-          else if (part.type === "reasoning" && part.text !== "" && reasoning)
-            return () => reasoningMessage({ content: part.text, cwd, pending })
-          else if (part.type === "tool-call") {
+          } else if (part.type === "reasoning" && part.text !== "" && reasoning) {
+            const join = joinPrevious
+            joinPrevious = true
+            return () =>
+              reasoningMessage({
+                content: part.text,
+                cwd,
+                join,
+                mode: memo(() => app.state.mode),
+                pending,
+              })
+          } else if (part.type === "tool-call") {
+            const join = joinPrevious
+            joinPrevious = true
             return () =>
               toolCall(
                 new ToolView({
                   call: part,
-                  collapsed: collapsed.has(part.name),
                   cwd: cwd ?? process.cwd(),
+                  join,
+                  mode: memo(() =>
+                    app.state.mode === "preview" && collapsedTools.has(part.name)
+                      ? "compact"
+                      : app.state.mode
+                  ),
                   pending,
                   result: results.get(part.id),
                 }),
@@ -122,6 +175,7 @@ export function messageWidgets(
           }
         })
         .filter((w) => w !== undefined)
+      if (kind) joinPrevious = false
       if (widgets.length > 0)
         ret.push({
           id: m.id,
@@ -151,15 +205,26 @@ export function sessionNodeWidgets(
 
   // Check for custom widgets for the node kind, and render them if available. Otherwise, skip the node.
   const [pending, setPending] = opts.pending ? signal(true) : []
+
+  const props = <T extends SessionNode<"custom" | "state">>(n: T) => ({
+    kind: n.kind,
+    get mode() {
+      return app.state.mode
+    },
+    node: n,
+  })
+
   const render = <N extends SessionNode<"custom" | "state">>(
     record: N,
-    factory: StreamFactory<{ readonly node: N }> | undefined
-  ) => factory && customWidget({ factory, pending, props: { node: record } })
+    factory: StreamFactory<{ readonly node: N; mode: WidgetMode }> | undefined
+  ) => factory && customWidget({ factory, pending, props: props(record) })
+
   const entry =
     node.type === "custom"
-      ? render(node, app.ctx.widgets.get("session:custom", { kind: node.kind, node }))
-      : render(node, app.ctx.widgets.get("session:state", { kind: node.kind, node }))
+      ? render(node, app.ctx.widgets.get("session:custom", props(node)))
+      : render(node, app.ctx.widgets.get("session:state", props(node)))
   if (!entry) return []
+
   return [{ id: node.uuid, setPending, widgets: [entry] }]
 }
 

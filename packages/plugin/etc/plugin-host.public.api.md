@@ -18,9 +18,9 @@ import { NotifProps } from '@zaly/tui/services/notifier';
 import { Overlay } from '@zaly/tui/widgets/overlay';
 import { Picker } from '@zaly/tui/services/picker';
 import { PromptCollection } from '@zaly/agent';
-import { Reactive } from '@zaly/tui';
 import { Renderer } from '@zaly/tui';
 import { Session } from '@zaly/agent/session';
+import { TextContent } from '@zaly/tui/widgets/text';
 import { ThemeCollection } from '@zaly/tui/themes';
 import { ToolCollection } from '@zaly/agent';
 
@@ -81,7 +81,7 @@ export type PluginHost = {
     log: LogApi;
     renderer?: Renderer;
     pick: Picker["pick"];
-    notify: (msg: Reactive<string>, opts?: NotifProps) => Overlay | void;
+    notify: (msg: TextContent, opts?: NotifProps) => Overlay | void;
     dialog?: Dialog;
     tools: ToolCollection;
     model: ModelCollection;

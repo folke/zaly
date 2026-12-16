@@ -64,10 +64,10 @@ test("pending is caller-controlled presentation state, independent of results an
   const second = new ToolView({ call: call({ path: "two.py" }), cwd: process.cwd(), pending })
   expect(first.pending).toBe(true)
   expect(second.pending).toBe(true)
-  expect(first.collapsed).toBe(false)
+  expect(first.mode).toBe("preview")
   first.result = { content: "done" }
   expect(first.pending).toBe(true)
-  expect(first.collapsed).toBe(false)
+  expect(first.mode).toBe("preview")
   expect(second.pending).toBe(true)
   batch.set(false)
   expect(first.pending).toBe(false)

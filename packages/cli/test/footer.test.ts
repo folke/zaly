@@ -35,6 +35,7 @@ async function setup() {
   })
   const state = createStore<InternalAppState>({
     busy: false,
+    mode: "preview",
     footer: structuredClone(defaultSettings.ui.footer),
     cwd: process.cwd(),
     header: structuredClone(defaultSettings.ui.header),

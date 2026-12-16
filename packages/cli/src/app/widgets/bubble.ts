@@ -1,4 +1,4 @@
-import type { Accessor, AnyStyle, Node, Reactive, Ref } from "@zaly/tui"
+import type { AnyStyle, Node, Reactive, Ref } from "@zaly/tui"
 import type { Box } from "@zaly/tui/widgets/box"
 
 import { createRef, effect, memo, unwrap } from "@zaly/tui"
@@ -29,8 +29,9 @@ export type BubbleType = keyof typeof bubbles
 
 export type BubbleProps = {
   style?: Reactive<BubbleType | Partial<BubbleStyle> | undefined>
-  pending?: Accessor<boolean>
+  pending?: Reactive<boolean>
   childrenBox?: Ref<Box>
+  compact?: Reactive<boolean>
 }
 
 export const bubble = widget((props: BubbleProps, ...children: readonly Node[]) => {
@@ -67,6 +68,8 @@ export const bubble = widget((props: BubbleProps, ...children: readonly Node[]) 
   effect(() => {
     ret.state.sticky = unwrap(props.pending) ?? false
     const highlight = b().highlight
+    const compact = unwrap(props.compact) ?? false
+    ret.state.padding = compact ? [0, 0, 0, 0] : [1, 0, 0, 0]
     inner().state.padding = highlight ? [1, 0, 1, 1] : [0, 0, 0, 1]
     inner().state.style = highlight ? "highlight" : undefined
   })

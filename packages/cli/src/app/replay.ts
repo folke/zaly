@@ -1,10 +1,9 @@
 import type { Session, SessionNode } from "@zaly/agent/session"
 import type { Message } from "@zaly/ai"
-import type { Node } from "@zaly/tui"
 import type { App } from "./app.ts"
-import type { MessageWidgets } from "./message.ts"
 
-import { indexToolResults, messageWidgets, sessionNodeWidgets } from "./message.ts"
+import { BUILTIN_STATE } from "@zaly/agent/session"
+import { endsCompact, indexToolResults, messageWidgets, sessionNodeWidgets } from "./message.ts"
 import { header } from "./widgets/header.ts"
 
 const REPLAY_LIMIT = 200
@@ -49,34 +48,18 @@ async function replayFullscreen(
 ): Promise<void> {
   const { app } = opts
   const { renderer } = app
-  const byId = new Map(messages.map((message) => [message.id, message]))
   const results = indexToolResults(messages)
-  const entries: { key: string; create: () => Node | Node[] }[] = []
-  if (opts.header) entries.push({ create: () => header(app), key: "header" })
-  const addMessage = (key: string) => {
-    const message = byId.get(key)
-    if (message)
-      entries.push({
-        create: () =>
-          messageWidgets([message], app, { cwd, results }).flatMap(({ widgets }) =>
-            widgets.map((create) => create())
-          ),
-        key,
-      })
-  }
-  // Projected summaries precede the retained tail.
-  for (const record of records) if (record.type === "compact") addMessage(record.uuid)
-  for (const record of records) {
-    if (record.type === "message") addMessage(record.uuid)
-    else if (record.type === "custom" || record.type === "state")
-      entries.push({
-        create: () =>
-          sessionNodeWidgets(record, app).flatMap(({ widgets }) =>
-            widgets.map((create) => create())
-          ),
-        key: record.uuid,
-      })
-  }
+  const entries = [...replayRecords(records, messages, app.$.ui.reasoning)].map(
+    ({ record, message, joinPrevious }) => ({
+      create: () =>
+        (message
+          ? messageWidgets([message], app, { cwd, joinPrevious, results })
+          : sessionNodeWidgets(record, app)
+        ).flatMap(({ widgets }) => widgets.map((create) => create())),
+      key: record.uuid,
+    })
+  )
+  if (opts.header) entries.unshift({ create: () => [header(app)], key: "header" })
   if (!entries.length) return
   renderer.stream.prependDeferred(entries)
   await renderer.render()
@@ -96,32 +79,14 @@ async function replayScrollback(
   // doesn't briefly appear and then get replaced by the replayed messages
   if (opts.header) renderer.stream.append(() => header(app))
 
-  // Match tool calls to results before splitting; the boundary can fall between them.
-  const rendered = new Map(
-    (messages.length
-      ? messageWidgets(messages, app, {
-          cwd,
-          pending: true,
-        })
-      : []
-    ).map((entry) => [entry.id, entry])
-  )
-  // Projected summaries precede the retained tail, unlike the physical compact record.
-  const entries: MessageWidgets[] = records.flatMap((node) => {
-    const entry = node.type === "compact" ? rendered.get(node.uuid) : undefined
-    return entry ? [entry] : []
-  })
-  for (const node of records) {
-    if (node.type === "custom" || node.type === "state") {
-      const sw = sessionNodeWidgets(node, app, { pending: true })
-      if (sw.length) entries.push(...sw)
-    } else if (node.type === "message") {
-      const entry = rendered.get(node.uuid)
-      if (entry) entries.push(entry)
-    }
-  }
-
-  const recent = entries.slice(-REPLAY_LIMIT)
+  const results = indexToolResults(messages)
+  const recent = [...replayRecords(records, messages, app.$.ui.reasoning)]
+    .flatMap(({ record, message, joinPrevious }) =>
+      message
+        ? messageWidgets([message], app, { cwd, joinPrevious, pending: true, results })
+        : sessionNodeWidgets(record, app, { pending: true })
+    )
+    .slice(-REPLAY_LIMIT)
   if (!recent.length) return
   const tail = recent.slice(-STICKY_TAIL)
   const tailWidgets = tail.flatMap(({ widgets }) => widgets)
@@ -156,4 +121,26 @@ async function replayScrollback(
 
   // Wait for final render so that pending states update in the UI
   await renderer.render()
+}
+
+function* replayRecords(records: SessionNode[], messages: Message[], reasoning: boolean) {
+  const byId = new Map(messages.map((message) => [message.id, message]))
+  let joinPrevious = false
+  // Projected summaries precede the retained tail.
+  for (const record of records) {
+    if (record.type !== "compact") continue
+    const message = byId.get(record.uuid)
+    if (message) yield { joinPrevious: false, message, record }
+  }
+  for (const record of records) {
+    if (record.type === "message") {
+      const message = byId.get(record.uuid)
+      if (!message) continue
+      yield { joinPrevious: joinPrevious && !message.kind, message, record }
+      joinPrevious = endsCompact(message, joinPrevious, reasoning)
+    } else if (record.type === "custom" || record.type === "state") {
+      yield { joinPrevious: false, message: undefined, record }
+      if (record.type === "custom" || record.kind !== BUILTIN_STATE.settings) joinPrevious = false
+    }
+  }
 }

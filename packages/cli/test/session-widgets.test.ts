@@ -35,6 +35,7 @@ async function renderSession(session: Session, collection = widgets(), deferredK
   const app = {
     ctx: { widgets: collection },
     $: { ui: { reasoning: false, collapsedTools: [] } },
+    state: { mode: "preview" },
     config: { paths: { cwd: process.cwd() } },
     renderer: {
       running: true,
@@ -139,6 +140,7 @@ test("fullscreen replay registers the whole timeline without creating its widget
   const keys: string[] = []
   const app = {
     $: { ui: { collapsedTools: [], reasoning: false } },
+    state: { mode: "preview" },
     ctx: { widgets: collection },
     renderer: {
       render: async () => {},
