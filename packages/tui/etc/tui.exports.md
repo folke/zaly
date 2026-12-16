@@ -85,7 +85,6 @@
 - Color
 - ColorLightness
 - Context
-- DeferredEntry
 - FlexState
 - GeneratedShikiTheme
 - HexColor
@@ -127,6 +126,7 @@
 - SignalStore
 - SignalStoreOpts
 - State
+- StreamAppendOptions
 - Style
 - StyleState
 - SurfaceType

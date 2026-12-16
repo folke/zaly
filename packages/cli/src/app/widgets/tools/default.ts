@@ -20,6 +20,11 @@ import { toolPreview } from "../params.ts"
 const PREVIEW_LINE_LIMIT = 10
 
 /// Show the pretty printed file path in the call preview.
+export function fileCall(props: Readonly<ToolProps<FileTool>>): ReturnType<typeof toolPreview>
+export function fileCall(
+  props: Readonly<ToolProps<FileTool>>,
+  opts: { bytes?: boolean }
+): ReturnType<typeof toolPreview> | ReturnType<typeof box>
 export function fileCall(props: Readonly<ToolProps<FileTool>>, opts: { bytes?: boolean } = {}) {
   const path = memo(() => {
     const p = props.result?.meta?.path
@@ -31,11 +36,11 @@ export function fileCall(props: Readonly<ToolProps<FileTool>>, opts: { bytes?: b
 
 export function toolStreamingBytes(props: Readonly<ToolProps>) {
   const bytes = memo(
-    () => "↓ " + formatSize(Buffer.byteLength(JSON.stringify(props.params), "utf8"))
+    () => `↓ ${formatSize(Buffer.byteLength(JSON.stringify(props.params), "utf8"))}`
   )
   return show({
-    when: memo(() => props.pending),
     children: () => text(bytes, { flexShrink: 0, style: "quiet" }),
+    when: memo(() => props.pending),
   })
 }
 

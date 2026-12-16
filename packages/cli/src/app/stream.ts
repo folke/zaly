@@ -91,21 +91,19 @@ class AgentStream {
       type: "tool-call",
     }
     const cwd = this.app.agent.ctx.cwd
-    this.app.renderer.stream.append(() => {
-      const view: ToolView = new ToolView({
-        call: initial,
-        cwd,
-        mode: toAccessor(() =>
-          this.app.state.mode === "preview" && this.app.$.ui.collapsedTools.includes(name)
-            ? "compact"
-            : this.app.state.mode
-        ),
-        pending: toAccessor(() => this.#toolsPending.get() && view.toolResult === undefined),
-        tasks: this.app.agent.tasks,
-      })
-      entry.view = view
-      return toolCall(view, this.app.ctx.widgets)
+    const view: ToolView = new ToolView({
+      call: initial,
+      cwd,
+      mode: toAccessor(() =>
+        this.app.state.mode === "preview" && this.app.$.ui.collapsedTools.includes(name)
+          ? "compact"
+          : this.app.state.mode
+      ),
+      pending: toAccessor(() => this.#toolsPending.get() && view.toolResult === undefined),
+      tasks: this.app.agent.tasks,
     })
+    entry.view = view
+    this.app.renderer.stream.append(() => toolCall(view, this.app.ctx.widgets))
   }
 
   #findTool(call: ToolCallPart): StreamingTool | undefined {

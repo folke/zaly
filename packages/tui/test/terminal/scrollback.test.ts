@@ -26,6 +26,70 @@ import { box } from "../../src/widgets/box.ts"
 import { text } from "../../src/widgets/text.ts"
 import { makeHarness } from "./harness.ts"
 
+test("virtual-only history loads in normal screen without entering terminal scrollback", async () => {
+  const h = await makeHarness({ cols: 20, rows: 4 })
+  const { stream } = h.renderer
+  let loaded = 0
+  try {
+    for (let i = 1; i <= 8; i++)
+      stream.append(
+        () => {
+          loaded++
+          return text(`older ${i}`, { sticky: true })
+        },
+        { revive: true, scrollback: false }
+      )
+    for (let i = 1; i <= 8; i++) stream.append(() => text(`recent ${i}`))
+    await h.flushScrollback(4)
+    expect(loaded).toBe(0)
+    expect(h.scrollback().filter(Boolean)).toEqual(["recent 1", "recent 2", "recent 3", "recent 4"])
+    await stream.scrollTop()
+    await h.flush()
+    expect(loaded).toBe(4)
+    expect(stream.rows).toEqual(["older 1", "older 2", "older 3", "older 4"])
+    await stream.scrollBottom()
+    await h.flush()
+    expect(stream.rows).toEqual(["recent 5", "recent 6", "recent 7", "recent 8"])
+    expect(h.scrollback().filter(Boolean)).toEqual(["recent 1", "recent 2", "recent 3", "recent 4"])
+  } finally {
+    h.dispose()
+  }
+})
+
+test("lazy native history paints the tail before catching up in order", async () => {
+  const h = await makeHarness({ cols: 20, rows: 4 })
+  const loaded: number[] = []
+  const rows = Array.from({ length: 24 }, (_, i) => `history ${i + 1}`)
+  const { stream } = h.renderer
+  try {
+    for (const [index, row] of rows.entries())
+      stream.append(
+        () => {
+          loaded.push(index + 1)
+          return text(row)
+        },
+        { revive: true }
+      )
+    expect(loaded).toEqual([])
+    await h.renderer.render()
+    expect(loaded).toEqual([24, 23, 22, 21])
+    expect(h.viewport()).toEqual(rows.slice(-4))
+    expect(h.scrollback().filter(Boolean)).toEqual([])
+
+    await stream.scrollTop()
+    await h.renderer.render()
+    expect(h.viewport()).toEqual(rows.slice(0, 4))
+    await h.flushScrollback(rows.length - 4)
+    expect(h.scrollback().filter(Boolean)).toEqual(rows.slice(0, -4))
+    await stream.scrollBottom()
+    await h.renderer.render()
+    expect(h.viewport()).toEqual(rows.slice(-4))
+    expect(h.scrollback().filter(Boolean)).toEqual(rows.slice(0, -4))
+  } finally {
+    h.dispose()
+  }
+})
+
 describe("Stream scrollback — fixedFooterHeight at baseline", () => {
   test("with footer baseline = ui footer height, scrollback ends exactly at visible region top", async () => {
     // Terminal: 10 rows. Footer reserves 2 rows. liveHeight = 8.
@@ -38,7 +102,7 @@ describe("Stream scrollback — fixedFooterHeight at baseline", () => {
     for (let i = 1; i <= 12; i++) {
       h.renderer.stream.append(() => text(`s${i}`))
     }
-    await h.flush()
+    await h.flushScrollback(4)
 
     // Visible region (rows 0..7 in viewport) shows the bottom 8 stream rows.
     expect(h.viewport().slice(0, 8)).toEqual(["s5", "s6", "s7", "s8", "s9", "s10", "s11", "s12"])
@@ -57,7 +121,7 @@ describe("Stream scrollback — fixedFooterHeight at baseline", () => {
     for (let i = 1; i <= 8; i++) {
       h.renderer.stream.append(() => text(`r${i}`))
     }
-    await h.flush()
+    await h.flushScrollback(3)
     expect(h.viewport()).toEqual(["r4", "r5", "r6", "r7", "r8"])
     expect(h.scrollback().filter((r) => r !== "")).toEqual(["r1", "r2", "r3"])
     h.dispose()
@@ -81,7 +145,7 @@ describe("Stream scrollback — pre-zaly content", () => {
     for (let i = 1; i <= 8; i++) {
       h.renderer.stream.append(() => text(`r${i}`))
     }
-    await h.flush()
+    await h.flushScrollback(3)
     // Scrollback must contain r1..r3, NOT old-shell-* (those bytes were
     // cleared by mountAll's stale-set seeding).
     const sb = h.scrollback().filter((r) => r !== "")

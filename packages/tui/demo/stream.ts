@@ -131,13 +131,14 @@ renderer.start()
 async function main(): Promise<void> {
   for (let i = 0; i < responses.length; i++) {
     setStatus(`streaming ${i + 1}/${responses.length}`)
-    const node = renderer.stream.append(() => markdown("", { wrap: "word" }))
+    const [content, setContent] = signal("")
+    renderer.stream.append(() => markdown(content, { wrap: "word" }))
     const full = responses[i]
     let j = 0
     while (j < full.length) {
       const take = 1 + Math.floor(Math.random() * 10)
       j = Math.min(j + take, full.length)
-      node.state.content = full.slice(0, j)
+      setContent(full.slice(0, j))
       setProgressValue((i + j / full.length) / responses.length)
       await new Promise((r) => setTimeout(r, 12 + Math.floor(Math.random() * 20)))
     }

@@ -84,7 +84,8 @@ describe("Renderer — resize", () => {
   test("keeps the uncommitted suffix of a growing message across width changes", async () => {
     const h = await makeHarness({ cols: 12, rows: 4 })
     const initial = "aaaaaa bbbbbb cccccc dddddd eeeeee ffffff"
-    const node = h.renderer.stream.append(() => text(initial))
+    const node = text(initial)
+    h.renderer.stream.append(() => node)
     const history = () => {
       const rows: string[] = []
       for (let i = 1; ; i++) {

@@ -86,6 +86,8 @@ export interface Harness {
   row: (i: number) => string
   /** Wait for any pending microtasks (state mutations → flush). */
   flush: () => Promise<void>
+  /** Give native history catch-up a turn until the expected rows are present. */
+  flushScrollback: (rows: number) => Promise<void>
   /**
    * Resize the simulated terminal and fire SIGWINCH so the renderer's
    * resize handler runs. Waits for the scheduled flush to settle.
@@ -191,6 +193,14 @@ export async function makeHarness(opts: HarnessOpts = {}): Promise<Harness> {
     return out
   }
 
+  const flushScrollback = async (expectedRows: number) => {
+    await renderer.render()
+    for (let i = 0; i < 10 && scrollback().filter(Boolean).length < expectedRows; i++) {
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      await renderer.render()
+    }
+  }
+
   const row = (i: number): string => viewport()[i]
 
   const dispose = (): void => {
@@ -198,5 +208,5 @@ export async function makeHarness(opts: HarnessOpts = {}): Promise<Harness> {
     term.free()
   }
 
-  return { dispose, flush, renderer, resize, row, scrollback, term, viewport }
+  return { dispose, flush, flushScrollback, renderer, resize, row, scrollback, term, viewport }
 }

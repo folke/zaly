@@ -90,7 +90,7 @@ describe("Stream — overflow & scrollback", () => {
   test("appends within one tick also spill correctly", async () => {
     const h = await makeHarness({ cols: 20, rows: 5 })
     for (let i = 1; i <= 10; i++) h.renderer.stream.append(() => text(String(i)))
-    await h.flush()
+    await h.flushScrollback(5)
     expect(h.viewport()).toEqual(["6", "7", "8", "9", "10"])
     expect(h.scrollback().filter((r) => r !== "")).toEqual(["1", "2", "3", "4", "5"])
     h.dispose()

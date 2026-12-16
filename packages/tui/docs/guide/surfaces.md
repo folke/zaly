@@ -8,10 +8,12 @@ The renderer owns three independent surfaces, each with its own paint strategy. 
 renderer.stream.append(() => markdown("**hello**"))
 ```
 
-The stream holds agent responses, chat transcripts, and log output. Use `stream.append(() => node)` for new output in either mode.
+`stream.append(create, opts?)` adds one entry and returns nothing. The factory can return one node or an array of nodes; `[]` adds no rows. Use a signal to update a widget you’ve appended.
 
-- **Native scrollback:** older rows move into the terminal's own history. Those rows can be searched and copied in the terminal, but the renderer can't change them once committed.
-- **Fullscreen:** the renderer owns the history. Use `stream.prependDeferred(entries)` to register older entries in chronological order without constructing their widgets. Each entry has a `key` and a `create` function returning one node or an array of nodes; `[]` contributes no rows. The renderer loads the entries needed for the viewport and caches their rows. Jumping between the top and bottom doesn't load the history in between. Scroll totals are estimates while some entries remain unrendered.
+- `scrollback` defaults to `true`. In normal-screen mode, eligible rows eventually enter native terminal scrollback and cannot be changed there. Fullscreen never writes to native scrollback.
+- All factories run on demand. The stream paints the viewport first, then prepares remaining native history in batches between frames. Keep any state that receives live updates outside the factory.
+- `scrollback: false` creates a virtual-only entry. Its factory runs when the viewport needs it, in either terminal mode. Jumping from the bottom to the top doesn’t load the entries in between. Scroll totals are estimates until all entries have been measured.
+- `revive: true` lets the stream recreate a finalized widget when it comes back into view. This updates only the virtual view; it never reorders the entry or writes it to native scrollback again.
 
 ## UI
 

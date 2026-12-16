@@ -248,12 +248,6 @@ export function createRoot<T>(fn: (dispose: () => void) => T): T;
 // @public (undocumented)
 export function createStore<T extends object>(initial: T, opts?: SignalStoreOpts<T>): SignalStore<T>;
 
-// @public
-export type DeferredEntry = {
-    key: string;
-    create: () => Node | readonly Node[];
-};
-
 // @public (undocumented)
 export function defineAction<T extends ArgsOpts = ArgsOpts>(action: ActionDef<T>): ActionDef<T>;
 
@@ -815,7 +809,7 @@ export class Stream extends Surface<StreamEvents> {
     constructor(renderer: Renderer, opts?: Partial<StreamOptions>);
     // (undocumented)
     get active(): boolean;
-    append<N extends Node>(node: () => N): N;
+    append(create: () => Node | readonly Node[], input?: StreamAppendOptions): void;
     // (undocumented)
     get bounds(): {
         top: number;
@@ -833,7 +827,6 @@ export class Stream extends Surface<StreamEvents> {
     onResize(): void;
     // (undocumented)
     get pending(): boolean;
-    prependDeferred(entries: readonly DeferredEntry[]): void;
     // (undocumented)
     _render(frame: RenderFrame): Promise<void>;
     // (undocumented)
@@ -863,6 +856,12 @@ export class Stream extends Surface<StreamEvents> {
     protected unmountAll(): void;
     waitIdle(): Promise<void>;
 }
+
+// @public (undocumented)
+export type StreamAppendOptions = {
+    scrollback?: boolean;
+    revive?: boolean;
+};
 
 // @public
 export type Style<Ansi extends boolean = true> = Simplify<Omit<AnsiStyle, "fg" | "bg"> & {

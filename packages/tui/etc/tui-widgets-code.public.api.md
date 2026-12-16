@@ -14,6 +14,8 @@ export interface CodeState {
     // (undocumented)
     limit?: Reactive<number | undefined>;
     // (undocumented)
+    maxLineLength?: Reactive<number | undefined>;
+    // (undocumented)
     more?: (more: number, msg: string) => string;
     // (undocumented)
     numbered?: boolean;

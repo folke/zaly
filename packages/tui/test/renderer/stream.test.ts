@@ -272,24 +272,29 @@ describe("Stream.append — dropping the previous tail", () => {
 })
 
 describe("Stream.onStart / onStop", () => {
-  test("onStart mounts every tracked node; onStop unmounts them", async () => {
+  test("onStop unmounts nodes materialized after start", async () => {
     const { stream, renderer } = mount(20, 10)
     const t = text("x")
     stream.append(() => t)
     // Before the surface is "running", appends don't trigger mount.
     expect(t.mounted).toBe(false)
     await renderer.emit("start")
+    await stream.render()
     expect(t.mounted).toBe(true)
     expect(t.surface).toBe("stream")
     await renderer.emit("stop")
     expect(t.mounted).toBe(false)
   })
 
-  test("append while running mounts immediately", async () => {
+  test("append while running creates and mounts only on render", async () => {
     const { stream, renderer } = mount(20, 10)
     await renderer.emit("start")
     const t = text("x")
-    stream.append(() => t)
+    const create = vi.fn(() => t)
+    stream.append(create)
+    expect(create).not.toHaveBeenCalled()
+    await stream.render()
+    expect(create).toHaveBeenCalledTimes(1)
     expect(t.mounted).toBe(true)
   })
 })
@@ -306,6 +311,7 @@ describe("Stream — async rendering", () => {
     try {
       const work = Promise.withResolvers<string>()
       stream.append(() => text(createAsync(() => work.promise, { initialValue: "loading" })))
+      await renderer.render()
       expect(stream.pending).toBe(true)
       const waiting = stream.waitIdle()
       renderer.stop()
@@ -384,6 +390,13 @@ describe("Stream — async rendering", () => {
 })
 
 describe("Stream deferred fullscreen history", () => {
+  function appendHistory(
+    stream: Renderer["stream"],
+    entries: readonly { create: () => Node | readonly Node[]; key: string }[]
+  ) {
+    for (const { create } of entries) stream.append(create, { revive: true, scrollback: false })
+  }
+
   function history(count: number, content = (i: number) => `row ${i}`) {
     const factories = Array.from({ length: count }, (_, i) => vi.fn(() => text(content(i + 1))))
     const entries = factories.map((create, i) => ({ create, key: String(i + 1) }))
@@ -396,7 +409,7 @@ describe("Stream deferred fullscreen history", () => {
     const { entries, loaded } = history(10, (i) => `${i}a\n${i}b`)
     const event = Promise.withResolvers<{ below: number; offset: number; total: number }>()
     stream.on("scroll", event.resolve)
-    stream.prependDeferred(entries)
+    appendHistory(stream, entries)
     await stream.render()
 
     expect(await event.promise).toMatchObject({ below: 0, offset: 20, total: 20 })
@@ -409,7 +422,7 @@ describe("Stream deferred fullscreen history", () => {
     const empty = vi.fn(() => [] as const)
     const group = vi.fn(() => [text("second"), text("third")] as const)
     const tail = vi.fn(() => text("last"))
-    stream.prependDeferred([
+    appendHistory(stream, [
       { create: first, key: "first" },
       { create: empty, key: "empty" },
       { create: group, key: "group" },
@@ -438,7 +451,7 @@ describe("Stream deferred fullscreen history", () => {
     const cleanup = vi.fn()
     const mounted = vi.fn()
     const unmounted = vi.fn()
-    stream.prependDeferred([
+    appendHistory(stream, [
       {
         create: () => {
           onCleanup(cleanup)
@@ -473,7 +486,7 @@ describe("Stream deferred fullscreen history", () => {
     const { stream, renderer } = mount(20, 2, true)
     await renderer.emit("start")
     const [expanded, setExpanded] = signal(false)
-    stream.prependDeferred([
+    appendHistory(stream, [
       {
         create: () => [text(() => (expanded() ? "first\noutput\nmore" : "first")), text("second")],
         key: "group",
@@ -499,7 +512,7 @@ describe("Stream deferred fullscreen history", () => {
     const { stream, renderer } = mount(20, 3, true)
     await renderer.emit("start")
     const [loaded, setLoaded] = signal(false)
-    stream.prependDeferred([
+    appendHistory(stream, [
       {
         create: () =>
           text(() => (loaded() ? "intro\nimage 1\nimage 2\nimage 3\nend" : "intro\nend")),
@@ -524,7 +537,7 @@ describe("Stream deferred fullscreen history", () => {
     const { stream, renderer } = mount(20, 3, true)
     await renderer.emit("start")
     const [loaded, setLoaded] = signal(false)
-    stream.prependDeferred([
+    appendHistory(stream, [
       {
         create: () =>
           text(() => (loaded() ? "intro\nimage 1\nimage 2\nimage 3\nend" : "intro\nend")),
@@ -552,7 +565,7 @@ describe("Stream deferred fullscreen history", () => {
     await renderer.emit("start")
     const [expanded, setExpanded] = signal(false)
     const rows = Array.from({ length: 30 }, (_, i) => `row ${i + 1}`)
-    stream.prependDeferred([
+    appendHistory(stream, [
       {
         create: () => text(() => [...rows, ...(expanded() ? ["extra"] : [])].join("\n")),
         key: "tool",
@@ -584,7 +597,7 @@ describe("Stream deferred fullscreen history", () => {
       onCleanup(cleanup)
       return text(() => label())
     })
-    stream.prependDeferred([...history(20).entries, { create: tail, key: "tail" }])
+    appendHistory(stream, [...history(20).entries, { create: tail, key: "tail" }])
     await stream.render()
     setLabel("visible update")
     await stream.render()
@@ -608,7 +621,7 @@ describe("Stream deferred fullscreen history", () => {
   test("fills the viewport from the tail, then loads older entries as needed", async () => {
     const { stream, renderer } = mount(20, 5, true)
     const { entries, factories, loaded } = history(100)
-    stream.prependDeferred(entries)
+    appendHistory(stream, entries)
     expect(loaded()).toBe(0)
     await stream.render()
 
@@ -643,8 +656,8 @@ describe("Stream deferred fullscreen history", () => {
   test("keeps prepended entries before eager entries and scrolls through tall entries by row", async () => {
     const { stream } = mount(20, 4, true)
     const { entries, loaded } = history(20, (i) => `${i}a\n${i}b\n${i}c\n${i}d`)
+    appendHistory(stream, entries)
     stream.append(() => text("live"))
-    stream.prependDeferred(entries)
     await stream.render()
     expect(stream.rows).toEqual(["20b", "20c", "20d", "live"])
     expect(loaded()).toBe(1)
@@ -667,7 +680,7 @@ describe("Stream deferred fullscreen history", () => {
   test("reflows cached history on resize without loading offscreen entries", async () => {
     const { stream, stdout } = mount(20, 2, true)
     const { entries, factories, loaded } = history(10, () => "one two three four")
-    stream.prependDeferred(entries)
+    appendHistory(stream, entries)
     await stream.render()
     expect(loaded()).toBe(2)
 
@@ -684,7 +697,7 @@ describe("Stream deferred fullscreen history", () => {
     const { stream, terminal } = mount(20, 6, true)
     terminal.setReserveBottom(4)
     const { entries, loaded } = history(20)
-    stream.prependDeferred(entries)
+    appendHistory(stream, entries)
     await stream.render()
     expect(stream.rows).toEqual(["row 19", "row 20"])
     expect(loaded()).toBe(2)

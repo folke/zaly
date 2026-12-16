@@ -334,25 +334,11 @@ export class App {
       await Promise.allSettled([session, plugins])
       const [s] = await Promise.all([session, plugins])
 
-      const tail = Promise.withResolvers()
-      const history = run("replay", () =>
-        import("./replay.ts").then(({ replay }) =>
-          replay({
-            app: this,
-            header: true,
-            onTail: () => tail.resolve(),
-            session: s,
-          })
-        )
-      )
-
-      const agent = Promise.race([history, tail.promise]).then(() =>
-        run("agent", () => this.initAgent())
-      )
-
-      // Dependent phases can fail while independent startup work is still running.
-      await Promise.allSettled([agent, history])
-      await Promise.all([agent, history])
+      await run("replay", async () => {
+        const { replay } = await import("./replay.ts")
+        await replay({ app: this, header: true, session: s })
+      })
+      await run("agent", () => this.initAgent())
     })
 
     if (this.isExiting()) return

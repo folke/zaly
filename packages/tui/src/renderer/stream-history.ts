@@ -9,21 +9,6 @@ export function entryAt(ends: readonly number[], start: number): number {
   return lo
 }
 
-export function indexHistory<
-  T extends { index: number; state?: { visibleRows: readonly string[] } },
->(entries: T[], rows: number, count: number): { ends: number[]; entries: T[] } {
-  const average = Math.max(1, rows / (count || 1))
-  let gaps = 0
-  let measured = 0
-  const ends = entries.map((entry, index) => {
-    entry.index = index
-    if (entry.state) measured += entry.state.visibleRows.length
-    else gaps++
-    return measured + Math.round(gaps * average)
-  })
-  return { ends, entries }
-}
-
 export type HistoryCursor = { index: number; offset: number }
 
 type Viewport = {

@@ -309,6 +309,8 @@ test("generic call parameters and descriptions update reactively", async () => {
     delta('{"command":"echo second","description":"Second command"}', { name: "bash" })
   )
   await until(() => view.contains("Second command"))
+  // The description can update before asynchronous command highlighting.
+  await until(() => view.contains("echo second"))
   const output = await view.output()
   expect(output).toContain("echo second")
   expect(output).not.toContain("First command")
