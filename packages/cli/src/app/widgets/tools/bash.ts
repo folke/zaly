@@ -66,7 +66,6 @@ function bashCmd(props: Readonly<ToolProps<BashTool>>) {
  *       being mis-tokenized when the captured text happens to contain
  *       shell-shaped fragments. */
 export const bashRenderer: ToolRenderer<BashTool> = {
-  showDescription: false,
   bubble(props) {
     const c = props.result?.meta?.code ?? 0
     if (c === 1) return "warn"
@@ -99,11 +98,11 @@ export const bashRenderer: ToolRenderer<BashTool> = {
       {
         children: () =>
           box(
-            { flexDirection: "row", width: "fit", padding: [0, 1], style: "code" },
+            { flexDirection: "row", padding: [0, 1], style: "code", width: "fit" },
             text("❯ ", { style: "primary", width: 2 }),
             code({ code: cmd, lang: "bash", style: false, wrap: "word" })
           ),
-        when: memo(() => !props.result && !!cmd()),
+        when: memo(() => props.mode !== "compact" && !props.result && !!cmd()),
       }
     )
   },
@@ -145,4 +144,5 @@ export const bashRenderer: ToolRenderer<BashTool> = {
       })
     )
   },
+  showDescription: false,
 }
