@@ -27,14 +27,18 @@ export type PickOpts<T extends Option = Option> = {
   details?: Widget | string
   clearInput?: boolean
   restoreInput?: boolean
+  /** Cancel this picker and resolve with undefined. */
+  signal?: AbortSignal
   whichKey?: boolean | (ActionFilter & { labels?: Record<string, string> })
 } & (Omit<PickerSelectProps<T>, "input"> | Omit<PickerTreeProps<T>, "input">)
+
+type ActivePicker = { node: Overlay; close: () => void; restoreInput?: () => void }
 
 export class Picker {
   #ui: OverlaySurface
   #input: Input
   #open = signal(false)
-  #active: Overlay[] = []
+  #active: ActivePicker[] = []
 
   constructor(ui: OverlaySurface, input: Input) {
     this.#ui = ui
@@ -126,15 +130,13 @@ export class Picker {
   }
 
   close(opts: { all?: boolean } = {}) {
-    while (this.#active.length > 0) {
-      const node = this.#active.pop()!
-      this.#ui.close(node)
-      if (!opts.all) break
-    }
+    do {
+      this.#active.at(-1)?.close()
+    } while (opts.all && this.#active.length > 0)
   }
 
   get active() {
-    return this.#active.at(-1)
+    return this.#active.at(-1)?.node
   }
 
   suspend() {
@@ -146,6 +148,8 @@ export class Picker {
   }
 
   async pick<T extends Option = Option>(opts: PickOpts<T>): Promise<T | undefined> {
+    const abortSignal = opts.signal
+    if (abortSignal?.aborted) return
     this.active?.hide()
     const res = Promise.withResolvers<T | undefined>()
     let settled = false
@@ -154,28 +158,42 @@ export class Picker {
     const prevInput = clear ? this.#input.consume().value : undefined
     const ref = opts.ref ?? createRef<Select<T>>()
     const node = this.#ui.open(() => this.#pick({ ...opts, input: this.#input, ref }))
-    this.#active.push(node)
-    this.#open.set(true)
     const select = ref()
 
     const ac = new AbortController()
     const done = (value?: T) => {
       if (settled) return
       settled = true
+      abortSignal?.removeEventListener("abort", entry.close)
       ac.abort()
-      this.#active = this.#active.filter((n) => n !== node)
-      if (restore && prevInput !== undefined) this.#input.replace(prevInput)
-      else if (!restore) this.#input.consume()
+      const index = this.#active.indexOf(entry)
+      const next = this.#active.at(index + 1)
+      this.#active.splice(index, 1)
+      if (next) {
+        // Don't disturb a picker above this one. Restore past this picker's
+        // input when the next picker closes instead.
+        if (entry.restoreInput) next.restoreInput = entry.restoreInput
+      } else {
+        entry.restoreInput?.()
+      }
       res.resolve(value)
       this.#ui.close(node)
-      this.active?.show()
+      if (!next) this.active?.show()
       this.#open.set(this.#active.length > 0)
     }
+    const entry: ActivePicker = { close: () => done(), node }
+    if (!restore) entry.restoreInput = () => this.#input.consume()
+    else if (prevInput !== undefined) entry.restoreInput = () => this.#input.replace(prevInput)
+    this.#active.push(entry)
 
+    node.once("close", () => done(), { signal: ac.signal })
     node.once("unmount", () => done(), { signal: ac.signal })
     select.once("close", () => done(), { signal: ac.signal })
     select.once("accept", ({ item }) => done(item), { signal: ac.signal })
     select.once("complete", ({ item }) => done(item), { signal: ac.signal })
+    abortSignal?.addEventListener("abort", entry.close, { once: true })
+    if (abortSignal?.aborted) entry.close()
+    else this.#open.set(true)
 
     return res.promise
   }

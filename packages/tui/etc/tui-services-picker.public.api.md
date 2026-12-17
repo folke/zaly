@@ -34,6 +34,7 @@ export type PickOpts<T extends Option = Option> = {
     details?: Widget | string;
     clearInput?: boolean;
     restoreInput?: boolean;
+    signal?: AbortSignal;
     whichKey?: boolean | (ActionFilter & {
         labels?: Record<string, string>;
     });

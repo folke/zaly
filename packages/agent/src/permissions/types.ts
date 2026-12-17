@@ -7,12 +7,15 @@ export type PathRules = {
   deny?: readonly string[]
 }
 
+export type McpRules = { tools?: PathRules }
+
 export type FilePolicy = Partial<Record<FileAccess, PathRules>>
 
 export type PermissionOptions = FilePolicy & {
   allow?: (req: PermissionRequest) => Promise<boolean>
   bash?: PathRules
   network?: PathRules
+  mcp?: McpRules
   cwd?: string
   preset?: PermissionPresetName
   /** Protect this config directory from writes under restricted presets. */
@@ -33,7 +36,9 @@ export type ShellPolicy = {
   askNetwork?: (destination: string) => Promise<boolean>
 }
 
-export type ResourceAccess = { kind: FileAccess | "network" | "bash"; path: string }
+export type ResourceAccess =
+  | { kind: FileAccess | "network" | "bash"; path: string }
+  | { kind: "mcp"; action: string }
 
 export type Suggestion = { access: ResourceAccess }
 
@@ -47,6 +52,8 @@ export interface PermissionRequest {
   desc?: string
   reason: string
   suggestions?: Suggestion[]
+  signal?: AbortSignal
+  turn?: boolean
 }
 
 export type CheckResult =
@@ -63,6 +70,8 @@ export interface PermissionScope {
 
 export interface ToolPermissions {
   fetch: (url: URL) => Promise<void>
+  mcp: (action: string, signal?: AbortSignal) => Promise<void>
+  mcpVisible: () => Promise<(action: string) => boolean>
   search: (path: string) => SearchPolicy
   shell: (cwd: string, unavailable?: string) => Promise<ShellPolicy | undefined>
   request: (access: ResourceAccess, desc: string) => Promise<void>

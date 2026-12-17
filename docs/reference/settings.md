@@ -367,6 +367,24 @@ Permissions preset to use. Defaults to "permissive".
 
 **Type:** `Array<string>`
 
+## `permissions.mcp`
+
+**Type:** `object`
+
+Allow or deny MCP actions by their namespace.functionName.
+
+## `permissions.mcp.tools`
+
+**Type:** `object`
+
+## `permissions.mcp.tools.allow`
+
+**Type:** `Array<string>`
+
+## `permissions.mcp.tools.deny`
+
+**Type:** `Array<string>`
+
 ## `permissions.network`
 
 **Type:** `object`
@@ -644,6 +662,13 @@ Allow any file access unless overridden by an explicit rule.
 
 ```json
 {
+  "mcp": {
+    "tools": {
+      "allow": [
+        "*"
+      ]
+    }
+  },
   "network": {
     "allow": [
       "*"

@@ -11,6 +11,7 @@ import { JsonFile } from '@zaly/shared/json';
 import { JsonObject } from '@zaly/shared/json';
 import { KeyPatterns } from '@zaly/tui';
 import { Logger } from '@zaly/shared/logger';
+import { McpRules } from '@zaly/agent';
 import { McpServerConfig } from '@zaly/ai/mcp';
 import { ModelsJson } from '@zaly/ai';
 import { PathRules } from '@zaly/agent';
@@ -244,6 +245,7 @@ export type ResolvedConfig = {
     permissions: {
         preset: PermissionPresetName;
         bash?: PathRules;
+        mcp?: McpRules;
         network?: PathRules;
         read?: PathRules;
         write?: PathRules;

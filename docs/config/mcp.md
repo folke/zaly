@@ -29,7 +29,7 @@ Servers are disabled by default. An enabled server exposes all tools unless filt
 
 Run `/mcp` to manage servers and tools. Press **Enter** on a server to open its resource picker, **Tab** to toggle a row, and **Esc** to save. Editing individual tools saves an explicit `include` list. Server and category toggles preserve the existing filter.
 
-When an MCP server is enabled, use `mcp_search` to find callable aliases, `mcp_inspect` for their schemas, and `mcp_run({ code })` to call them directly, e.g. `await home_assistant.ha_get_skill_guide({})`. Tools are available only in the JavaScript sandbox, and each call still requires approval. Only `console.log()` output reaches the model; logging a resource link does not fetch it.
+When an MCP server is enabled, use `mcp_search` to find callable aliases, `mcp_inspect` for their schemas, and `mcp_run({ code })` to call them directly, e.g. `await home_assistant.ha_get_skill_guide({})`. Tools are available only in the JavaScript sandbox. [MCP action permissions](permissions.md#mcp-actions) control which tools the agent can see and which calls require approval. Only `console.log()` output reaches the model; logging a resource link does not fetch it.
 
 `mcp_search` returns up to 3 ranked matches by default, or up to 30 when `query` is omitted or blank. Set `limit` (1–30) to override the page size and `offset` to skip matches. `total` counts all matches before pagination. The top 3 ranked matches prefer descriptions; other entries prefer titles.
 

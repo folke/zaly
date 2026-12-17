@@ -19,7 +19,6 @@ import { LazyCache } from "@zaly/shared/cache"
 import { isHeadless } from "@zaly/shared/env"
 import { BaseLogger, installLogger, Logger } from "@zaly/shared/logger"
 import { dotenv, zalyPaths } from "@zaly/shared/paths"
-import { cleanText } from "@zaly/shared/text"
 import { text } from "@zaly/tui/widgets/text"
 import { join } from "pathe"
 import { PluginManager } from "./plugins.ts"
@@ -289,17 +288,6 @@ export class CliContext extends BaseLogger {
       this.config.on("refresh", () => (ret.active = this.$.tools)) // Update active tools on config refresh
       return ret
     })
-  }
-
-  async allowMcpCall(server: string, tool: string, signal: AbortSignal): Promise<boolean> {
-    if (this.headless || this.exiting || !this.#dialog || signal.aborted) return false
-    return (
-      (await this.confirm({
-        default: false,
-        prompt: `Allow MCP server ${server} to run ${cleanText(tool)}?`,
-        signal,
-      })) === true
-    )
   }
 
   mcp() {

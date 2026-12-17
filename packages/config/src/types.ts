@@ -1,4 +1,4 @@
-import type { PathRules, PermissionPresetName, SearchOptions } from "@zaly/agent"
+import type { McpRules, PathRules, PermissionPresetName, SearchOptions } from "@zaly/agent"
 import type { ReasoningEffort } from "@zaly/ai"
 import type { McpServerConfig } from "@zaly/ai/mcp"
 import type { DeepPartial, Simplify } from "@zaly/shared"
@@ -121,6 +121,8 @@ export type ResolvedConfig = {
     /** Permissions preset to use. Defaults to "permissive". */
     preset: PermissionPresetName
     bash?: PathRules
+    /** Allow or deny MCP actions by their namespace.functionName. */
+    mcp?: McpRules
     network?: PathRules
     read?: PathRules
     write?: PathRules

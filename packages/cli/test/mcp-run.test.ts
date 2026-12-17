@@ -5,6 +5,7 @@ import { runTool } from "@zaly/ai"
 import { McpManager } from "@zaly/ai/mcp"
 import { Logger } from "@zaly/shared/logger"
 import { expect, test } from "vitest"
+import { PermissionManager } from "../../agent/src/permissions/manager.ts"
 
 const fixture = `
 const readline = require('node:readline');
@@ -54,7 +55,7 @@ test("mcp_search ranks tool names and accepts partial keyword matches", async ()
   })
   try {
     const loading = mcp.load()
-    const [search] = createMcpTools(mcp, () => false)
+    const [search] = createMcpTools(mcp)
     for (const query of [
       "ha_search",
       "HOME_ASSISTANT.HA_SEARCH",
@@ -115,15 +116,18 @@ test("mcp_run limits the guest to enabled tools, validates and approves each cal
   })
   try {
     await mcp.load()
-    const tool = createMcpTools(mcp, (_call, signal) => {
-      approvals++
-      if (cancel) {
-        cancel.abort(new Error("cancelled during approval"))
-        expect(signal.aborted).toBe(true)
-      }
-      return approved
-    }).find(({ name }) => name === "mcp_run")!
-    const run = (code: string) => runTool(tool, { code }, {})
+    const permissions = new PermissionManager({
+      allow: async ({ signal }) => {
+        approvals++
+        if (cancel) {
+          cancel.abort(new Error("cancelled during approval"))
+          expect(signal?.aborted).toBe(true)
+        }
+        return approved
+      },
+    }).toolPermissions()
+    const tool = createMcpTools(mcp).find(({ name }) => name === "mcp_run")!
+    const run = (code: string) => runTool(tool, { code }, { permissions })
     expect(await run("console.log(typeof fixture.disabled);")).toMatchObject({
       content: [{ text: "undefined", type: "text" }],
     })
@@ -133,7 +137,7 @@ test("mcp_run limits the guest to enabled tools, validates and approves each cal
     expect(approvals).toBe(0)
     const script = `const value = await fixture.lookup({key: 'test'}); console.log(value.result.count);`
     expect(await run(script)).toMatchObject({
-      error: { message: expect.stringContaining("was not approved") },
+      error: { message: expect.stringContaining("no MCP tool grant") },
     })
     approved = true
     expect(await run(script)).toMatchObject({
@@ -141,7 +145,9 @@ test("mcp_run limits the guest to enabled tools, validates and approves each cal
       isError: false,
     })
     cancel = new AbortController()
-    expect(await runTool(tool, { code: script }, { signal: cancel.signal })).toMatchObject({
+    expect(
+      await runTool(tool, { code: script }, { permissions, signal: cancel.signal })
+    ).toMatchObject({
       error: { message: "cancelled during approval" },
       isError: true,
     })
@@ -179,10 +185,14 @@ test("mcp_run combines enabled servers without collisions or implicit access", a
   })
   try {
     await mcp.load()
-    const [search, inspect, tool] = createMcpTools(mcp, ({ tool: remote }) => {
-      approvals.push(`${remote.client.id}/${remote.def.name}`)
-      return true
-    })
+    const [search, inspect, tool] = createMcpTools(mcp)
+    const scope = new PermissionManager({
+      allow: async ({ access }) => {
+        if (access.kind === "mcp") approvals.push(access.action)
+        return true
+      },
+    }).scope()
+    const { permissions } = scope
     const code = `
       const a = await first.lookup({key: 'start'});
       const b = await second.lookup({key: String(a.result.count)});
@@ -200,14 +210,62 @@ test("mcp_run combines enabled servers without collisions or implicit access", a
       { serverId: "second", types: expect.stringContaining("declare const second: { lookup(") },
     ])
     expect(approvals).toEqual([])
-    expect(await runTool(tool, { code }, {})).toMatchObject({
+    expect(await runTool(tool, { code }, { permissions })).toMatchObject({
       content: [
         { text: "1 1 2", type: "text" },
         { text: "undefined undefined", type: "text" },
       ],
       isError: false,
     })
-    expect(approvals).toEqual(["first/lookup", "second/lookup", "first/lookup"])
+    expect(approvals).toEqual(["first.lookup", "second.lookup"])
+    scope.close()
+  } finally {
+    await mcp.close()
+  }
+})
+
+test("MCP denies hide actions and still win after an approval is pending", async () => {
+  const denied = new PermissionManager({
+    mcp: { tools: { allow: ["*"], deny: ["second.look*"] } },
+    preset: "yolo",
+  })
+  const mcp = new McpManager({
+    cwd: process.cwd(),
+    logger: new Logger(),
+    servers: { first: server, second: server },
+  })
+  try {
+    await mcp.load()
+    const [search, inspect, run] = createMcpTools(mcp)
+    const permissions = denied.toolPermissions()
+    expect(await mcp.prompt(await permissions.mcpVisible())).not.toContain("### second")
+    expect(await runTool(search, {}, { permissions })).toMatchObject({
+      result: { tools: { "first.lookup": "" }, total: 1 },
+    })
+    expect(await runTool(inspect, { tools: ["second.lookup"] }, { permissions })).toMatchObject({
+      result: [{ error: "Unknown MCP tool", name: "second.lookup" }],
+    })
+    expect(
+      await runTool(run, { code: "console.log(typeof second)" }, { permissions })
+    ).toMatchObject({
+      content: [{ text: "undefined", type: "text" }],
+    })
+    const code = "console.log((await second.lookup({key: 'test'})).result.count)"
+    let current = new PermissionManager({
+      allow: async () => {
+        current = denied
+        return true
+      },
+    })
+    const scope = current.scope(async () => current)
+    expect(await runTool(run, { code }, { permissions: scope.permissions })).toMatchObject({
+      isError: true,
+    })
+    scope.close()
+    const unrestricted = new PermissionManager({ preset: "yolo" }).toolPermissions()
+    expect(await runTool(run, { code }, { permissions: unrestricted })).toMatchObject({
+      content: [{ text: "1", type: "text" }],
+    })
   } finally {
     await mcp.close()
   }

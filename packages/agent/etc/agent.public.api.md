@@ -552,6 +552,11 @@ export function isUuidv7(s: string): boolean;
 export function isUuidv7Like(s: string): boolean;
 
 // @public (undocumented)
+export type McpRules = {
+    tools?: PathRules;
+};
+
+// @public (undocumented)
 export function messageTail(messages: readonly Message[], opts: {
     keepTokens?: number;
 }): Message[];
@@ -571,7 +576,7 @@ export type PathRules = {
 export class PermissionManager {
     constructor(opts?: PermissionOptions);
     // (undocumented)
-    check(input: ResourceAccess, grants?: readonly ResourceAccess[]): CheckResult;
+    check(access: ResourceAccess, grants?: readonly ResourceAccess[]): CheckResult;
     // (undocumented)
     readonly cwd: string;
     // (undocumented)
@@ -595,6 +600,7 @@ export type PermissionOptions = FilePolicy & {
     allow?: (req: PermissionRequest) => Promise<boolean>;
     bash?: PathRules;
     network?: PathRules;
+    mcp?: McpRules;
     cwd?: string;
     preset?: PermissionPresetName;
     projectConfigDir?: string;
@@ -606,7 +612,7 @@ export interface PermissionPreset {
     // (undocumented)
     description: string;
     // (undocumented)
-    rules: Pick<PermissionOptions, "network" | "read" | "write">;
+    rules: Pick<PermissionOptions, "mcp" | "network" | "read" | "write">;
 }
 
 // @public (undocumented)
@@ -623,7 +629,11 @@ export interface PermissionRequest {
     // (undocumented)
     reason: string;
     // (undocumented)
+    signal?: AbortSignal;
+    // (undocumented)
     suggestions?: Suggestion[];
+    // (undocumented)
+    turn?: boolean;
 }
 
 // @public (undocumented)
@@ -700,6 +710,9 @@ export type RequestPermissionTool = typeof requestPermissionTool;
 export type ResourceAccess = {
     kind: FileAccess | "network" | "bash";
     path: string;
+} | {
+    kind: "mcp";
+    action: string;
 };
 
 // @public (undocumented)
@@ -1144,6 +1157,10 @@ export type ToolLoader = () => Promise<Tool>;
 export interface ToolPermissions {
     // (undocumented)
     fetch: (url: URL) => Promise<void>;
+    // (undocumented)
+    mcp: (action: string, signal?: AbortSignal) => Promise<void>;
+    // (undocumented)
+    mcpVisible: () => Promise<(action: string) => boolean>;
     // (undocumented)
     read: (path: string) => Promise<void>;
     // (undocumented)

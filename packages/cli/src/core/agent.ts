@@ -54,7 +54,10 @@ export async function loadAgent(ctx: CliContext, opts?: AgentOptions): Promise<{
       const sections = rendered.map((p) => p.text)
       if (hasMcpServers()) {
         const mcp = await ctx.mcp()
-        const catalog = await mcp.prompt()
+        const permissions = await agent.ctx.permissions()
+        const catalog = await mcp.prompt(
+          (action) => permissions.check({ action, kind: "mcp" }).verdict !== "deny"
+        )
         if (catalog) sections.push(catalog)
       }
       return sections
@@ -70,12 +73,7 @@ export async function loadAgent(ctx: CliContext, opts?: AgentOptions): Promise<{
       const mcp = await ctx.mcp()
       const { createMcpTools } = await import("@zaly/agent/mcp")
       const names = new Set(base.map((tool) => tool.name))
-      return [
-        ...base,
-        ...createMcpTools(mcp, ({ tool }, signal) =>
-          ctx.allowMcpCall(tool.client.id, tool.def.name, signal)
-        ).filter((tool) => !names.has(tool.name)),
-      ]
+      return [...base, ...createMcpTools(mcp).filter((tool) => !names.has(tool.name))]
     },
     ...opts,
     session,
@@ -104,6 +102,7 @@ export async function loadAgent(ctx: CliContext, opts?: AgentOptions): Promise<{
   })
 
   ctx.config.on("refresh", () => agent.ctx.invalidate("permissions"))
+  ctx.config.on("update", () => agent.ctx.invalidate("permissions"))
 
   const updateSkills = async () => {
     const paths = ctx.$.skills.enabled ? await ctx.config.resources.skills() : []

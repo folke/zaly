@@ -91,8 +91,9 @@ export class McpClient {
     return true
   }
 
-  prompt(): string | undefined {
+  prompt(visible: (action: string) => boolean = () => true): string | undefined {
     const names = this.tools({ enabled: true })
+      .filter(({ name }) => visible(name))
       .map(({ name }) => name.split(".").pop() ?? "")
       .toSorted()
     if (!names.length) return

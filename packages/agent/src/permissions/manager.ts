@@ -16,6 +16,7 @@ import type {
 
 import { AiError } from "@zaly/ai"
 import { gitRoot, normPath } from "@zaly/shared"
+import { globber } from "@zaly/shared/glob"
 import { statSync } from "node:fs"
 import { dirname } from "pathe"
 import { fetchDestination, matchesHost, validNetworkDestination } from "./hosts.ts"
@@ -43,6 +44,8 @@ export class PermissionManager {
   readonly root: string
   readonly #allow?: PermissionOptions["allow"]
   #paths: ResolvedPolicy
+  #mcpAllow: ReturnType<typeof globber>
+  #mcpDeny: ReturnType<typeof globber>
   #tool?: RequestPermissionTool
 
   constructor(opts: PermissionOptions = {}) {
@@ -52,6 +55,12 @@ export class PermissionManager {
     this.cwd = canonicalPath(normPath(cwd))
     this.#preset = opts.preset ?? "readonly"
     this.#config = config
+    const presetRules: PermissionOptions = permissionPresets[this.#preset].rules
+    this.#mcpAllow = globber([
+      ...(presetRules.mcp?.tools?.allow ?? []),
+      ...(config.mcp?.tools?.allow ?? []),
+    ])
+    this.#mcpDeny = globber([...(config.mcp?.tools?.deny ?? [])])
     this.root = root ? canonicalPath(normPath(this.cwd, root)) : (gitRoot(this.cwd) ?? this.cwd)
     this.#paths = this.#resolve(projectConfigDir)
   }
@@ -59,9 +68,19 @@ export class PermissionManager {
   async #authorize(
     access: ResourceAccess,
     r: CheckResult,
-    desc?: string,
-    allow = this.#allow
+    {
+      allow = this.#allow,
+      desc,
+      signal,
+      turn = false,
+    }: {
+      allow?: PermissionOptions["allow"]
+      desc?: string
+      signal?: AbortSignal
+      turn?: boolean
+    } = {}
   ): Promise<void> {
+    signal?.throwIfAborted()
     if (r.verdict === "allow") return
     if (r.verdict === "ask" && allow) {
       const ok = await allow({
@@ -69,8 +88,11 @@ export class PermissionManager {
         ask: r.ask,
         desc,
         reason: r.reason,
+        signal,
         suggestions: r.suggestions,
+        turn,
       })
+      signal?.throwIfAborted()
       if (ok) return
     }
     throw new AiError({
@@ -125,14 +147,22 @@ export class PermissionManager {
       manager: PermissionManager,
       access: ResourceAccess,
       desc?: string,
-      remember = false
+      signal?: AbortSignal
     ) => {
       assertOpen()
       const result = manager.check(access, turn?.grants)
-      await manager.#authorize(access, result, desc, allow)
+      await manager.#authorize(access, result, { allow, desc, signal, turn: Boolean(turn) })
       assertOpen()
-      if (remember && turn && result.verdict === "ask")
-        turn.grants.push({ kind: access.kind, path: result.target })
+      if (result.verdict === "ask") {
+        const latest = await current()
+        assertOpen()
+        signal?.throwIfAborted()
+        const check = latest.check(access, turn?.grants)
+        if (check.verdict === "deny") await latest.#authorize(access, check)
+        turn?.grants.push(
+          access.kind === "mcp" ? access : { kind: access.kind, path: result.target }
+        )
+      }
     }
     const requireAccess = async (access: ResourceAccess) => authorize(await current(), access)
     const request: ToolPermissions["request"] = async (access, desc) => {
@@ -151,10 +181,16 @@ export class PermissionManager {
             "Network permission requests require a concrete host:port, without a URL or wildcard.",
         })
       }
-      await authorize(manager, access, turn ? desc : undefined, true)
+      await authorize(manager, access, turn ? desc : undefined)
     }
     return {
       fetch: (url) => requireAccess({ kind: "network", path: fetchDestination(url) }),
+      mcp: async (action, signal) =>
+        authorize(await current(), { action, kind: "mcp" }, undefined, signal),
+      mcpVisible: async () => {
+        const manager = await current()
+        return (action) => manager.check({ action, kind: "mcp" }).verdict !== "deny"
+      },
       read: (path) => requireAccess({ kind: "read", path }),
       request,
       search: (path) => {
@@ -279,7 +315,7 @@ export class PermissionManager {
       allowedRoots({
         allow: [
           ...this.#paths[kind].allow,
-          ...grants.filter((g) => g.kind === kind).map((g) => g.path),
+          ...grants.flatMap((g) => (g.kind === kind ? [g.path] : [])),
         ],
         deny: this.#paths[kind].deny,
       })
@@ -302,7 +338,7 @@ export class PermissionManager {
       denyRead: read.deny,
       denyWrite: [...new Set(denyWrite)],
       network: this.#network,
-      networkGrants: grants.filter((grant) => grant.kind === "network").map((grant) => grant.path),
+      networkGrants: grants.flatMap((grant) => (grant.kind === "network" ? [grant.path] : [])),
       readAll,
     }
   }
@@ -326,7 +362,25 @@ export class PermissionManager {
     }
   }
 
-  check({ kind, path }: ResourceAccess, grants: readonly ResourceAccess[] = []): CheckResult {
+  check(access: ResourceAccess, grants: readonly ResourceAccess[] = []): CheckResult {
+    if (access.kind === "mcp") {
+      const { action } = access
+      if (!/^[A-Za-z_$][\w$]*\.[A-Za-z_$][\w$]*$/.test(action) || this.#mcpDeny(action))
+        return { reason: `${action}: denied by MCP tool policy`, verdict: "deny" }
+      if (
+        this.#mcpAllow(action) ||
+        grants.some((grant) => grant.kind === "mcp" && grant.action === action)
+      )
+        return { verdict: "allow" }
+      return {
+        ask: `Allow MCP action ${action}?`,
+        reason: `${action}: no MCP tool grant`,
+        suggestions: [{ access }],
+        target: action,
+        verdict: "ask",
+      }
+    }
+    const { kind, path } = access
     if (kind === "network") {
       const rules = this.#network
       if (rules.deny?.some((rule) => matchesHost(path, rule))) {

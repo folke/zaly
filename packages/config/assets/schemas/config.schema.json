@@ -237,6 +237,10 @@
         "bash": {
           "$ref": "#/definitions/PathRules"
         },
+        "mcp": {
+          "$ref": "#/definitions/McpRules",
+          "description": "Allow or deny MCP actions by their namespace.functionName."
+        },
         "network": {
           "$ref": "#/definitions/PathRules"
         },
@@ -455,6 +459,15 @@
           "items": {
             "type": "string"
           }
+        }
+      },
+      "additionalProperties": false
+    },
+    "McpRules": {
+      "type": "object",
+      "properties": {
+        "tools": {
+          "$ref": "#/definitions/PathRules"
         }
       },
       "additionalProperties": false

@@ -114,18 +114,29 @@ export class McpManager {
     )
   }
 
+  #actions() {
+    const actions = new Map<string, McpTool | undefined>()
+    for (const client of this.#clients.values()) {
+      if (!client.config.enabled) continue
+      for (const tool of client.tools({ enabled: true })) {
+        actions.set(tool.name, actions.has(tool.name) ? undefined : tool)
+      }
+    }
+    return actions
+  }
+
   async tools({ server }: { server?: string } = {}): Promise<McpTool[]> {
-    const clients = await this.clients({ enabled: true, id: server })
-    return clients.flatMap((client) => client.tools({ enabled: true }))
+    await this.#ready()
+    return [...this.#actions().values()].filter(
+      (tool): tool is McpTool =>
+        tool !== undefined && (server === undefined || tool.client.id === server)
+    )
   }
 
   async call(tool: McpTool, args: unknown, ctx: McpToolContext) {
     const { callMcpTool } = await import("./tools.ts")
     return callMcpTool(tool, args, ctx, {
-      enabled: () =>
-        !this.#loading &&
-        this.#clients.get(tool.client.id) === tool.client &&
-        tool.client.config.enabled === true,
+      enabled: () => !this.#loading && this.#actions().get(tool.name) === tool,
       ready: () => this.#ready(),
     })
   }
@@ -143,9 +154,12 @@ export class McpManager {
     await Promise.all([this.#loading, ...clients.map((client) => client.close())])
   }
 
-  async prompt(): Promise<string> {
+  async prompt(visible: (action: string) => boolean = () => true): Promise<string> {
     const clients = await this.clients()
-    const sections = clients.map((client) => client.prompt()).filter(Boolean)
+    const actions = this.#actions()
+    const sections = clients
+      .map((client) => client.prompt((name) => Boolean(actions.get(name)) && visible(name)))
+      .filter(Boolean)
     const help = [
       '- Find functions by task with `mcp_search({ query: "list entities by area" })`.',
       '- Get details and input/output types with `mcp_inspect({ tools: ["namespace.functionName"] })`.',

@@ -18,5 +18,13 @@ export function resolvePermissions(
         permissions[kind][effect] = [...new Set(lists.flat())]
     }
   }
+  if (permissions.mcp?.tools) {
+    const tools = { ...permissions.mcp.tools }
+    for (const effect of ["allow", "deny"] as const) {
+      const lists = layers.flatMap((layer) => layer?.mcp?.tools?.[effect] ?? [])
+      if (lists.length) tools[effect] = [...new Set(lists)]
+    }
+    permissions.mcp = { ...permissions.mcp, tools }
+  }
   return permissions
 }

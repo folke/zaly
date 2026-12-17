@@ -36,9 +36,29 @@ export function validatePermissionPaths(input: unknown): void {
       }
       continue
     }
+    if (scope === "mcp") {
+      if (!rules || typeof rules !== "object" || Array.isArray(rules))
+        throw new Error("permissions.mcp must be an object")
+      for (const [category, rule] of Object.entries(rules)) {
+        if (category !== "tools" || !rule || typeof rule !== "object" || Array.isArray(rule))
+          throw new Error("permissions.mcp accepts only a tools rule object")
+        for (const [effect, patterns] of Object.entries(rule)) {
+          if (
+            (effect !== "allow" && effect !== "deny") ||
+            !Array.isArray(patterns) ||
+            patterns.some(
+              (pattern) =>
+                typeof pattern !== "string" || !pattern.trim() || /^[!]|[\x00-\x1f]/.test(pattern)
+            )
+          )
+            throw new Error(`permissions.mcp.tools.${effect} must be a list of MCP action patterns`)
+        }
+      }
+      continue
+    }
     if (scope !== "read" && scope !== "write" && scope !== "network" && scope !== "bash") {
       throw new Error(
-        `Unknown permissions.${scope}; use bash, read, write, or network with allow/deny lists`
+        `Unknown permissions.${scope}; use bash, read, write, network, or mcp with allow/deny lists`
       )
     }
     if (!rules || typeof rules !== "object" || Array.isArray(rules)) {

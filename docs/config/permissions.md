@@ -91,9 +91,26 @@ default. Set `network.deny: ["*"]` to block all destinations without prompting.
 Bash uses SRT's proxy, which also applies its own restrictions on resolved
 addresses. Configured web search providers are not subject to these rules.
 
+## MCP actions
+
+```json
+{
+  "permissions": {
+    "mcp": {
+      "tools": {
+        "allow": ["home_assistant.ha_get_state"],
+        "deny": ["home_assistant.ha_restart"]
+      }
+    }
+  }
+}
+```
+
+Rules match callable action names (`namespace.functionName`) and support globs such as `home_assistant.ha_get_*`. Denies win over allows, including under `yolo`. Denied actions are hidden from the agent and cannot run. Unmatched actions require approval under `strict`, `readonly`, and `permissive`; `yolo` allows them. These rules do not override the server's tool filters or enablement.
+
 ## Approvals
 
-**Allow once** approves the pending operation. **Always allow** saves a rule in
+**Allow for this turn** grants the requested access until the turn ends. For MCP, the grant covers only the exact action. Outside a turn, **Allow once** approves only the pending operation. **Always allow** saves a rule in
 the project’s `.zaly/config.json`, typically for the containing directory or
 network destination. For an external Git worktree, the dialog can also suggest its root.
 Zaly keeps a trusted project config trusted when it saves an update. If the

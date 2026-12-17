@@ -27,7 +27,7 @@ export type PermissionPresetName = "strict" | "readonly" | "permissive" | "yolo"
 
 export interface PermissionPreset {
   description: string
-  rules: Pick<PermissionOptions, "network" | "read" | "write">
+  rules: Pick<PermissionOptions, "mcp" | "network" | "read" | "write">
 }
 
 // oxlint-disable-next-line sort-keys -- ordered from most to least restrictive
@@ -48,7 +48,12 @@ export const permissionPresets = {
   },
   yolo: {
     description: "Allow any file access unless overridden by an explicit rule.",
-    rules: { network: { allow: ["*"] }, read: { allow: ["*"] }, write: { allow: ["*"] } },
+    rules: {
+      mcp: { tools: { allow: ["*"] } },
+      network: { allow: ["*"] },
+      read: { allow: ["*"] },
+      write: { allow: ["*"] },
+    },
   },
 } as const satisfies Record<PermissionPresetName, PermissionPreset>
 

@@ -39,6 +39,7 @@ export type McpToolContext = {
   signal?: AbortSignal
   transform?: (call: McpToolCall) => MaybePromise<McpToolArgs | undefined>
   allow?: (call: McpToolCall) => MaybePromise<boolean>
+  check?: (call: McpToolCall) => MaybePromise
 }
 
 let validator: Promise<AjvJsonSchemaValidator> | undefined
@@ -92,6 +93,7 @@ export async function callMcpTool(
   if (allow === false)
     throw new AiError({ code: "PERMISSION_DENIED", message: `MCP call ${name} was not approved` })
   await ready()
+  if (ctx.check) await ctx.check({ args, tool })
   const sdk = available()
   signal.throwIfAborted()
   const result = await sdk

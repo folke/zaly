@@ -33,7 +33,7 @@ export class McpManager {
     close(): Promise<void>;
     load(opts?: Partial<McpOptions>): Promise<void>;
     // (undocumented)
-    prompt(): Promise<string>;
+    prompt(visible?: (action: string) => boolean): Promise<string>;
     // (undocumented)
     tools(input?: {
         server?: string;

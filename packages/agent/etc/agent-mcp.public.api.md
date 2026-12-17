@@ -5,11 +5,10 @@
 ```ts
 
 import { McpManager } from '@zaly/ai/mcp';
-import { McpToolCall } from '@zaly/ai/mcp';
 import { Tool } from '@zaly/ai';
 
 // @public (undocumented)
-export function createMcpTools(mcp: McpManager, allow: (call: McpToolCall, signal: AbortSignal) => boolean | Promise<boolean>): Tool[];
+export function createMcpTools(mcp: McpManager): Tool[];
 
 // (No @packageDocumentation comment for this package)
 

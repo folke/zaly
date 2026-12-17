@@ -228,3 +228,12 @@ test("shell fallback reuses the turn grant and rejects a late approval", async (
   pending.resolve(true)
   await expect(result).rejects.toThrow("The requesting turn has ended.")
 })
+
+test.each([
+  ["strict", "ask"],
+  ["readonly", "ask"],
+  ["permissive", "ask"],
+  ["yolo", "allow"],
+] as const)("%s defaults to %s for unmatched MCP actions", (preset, verdict) => {
+  expect(manager(preset).check({ action: "docs.lookup", kind: "mcp" }).verdict).toBe(verdict)
+})

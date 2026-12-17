@@ -1,6 +1,7 @@
 import type { Tool } from "@zaly/ai"
-import type { McpManager, McpToolCall } from "@zaly/ai/mcp"
+import type { McpManager } from "@zaly/ai/mcp"
 import type { QuickJSHostFunction } from "@zaly/shared/quickjs"
+import type { ToolPermissions } from "../permissions/types.ts"
 
 import { AiError, defineTool, Type } from "@zaly/ai"
 import { inspectTool } from "@zaly/ai/mcp"
@@ -11,14 +12,16 @@ function tokenize(text: string): string[] {
   return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
 }
 
-export function createMcpTools(
-  mcp: McpManager,
-  allow: (call: McpToolCall, signal: AbortSignal) => boolean | Promise<boolean>
-): Tool[] {
+export function createMcpTools(mcp: McpManager): Tool[] {
+  const visibleTools = async (permissions?: ToolPermissions) => {
+    const tools = await mcp.tools()
+    const visible = await permissions?.mcpVisible()
+    return visible ? tools.filter(({ name }) => visible(name)) : tools
+  }
   return [
     defineTool({
-      async call({ limit, offset = 0, query = "" }) {
-        const enabled = await mcp.tools()
+      async call({ limit, offset = 0, query = "" }, ctx) {
+        const enabled = await visibleTools(ctx.permissions)
         const catalog = enabled.map(({ client, def, name }) => {
           const info = client.sdk?.getServerVersion()
           return {
@@ -96,8 +99,8 @@ export function createMcpTools(
         }),
     }),
     defineTool({
-      async call({ tools }) {
-        const enabled = await mcp.tools()
+      async call({ tools }, ctx) {
+        const enabled = await visibleTools(ctx.permissions)
         const catalog = new Map(enabled.map((tool) => [tool.name, tool]))
         return {
           result: await Promise.all(
@@ -122,7 +125,13 @@ export function createMcpTools(
     }),
     defineTool({
       async call({ code }, ctx) {
-        const tools = await mcp.tools()
+        const { permissions } = ctx
+        if (!permissions)
+          throw new AiError({
+            code: "PERMISSION_DENIED",
+            message: "No MCP permission policy is available",
+          })
+        const tools = await visibleTools(permissions)
         if (!tools.length)
           throw new AiError({
             code: "MCP_UNAVAILABLE",
@@ -139,7 +148,18 @@ export function createMcpTools(
             if (extra.length) throw new Error("MCP tools take one argument object")
             const callSignal = AbortSignal.any([signal, tool.client.signal])
             const result = await mcp.call(tool, args, {
-              allow: (call) => allow(call, callSignal),
+              allow: async () => {
+                await permissions.mcp(tool.name, callSignal)
+                return true
+              },
+              check: async () => {
+                const visible = await permissions.mcpVisible()
+                if (!visible(tool.name))
+                  throw new AiError({
+                    code: "PERMISSION_DENIED",
+                    message: `${tool.name}: denied by MCP tool policy`,
+                  })
+              },
               signal: callSignal,
             })
             return logs.bind(result)

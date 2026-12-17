@@ -1,6 +1,7 @@
 import { shikiThemes } from "@zaly/tui"
 import { expect, test } from "vitest"
 import configSchema from "../assets/schemas/config.schema.json" with { type: "json" }
+import { resolvePermissions } from "../src/permissions.ts"
 import { validateConfig } from "../src/schemas/config.ts"
 import { validateModels } from "../src/schemas/models.ts"
 import { validateState } from "../src/schemas/state.ts"
@@ -35,6 +36,21 @@ test("config validates MCP server definitions without making transport settings 
   expect(validateConfig({}).mcp).toBeUndefined()
   expect(() => validateConfig({ mcp: { local: { type: "stdio" } } })).toThrow()
   expect(() => validateConfig({ mcp: { remote: { type: "http", command: "docs-mcp" } } })).toThrow()
+})
+
+test("config validates and combines MCP action rules across scopes", () => {
+  const user = {
+    mcp: { tools: { allow: ["home_assistant.ha_get_*"], deny: ["home_assistant.ha_restart"] } },
+  }
+  const project = { mcp: { tools: { allow: ["home_assistant.ha_get_state"], deny: [] } } }
+  expect(validateConfig({ permissions: user }).permissions).toEqual(user)
+  expect(resolvePermissions({ ...project, preset: "permissive" }, project, user).mcp).toEqual({
+    tools: {
+      allow: ["home_assistant.ha_get_state", "home_assistant.ha_get_*"],
+      deny: ["home_assistant.ha_restart"],
+    },
+  })
+  expect(() => validateConfig({ permissions: { mcp: { tools: { ask: ["*"] } } } })).toThrow()
 })
 
 test("config accepts independently configurable background and blocking compaction", () => {
