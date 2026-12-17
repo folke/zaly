@@ -1,15 +1,30 @@
 import type { McpManager, McpServerConfig } from "@zaly/ai/mcp"
 import type { App } from "./app.ts"
 
+import { fitAnsi, stringWidth } from "@zaly/shared/ansi"
 import { cleanText } from "@zaly/shared/text"
 import { isDeepStrictEqual } from "node:util"
 import { mcpCatalog } from "../core/mcp.ts"
+
+const toolHints = [
+  ["readOnlyHint", "Read-only"],
+  ["destructiveHint", "Destructive"],
+  ["idempotentHint", "Idempotent"],
+  ["openWorldHint", "Open world"],
+] as const
+
+type ToolState = {
+  annotations?: ReturnType<Client["tools"]>[number]["def"]["annotations"]
+  before: boolean
+  enabled: boolean
+  desc?: string
+}
 
 type ServerState = {
   config: McpServerConfig
   enabled: boolean
   toolsEnabled: boolean
-  tools?: Map<string, { before: boolean; enabled: boolean; desc?: string }>
+  tools?: Map<string, ToolState>
 }
 
 type Item = {
@@ -18,6 +33,8 @@ type Item = {
   desc?: string
   children?: Item[]
   enabled?: boolean
+  mixed?: boolean
+  group?: boolean
 }
 
 function patchServer(state: ServerState): Pick<McpServerConfig, "enabled" | "tools"> {
@@ -83,23 +100,49 @@ async function pickServer(app: App, manager: McpManager, definitions: Definition
   })
 }
 
+function toolItems(tools: Map<string, ToolState>): Item[] {
+  const states = [...tools.values()]
+  const groups = toolHints.flatMap(([hint, label]): Item[] => {
+    const matches = states.filter((tool) => tool.annotations?.[hint] === true)
+    if (!matches.length) return []
+    return [
+      {
+        get enabled() {
+          return matches.every((tool) => tool.enabled)
+        },
+        set enabled(value) {
+          for (const tool of matches) tool.enabled = value
+        },
+        group: true,
+        get mixed() {
+          return !this.enabled && matches.some((tool) => tool.enabled)
+        },
+        text: label,
+      },
+    ]
+  })
+  return [
+    ...groups,
+    ...[...tools].map(([name, tool]) => ({
+      desc: tool.desc && cleanText(tool.desc),
+      get enabled() {
+        return tool.enabled
+      },
+      set enabled(value) {
+        tool.enabled = value
+      },
+      text: cleanText(name),
+    })),
+  ]
+}
+
 function pickResources(app: App, id: string, state: ServerState, needsSignIn: boolean) {
+  const items = state.tools && toolItems(state.tools)
   const server: Item = {
     children: [
       ...(needsSignIn ? [{ signIn: true, text: "Sign in…" }] : []),
       {
-        children:
-          state.tools &&
-          [...state.tools].map(([name, tool]) => ({
-            desc: tool.desc && cleanText(tool.desc),
-            get enabled() {
-              return tool.enabled
-            },
-            set enabled(value) {
-              tool.enabled = value
-            },
-            text: cleanText(name),
-          })),
+        children: items,
         get enabled() {
           return state.toolsEnabled
         },
@@ -117,6 +160,9 @@ function pickResources(app: App, id: string, state: ServerState, needsSignIn: bo
     },
     text: cleanText(id),
   }
+
+  const maxLabelWidth = Math.max(0, ...(items ?? []).map(({ text }) => stringWidth(text)))
+
   return app.pick<Item>({
     actions: {
       "mcp.select": {
@@ -136,7 +182,16 @@ function pickResources(app: App, id: string, state: ServerState, needsSignIn: bo
     },
     active: needsSignIn ? (item) => item.signIn === true : undefined,
     maxHeight: app.$.ui.treeHeight,
-    multi: { action: false, render: true },
+    render: (item, ctx) => {
+      const { style, width } = ctx
+      let prefix = ""
+      if (item.mixed) prefix = `${style.warn("[-]")} `
+      else if (item.enabled === true) prefix = `${style.mdListChecked("[x]")} `
+      else if (item.enabled === false) prefix = `${style.mdListUnchecked("[ ]")} `
+      const label = item.group ? style.accent(item.text) : style.optionName(item.text)
+      const desc = item.desc ? `  ${style.optionDesc(item.desc)}` : ""
+      return fitAnsi(`${prefix}${fitAnsi(label, maxLabelWidth)}${desc}`, width)
+    },
     root: true,
     title: "MCP Resources",
     tree: server,
@@ -185,9 +240,15 @@ async function editServer(app: App, manager: McpManager, selected: ServerSelecti
   }
   const setTools = (client: Client) => {
     state.tools = new Map(
-      client
-        .tools()
-        .map(({ def, enabled }) => [def.name, { before: enabled, desc: def.description, enabled }])
+      client.tools().map(({ def, enabled }) => [
+        def.name,
+        {
+          annotations: def.annotations,
+          before: enabled,
+          desc: def.title ?? def.description,
+          enabled,
+        },
+      ])
     )
   }
   const canSignIn = async () => {

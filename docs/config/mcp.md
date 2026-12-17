@@ -37,7 +37,7 @@ Follow the server's setup instructions for other authentication methods. A confi
 
 ## Manage servers and tools
 
-In `/mcp`, press **Enter** to open a server, **Tab** to toggle a row, and **Esc** to save. You can turn off the whole Tools category without losing your selection. Editing individual tools saves an explicit `include` list.
+In `/mcp`, press **Enter** to open a server, **Tab** to toggle a row, and **Esc** to save. You can turn off the whole Tools category without losing your selection. Under **Tools**, rows such as **Read-only** toggle all tools with that server-provided hint. The picker saves only the resulting tool selection as an `include` list, not the hints.
 
 In config, `tools.include` and `tools.exclude` match original tool names and support globs; exclusions win. Use `tools.enabled: false` to turn off all tools for a server. [MCP action permissions](permissions.md#mcp-actions) separately control which exposed tools the agent can see and which calls require approval.
 

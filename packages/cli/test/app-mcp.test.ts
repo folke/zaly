@@ -5,9 +5,12 @@ import type { App } from "../src/app/app.ts"
 import { expect, test, vi } from "vitest"
 import { pickMcp } from "../src/app/mcp.ts"
 
-type Row = { children?: Row[]; enabled?: boolean; text: string }
+type Row = { children?: Row[]; enabled?: boolean; mixed?: boolean; text: string }
 
-function setup(edit?: (server: Row, tools: Row) => void, mode?: "plugin" | "project" | "shadowed") {
+function setup(
+  edit?: (server: Row, tools: Row) => void,
+  mode?: "plugin" | "project" | "shadowed" | "hints"
+) {
   const server: McpServerConfig = {
     tools: { exclude: ["get_hidden"], include: ["get_*"] },
     type: "http",
@@ -24,10 +27,15 @@ function setup(edit?: (server: Row, tools: Row) => void, mode?: "plugin" | "proj
       : []
   const update = vi.fn((patch: (raw: Config) => Config) => Object.assign(config, patch(config)))
   const clients = vi.fn(async () => [{ id: "fixture", status: "connected" }])
+  const annotations = new Map([
+    ["get_a", { openWorldHint: true, readOnlyHint: true }],
+    ["get_hidden", { openWorldHint: true, readOnlyHint: true }],
+    ["write_a", { destructiveHint: false }],
+  ])
   const client = vi.fn(async () => ({
     tools: () =>
       ["get_a", "get_b", "get_hidden", "write_a"].map((name, i) => ({
-        def: { name },
+        def: { annotations: mode === "hints" ? annotations.get(name) : undefined, name },
         enabled: i < 2,
       })),
   }))
@@ -107,6 +115,35 @@ test("changing a leaf saves an explicit list of checked tool names", async () =>
   })
   await pickMcp(app)
   expect(config.mcp?.fixture.tools).toEqual({ include: ["get_b"] })
+})
+
+test("hint rows toggle overlapping tool selections without saving hint rules", async () => {
+  const { app, config } = setup((_, tools) => {
+    const [readOnly, openWorld, getA, getB, getHidden, writeA] = tools.children!
+    expect(tools.children?.map(({ text }) => text)).toEqual([
+      "Read-only",
+      "Open world",
+      "get_a",
+      "get_b",
+      "get_hidden",
+      "write_a",
+    ])
+    expect(readOnly.mixed).toBe(true)
+    expect(openWorld.mixed).toBe(true)
+    readOnly.enabled = !readOnly.enabled
+    expect(getHidden.enabled).toBe(true)
+    expect(openWorld.enabled).toBe(true)
+    openWorld.enabled = !openWorld.enabled
+    expect(readOnly.enabled).toBe(false)
+    expect(readOnly.mixed).toBe(false)
+    expect(getB.enabled).toBe(true)
+    expect(writeA.enabled).toBe(false)
+    getA.enabled = true
+    expect(openWorld.mixed).toBe(true)
+    openWorld.enabled = !openWorld.enabled
+  }, "hints")
+  await pickMcp(app)
+  expect(config.mcp?.fixture.tools).toEqual({ include: ["get_a", "get_b", "get_hidden"] })
 })
 
 test("editing a plugin server saves a user override", async () => {
