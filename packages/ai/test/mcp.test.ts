@@ -39,7 +39,7 @@ readline.createInterface({input: process.stdin}).on('line', (line) => {
 });`
 
 const stdio = { args: ["-e", fixture], command: process.execPath, type: "stdio" } as const
-const local = (): McpServerConfig => ({ ...stdio, args: [...stdio.args], enabled: true })
+const local = (): McpServerConfig => ({ ...stdio, args: [...stdio.args] })
 
 test("stdio discovery is paginated and calls require approval after activation", async () => {
   let approved = false

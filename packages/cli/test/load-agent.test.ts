@@ -84,7 +84,6 @@ test("plugin-only MCP servers are available to the agent until unregistered", as
         });`,
         ],
         command: process.execPath,
-        enabled: true,
         type: "stdio",
       },
       id: "fixture",

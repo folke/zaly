@@ -10,7 +10,7 @@ export type McpServerConfig = {
   /** One sentence description of what this server is for.
    * If not set, the server's instructions is used instead. */
   description?: string
-  /** Enable this server. Defaults to false. */
+  /** Enable this server. Defaults to true. */
   enabled?: boolean
   /** Filter advertised tool names. Defaults to all tools on an enabled server. */
   tools?: McpResourceFilter
@@ -84,13 +84,13 @@ export class McpManager {
     const retired = new Map<string, Promise<void>>()
     for (const [id, client] of this.#clients) {
       const config = Object.hasOwn(servers, id) ? servers[id] : undefined
-      if (!config?.enabled || !client.configure({ config, cwd })) {
+      if (!config || config.enabled === false || !client.configure({ config, cwd })) {
         this.#clients.delete(id)
         retired.set(id, client.close())
       }
     }
     const opening = Object.entries(servers).map(async ([id, config]) => {
-      if (!config?.enabled || this.#clients.has(id)) return
+      if (!config || config.enabled === false || this.#clients.has(id)) return
       const closing = retired.get(id)
       if (closing) await closing
       if (this.#closed || opts !== this.#opts) return
@@ -171,14 +171,14 @@ export class McpManager {
     return [...this.#clients.values()].filter(
       (client) =>
         (id === undefined || client.id === id) &&
-        (enabled === undefined || (client.config.enabled ?? false) === enabled)
+        (enabled === undefined || (client.config.enabled ?? true) === enabled)
     )
   }
 
   #actions() {
     const actions = new Map<string, McpTool | undefined>()
     for (const client of this.#clients.values()) {
-      if (!client.config.enabled) continue
+      if (client.config.enabled === false) continue
       for (const tool of client.tools({ enabled: true })) {
         actions.set(tool.name, actions.has(tool.name) ? undefined : tool)
       }

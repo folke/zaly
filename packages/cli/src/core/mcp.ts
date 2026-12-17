@@ -51,5 +51,5 @@ export async function loadMcp(ctx: CliContext): Promise<McpManager> {
 export function hasMcpServers(ctx: CliContext) {
   return mcpCatalog(ctx)
     .effective.values()
-    .some(({ config }) => config.enabled === true)
+    .some(({ config }) => config.enabled !== false)
 }

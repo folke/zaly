@@ -23,7 +23,7 @@ type Item = {
 function patchServer(state: ServerState): Pick<McpServerConfig, "enabled" | "tools"> {
   const patch: Pick<McpServerConfig, "enabled" | "tools"> = {}
   const { config, enabled, tools, toolsEnabled } = state
-  if (enabled !== (config.enabled ?? false)) patch.enabled = enabled
+  if (enabled !== (config.enabled ?? true)) patch.enabled = enabled
   if (tools && [...tools.values()].some((tool) => tool.before !== tool.enabled)) {
     patch.tools = {
       ...(toolsEnabled ? {} : { enabled: false }),
@@ -52,7 +52,7 @@ async function pickServer(app: App, manager: McpManager, definitions: Definition
         canSignIn: client?.canSignIn ?? false,
         definition,
         desc: config.description && cleanText(config.description),
-        enabled: overriddenBy === undefined ? (config.enabled ?? false) : undefined,
+        enabled: overriddenBy === undefined ? (config.enabled ?? true) : undefined,
         status: client?.status,
         text: cleanText(id),
       }
@@ -180,7 +180,7 @@ async function editServer(app: App, manager: McpManager, selected: ServerSelecti
   assertCurrent(app, definition)
   const state: ServerState = {
     config,
-    enabled: config.enabled ?? false,
+    enabled: config.enabled ?? true,
     toolsEnabled: config.tools?.enabled ?? true,
   }
   const setTools = (client: Client) => {

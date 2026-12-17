@@ -1,44 +1,54 @@
 # MCP servers
 
-Add an `mcp` section to your [user `config.json` or project `.zaly/config.json`](./index.md#configuration-files). Project definitions are only available after you approve that revision of the project config in `/resources --project`. A project definition with the same name as a user definition replaces it entirely; it never inherits the user's headers or environment variables. Enabled servers connect when Zaly first needs the MCP catalog for the agent or `/mcp`, not during startup. The agent sees a short description and the enabled tool names for each server.
+MCP servers give the agent access to tools from external services and local programs.
+
+## Set up a server
+
+Add an `mcp` entry to your [user `config.json` or project `.zaly/config.json`](./index.md#configuration-files). Servers are **enabled by default**; set `"enabled": false` to keep a definition without activating it. Zaly connects when the agent or `/mcp` first needs the server, not during startup.
 
 ```json
 {
   "$schema": "https://zaly.dev/schemas/config.schema.json",
   "mcp": {
+    "linear": {
+      "type": "http",
+      "url": "https://mcp.linear.app/mcp"
+    },
     "local-docs": {
       "type": "stdio",
       "command": "docs-mcp",
       "args": ["--stdio"],
-      "enabled": true,
       "tools": { "include": ["get_*"] }
-    },
-    "hosted-docs": {
-      "type": "http",
-      "url": "https://mcp.example.com/mcp",
-      "headers": { "Authorization": "Bearer ${DOCS_MCP_TOKEN}" }
     }
   }
 }
 ```
 
-- **stdio:** Set `command` to an installed executable and pass arguments separately in `args`. Zaly launches the command without a shell, from the agent's working directory. Use `env` for additional environment variables.
-- **Streamable HTTP:** Set `url` to the server's MCP endpoint and supply optional `headers`. Headers require HTTPS outside loopback. `env` and `headers` support `${VAR}` references.
+- **Streamable HTTP:** Set `url` to the server's MCP endpoint. Use optional `headers` for credentials or other request headers. Headers require HTTPS outside loopback.
+- **stdio:** Set `command` to an installed executable and pass arguments separately in `args`. Zaly launches it without a shell, from the agent's working directory. Use `env` for extra environment variables.
 
-Servers are disabled by default. An enabled server exposes all tools unless filtered. `tools.include` and `tools.exclude` match original tool names and support globs; exclusions win. Use `tools.enabled: false` to turn off the whole category.
+Both `headers` and `env` support `${VAR}` references. Only connect to servers you trust. Local servers run with your user's privileges, outside Zaly's Bash sandbox and file permissions.
 
-Run `/mcp` to manage servers and tools. Press **Enter** on a server to open its resource picker, **Tab** to toggle a row, and **Esc** to save. Editing individual tools saves an explicit `include` list. Server and category toggles preserve the existing filter.
+### Sign in to an HTTP server
 
-`/mcp` also shows servers registered by plugins. Project config overrides user config, and either overrides a plugin definition with the same ID. If multiple plugins register the same ID, the last registration wins. Overridden entries remain visible but cannot be used. Editing an active plugin definition saves a user config override.
+For an OAuth server such as Linear, open `/mcp`, select the server, and choose **Sign in…**. If your browser is on a different machine, open the displayed URL there and paste the full callback URL into Zaly after signing in, even if the final page doesn't load.
 
-For HTTP servers that require OAuth, open the server in `/mcp` and choose **Sign in…**. If the browser is on a different machine, open the displayed authorization URL there and paste the full callback URL into Zaly after signing in, even if the final page fails to load. Signing in does not enable a disabled server. A configured `Authorization` header takes precedence over OAuth.
+Follow the server's setup instructions for other authentication methods. A configured `Authorization` header takes precedence over OAuth.
 
-Zaly currently uses dynamic client registration. Servers that require a pre-registered app, such as GitHub’s hosted MCP server, can instead use an `Authorization` header if they support personal access tokens. For GitHub, set it to `Bearer ${GITHUB_MCP_TOKEN}` and put the token in your Zaly `.env`.
+## Manage servers and tools
 
-When an MCP server is enabled, use `mcp_search` to find callable aliases, `mcp_inspect` for their schemas, and `mcp_run({ code })` to call them directly, e.g. `await home_assistant.ha_get_skill_guide({})`. Tools are available only in the JavaScript sandbox. [MCP action permissions](permissions.md#mcp-actions) control which tools the agent can see and which calls require approval. Only `console.log()` output reaches the model; logging a resource link does not fetch it.
+In `/mcp`, press **Enter** to open a server, **Tab** to toggle a row, and **Esc** to save. You can turn off the whole Tools category without losing your selection. Editing individual tools saves an explicit `include` list.
 
-`mcp_search` returns up to 3 ranked matches by default, or up to 30 when `query` is omitted or blank. Set `limit` (1–30) to override the page size and `offset` to skip matches. `total` counts all matches before pagination. The top 3 ranked matches prefer descriptions; other entries prefer titles.
+In config, `tools.include` and `tools.exclude` match original tool names and support globs; exclusions win. Use `tools.enabled: false` to turn off all tools for a server. [MCP action permissions](permissions.md#mcp-actions) separately control which exposed tools the agent can see and which calls require approval.
 
-Zaly negotiates MCP `2026-07-28` and `2025-11-25`.
+Project definitions are available after you approve that revision of the project config in `/resources --project`. Project config overrides user config, which overrides plugin definitions. The winning entry replaces the entire definition, even when disabled; it never inherits headers or environment variables from another entry. When plugins share an ID, the last registration wins. `/mcp` shows overridden entries as read-only. Editing an active plugin definition saves a user config override.
 
-Only connect to servers you trust. A local MCP server runs with your user's privileges and is **not** contained by Zaly's Bash sandbox or file permissions. Zaly does not install servers for you.
+## How the agent discovers tools
+
+Ask Zaly for what you want done—for example, “Who am I signed in as on Linear?” You don't need to know the tool name or write a script.
+
+The agent sees a short description and the available tool names for each server. It can search by task with `mcp_search` and get input and output types for specific tools with `mcp_inspect`. It doesn't load every tool schema into the prompt.
+
+The agent calls tools through `mcp_run` (Code Mode), a JavaScript sandbox where it can combine calls and process results. Only what the script logs is returned to the model. Logging a resource link does not fetch it.
+
+Zaly currently supports MCP tools, not resource browsing or reads, prompts, or subscriptions. It negotiates MCP `2026-07-28` and `2025-11-25`.

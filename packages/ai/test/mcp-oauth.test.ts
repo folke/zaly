@@ -423,7 +423,7 @@ test("a disabled MCP server retains auth status and accepts a pasted callback UR
   const fixture = await oauthFixture()
   try {
     const mcp = fixture.manager()
-    await mcp.load({ servers: { fixture: { type: "http", url: fixture.resource } } })
+    await mcp.load({ servers: { fixture: { enabled: false, type: "http", url: fixture.resource } } })
     await expect(mcp.client("fixture")).rejects.toThrow("sign-in required")
     const [pending] = await mcp.clients({ id: "fixture" })
     expect(pending.status).toBe("sign-in-required")

@@ -554,7 +554,7 @@ Values:
         },
         "enabled": {
           "type": "boolean",
-          "description": "Enable this server. Defaults to false."
+          "description": "Enable this server. Defaults to true."
         },
         "tools": {
           "$ref": "#/definitions/McpResourceFilter",
@@ -589,7 +589,7 @@ Values:
         },
         "enabled": {
           "type": "boolean",
-          "description": "Enable this server. Defaults to false."
+          "description": "Enable this server. Defaults to true."
         },
         "tools": {
           "$ref": "#/definitions/McpResourceFilter",

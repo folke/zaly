@@ -9,7 +9,6 @@ type Row = { children?: Row[]; enabled?: boolean; text: string }
 
 function setup(edit?: (server: Row, tools: Row) => void, mode?: "plugin" | "project" | "shadowed") {
   const server: McpServerConfig = {
-    enabled: true,
     tools: { exclude: ["get_hidden"], include: ["get_*"] },
     type: "http",
     url: "https://example.com/mcp",
