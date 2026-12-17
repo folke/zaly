@@ -32,11 +32,16 @@
       "bun": "./src/index.ts",
       "default": "./dist/index.mjs"
     },
+    "./mcp": {
+      "bun": "./src/mcp/index.ts",
+      "default": "./dist/mcp.mjs"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
     "exports": {
       ".": "./dist/index.mjs",
+      "./mcp": "./dist/mcp.mjs",
       "./package.json": "./package.json"
     },
     "access": "public"
@@ -50,9 +55,11 @@
     "test": "z test"
   },
   "dependencies": {
+    "@modelcontextprotocol/client": "^2.5.0",
     "@zaly/shared": "workspace:*"
   },
   "devDependencies": {
+    "json-schema-to-typescript": "^16.0.0",
     "jsonrepair": "^3.15.0",
     "mitata": "^1.0.34"
   },
@@ -64,6 +71,15 @@
     "node": ">=22.18.0"
   },
   "inlinedDependencies": {
-    "jsonrepair": "3.15.0"
+    "@apidevtools/json-schema-ref-parser": "11.9.3",
+    "@jsdevtools/ono": "7.1.3",
+    "js-yaml": [
+      "4.3.3",
+      "5.6.0"
+    ],
+    "json-schema-to-typescript": "16.0.0",
+    "jsonrepair": "3.15.0",
+    "lodash": "4.18.1",
+    "prettier": "3.10.3"
   }
 }
