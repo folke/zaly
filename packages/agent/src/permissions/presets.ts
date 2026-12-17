@@ -77,6 +77,7 @@ export function protectedReadPaths(): string[] {
     normPath(env.CODEX_HOME?.length ? env.CODEX_HOME : "~/.codex", "auth.json"),
     join(dataHome, "opencode", "auth.json"),
     join(zalyPaths.env.state, "auth.json"),
+    join(zalyPaths.env.state, "mcp-auth.json"),
   ]
 }
 

@@ -4,6 +4,8 @@
 
 ```ts
 
+import { Logger } from '@zaly/shared/logger';
+import { MaybePromise } from '@zaly/shared';
 import { QuickJSHostResult } from '@zaly/shared/quickjs';
 import { QuickJSRunResult } from '@zaly/shared/quickjs';
 
@@ -31,14 +33,23 @@ export class McpManager {
     }): Promise<McpClient[]>;
     // (undocumented)
     close(): Promise<void>;
-    load(opts?: Partial<McpOptions>): Promise<void>;
+    load(opts?: Partial<Omit<McpOptions, "authPath">>): Promise<void>;
     // (undocumented)
     prompt(visible?: (action: string) => boolean): Promise<string>;
+    signIn(id: string, callbacks: McpSignInCallbacks): Promise<McpClient | undefined>;
     // (undocumented)
     tools(input?: {
         server?: string;
     }): Promise<McpTool[]>;
 }
+
+// @public (undocumented)
+export type McpOptions = {
+    servers: Partial<Record<string, McpServerConfig>>;
+    logger: Logger;
+    cwd: string;
+    authPath?: string;
+};
 
 // @public (undocumented)
 export class McpResourceMatcher {
@@ -62,6 +73,20 @@ export type McpServerConfig = {
     url: string;
     headers?: Record<string, string>;
 });
+
+// @public (undocumented)
+export type McpSignInCallbacks = {
+    browse?: (url: string) => MaybePromise;
+    notify?: (opts: {
+        title: string;
+        details?: string;
+    }) => MaybePromise;
+    prompt?: (message: string) => Promise<string | undefined>;
+    signal?: AbortSignal;
+};
+
+// @public (undocumented)
+export type McpStatus = "disconnected" | "connecting" | "connected" | "failed" | "sign-in-required" | "credentials-rejected";
 
 // @public (undocumented)
 export type McpToolCall = {

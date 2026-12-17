@@ -13,6 +13,7 @@ type ServerState = {
 
 type Item = {
   text: string
+  signIn?: boolean
   desc?: string
   children?: Item[]
   enabled?: boolean
@@ -47,14 +48,34 @@ export async function pickMcp(app: App): Promise<void> {
     }
     const manager = await app.ctx.mcp()
     const clients = await app.withLoading(() => manager.clients())
-    const statuses = new Map(clients.map(({ id, status }) => [id, status]))
+    const byId = new Map(clients.map((client) => [client.id, client]))
     const selected = await app.pick({
       items: Object.entries(servers).map(([id, config]) => ({
+        canSignIn: byId.get(id)?.canSignIn ?? false,
         config,
         desc: config.description && cleanText(config.description),
+        enabled: config.enabled ?? false,
         id,
-        text: `${cleanText(id)} (${config.enabled ? (statuses.get(id) ?? "disconnected") : "disabled"})`,
+        status: byId.get(id)?.status,
+        text: cleanText(id),
       })),
+      multi: { action: false, render: true },
+      render: (item, { style }) => {
+        const status = item.status
+        const labels = {
+          connected: "✓ Connected",
+          connecting: "  Connecting",
+          "credentials-rejected": "× Credentials rejected",
+          disconnected: "  Not connected",
+          failed: "× Connection failed",
+          "sign-in-required": "× Sign-in required",
+        }
+        const value = labels[status ?? "disconnected"].padEnd(24)
+        let label = style.muted(value)
+        if (value.startsWith("✓")) label = style.success(value)
+        else if (value.startsWith("×")) label = style.error(value)
+        return `${style.optionName(item.text.padEnd(27))} ${label} ${style.muted(item.desc ?? "")}`
+      },
       title: "MCP Servers",
     })
     if (!selected || app.isExiting()) return
@@ -72,8 +93,7 @@ export async function pickMcp(app: App): Promise<void> {
         enabled: config.enabled ?? false,
         toolsEnabled: config.tools?.enabled ?? true,
       }
-      try {
-        const client = await app.withLoading(() => manager.client(id))
+      const setTools = (client: Awaited<ReturnType<typeof manager.client>>) => {
         state.tools = new Map(
           client
             .tools()
@@ -82,55 +102,107 @@ export async function pickMcp(app: App): Promise<void> {
               { before: enabled, desc: def.description, enabled },
             ])
         )
-      } catch (error) {
-        if (!app.isExiting())
-          app.notify(error instanceof Error ? error.message : "MCP connection failed", {
-            level: "error",
-          })
+      }
+      let needsSignIn =
+        selected.canSignIn &&
+        (selected.status === "sign-in-required" || selected.status === "credentials-rejected")
+      if (!needsSignIn) {
+        try {
+          setTools(await app.withLoading(() => manager.client(id)))
+        } catch (error) {
+          const matches = await manager.clients({ id })
+          needsSignIn = matches.at(0)?.canSignIn ?? false
+          if (!needsSignIn && !app.isExiting())
+            app.notify(error instanceof Error ? error.message : "MCP connection failed", {
+              level: "error",
+            })
+        }
       }
       if (app.isExiting()) return
       checkConfig()
 
-      const server: Item = {
-        children: [
-          {
-            children:
-              state.tools &&
-              [...state.tools].map(([name, tool]) => ({
-                desc: tool.desc && cleanText(tool.desc),
-                get enabled() {
-                  return tool.enabled
-                },
-                set enabled(value) {
-                  tool.enabled = value
-                },
-                text: cleanText(name),
-              })),
-            get enabled() {
-              return state.toolsEnabled
+      // A sign-in action closes this picker, then reopens it with the refreshed catalog.
+      /* oxlint-disable no-await-in-loop */
+      for (;;) {
+        const server: Item = {
+          children: [
+            ...(needsSignIn ? [{ signIn: true, text: "Sign in…" }] : []),
+            {
+              children:
+                state.tools &&
+                [...state.tools].map(([name, tool]) => ({
+                  desc: tool.desc && cleanText(tool.desc),
+                  get enabled() {
+                    return tool.enabled
+                  },
+                  set enabled(value) {
+                    tool.enabled = value
+                  },
+                  text: cleanText(name),
+                })),
+              get enabled() {
+                return state.toolsEnabled
+              },
+              set enabled(value) {
+                state.toolsEnabled = value
+              },
+              text: "Tools",
             },
-            set enabled(value) {
-              state.toolsEnabled = value
-            },
-            text: "Tools",
+          ],
+          get enabled() {
+            return state.enabled
           },
-        ],
-        get enabled() {
-          return state.enabled
-        },
-        set enabled(value) {
-          state.enabled = value
-        },
-        text: cleanText(id),
+          set enabled(value) {
+            state.enabled = value
+          },
+          text: cleanText(id),
+        }
+        const choice = await app.pick<Item>({
+          actions: {
+            "mcp.select": {
+              desc: "Toggle selection or sign in",
+              fn: ({ node }) => {
+                const item = node.item
+                if (!item) return
+                if (item.signIn) node.action("select.accept")
+                else if (item.enabled !== undefined) {
+                  item.enabled = !item.enabled
+                  node.invalidate()
+                }
+              },
+              keys: ["enter", "tab"],
+              priority: 10,
+            },
+          },
+          active: needsSignIn ? (item) => item.signIn === true : undefined,
+          maxHeight: app.$.ui.treeHeight,
+          multi: { action: false, render: true },
+          root: true,
+          title: "MCP Resources",
+          tree: server,
+          whichKey: true,
+        })
+        if (!choice?.signIn || !needsSignIn || app.isExiting()) break
+        checkConfig()
+        const { withOAuth } = await import("./oauth.ts")
+        try {
+          const client = await withOAuth(app, (callbacks) => manager.signIn(id, callbacks))
+          if (client) {
+            setTools(client)
+            needsSignIn = false
+          }
+        } catch (error) {
+          const matches = await manager.clients({ id })
+          needsSignIn = matches.at(0)?.canSignIn ?? false
+          if (!app.isExiting())
+            app.notify(error instanceof Error ? error.message : "MCP sign-in failed", {
+              level: "error",
+            })
+        }
+        if (app.isExiting()) return
+        checkConfig()
       }
-      await app.pick<Item>({
-        maxHeight: app.$.ui.treeHeight,
-        multi: true,
-        root: true,
-        title: "MCP Resources",
-        tree: server,
-        whichKey: true,
-      })
+      /* oxlint-enable no-await-in-loop */
       if (app.isExiting()) return
 
       const patch = patchServer(state)

@@ -15,6 +15,10 @@ type PageOpts = {
   tone: "ok" | "error"
 }
 
+function escapeHtml(text: string): string {
+  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+}
+
 function page(opts: PageOpts): string {
   const accent = opts.tone === "ok" ? "#07b5ef" : "#ef4444"
   const accentDark = opts.tone === "ok" ? "#5dd4ff" : "#f87171"
@@ -22,7 +26,7 @@ function page(opts: PageOpts): string {
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>${opts.tagline}</title>
+<title>${escapeHtml(opts.tagline)}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -115,11 +119,11 @@ function page(opts: PageOpts): string {
 <main>
   <div class="tagline">
     <span class="bracket">[</span>
-    <span>${opts.tagline}</span>
+    <span>${escapeHtml(opts.tagline)}</span>
     <span class="bracket">]</span>
   </div>
   <h1>${opts.heading}<span class="italic"> ${opts.italic}</span></h1>
-  <p class="lede">${opts.body}</p>
+  <p class="lede">${escapeHtml(opts.body)}</p>
   <div class="rule"></div>
   <p class="meta">you can close this window — return to your terminal</p>
 </main>
@@ -128,9 +132,11 @@ function page(opts: PageOpts): string {
 `
 }
 
-export function oauthSuccessPage(provider: string): string {
+export function oauthSuccessPage(provider: string, body?: string): string {
   return page({
-    body: `Your ${provider} account is now linked to zaly. The terminal will pick up your new credentials automatically.`,
+    body:
+      body ??
+      `Your ${provider} account is now linked to zaly. The terminal will pick up your new credentials automatically.`,
     heading: "Authorized.",
     italic: "you're in.",
     tagline: `zaly · ${provider}`,
@@ -151,6 +157,6 @@ export function oauthErrorPage(provider: string, error: string): string {
 export function oauthPages(provider: string) {
   return {
     error: (error: string) => oauthErrorPage(provider, error),
-    success: () => oauthSuccessPage(provider),
+    success: (body?: string) => oauthSuccessPage(provider, body),
   }
 }

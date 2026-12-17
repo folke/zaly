@@ -6,13 +6,22 @@ import type {
 } from "@modelcontextprotocol/client"
 import type { Logger } from "@zaly/shared/logger"
 import type { McpServerConfig, McpStatus } from "./mcp.ts"
+import type { McpAuthStatus, McpAuthStore, McpSignInCallbacks } from "./oauth.ts"
 import type { McpTool } from "./tools.ts"
 
+import { SdkError, SdkErrorCode } from "@modelcontextprotocol/client"
 import { isDeepStrictEqual } from "node:util"
+import { isLoopback, McpAuthCancelledError, McpAuthError, McpOAuth } from "./oauth.ts"
 import { McpResourceMatcher } from "./resource.ts"
 
 const CONNECT_TIMEOUT = 10_000
 const SUPPORTED_PROTOCOL_VERSIONS = ["2026-07-28", "2025-11-25"]
+
+function authStatus(error: unknown): McpAuthStatus | undefined {
+  if (error instanceof McpAuthError) return error.status
+  if (error instanceof SdkError && error.code === SdkErrorCode.ClientHttpAuthentication)
+    return "credentials-rejected"
+}
 
 export type McpToolDefinition = ListToolsResult["tools"][number]
 
@@ -65,12 +74,16 @@ export class McpClient {
   #matcher: McpResourceMatcher
   #controller = new AbortController()
   #client?: Client
+  #oauth?: McpOAuth
   #tools: McpTool[] = []
   #pending?: Promise<void>
   #closing?: Promise<void>
   #status: McpStatus = "disconnected"
 
-  constructor(opts: McpClientOptions) {
+  constructor(
+    opts: McpClientOptions,
+    private auth?: McpAuthStore
+  ) {
     this.#opts = opts
     this.#matcher = new McpResourceMatcher(opts.config.tools)
   }
@@ -123,6 +136,11 @@ export class McpClient {
     return this.#opts.cwd
   }
 
+  /** Whether this connection has received a Bearer challenge eligible for OAuth. */
+  get canSignIn(): boolean {
+    return this.#oauth?.canSignIn ?? false
+  }
+
   get status(): McpStatus {
     return this.#status
   }
@@ -153,16 +171,20 @@ export class McpClient {
     return this.#tools.filter(({ enabled }) => enabled === opts.enabled)
   }
 
-  connect(): Promise<void> {
+  connect(callbacks?: McpSignInCallbacks): Promise<void> {
     this.signal.throwIfAborted()
     if (this.#status === "connected") return Promise.resolve()
     if (this.#pending) return this.#pending
     this.#status = "connecting"
-    return (this.#pending = this.#connect())
+    return (this.#pending = this.#connect(callbacks))
   }
 
-  async #connect(): Promise<void> {
-    const { signal, id, config } = this
+  async #connect(callbacks?: McpSignInCallbacks): Promise<void> {
+    const { id, config } = this
+    const signal = callbacks?.signal
+      ? AbortSignal.any([this.signal, callbacks.signal])
+      : this.signal
+    const timeout = callbacks ? 310_000 : CONNECT_TIMEOUT
     const logger = this.#logger
     try {
       const { Client } = await import("@modelcontextprotocol/client")
@@ -184,33 +206,48 @@ export class McpClient {
           supportedProtocolVersions: SUPPORTED_PROTOCOL_VERSIONS,
           versionNegotiation: {
             mode: "auto",
-            probe: { timeoutMs: config.type === "stdio" ? 1000 : CONNECT_TIMEOUT },
+            probe: { timeoutMs: config.type === "stdio" ? 1000 : timeout },
           },
         }
       )
-      const transport = await this.#transport()
+      const transport = await this.#transport(callbacks)
       signal.throwIfAborted()
       this.#client = client
-      await client.connect(transport, { signal, timeout: CONNECT_TIMEOUT })
+      await client.connect(transport, { signal, timeout })
       signal.throwIfAborted()
       // oxlint-disable-next-line unicorn/prefer-add-event-listener -- SDK callback
       client.onclose = () => {
-        if (!signal.aborted) void this.#fail()
+        if (!this.signal.aborted) void this.#fail()
+      }
+      // oxlint-disable-next-line unicorn/prefer-add-event-listener -- SDK callback
+      client.onerror = (error) => {
+        const status = authStatus(error)
+        if (status && this.status === "connected") void this.#fail(status)
       }
       if (this.capabilities?.tools) {
         const initial = this.#tools
-        const { tools } = await client.listTools(undefined, { signal, timeout: CONNECT_TIMEOUT })
+        const { tools } = await client.listTools(undefined, { signal, timeout })
         signal.throwIfAborted()
         if (this.#tools === initial) this.#updateTools(tools)
       }
       this.#status = "connected"
     } catch (error) {
-      await this.#fail()
+      const status = authStatus(error)
+      await this.#fail(status ?? (callbacks?.signal?.aborted ? "sign-in-required" : "failed"))
+      if (error instanceof McpAuthCancelledError || (callbacks && error instanceof McpAuthError))
+        throw error
+      if (status) {
+        // oxlint-disable-next-line eslint/preserve-caught-error -- Do not propagate upstream auth response bodies.
+        throw new Error(
+          `MCP server ${id}: ${status === "sign-in-required" ? "sign-in required" : "credentials rejected"}.`
+        )
+      }
       throw new Error(
         `Could not connect to MCP server ${id}. Check its configuration and whether it is reachable.`,
         { cause: error }
       )
     } finally {
+      this.#oauth?.finishSignIn()
       this.#pending = undefined
     }
   }
@@ -230,7 +267,7 @@ export class McpClient {
     this.#tools = ret
   }
 
-  async #transport() {
+  async #transport(callbacks?: McpSignInCallbacks) {
     const config = this.config
     if (config.type === "stdio") {
       const { StdioClientTransport } = await import("@modelcontextprotocol/client/stdio")
@@ -245,21 +282,34 @@ export class McpClient {
     const url = new URL(config.url)
     if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.hash)
       throw new Error("MCP requires an HTTP(S) URL without user info")
-    const headers = resolveEnv(config.headers)
-    if (
-      headers &&
-      Object.keys(headers).length &&
-      url.protocol !== "https:" &&
-      !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
-    )
+    const headers = new Headers(resolveEnv(config.headers))
+    const secure = url.protocol === "https:" || isLoopback(url)
+    if (headers.keys().next().done === false && !secure)
       throw new Error("MCP headers require HTTPS outside loopback")
+    const store = secure && !headers.has("Authorization") ? this.auth : undefined
+    if (callbacks && !store) throw new McpAuthError("credentials-rejected")
     const { StreamableHTTPClientTransport } = await import("@modelcontextprotocol/client")
-    return new StreamableHTTPClientTransport(url, { requestInit: { headers, redirect: "error" } })
+    if (store)
+      this.#oauth = new McpOAuth(url, store, this.signal, {
+        callbacks,
+        credentials: await store.get(url.href),
+        name: this.id,
+      })
+    return new StreamableHTTPClientTransport(url, {
+      authProvider: this.#oauth ?? {
+        onUnauthorized: () => {
+          throw new McpAuthError("credentials-rejected")
+        },
+        token: async () => undefined,
+      },
+      onInsufficientScope: "throw",
+      requestInit: { headers, redirect: "error" },
+    })
   }
 
-  async #fail(): Promise<void> {
+  async #fail(status: McpStatus = "failed"): Promise<void> {
     if (this.signal.aborted) return
-    this.#status = "failed"
+    this.#status = status
     await this.#dispose()
   }
 

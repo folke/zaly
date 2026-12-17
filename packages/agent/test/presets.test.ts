@@ -61,6 +61,7 @@ test.each(["strict", "readonly", "permissive", "yolo"] as const)(
       normPath(codex?.length ? codex : "~/.codex", "auth.json"),
       normPath(data?.length ? data : "~/.local/share", "opencode", "auth.json"),
       join(zalyPaths.env.state, "auth.json"),
+      join(zalyPaths.env.state, "mcp-auth.json"),
     ]) {
       expect(m.check({ kind: "read", path }).verdict).toBe(preset === "yolo" ? "allow" : "deny")
       if (preset !== "yolo") expect(shell?.denyRead).toContain(path)

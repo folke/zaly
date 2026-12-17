@@ -23,11 +23,15 @@ Add an `mcp` section to your [user `config.json` or project `.zaly/config.json`]
 ```
 
 - **stdio:** Set `command` to an installed executable and pass arguments separately in `args`. Zaly launches the command without a shell, from the agent's working directory. Use `env` for additional environment variables.
-- **Streamable HTTP:** Set `url` to the server's MCP endpoint and supply optional `headers`. Headers require HTTPS outside loopback. `env` and `headers` support `${VAR}` references. Browser OAuth is not supported yet.
+- **Streamable HTTP:** Set `url` to the server's MCP endpoint and supply optional `headers`. Headers require HTTPS outside loopback. `env` and `headers` support `${VAR}` references.
 
 Servers are disabled by default. An enabled server exposes all tools unless filtered. `tools.include` and `tools.exclude` match original tool names and support globs; exclusions win. Use `tools.enabled: false` to turn off the whole category.
 
 Run `/mcp` to manage servers and tools. Press **Enter** on a server to open its resource picker, **Tab** to toggle a row, and **Esc** to save. Editing individual tools saves an explicit `include` list. Server and category toggles preserve the existing filter.
+
+For HTTP servers that require OAuth, open the server in `/mcp` and choose **Sign in…**. If the browser is on a different machine, open the displayed authorization URL there and paste the full callback URL into Zaly after signing in, even if the final page fails to load. Signing in does not enable a disabled server. A configured `Authorization` header takes precedence over OAuth.
+
+Zaly currently uses dynamic client registration. Servers that require a pre-registered app, such as GitHub’s hosted MCP server, can instead use an `Authorization` header if they support personal access tokens. For GitHub, set it to `Bearer ${GITHUB_MCP_TOKEN}` and put the token in your Zaly `.env`.
 
 When an MCP server is enabled, use `mcp_search` to find callable aliases, `mcp_inspect` for their schemas, and `mcp_run({ code })` to call them directly, e.g. `await home_assistant.ha_get_skill_guide({})`. Tools are available only in the JavaScript sandbox. [MCP action permissions](permissions.md#mcp-actions) control which tools the agent can see and which calls require approval. Only `console.log()` output reaches the model; logging a resource link does not fetch it.
 

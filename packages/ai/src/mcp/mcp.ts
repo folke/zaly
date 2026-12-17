@@ -1,8 +1,10 @@
 import type { Logger } from "@zaly/shared/logger"
+import type { McpSignInCallbacks } from "./oauth.ts"
 import type { McpResourceFilter } from "./resource.ts"
 import type { McpTool, McpToolContext } from "./tools.ts"
 
 import { McpClient } from "./client.ts"
+import { McpAuthCancelledError, McpAuthStore } from "./oauth.ts"
 
 export type McpServerConfig = {
   /** One sentence description of what this server is for.
@@ -22,12 +24,20 @@ export type McpServerConfig = {
   | { type: "http"; url: string; headers?: Record<string, string> }
 )
 
-export type McpStatus = "disconnected" | "connecting" | "connected" | "failed"
+export type McpStatus =
+  | "disconnected"
+  | "connecting"
+  | "connected"
+  | "failed"
+  | "sign-in-required"
+  | "credentials-rejected"
 
 export type McpOptions = {
   servers: Partial<Record<string, McpServerConfig>>
   logger: Logger
   cwd: string
+  /** File for endpoint-bound OAuth credentials. Omit for in-memory credentials. */
+  authPath?: string
 }
 
 /** Owns server connections and the tool allowlists for one CLI instance. */
@@ -36,13 +46,16 @@ export class McpManager {
   #loading?: Promise<void>
   #closed = false
   #opts: McpOptions
+  #auth: McpAuthStore
+  #signingIn = new Map<string, Promise<McpClient | undefined>>()
 
   constructor(opts: McpOptions) {
     this.#opts = opts
+    this.#auth = new McpAuthStore(opts.authPath)
   }
 
   /** Reconcile enabled servers without reconnecting for catalog policy changes. */
-  load(opts: Partial<McpOptions> = {}): Promise<void> {
+  load(opts: Partial<Omit<McpOptions, "authPath">> = {}): Promise<void> {
     if (this.#closed) return Promise.resolve()
     const next = { ...this.#opts, ...opts }
     this.#opts = next
@@ -84,7 +97,8 @@ export class McpManager {
   async #connect(id: string, config: McpServerConfig): Promise<McpClient> {
     const { cwd, logger } = this.#opts
     const client =
-      this.#clients.get(id) ?? new McpClient({ config, cwd, id, logger: logger.child(id) })
+      this.#clients.get(id) ??
+      new McpClient({ config, cwd, id, logger: logger.child(id) }, this.#auth)
     this.#clients.set(id, client)
     await client.connect()
     return client
@@ -100,6 +114,43 @@ export class McpManager {
     const existing = this.#clients.get(id)
     if (existing?.signal.aborted) this.#clients.delete(id)
     return this.#connect(id, config)
+  }
+
+  /** Explicitly authorize an HTTP server, even if it is disabled. */
+  async signIn(id: string, callbacks: McpSignInCallbacks): Promise<McpClient | undefined> {
+    await this.#ready()
+    if (this.#closed) throw new Error("MCP manager is closed")
+    const { cwd, logger, servers } = this.#opts
+    const config = Object.hasOwn(servers, id) ? servers[id] : undefined
+    if (!config) throw new Error(`Unknown MCP server ${id}`)
+    if (config.type !== "http") throw new Error(`MCP server ${id} does not use HTTP`)
+    if (callbacks.signal?.aborted) return
+    const pending = this.#signingIn.get(id)
+    if (pending) return pending
+    const existing = this.#clients.get(id)
+    if (existing?.status === "connected") return existing
+    const client = new McpClient({ config, cwd, id, logger: logger.child(id) }, this.#auth)
+    this.#clients.set(id, client)
+    const signingIn = (async () => {
+      try {
+        await existing?.close()
+        await client.connect(callbacks)
+        client.signal.throwIfAborted()
+        return client
+      } catch (error) {
+        if (
+          callbacks.signal?.aborted ||
+          error instanceof McpAuthCancelledError ||
+          this.#clients.get(id) !== client
+        )
+          return
+        throw error
+      } finally {
+        this.#signingIn.delete(id)
+      }
+    })()
+    this.#signingIn.set(id, signingIn)
+    return signingIn
   }
 
   async clients({
@@ -151,7 +202,11 @@ export class McpManager {
     this.#closed = true
     const clients = [...this.#clients.values()]
     this.#clients.clear()
-    await Promise.all([this.#loading, ...clients.map((client) => client.close())])
+    await Promise.all([
+      this.#loading,
+      ...clients.map((client) => client.close()),
+      Promise.allSettled(this.#signingIn.values()),
+    ])
   }
 
   async prompt(visible: (action: string) => boolean = () => true): Promise<string> {

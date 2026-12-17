@@ -295,6 +295,7 @@ export class CliContext extends BaseLogger {
       const { McpManager } = await import("@zaly/ai/mcp")
       if (this.exiting) throw new Error("CLI is exiting")
       const manager = new McpManager({
+        authPath: join(zalyPaths.env.state, "mcp-auth.json"),
         cwd: this.agent.ctx.cwd,
         logger: this.logger.child("mcp"),
         servers: this.$.mcp ?? {},
