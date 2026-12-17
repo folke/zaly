@@ -709,7 +709,7 @@ Without a terminal renderer, this is a no-op.
 ### api.ui.notify
 
 ```ts
-notify(msg: string, opts?: NotifProps): Overlay | void
+notify(msg: TextContent, opts?: NotifProps): Overlay | void
 ```
 
 Send a notification titled `Plugin <name>` unless a title is supplied.

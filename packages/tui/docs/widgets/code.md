@@ -31,6 +31,7 @@ code({
 | `numberOffset?` | `Reactive<number \| undefined>` |  |
 | `offset?` | `Reactive<number \| undefined>` |  |
 | `limit?` | `Reactive<number \| undefined>` |  |
+| `maxLineLength?` | `Reactive<number \| undefined>` |  |
 | `more?` | `(more: number, msg: string) => string` |  |
 | `wrap?` | `WrapMode` |  |
 <!-- widget-reference:end -->
