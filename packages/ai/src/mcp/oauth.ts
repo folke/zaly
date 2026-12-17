@@ -14,6 +14,8 @@ import { randomBytes } from "node:crypto"
 import { createServer } from "node:http"
 import { oauthPages } from "../auth/oauth/page.ts"
 
+const CLIENT_METADATA_URL = "https://zaly.dev/oauth/client.json"
+
 export type McpSignInCallbacks = {
   /** Open the authorization URL in a browser. */
   browse?: (url: string) => MaybePromise
@@ -177,6 +179,7 @@ export class McpOAuth implements AuthProvider {
           response_types: ["code"],
           token_endpoint_auth_method: "none",
         },
+        clientMetadataUrl: CLIENT_METADATA_URL,
         codeVerifier: () => {
           if (!verifier) throw new Error("Missing MCP OAuth PKCE verifier")
           return verifier
@@ -203,11 +206,16 @@ export class McpOAuth implements AuthProvider {
         saveDiscoveryState: (value) => {
           discovery = value
           const metadata = value.authorizationServerMetadata
-          if (callbacks && metadata && !metadata.registration_endpoint) {
+          if (
+            callbacks &&
+            metadata &&
+            !metadata.client_id_metadata_document_supported &&
+            !metadata.registration_endpoint
+          ) {
             this.#canSignIn = false
             throw new McpAuthError(
               "credentials-rejected",
-              "This OAuth server requires a pre-registered client. Zaly does not have one for this server. Configure an Authorization header if the server supports access tokens."
+              "This OAuth server advertises neither client metadata documents nor dynamic registration. Configure an Authorization header if the server supports access tokens."
             )
           }
         },

@@ -8,6 +8,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { text } from "node:stream/consumers"
 import { expect, test } from "vitest"
+import clientMetadata from "../../../docs/public/oauth/client.json" with { type: "json" }
 import { McpManager } from "../src/mcp/mcp.ts"
 
 const scope = "mcp:tools"
@@ -30,7 +31,8 @@ function json(res: ServerResponse, body: unknown, status = 200) {
   res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body))
 }
 
-async function oauthFixture({ dynamicRegistration = true } = {}) {
+async function oauthFixture({ clientMetadataSupported = false, dynamicRegistration = true } = {}) {
+  const expectedClientId = clientMetadataSupported ? clientMetadata.client_id : clientId
   const requests: { method: string | undefined; path: string; auth: string | undefined }[] = []
   const registrations: { redirect_uris: string[]; token_endpoint_auth_method: string }[] = []
   const authorizations: URLSearchParams[] = []
@@ -67,6 +69,7 @@ async function oauthFixture({ dynamicRegistration = true } = {}) {
       case "GET /.well-known/oauth-authorization-server": {
         return json(res, {
           authorization_endpoint: `${origin}/authorize`,
+          ...(clientMetadataSupported ? { client_id_metadata_document_supported: true } : {}),
           code_challenge_methods_supported: ["S256"],
           grant_types_supported: ["authorization_code", "refresh_token"],
           issuer: alternateIssuer ? `${origin}/alternate` : origin,
@@ -85,12 +88,14 @@ async function oauthFixture({ dynamicRegistration = true } = {}) {
         authorizations.push(searchParams)
         const redirect = searchParams.get("redirect_uri")
         const state = searchParams.get("state")
+        const redirectUris = clientMetadataSupported
+          ? clientMetadata.redirect_uris
+          : registrations.flatMap(({ redirect_uris }) => redirect_uris)
         if (
+          searchParams.get("client_id") !== expectedClientId ||
           !redirect ||
           !state ||
-          !registrations.some(({ redirect_uris }) =>
-            redirect_uris.some((uri) => registeredRedirect(uri) === registeredRedirect(redirect))
-          )
+          !redirectUris.some((uri) => registeredRedirect(uri) === registeredRedirect(redirect))
         )
           return json(res, { error: "invalid_request" }, 400)
         const callback = new URL(redirect)
@@ -102,7 +107,7 @@ async function oauthFixture({ dynamicRegistration = true } = {}) {
       case "POST /token": {
         const grant = Object.fromEntries(new URLSearchParams(await text(req)))
         grants.push(grant)
-        if (grant.client_id !== clientId || grant.resource !== `${origin}/mcp`)
+        if (grant.client_id !== expectedClientId || grant.resource !== `${origin}/mcp`)
           return json(res, { error: "invalid_request" }, 400)
         if (grant.grant_type === "authorization_code") {
           const authorization = authorizations.at(-1)
@@ -336,7 +341,27 @@ test("MCP OAuth is passive until sign-in, then registers, exchanges PKCE, and re
   }
 })
 
-test("MCP OAuth explains when a server requires an existing client registration", async () => {
+test.each([false, true])(
+  "MCP OAuth uses the published client ID when advertised (DCR: %s)",
+  async (dynamicRegistration) => {
+    const fixture = await oauthFixture({ clientMetadataSupported: true, dynamicRegistration })
+    try {
+      const mcp = fixture.manager()
+      await mcp.load()
+      const connected = await fixture.signIn(mcp)
+      expect(connected?.status).toBe("connected")
+      expect(fixture.registrations).toEqual([])
+      expect(fixture.authorizations[0]?.get("client_id")).toBe(clientMetadata.client_id)
+      expect(fixture.grants).toMatchObject([
+        { client_id: clientMetadata.client_id, grant_type: "authorization_code" },
+      ])
+    } finally {
+      await fixture.close()
+    }
+  }
+)
+
+test("MCP OAuth explains when no supported registration method is advertised", async () => {
   const fixture = await oauthFixture({ dynamicRegistration: false })
   try {
     const mcp = fixture.manager()
@@ -348,7 +373,7 @@ test("MCP OAuth explains when a server requires an existing client registration"
           opened = true
         },
       })
-    ).rejects.toThrow("requires a pre-registered client")
+    ).rejects.toThrow("advertises neither client metadata documents nor dynamic registration")
     const clients = await mcp.clients({ id: "fixture" })
     expect(clients[0]).toMatchObject({ canSignIn: false, status: "credentials-rejected" })
     expect(opened).toBe(false)
@@ -423,7 +448,9 @@ test("a disabled MCP server retains auth status and accepts a pasted callback UR
   const fixture = await oauthFixture()
   try {
     const mcp = fixture.manager()
-    await mcp.load({ servers: { fixture: { enabled: false, type: "http", url: fixture.resource } } })
+    await mcp.load({
+      servers: { fixture: { enabled: false, type: "http", url: fixture.resource } },
+    })
     await expect(mcp.client("fixture")).rejects.toThrow("sign-in required")
     const [pending] = await mcp.clients({ id: "fixture" })
     expect(pending.status).toBe("sign-in-required")

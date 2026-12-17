@@ -33,7 +33,7 @@ Both `headers` and `env` support `${VAR}` references. Only connect to servers yo
 
 For an OAuth server such as Linear, open `/mcp`, select the server, and choose **Sign in…**. If your browser is on a different machine, open the displayed URL there and paste the full callback URL into Zaly after signing in, even if the final page doesn't load.
 
-Follow the server's setup instructions for other authentication methods. A configured `Authorization` header takes precedence over OAuth.
+Zaly uses a public OAuth client metadata document when the server supports it, or dynamic client registration otherwise. Follow the server's setup instructions for other authentication methods. A configured `Authorization` header takes precedence over OAuth.
 
 ## Manage servers and tools
 
