@@ -29,6 +29,8 @@ Servers are disabled by default. An enabled server exposes all tools unless filt
 
 Run `/mcp` to manage servers and tools. Press **Enter** on a server to open its resource picker, **Tab** to toggle a row, and **Esc** to save. Editing individual tools saves an explicit `include` list. Server and category toggles preserve the existing filter.
 
+`/mcp` also shows servers registered by plugins. Project config overrides user config, and either overrides a plugin definition with the same ID. If multiple plugins register the same ID, the last registration wins. Overridden entries remain visible but cannot be used. Editing an active plugin definition saves a user config override.
+
 For HTTP servers that require OAuth, open the server in `/mcp` and choose **Sign in…**. If the browser is on a different machine, open the displayed authorization URL there and paste the full callback URL into Zaly after signing in, even if the final page fails to load. Signing in does not enable a disabled server. A configured `Authorization` header takes precedence over OAuth.
 
 Zaly currently uses dynamic client registration. Servers that require a pre-registered app, such as GitHub’s hosted MCP server, can instead use an `Authorization` header if they support personal access tokens. For GitHub, set it to `Bearer ${GITHUB_MCP_TOKEN}` and put the token in your Zaly `.env`.

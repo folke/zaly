@@ -35,6 +35,10 @@ may reuse cached JavaScript even when the plugin entry is TypeScript.
 
 Plugins run with zaly’s privileges. Avoid logging secrets or entire conversations.
 
+## MCP servers
+
+Use `api.registerMcpServer(id, config)` to supply an MCP server definition. It accepts the same server options as [MCP configuration](../config/mcp.md), returns an unregister function, and removes the registration automatically when the plugin unloads. User and project definitions with the same ID override it, even when disabled.
+
 ## Tasks and tool results
 
 `api.tasks.list()` includes active and retained completed tasks; `get(id)` returns

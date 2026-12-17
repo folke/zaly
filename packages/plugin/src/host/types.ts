@@ -1,6 +1,7 @@
 import type { Agent, PromptCollection, ToolCollection } from "@zaly/agent"
 import type { Session } from "@zaly/agent/session"
 import type { ModelCollection } from "@zaly/ai"
+import type { McpRegistration } from "@zaly/ai/mcp"
 import type { ConfigManager } from "@zaly/config"
 import type { Emitter, MaybePromise } from "@zaly/shared"
 import type { LogApi, Logger } from "@zaly/shared/logger"
@@ -36,6 +37,7 @@ export type PluginHost = {
   widgets: WidgetCollection
   append: (w: StreamWidget) => MaybePromise
   state?: AppState
+  registerMcpServer: (reg: McpRegistration) => () => void
 }
 
 export type PluginHostEvents = {

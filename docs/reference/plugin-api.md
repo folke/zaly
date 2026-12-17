@@ -59,6 +59,12 @@ healthCheck(check: (logger: Logger) => MaybePromise): void
 
 Register a health check to be run by the host's doctor command.
 
+### api.registerMcpServer
+
+```ts
+registerMcpServer(name: string, config: McpServerConfig): () => void
+```
+
 ## api.agent
 
 Inspect and control the agent; check `api.session.ready` before sending messages.

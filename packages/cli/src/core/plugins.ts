@@ -1,3 +1,4 @@
+import type { McpRegistration } from "@zaly/ai/mcp"
 import type { AppState } from "@zaly/plugin"
 import type { Plugin, PluginHost, PluginHostEvents } from "@zaly/plugin/host"
 import type { CliContext } from "./ctx.ts"
@@ -15,6 +16,7 @@ export type PluginLoadOptions = {
 export class PluginManager {
   #ctx: CliContext
   #plugins: Plugin[] = []
+  #mcp = new Set<McpRegistration>()
   #loadRequested = false
   #loading = Promise.resolve()
   #events = new Emitter<PluginHostEvents>()
@@ -27,6 +29,24 @@ export class PluginManager {
 
   get plugins(): readonly Plugin[] {
     return this.#plugins
+  }
+
+  get mcpServers(): readonly McpRegistration[] {
+    return [...this.#mcp]
+  }
+
+  registerMcpServer(reg: McpRegistration): () => void {
+    const previous = this.mcpServers.findLast(({ id }) => id === reg.id)
+    if (previous)
+      this.#ctx.logger
+        .child("plugins")
+        .warn(`MCP server ${reg.id}: ${reg.source} overrides ${previous.source}`)
+    const entry = { ...reg }
+    this.#mcp.add(entry)
+    void this.#ctx.events.emit("mcp-change")
+    return () => {
+      if (this.#mcp.delete(entry)) void this.#ctx.events.emit("mcp-change")
+    }
   }
 
   async dispose(plugins = [...this.#plugins]): Promise<void> {
@@ -103,6 +123,7 @@ export class PluginManager {
       notify: ctx.notify,
       pick: ctx.pick,
       prompts: await ctx.prompts(),
+      registerMcpServer: (reg) => this.registerMcpServer(reg),
       renderer: ctx.renderer,
       state: opts.state,
       switchSession: (session, o) =>

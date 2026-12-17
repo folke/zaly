@@ -2,6 +2,7 @@ import type { Agent, AgentOptions } from "@zaly/agent"
 import type { Session } from "@zaly/agent/session"
 import type { ModelOpts } from "@zaly/ai"
 import type { ConfigManager } from "@zaly/config"
+import type { MaybePromise } from "@zaly/shared"
 import type { LogEntry, LogLevel } from "@zaly/shared/logger"
 import type { Node, Renderer } from "@zaly/tui"
 import type { Dialog } from "@zaly/tui/services/dialog"
@@ -30,7 +31,7 @@ export class CliContext extends BaseLogger {
   #logger: Logger
   #cache = new LazyCache<CliSlots>()
   #flush: (() => Promise<void>)[] = []
-  #dispose: (() => Promise<void> | void)[] = []
+  #dispose: (() => MaybePromise)[] = []
   #config?: ConfigManager
   #startupLogs: LogEntry[] = []
   #agent?: Agent
@@ -43,6 +44,7 @@ export class CliContext extends BaseLogger {
   #plugins?: PluginManager
   #widgets?: WidgetCollection
   #dialog?: Dialog
+  #ac = new AbortController()
 
   constructor(
     public flags: Flags = {},
@@ -64,11 +66,16 @@ export class CliContext extends BaseLogger {
       }
     )
     this.#dispose.push(installLogger(this.#logger))
+    this.#dispose.push(() => this.#ac.abort())
     this.#logger.attach("cli", (entry) => {
       if (this.#logger.sinks.has("tui")) return
       this.#startupLogs.push(entry)
       void this.reporter().then((c) => c.$log(entry))
     })
+  }
+
+  get signal(): AbortSignal {
+    return this.#ac.signal
   }
 
   waitExit(): Promise<number> {
@@ -292,23 +299,8 @@ export class CliContext extends BaseLogger {
 
   mcp() {
     return this.#cache.need("mcp", async () => {
-      const { McpManager } = await import("@zaly/ai/mcp")
-      if (this.exiting) throw new Error("CLI is exiting")
-      const manager = new McpManager({
-        authPath: join(zalyPaths.env.state, "mcp-auth.json"),
-        cwd: this.agent.ctx.cwd,
-        logger: this.logger.child("mcp"),
-        servers: this.$.mcp ?? {},
-      })
-      const load = () => manager.load({ cwd: this.agent.ctx.cwd, servers: this.$.mcp ?? {} })
-      const lifetime = new AbortController()
-      const { signal } = lifetime
-      this.config.on("refresh", load, { signal })
-      this.config.on("update", load, { signal })
-      this.agent.ctx.on("cwd", load, { signal })
-      this.#dispose.push(() => lifetime.abort())
-      void load().catch((error: unknown) => this.logger.error(error))
-      return manager
+      const { loadMcp } = await import("./mcp.ts")
+      return loadMcp(this)
     })
   }
 

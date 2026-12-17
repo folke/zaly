@@ -7,14 +7,22 @@ import { pickMcp } from "../src/app/mcp.ts"
 
 type Row = { children?: Row[]; enabled?: boolean; text: string }
 
-function setup(edit?: (server: Row, tools: Row) => void) {
+function setup(edit?: (server: Row, tools: Row) => void, mode?: "plugin" | "project" | "shadowed") {
   const server: McpServerConfig = {
     enabled: true,
     tools: { exclude: ["get_hidden"], include: ["get_*"] },
     type: "http",
     url: "https://example.com/mcp",
   }
-  const config: Config = { mcp: { fixture: server } }
+  const config: Config = mode === "plugin" ? {} : { mcp: { fixture: server } }
+  const configFiles = {
+    project: { $: mode === "project" ? config : {} },
+    user: { $: mode === "project" ? {} : config },
+  }
+  const registrations =
+    mode === "plugin" || mode === "shadowed"
+      ? [{ config: server, id: "fixture", scope: "plugin", source: "plugin:test" }]
+      : []
   const update = vi.fn((patch: (raw: Config) => Config) => Object.assign(config, patch(config)))
   const clients = vi.fn(async () => [{ id: "fixture", status: "connected" }])
   const client = vi.fn(async () => ({
@@ -25,30 +33,39 @@ function setup(edit?: (server: Row, tools: Row) => void) {
       })),
   }))
   const load = vi.fn(async () => {})
-  const pick = vi.fn((opts: { items?: { id: string }[]; tree?: Row }) => {
-    if (opts.items) {
-      expect(clients).toHaveBeenCalledOnce()
-      expect(client).not.toHaveBeenCalled()
-      return edit && opts.items.find(({ id }) => id === "fixture")
+  const pick = vi.fn(
+    (opts: { items?: { definition: { id: string }; enabled?: boolean }[]; tree?: Row }) => {
+      if (opts.items) {
+        expect(clients).toHaveBeenCalledOnce()
+        expect(client).not.toHaveBeenCalled()
+        if (mode === "shadowed") {
+          expect(opts.items).toHaveLength(2)
+          expect(opts.items.map((item) => item.enabled)).toEqual([undefined, true])
+          return opts.items[0]
+        }
+        return edit && opts.items.find(({ definition }) => definition.id === "fixture")
+      }
+      expect(client).toHaveBeenCalledOnce()
+      expect(client).toHaveBeenCalledWith("fixture")
+      const row = opts.tree!
+      edit?.(row, row.children![0])
     }
-    expect(client).toHaveBeenCalledOnce()
-    expect(client).toHaveBeenCalledWith("fixture")
-    const row = opts.tree!
-    edit?.(row, row.children![0])
-  })
+  )
   const app = {
     $: { ui: { treeHeight: 20 } },
-    config: { $: config, project: { $: {} }, update },
+    config: { ...configFiles, update },
     ctx: {
       $agent: { ctx: { cwd: "/repo" } },
       mcp: async () => ({ client, clients, load }),
+      config: configFiles,
+      plugins: { mcpServers: registrations },
     },
     isExiting: () => false,
     notify: vi.fn(),
     pick,
     withLoading: (fn: () => Promise<unknown>) => fn(),
   } as unknown as App
-  return { app, client, config, load, pick, update }
+  return { app, client, config, load, pick, server, update }
 }
 
 test("closing the server list does not load a catalog", async () => {
@@ -91,4 +108,33 @@ test("changing a leaf saves an explicit list of checked tool names", async () =>
   })
   await pickMcp(app)
   expect(config.mcp?.fixture.tools).toEqual({ include: ["get_b"] })
+})
+
+test("editing a plugin server saves a user override", async () => {
+  const { app, config, server, update } = setup((row) => {
+    row.enabled = false
+  }, "plugin")
+  await pickMcp(app)
+  expect(update).toHaveBeenCalledWith(expect.any(Function), "user")
+  expect(config.mcp?.fixture).toEqual({ ...server, enabled: false })
+})
+
+test("editing a project server saves to the project config", async () => {
+  const { app, config, update } = setup((row) => {
+    row.enabled = false
+  }, "project")
+  await pickMcp(app)
+  expect(update).toHaveBeenCalledWith(expect.any(Function), "project")
+  expect(config.mcp?.fixture.enabled).toBe(false)
+})
+
+test("shadowed definitions cannot open a resource picker", async () => {
+  const { app, client, pick, update } = setup(undefined, "shadowed")
+  await pickMcp(app)
+  expect(pick).toHaveBeenCalledOnce()
+  expect(client).not.toHaveBeenCalled()
+  expect(update).not.toHaveBeenCalled()
+  expect(app.notify).toHaveBeenCalledWith(expect.stringContaining("overridden by User config"), {
+    level: "warn",
+  })
 })

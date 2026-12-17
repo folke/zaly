@@ -24,6 +24,15 @@ export type McpServerConfig = {
   | { type: "http"; url: string; headers?: Record<string, string> }
 )
 
+export type McpRegistration = {
+  /** Server ID to register. */
+  id: string
+  /** Server configuration to register. */
+  config: McpServerConfig
+  source?: string
+  scope: "user" | "project" | "plugin"
+}
+
 export type McpStatus =
   | "disconnected"
   | "connecting"
@@ -61,7 +70,7 @@ export class McpManager {
     this.#opts = next
     const loading = (this.#loading ?? Promise.resolve())
       .then(() => {
-        if (!this.#closed && next === this.#opts) return this.#reconcile(next)
+        if (!this.#closed && next === this.#opts) return this.#reconcile()
       })
       .finally(() => {
         if (this.#loading === loading) this.#loading = undefined
@@ -69,7 +78,8 @@ export class McpManager {
     return (this.#loading = loading)
   }
 
-  async #reconcile(opts: McpOptions) {
+  async #reconcile() {
+    const opts = this.#opts
     const { cwd, logger, servers } = opts
     const retired = new Map<string, Promise<void>>()
     for (const [id, client] of this.#clients) {

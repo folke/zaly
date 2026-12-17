@@ -52,6 +52,14 @@ export type McpOptions = {
 };
 
 // @public (undocumented)
+export type McpRegistration = {
+    id: string;
+    config: McpServerConfig;
+    source?: string;
+    scope: "user" | "project" | "plugin";
+};
+
+// @public (undocumented)
 export class McpResourceMatcher {
     constructor(opts?: McpResourceFilter);
     // (undocumented)

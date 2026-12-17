@@ -13,6 +13,7 @@ import { LogApi } from '@zaly/shared/logger';
 import { Logger } from '@zaly/shared/logger';
 import { LogMeta } from '@zaly/shared/logger';
 import { MaybePromise } from '@zaly/shared';
+import { McpRegistration } from '@zaly/ai/mcp';
 import { ModelCollection } from '@zaly/ai';
 import { NotifProps } from '@zaly/tui/services/notifier';
 import { Overlay } from '@zaly/tui/widgets/overlay';
@@ -90,6 +91,7 @@ export type PluginHost = {
     widgets: WidgetCollection;
     append: (w: StreamWidget) => MaybePromise;
     state?: AppState;
+    registerMcpServer: (reg: McpRegistration) => () => void;
 };
 
 // @public (undocumented)

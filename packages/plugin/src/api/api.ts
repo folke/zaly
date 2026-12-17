@@ -1,3 +1,4 @@
+import type { McpServerConfig } from "@zaly/ai/mcp"
 import type { ResolvedConfig } from "@zaly/config"
 import type { MaybePromise } from "@zaly/shared"
 import type { Logger } from "@zaly/shared/logger"
@@ -136,5 +137,17 @@ export class PluginApi {
   healthCheck(check: (logger: Logger) => MaybePromise): void {
     this.#plugin.assertActive()
     this.#plugin.checks.push(check)
+  }
+
+  registerMcpServer(name: string, config: McpServerConfig): () => void {
+    this.#plugin.assertActive()
+    return this.#plugin.cleanup(
+      this.#plugin.host.registerMcpServer({
+        config,
+        id: name,
+        scope: "plugin",
+        source: this.#plugin.name,
+      })
+    )
   }
 }

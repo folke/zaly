@@ -13,7 +13,8 @@ async function withContext(run: (ctx: CliContext) => Promise<void>) {
   const ctx = new CliContext({ skills: false })
   try {
     await ctx.loadConfig()
-    Object.defineProperty(ctx, "$", { configurable: true, value: { ...ctx.$, mcp: {} } })
+    for (const scope of ["user", "project"] as const)
+      Object.defineProperty(ctx.config[scope], "$", { value: { ...ctx.config[scope].$, mcp: {} } })
     await run(ctx)
   } finally {
     await ctx.cleanup()
@@ -62,6 +63,45 @@ test("loadAgent defers tools and prompt rendering until requested", async () => 
     expect(await agent.prompt()).toEqual(["ready"])
     expect(load).toHaveBeenCalledOnce()
     expect(render).toHaveBeenCalledOnce()
+  })
+})
+
+test("plugin-only MCP servers are available to the agent until unregistered", async () => {
+  await withContext(async (ctx) => {
+    const mcp = vi.spyOn(ctx, "mcp")
+    const unregister = ctx.plugins.registerMcpServer({
+      config: {
+        args: [
+          "-e",
+          `require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+          const { id, method } = JSON.parse(line);
+          if (id === undefined) return;
+          const response = method === 'server/discover' ? { error: { code: -32601, message: 'Method not found' } }
+            : { result: method === 'initialize'
+              ? { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '1' } }
+              : { tools: [{ name: 'echo', inputSchema: { type: 'object' } }] } };
+          console.log(JSON.stringify({ jsonrpc: '2.0', id, ...response }));
+        });`,
+        ],
+        command: process.execPath,
+        enabled: true,
+        type: "stdio",
+      },
+      id: "fixture",
+      scope: "plugin",
+      source: "plugin:test",
+    })
+    const { agent } = await loadAgent(ctx, { model: mockModel([]), session: {} })
+    expect(mcp).not.toHaveBeenCalled()
+    const tools = await agent.tools()
+    expect(tools.map(({ name }) => name)).toContain("mcp_run")
+    const prompt = await agent.prompt()
+    expect(prompt.join("\n")).toContain("- Functions: echo")
+    const manager = await ctx.mcp()
+    unregister()
+    expect(await manager.clients()).toEqual([])
+    const remaining = await agent.tools()
+    expect(remaining.map(({ name }) => name)).not.toContain("mcp_run")
   })
 })
 

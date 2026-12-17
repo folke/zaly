@@ -1,4 +1,4 @@
-# @zaly/ai/mcp (9)
+# @zaly/ai/mcp (10)
 
 ## Classes (3)
 
@@ -10,9 +10,10 @@
 
 - inspectTool
 
-## Types (5)
+## Types (6)
 
 - McpOptions
+- McpRegistration
 - McpServerConfig
 - McpSignInCallbacks
 - McpStatus

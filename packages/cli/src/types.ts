@@ -12,6 +12,7 @@ import type { CliReporter } from "./core/reporter.ts"
 export type CliEvents = {
   exit: { code: number }
   plugins: { plugins: Plugin[] }
+  "mcp-change": Record<never, never>
   agent: { agent: Agent }
 }
 
