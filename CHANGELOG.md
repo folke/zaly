@@ -1,5 +1,91 @@
 # Changelog
 
+## [0.10.0](https://github.com/folke/zaly/compare/v0.9.0...v0.10.0) (2026-12-16)
+
+
+### ⚠ BREAKING CHANGES
+
+* **tui:** unify stream entries and lazy session replay
+* **agent:** make session node lookup synchronous
+* **tui:** Use @zaly/tui/widgets/image instead of the removed @zaly/tui/image subpath.
+
+### 🚀 Enhancements
+
+* **ai:** added support for gpt-6.3-astra ([24c7d6d](https://github.com/folke/zaly/commit/24c7d6d8adaf8fa8f4f037ce1716bc4b4f1de2d1))
+* **cli:** add clipboard and runtime health checks ([8d22666](https://github.com/folke/zaly/commit/8d226669b2bca7f6d9c7361f1358cc5c56549ede))
+* **cli:** add config info system prompt ([bd00782](https://github.com/folke/zaly/commit/bd00782be028d44d8a451105db7083a0048015bc))
+* **cli:** add Doctor command and plugin health checks ([6cfd437](https://github.com/folke/zaly/commit/6cfd4374cc92c8d07845ffd9c10df7cb26c055ab))
+* **cli:** add session header with setup hints and tips ([47f04a5](https://github.com/folke/zaly/commit/47f04a548bb556baa3efca0364328d14d58b9a0e))
+* **cli:** bash health check ([499c835](https://github.com/folke/zaly/commit/499c835fdc498aa9dd03d68f85d2fe52b8519113))
+* **cli:** bash tool renderer improvements ([4f1623f](https://github.com/folke/zaly/commit/4f1623f98f0c6a0b1665fd06085436412cd365af))
+* **cli:** bash widget now streams the incoming bash command live ([16e29f1](https://github.com/folke/zaly/commit/16e29f1cfc5dc13a9984ed7441d79ac8925adc9a))
+* **cli:** diagnose terminal capabilities in Doctor ([2f7bbc2](https://github.com/folke/zaly/commit/2f7bbc2fd3dbb3a8819e4f6d05cc76206201abdd))
+* **cli:** edit|write tool now show incremental incoming bytes when still streaming ([5514e7a](https://github.com/folke/zaly/commit/5514e7af0a4ee7d0920863477d12ae451153e4fe))
+* **cli:** revive live transcript widgets with compact spacing ([575cf23](https://github.com/folke/zaly/commit/575cf23eba2962ffbe1aa42b5fc3aca0ac437ca1))
+* **cli:** sandbox health checks ([f15702f](https://github.com/folke/zaly/commit/f15702faec662094841692570a4c68acca0cedb6))
+* **cli:** support configurable session headers ([9a3c9ee](https://github.com/folke/zaly/commit/9a3c9ee602d92fb22b4a289d4670ded2ca3626ef))
+* **cli:** toggle compact and preview widget modes ([2bde455](https://github.com/folke/zaly/commit/2bde455878ac13ce2421dc037702e48dacccefaf))
+* **plugin:** expose live app state and startup milestones ([388074a](https://github.com/folke/zaly/commit/388074a0bc8193bf19a18813a17cf7f5d63563e4))
+* **tui:** add row separators in tables when any row has multiple lines ([371f351](https://github.com/folke/zaly/commit/371f351a6c8b62f60aed46f97ee6796fc611989d))
+* **tui:** add which-key widget and custom alert titles ([327f36c](https://github.com/folke/zaly/commit/327f36c835f2cf117f4d133c85d8db74d5e9420a))
+* **tui:** lazily render fullscreen session history ([eaad934](https://github.com/folke/zaly/commit/eaad93463d1078408cc33fdce8d315bfad77df3c))
+* **tui:** revive fullscreen history widgets in the viewport ([d084828](https://github.com/folke/zaly/commit/d084828d6ca34710729663ade5fb5df9e3302618))
+* **tui:** support styled notification content ([cb55a29](https://github.com/folke/zaly/commit/cb55a29ab506dc95ef15cb9492f23cb29484d415))
+
+
+### 🩹 Fixes
+
+* **agent:** top searching .agents, .zaly at git boundary or cwd ([3fac388](https://github.com/folke/zaly/commit/3fac3883ca7e76e0ef5d309b9369afcd3a4abe43))
+* **cli:** adapt welcome shortcuts to terminal width ([99e3743](https://github.com/folke/zaly/commit/99e37434e14d13a9ed4d4de2710fa7ea0c4ea642))
+* **cli:** compact calls for bash ([77996c3](https://github.com/folke/zaly/commit/77996c3b9a0d48cf726d323407c681d7b3b7d611))
+* **dev:** allow pnpm release packing in Bun workspace ([bbb0d20](https://github.com/folke/zaly/commit/bbb0d2045781cde9797de29fcb80a82af936143b))
+* **docs:** start below-the-fold demos when visible ([04f2250](https://github.com/folke/zaly/commit/04f22505ad96523a6265dc94f44a0c41c29831f5))
+* **tui:** accept shifted punctuation in key bindings ([df3f1a6](https://github.com/folke/zaly/commit/df3f1a646f84658e88d395431be975a80fd99bbe))
+* **tui:** avoid redundant paints during half-page scrolling ([817c3a5](https://github.com/folke/zaly/commit/817c3a5285320526b5edceac8c70fbdc1f378a42))
+* **tui:** clip non-inline Kitty images and honor terminal quirks ([a51a567](https://github.com/folke/zaly/commit/a51a5679d08368eda569941e82a6dde17351b08e))
+* **tui:** constrain fit row layout to available width ([0316e07](https://github.com/folke/zaly/commit/0316e075523df0c79a89966f9968208654f7f739))
+* **tui:** isolate throwing stream widget factories ([aaceff6](https://github.com/folke/zaly/commit/aaceff6424fd0d9def343dc25869a55b2d5de0c1))
+* **tui:** move inside the stream area when issueing a terminal scroll (fixes zellij issue) ([2268e85](https://github.com/folke/zaly/commit/2268e85325e06c0085ca1f83a9b7d5f8cba2ad55))
+* **tui:** preserve viewport anchor at entry start ([555e7ea](https://github.com/folke/zaly/commit/555e7ea2f88285ffd9bf2bdd158ed107fa905c0c))
+* **tui:** release fullscreen entries past unloaded history ([893a032](https://github.com/folke/zaly/commit/893a032786080f16a851d654ba130bbd9706c060))
+* **tui:** request extended keys in tmux ([a26f0da](https://github.com/folke/zaly/commit/a26f0da8cda9d9fb32d0f1140ef548f965514add))
+
+
+### 🔥 Performance
+
+* **agent:** make session node lookup synchronous ([eefca9c](https://github.com/folke/zaly/commit/eefca9c88796ca04c14678fd4b8f798df583099b))
+* **cli:** prioritize replay tail paint during startup ([1009e41](https://github.com/folke/zaly/commit/1009e41bdf7f983425299106e16bf052f44a09cd))
+* **config:** don't import barrels from other modules ([4de2713](https://github.com/folke/zaly/commit/4de2713b26e441b45a26676547673364ec8b94c4))
+
+
+### 💅 Refactors
+
+* **agent:** clarify lazy sandbox health call ([e367512](https://github.com/folke/zaly/commit/e36751293c3413bb0458a5f0242f5861faff3cdd))
+* **tui:** remove unused renderer node traversal ([27179a3](https://github.com/folke/zaly/commit/27179a30ff652957fae0074f5849a0e943275d29))
+* **tui:** retain indexed stream entries by node ID ([9a040a7](https://github.com/folke/zaly/commit/9a040a786cc8cbe0df3a351fa908903b3fcf2d1e))
+* **tui:** track non-inline images in retained stream entries ([3df189b](https://github.com/folke/zaly/commit/3df189bba838aaa6eddbbf9bc29039a7ea5ec6f8))
+* **tui:** unify stream entries and lazy session replay ([6506546](https://github.com/folke/zaly/commit/65065463bd034ed6b0baf3297e2c7c189c877020))
+
+
+### 🎨 Styles
+
+* **tui:** log levels for tui terminal health checks ([1f1f5c4](https://github.com/folke/zaly/commit/1f1f5c47e219fdc3e01d8a0ad6dbb65402bdaf60))
+
+
+### 📖 Documentation
+
+* api exports ([866f85d](https://github.com/folke/zaly/commit/866f85dd988bbfcd57291400fd042bf5894e6ef9))
+* refresh quickstart recording ([d18c4a9](https://github.com/folke/zaly/commit/d18c4a9f1ec27125925908e936fea36793a16eb9))
+* **tui:** refresh export reports ([2ec714f](https://github.com/folke/zaly/commit/2ec714f261a51ccea579c664d85507b1dea8f9c6))
+* **tui:** refresh public API reports ([efd365f](https://github.com/folke/zaly/commit/efd365fa745aa7b77023d7eea1872649dbe133b8))
+* update terminals on homepage ([6e3893f](https://github.com/folke/zaly/commit/6e3893f8398e33e2d6ee8a661f0d05d582a1afe4))
+* windows is supported ([2ba9a7b](https://github.com/folke/zaly/commit/2ba9a7b9b8c3e07a55f93a2f26f4eb4c5fcc14db))
+
+
+### ✅ Tests
+
+* **dev:** expect pnpm package manager override ([a3fb8d4](https://github.com/folke/zaly/commit/a3fb8d47dc40ee6f4a52af8648d3d30301cfcf0a))
+
 ## [0.9.0](https://github.com/folke/zaly/compare/v0.8.0...v0.9.0) (2026-12-13)
 
 
