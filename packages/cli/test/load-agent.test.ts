@@ -13,6 +13,7 @@ async function withContext(run: (ctx: CliContext) => Promise<void>) {
   const ctx = new CliContext({ skills: false })
   try {
     await ctx.loadConfig()
+    Object.defineProperty(ctx, "$", { configurable: true, value: { ...ctx.$, mcp: {} } })
     await run(ctx)
   } finally {
     await ctx.cleanup()

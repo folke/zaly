@@ -1,6 +1,7 @@
 import type { Agent, PermissionPresetName, PromptCollection, ToolCollection } from "@zaly/agent"
 import type { Session } from "@zaly/agent/session"
 import type { AuthManager, ModelCollection, ReasoningEffort } from "@zaly/ai"
+import type { McpManager } from "@zaly/ai/mcp"
 import type { Plugin } from "@zaly/plugin/host"
 import type { Simplify } from "@zaly/shared"
 import type { ThemeCollection } from "@zaly/tui/themes"
@@ -28,6 +29,7 @@ export type CliSlots = {
   console: CliReporter
   session: Session
   dotenv: string[]
+  mcp: McpManager
   tools: ToolCollection
   models: ModelCollection
   prompts: PromptCollection

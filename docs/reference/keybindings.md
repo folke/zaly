@@ -19,6 +19,7 @@ Override bindings with the `keymap` setting using these action IDs.
 | `app.scroll-top` | `home`, `ctrl-up` | Scroll to the top of the message history. |
 | `app.scroll-up` | `pageup`, `ctrl-u` | Scroll up in the message history. |
 | `app.stop` | `esc` | Stop the current agent turn or running tool batch. |
+| `app.widget-mode` | `ctrl-o` | Toggle between compact and preview widget display modes. |
 | `composer.edit` | `ctrl-g` | Edit the draft in an external editor. |
 | `composer.history` | `ctrl-r` | Browse and pick from recent composer inputs. |
 | `input.cursorDown` | `down` | move cursor down one line |

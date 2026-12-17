@@ -184,6 +184,14 @@ export function appActions({ app }: { app: App }) {
         else await listProviders(app)
       },
     }),
+    "app.mcp": {
+      cmd: "mcp",
+      desc: "Connect to MCP servers and select tools.",
+      fn: async () => {
+        const { pickMcp } = await import("./mcp.ts")
+        await pickMcp(app)
+      },
+    },
     "app.pwd": {
       cmd: "pwd",
       desc: "Show the workspace directory the agent is running in.",

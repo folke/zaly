@@ -9,6 +9,30 @@ import { dirname, join } from "node:path"
 const packages = ["shared", "ai", "tui", "config", "plugin", "agent"]
 for (const pkg of packages) await import(`@zaly/${pkg}`)
 
+const { createMcpTools } = await import("@zaly/agent/mcp")
+assert.equal(typeof createMcpTools, "function")
+
+const { McpManager, McpResourceMatcher, McpLogs } = await import("@zaly/ai/mcp")
+assert.equal(typeof McpManager, "function")
+assert.equal(typeof McpLogs, "function")
+assert.equal(new McpResourceMatcher({ include: ["get_*"] }).match("get_test"), true)
+
+const { bm25 } = await import("@zaly/shared/bm25")
+assert.ok(bm25([["search"], ["write"]])(["search"])[0] > 0)
+
+const { runQuickJS } = await import("@zaly/shared/quickjs")
+assert.deepEqual(
+  await runQuickJS("console.log(await fixture.lookup('packed'));", {
+    globals: { fixture: { lookup: ([key]) => Promise.resolve({ key, found: true }) } },
+  }),
+  {
+    logs: ['{"key":"packed","found":true}'],
+    output: ['{"key":"packed","found":true}'],
+    truncated: false,
+  }
+)
+await assert.rejects(runQuickJS("while (true) {}", { timeout: 500 }), /QuickJS timed out/)
+
 const { loadCatalog, reasoningLevels, resolveReasoning } = await import("@zaly/ai")
 const catalog = await loadCatalog()
 assert(Object.keys(catalog.$).length > 0, "Catalog asset is empty")

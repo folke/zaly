@@ -26,9 +26,10 @@ export async function run(ctx: CliContext): Promise<void> {
       env: Object.fromEntries(Object.keys(settings.bash.env).map((key) => [key, "[redacted]"])),
     }
   }
+  const safeSettings = settings.mcp ? { ...settings, mcp: "[redacted]" } : settings
   ctx.log(
     `- **user**: ${prettyPath(config.user.path)}\n- **project**: ${prettyPath(config.project.path)}`
   )
   ctx.log("")
-  ctx.log({ config: settings, env, resources })
+  ctx.log({ config: safeSettings, env, resources })
 }

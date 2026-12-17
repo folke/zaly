@@ -32,6 +32,10 @@
       "bun": "./src/health.ts",
       "default": "./dist/health.mjs"
     },
+    "./mcp": {
+      "bun": "./src/tools/mcp.ts",
+      "default": "./dist/mcp.mjs"
+    },
     "./session": {
       "bun": "./src/session/index.ts",
       "default": "./dist/session.mjs"
@@ -46,6 +50,7 @@
     "exports": {
       ".": "./dist/index.mjs",
       "./health": "./dist/health.mjs",
+      "./mcp": "./dist/mcp.mjs",
       "./session": "./dist/session.mjs",
       "./session/claude": "./dist/session/claude.mjs",
       "./package.json": "./package.json"

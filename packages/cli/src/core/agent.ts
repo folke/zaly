@@ -14,6 +14,7 @@ export async function loadAgent(ctx: CliContext, opts?: AgentOptions): Promise<{
   const session = await ctx.session(opts?.session)
   const settings = ctx.config.$
   const ss = session.settings
+  const hasMcpServers = () => Object.values(ctx.$.mcp ?? {}).some((server) => server.enabled)
 
   const agent = await createAgent({
     auth: async () => ctx.auth(),
@@ -50,7 +51,13 @@ export async function loadAgent(ctx: CliContext, opts?: AgentOptions): Promise<{
         model,
         session: agent.ctx.session,
       })
-      return rendered.map((p) => p.text)
+      const sections = rendered.map((p) => p.text)
+      if (hasMcpServers()) {
+        const mcp = await ctx.mcp()
+        const catalog = await mcp.prompt()
+        if (catalog) sections.push(catalog)
+      }
+      return sections
     },
     request: {
       reasoning: ctx.flags.reasoning ?? ss.reasoning ?? settings.reasoning,
@@ -58,7 +65,17 @@ export async function loadAgent(ctx: CliContext, opts?: AgentOptions): Promise<{
     search: () => ctx.$.search,
     tools: async () => {
       const tools = await ctx.tools()
-      return tools.load()
+      const base = await tools.load()
+      if (!hasMcpServers()) return base
+      const mcp = await ctx.mcp()
+      const { createMcpTools } = await import("@zaly/agent/mcp")
+      const names = new Set(base.map((tool) => tool.name))
+      return [
+        ...base,
+        ...createMcpTools(mcp, ({ tool }, signal) =>
+          ctx.allowMcpCall(tool.client.id, tool.def.name, signal)
+        ).filter((tool) => !names.has(tool.name)),
+      ]
     },
     ...opts,
     session,

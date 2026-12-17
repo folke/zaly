@@ -1,0 +1,38 @@
+# MCP servers
+
+Add an `mcp` section to your [user `config.json` or project `.zaly/config.json`](./index.md#configuration-files). Project definitions are only available after you approve that revision of the project config in `/resources --project`. A project definition with the same name as a user definition replaces it entirely; it never inherits the user's headers or environment variables. Enabled servers connect when Zaly first needs the MCP catalog for the agent or `/mcp`, not during startup. The agent sees a short description and the enabled tool names for each server.
+
+```json
+{
+  "$schema": "https://zaly.dev/schemas/config.schema.json",
+  "mcp": {
+    "local-docs": {
+      "type": "stdio",
+      "command": "docs-mcp",
+      "args": ["--stdio"],
+      "enabled": true,
+      "tools": { "include": ["get_*"] }
+    },
+    "hosted-docs": {
+      "type": "http",
+      "url": "https://mcp.example.com/mcp",
+      "headers": { "Authorization": "Bearer ${DOCS_MCP_TOKEN}" }
+    }
+  }
+}
+```
+
+- **stdio:** Set `command` to an installed executable and pass arguments separately in `args`. Zaly launches the command without a shell, from the agent's working directory. Use `env` for additional environment variables.
+- **Streamable HTTP:** Set `url` to the server's MCP endpoint and supply optional `headers`. Headers require HTTPS outside loopback. `env` and `headers` support `${VAR}` references. Browser OAuth is not supported yet.
+
+Servers are disabled by default. An enabled server exposes all tools unless filtered. `tools.include` and `tools.exclude` match original tool names and support globs; exclusions win. Use `tools.enabled: false` to turn off the whole category.
+
+Run `/mcp` to manage servers and tools. Press **Enter** on a server to open its resource picker, **Tab** to toggle a row, and **Esc** to save. Editing individual tools saves an explicit `include` list. Server and category toggles preserve the existing filter.
+
+When an MCP server is enabled, use `mcp_search` to find callable aliases, `mcp_inspect` for their schemas, and `mcp_run({ code })` to call them directly, e.g. `await home_assistant.ha_get_skill_guide({})`. Tools are available only in the JavaScript sandbox, and each call still requires approval. Only `console.log()` output reaches the model; logging a resource link does not fetch it.
+
+`mcp_search` returns up to 3 ranked matches by default, or up to 30 when `query` is omitted or blank. Set `limit` (1–30) to override the page size and `offset` to skip matches. `total` counts all matches before pagination. The top 3 ranked matches prefer descriptions; other entries prefer titles.
+
+Zaly negotiates MCP `2026-07-28` and `2025-11-25`.
+
+Only connect to servers you trust. A local MCP server runs with your user's privileges and is **not** contained by Zaly's Bash sandbox or file permissions. Zaly does not install servers for you.

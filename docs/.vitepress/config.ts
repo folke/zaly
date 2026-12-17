@@ -73,6 +73,7 @@ export default defineConfig<DefaultTheme.Config & { runtime: { bun: string; node
           { text: "Config Files", link: "/config/" },
           { text: "Authentication & Models", link: "/config/models" },
           { text: "Permissions", link: "/config/permissions" },
+          { text: "MCP Servers", link: "/config/mcp" },
           { text: "Resources & Appearance", link: "/config/resources" },
         ],
       },

@@ -77,6 +77,13 @@ Action: `app.login`
 
 - `--model`: Authenticate with the current model provider (boolean)
 
+## /mcp
+
+Connect to MCP servers and select tools.
+
+Action: `app.mcp`
+
+
 ## /pwd
 
 Show the workspace directory the agent is running in.
