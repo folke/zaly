@@ -21,6 +21,7 @@ Most users should install [`@zaly/cli`](../cli) instead.
 - **Detection** — file, text, image, and PDF detection utilities.
 - **Images** — image info/conversion helpers.
 - **Templates** — small VM-backed template renderer used by zaly commands.
+- **QuickJS** (`@zaly/shared/quickjs`) — run async JavaScript in a fresh worker and VM, with captured logs and explicitly supplied host functions.
 - **Filesystem** — path, glob, find, JSON, and atomic write utilities.
 
 ## License

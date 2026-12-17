@@ -1,0 +1,21 @@
+export type QuickJSLogReference = { readonly id: string }
+
+export type Run = {
+  type: "run"
+  wasm: WebAssembly.Module
+  source: string
+  functions: { id: string; path: string[] }[]
+  interrupted: Int32Array<SharedArrayBuffer>
+  memoryLimit: number
+  outputLimit: number
+}
+
+export type Request = Run | { type: "reply"; id: number; json: string; error?: true }
+
+export type Response =
+  | { type: "call"; id: number; name: string; json: string }
+  | { type: "done"; output: (string | QuickJSLogReference)[]; truncated: boolean }
+  | { type: "error"; message: string }
+
+export const MAX_CALLS = 100
+export const MAX_PAYLOAD = 4 * 1024 * 1024

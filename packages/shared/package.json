@@ -31,6 +31,10 @@
     "#glob": {
       "bun": "./src/runtime/glob.bun.ts",
       "default": "./dist/glob.node.mjs"
+    },
+    "#quickjs-worker": {
+      "bun": "./src/quickjs/worker.ts",
+      "default": "./dist/quickjs/worker.mjs"
     }
   },
   "exports": {
@@ -45,6 +49,10 @@
     "./args": {
       "bun": "./src/args.ts",
       "default": "./dist/args.mjs"
+    },
+    "./bm25": {
+      "bun": "./src/bm25.ts",
+      "default": "./dist/bm25.mjs"
     },
     "./cache": {
       "bun": "./src/cache.ts",
@@ -98,6 +106,10 @@
       "bun": "./src/prop.ts",
       "default": "./dist/prop.mjs"
     },
+    "./quickjs": {
+      "bun": "./src/quickjs/index.ts",
+      "default": "./dist/quickjs.mjs"
+    },
     "./registry": {
       "bun": "./src/registry.ts",
       "default": "./dist/registry.mjs"
@@ -133,12 +145,14 @@
       "#glob": {
         "bun": "./dist/glob.bun.mjs",
         "default": "./dist/glob.node.mjs"
-      }
+      },
+      "#quickjs-worker": "./dist/quickjs/worker.mjs"
     },
     "exports": {
       ".": "./dist/index.mjs",
       "./ansi": "./dist/ansi.mjs",
       "./args": "./dist/args.mjs",
+      "./bm25": "./dist/bm25.mjs",
       "./cache": "./dist/cache.mjs",
       "./collection": "./dist/collection.mjs",
       "./detect": "./dist/detect.mjs",
@@ -152,6 +166,7 @@
       "./paths": "./dist/paths.mjs",
       "./process": "./dist/process.mjs",
       "./prop": "./dist/prop.mjs",
+      "./quickjs": "./dist/quickjs.mjs",
       "./registry": "./dist/registry.mjs",
       "./shell": "./dist/shell.mjs",
       "./template": "./dist/template.mjs",
@@ -169,7 +184,8 @@
   },
   "dependencies": {
     "pathe": "^2.0.3",
-    "proper-lockfile": "^4.1.2"
+    "proper-lockfile": "^4.1.2",
+    "quickjs-wasi": "^3.10.0"
   },
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",

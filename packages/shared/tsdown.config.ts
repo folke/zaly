@@ -31,6 +31,7 @@ export default defineConfig({
     "glob.node": "src/runtime/glob.node.ts",
     ansi: "src/ansi.ts",
     args: "src/args.ts",
+    bm25: "src/bm25.ts",
     cache: "src/cache.ts",
     collection: "src/collection.ts",
     detect: "src/detect/index.ts",
@@ -45,6 +46,8 @@ export default defineConfig({
     minheap: "src/minheap.ts",
     paths: "src/paths/index.ts",
     process: "src/process/index.ts",
+    quickjs: "src/quickjs/index.ts",
+    "quickjs/worker": "src/quickjs/worker.ts",
     registry: "src/registry.ts",
     shell: "src/shell.ts",
     template: "src/template.ts",
@@ -56,6 +59,6 @@ export default defineConfig({
     // `ansi`/`glob` are entries only so tsdown emits them as separate
     // chunks (for `publishConfig.imports` to point at). They're not
     // part of the public surface.
-    exclude: ["ansi.*", "glob.*"],
+    exclude: ["ansi.*", "glob.*", "quickjs/worker"],
   },
 })
