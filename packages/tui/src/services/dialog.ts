@@ -30,6 +30,7 @@ export type ConfirmProps = PromptProps & {
   default?: boolean
   yes?: string
   no?: string
+  signal?: AbortSignal
 }
 
 export class Dialog {
@@ -127,10 +128,19 @@ export class Dialog {
 
   async confirm(props: ConfirmProps | string): Promise<boolean | undefined> {
     props = typeof props === "string" ? { prompt: props } : props
+    const abortSignal = props.signal
+    if (abortSignal?.aborted) return
     const submit = Promise.withResolvers<boolean | undefined>()
     const node = this.#surface.open(() => this.#confirm(props, submit.resolve))
-    void submit.promise.finally(() => this.#surface.close(node))
-    return submit.promise
+    const abort = () => submit.resolve(undefined)
+    abortSignal?.addEventListener("abort", abort, { once: true })
+    if (abortSignal?.aborted) abort()
+    try {
+      return await submit.promise
+    } finally {
+      abortSignal?.removeEventListener("abort", abort)
+      this.#surface.close(node)
+    }
   }
 
   overlay<T extends WidgetFactory>(w: T, opts: Partial<OverlayState> = {}): Overlay<[NodeOf<T>]> {

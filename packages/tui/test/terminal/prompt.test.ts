@@ -92,6 +92,26 @@ describe("Prompt", () => {
     }
   })
 
+  test("aborting a confirmation closes it without approving", async () => {
+    const h = await makeHarness({ cols: 100, rows: 20 })
+    const prompt = new Dialog(h.renderer.overlay)
+    const controller = new AbortController()
+    try {
+      const answer = prompt.confirm({ prompt: "Continue?", signal: controller.signal })
+      await h.flush()
+      expect(h.renderer.overlay.active).toHaveLength(1)
+      controller.abort()
+      expect(await answer).toBeUndefined()
+      await h.flush()
+      expect(h.renderer.overlay.active).toHaveLength(0)
+      expect(
+        await prompt.confirm({ prompt: "Continue?", signal: controller.signal })
+      ).toBeUndefined()
+    } finally {
+      h.dispose()
+    }
+  })
+
   test("confirmation selection can be toggled before submitting", async () => {
     const h = await makeHarness({ cols: 100, rows: 20 })
     const prompt = new Dialog(h.renderer.overlay)

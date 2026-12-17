@@ -9,6 +9,7 @@ export type ConfirmProps = PromptProps & {
     default?: boolean;
     yes?: string;
     no?: string;
+    signal?: AbortSignal;
 };
 
 // @public (undocumented)
