@@ -1,5 +1,6 @@
 import type { PathRules, PermissionPresetName, SearchOptions } from "@zaly/agent"
 import type { ReasoningEffort } from "@zaly/ai"
+import type { McpServerConfig } from "@zaly/ai/mcp"
 import type { DeepPartial, Simplify } from "@zaly/shared"
 import type { JsonObject } from "@zaly/shared/json"
 import type { KeyPatterns, ShikiSelection } from "@zaly/tui"
@@ -36,6 +37,8 @@ export type ResolvedConfig = {
   tools: string[]
   /** Backend configuration for the web search tool. */
   search?: SearchOptions
+  /** MCP server definitions. A higher-priority config replaces the entire definition of a server with the same name. */
+  mcp?: Record<string, McpServerConfig>
   ui: {
     /** Terminal display mode. Scrollback preserves terminal history/search; fullscreen uses an alternate screen with a fixed footer. */
     mode: "scrollback" | "fullscreen"
@@ -141,7 +144,9 @@ export type ResolvedConfig = {
   }
 }
 
-export type Config = Simplify<DeepPartial<ResolvedConfig>>
+export type Config = Simplify<
+  DeepPartial<Omit<ResolvedConfig, "mcp">> & Pick<ResolvedConfig, "mcp">
+>
 
 export type ConfigInput = Omit<Config, "keymap"> & {
   keymap?: Record<string, string | string[]>

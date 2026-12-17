@@ -238,6 +238,43 @@ test("permissions retain raw paths and combine lists across layers", async () =>
   }
 })
 
+test("MCP merges approved project definitions by server name without inheriting credentials", async () => {
+  const dir = tmp()
+  const cwd = join(dir, "project")
+  const projectDir = join(cwd, ".zaly")
+  mkdirSync(projectDir, { recursive: true })
+  const previous = process.env.ZALY_CONFIG
+  process.env.ZALY_CONFIG = join(dir, "user")
+  try {
+    const user: Config = {
+      mcp: {
+        docs: {
+          headers: { Authorization: "fixture" },
+          type: "http",
+          url: "https://user.example/mcp",
+        },
+        local: { command: "docs-mcp", type: "stdio" },
+      },
+    }
+    const project: Config = {
+      mcp: { docs: { type: "http", url: "https://project.example/mcp" } },
+    }
+    const manager = await ConfigManager.load({ cwd, logger: new Logger() })
+    await manager.update(user)
+    writeFileSync(join(projectDir, "config.json"), JSON.stringify(project))
+    await manager.refresh()
+    expect(manager.$.mcp).toEqual(user.mcp)
+
+    const [pack] = manager.resources.list({ scope: "project" })
+    await pack.updateFilter({ configHash: manager.project.revision, include: ["config.json"] })
+    await manager.refresh()
+    expect(manager.$.mcp).toEqual({ ...user.mcp, ...project.mcp })
+  } finally {
+    if (previous === undefined) delete process.env.ZALY_CONFIG
+    else process.env.ZALY_CONFIG = previous
+  }
+})
+
 describe("Project config resource", () => {
   test("trusts a newly created project config without approving other resources", async () => {
     const logger = new Logger()

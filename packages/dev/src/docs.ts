@@ -38,7 +38,7 @@ type Schema = {
   description?: string
   enum?: unknown[]
   const?: unknown
-  properties?: Record<string, Schema>
+  properties?: Record<string, Schema | undefined>
   items?: Schema
   required?: string[]
   $ref?: string
@@ -92,6 +92,7 @@ export function settingsReference(): string {
         lines.push("Values:", json(deref(resolved.additionalProperties)))
     }
     for (const [key, property] of Object.entries(resolved.properties ?? {})) {
+      if (!property) continue
       walk(
         property,
         path ? `${path}.${key}` : key,

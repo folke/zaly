@@ -11,6 +11,7 @@ import { JsonFile } from '@zaly/shared/json';
 import { JsonObject } from '@zaly/shared/json';
 import { KeyPatterns } from '@zaly/tui';
 import { Logger } from '@zaly/shared/logger';
+import { McpServerConfig } from '@zaly/ai/mcp';
 import { ModelsJson } from '@zaly/ai';
 import { PathRules } from '@zaly/agent';
 import { PermissionPresetName } from '@zaly/agent';
@@ -24,7 +25,7 @@ import { Simplify } from '@zaly/shared';
 export function compareVersions(a: string, b: string): Promise<number>;
 
 // @public (undocumented)
-export type Config = Simplify<DeepPartial<ResolvedConfig>>;
+export type Config = Simplify<DeepPartial<Omit<ResolvedConfig, "mcp">> & Pick<ResolvedConfig, "mcp">>;
 
 // @public (undocumented)
 export type ConfigEvents = {
@@ -32,7 +33,7 @@ export type ConfigEvents = {
         config: ResolvedConfig;
     };
     update: {
-        patch: ConfigPatch;
+        prev: ResolvedConfig;
         scope: "user" | "project";
     };
 };
@@ -195,6 +196,7 @@ export type ResolvedConfig = {
     reasoning: ReasoningEffort;
     tools: string[];
     search?: SearchOptions;
+    mcp?: Record<string, McpServerConfig>;
     ui: {
         mode: "scrollback" | "fullscreen";
         copyOnSelect: boolean;

@@ -496,6 +496,97 @@ Package manager command used for npm packs.
 
 **Default:** runtime-dependent
 
+## `mcp`
+
+**Type:** `object`
+
+MCP server definitions. A higher-priority config replaces the entire definition of a server with the same name.
+
+Values:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "stdio"
+        },
+        "command": {
+          "type": "string"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "env": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "description": {
+          "type": "string",
+          "description": "One sentence description of what this server is for. If not set, the server's instructions is used instead."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Enable this server. Defaults to false."
+        },
+        "tools": {
+          "$ref": "#/definitions/McpResourceFilter",
+          "description": "Filter advertised tool names. Defaults to all tools on an enabled server."
+        }
+      },
+      "required": [
+        "command",
+        "type"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "http"
+        },
+        "url": {
+          "type": "string"
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "description": {
+          "type": "string",
+          "description": "One sentence description of what this server is for. If not set, the server's instructions is used instead."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Enable this server. Defaults to false."
+        },
+        "tools": {
+          "$ref": "#/definitions/McpResourceFilter",
+          "description": "Filter advertised tool names. Defaults to all tools on an enabled server."
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ]
+    }
+  ]
+}
+```
+
 ## `$schema`
 
 **Type:** `string`

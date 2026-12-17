@@ -16,6 +16,27 @@ test("config accepts partial settings and normalizes keymaps without mutating th
   expect(validateConfig({})).toEqual({ keymap: {} })
 })
 
+test("config validates MCP server definitions without making transport settings optional", () => {
+  const mcp = {
+    local: {
+      args: ["--stdio"],
+      command: "docs-mcp",
+      enabled: true,
+      tools: { include: ["get_*"], exclude: ["get_private"] },
+      type: "stdio",
+    },
+    remote: {
+      headers: { Authorization: `Bearer \${TOKEN}` },
+      type: "http",
+      url: "https://example.com/mcp",
+    },
+  }
+  expect(validateConfig({ mcp }).mcp).toEqual(mcp)
+  expect(validateConfig({}).mcp).toBeUndefined()
+  expect(() => validateConfig({ mcp: { local: { type: "stdio" } } })).toThrow()
+  expect(() => validateConfig({ mcp: { remote: { type: "http", command: "docs-mcp" } } })).toThrow()
+})
+
 test("config accepts independently configurable background and blocking compaction", () => {
   const compaction = { backgroundEnabled: false, backgroundThreshold: 0.85, threshold: 0.95 }
   expect(validateConfig({ compaction }).compaction).toEqual(compaction)

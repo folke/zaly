@@ -25,7 +25,7 @@ export type ConfigManagerOpts = {
 
 export type ConfigEvents = {
   refresh: { config: ResolvedConfig }
-  update: { patch: ConfigPatch; scope: "user" | "project" }
+  update: { prev: ResolvedConfig; scope: "user" | "project" }
 }
 
 export class ConfigManager extends Emitter<ConfigEvents> {
@@ -83,7 +83,12 @@ export class ConfigManager extends Emitter<ConfigEvents> {
       this.#project.$.permissions,
       this.#user.$.permissions
     )
-    return (this.#config = { ...config, permissions })
+    return (this.#config = {
+      ...config,
+      // Override whole server definitions: a new endpoint must not inherit old credentials.
+      mcp: { ...this.#user.$.mcp, ...this.#project.$.mcp },
+      permissions,
+    })
   }
 
   get state(): JsonFile<State, State> {
@@ -115,11 +120,12 @@ export class ConfigManager extends Emitter<ConfigEvents> {
   }
 
   async update(patch: ConfigPatch, scope: "user" | "project" = "user"): Promise<void> {
+    const prev = structuredClone(this.config)
     const file = scope === "user" ? this.#user : this.#project
     await file.update(patch)
     this.#config = undefined
     this.#resources = undefined
-    void this.emit("update", { patch, scope })
+    void this.emit("update", { prev, scope })
   }
 
   async refresh(): Promise<this> {
