@@ -390,7 +390,7 @@ export type ToolReturn<Meta extends object = object> =
   | ({ meta?: Meta } & (
       | { content: Content; result?: never; error?: never }
       | { result: JsonResult; content?: never; error?: never }
-      | { error: ErrorInfo | AiError; content?: never; result?: never }
+      | { error: ErrorInfo | AiError; content?: Content; result?: never }
     ))
 
 /** A replacement progress snapshot. Metadata-only snapshots never become model output. */

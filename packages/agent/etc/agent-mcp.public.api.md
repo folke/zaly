@@ -4,11 +4,36 @@
 
 ```ts
 
+import { ContentPart } from '@zaly/ai';
+import { ErrorPart } from '@zaly/ai';
 import { McpManager } from '@zaly/ai/mcp';
 import { Tool } from '@zaly/ai';
 
 // @public (undocumented)
-export function createMcpTools(mcp: McpManager): Tool[];
+export function createMcpTools(mcp: McpManager): readonly [Tool<    {
+limit?: number | undefined;
+offset?: number | undefined;
+query?: string | undefined;
+}, string, object>, Tool<    {
+tools: string[];
+}, {
+content: string;
+}, object>, Tool<    {
+code: string;
+description?: string | undefined;
+}, ContentPart[] | {
+content: ContentPart[];
+error: ErrorPart;
+}, object>];
+
+// @public (undocumented)
+export type McpInspectTool = ReturnType<typeof createMcpTools>[1];
+
+// @public (undocumented)
+export type McpRunTool = ReturnType<typeof createMcpTools>[2];
+
+// @public (undocumented)
+export type McpSearchTool = ReturnType<typeof createMcpTools>[0];
 
 // (No @packageDocumentation comment for this package)
 

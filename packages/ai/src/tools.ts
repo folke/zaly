@@ -14,6 +14,7 @@ import type {
 } from "./types.ts"
 
 import { safeParseJson, safeStringify, toError } from "@zaly/shared"
+import { toParts } from "./content/format.ts"
 import { toErrorPart } from "./content/part.ts"
 import { Validator } from "./validate/validate.ts"
 
@@ -149,7 +150,9 @@ export function toToolResult(raw: ToolUpdate): ToolResult {
   const value =
     typeof returned === "string" || Array.isArray(returned) ? { content: returned } : returned
   if (value.error !== undefined) {
-    return { ...toErrorResult(value.error), meta: value.meta }
+    const error = toErrorPart(value.error)
+    const content = value.content === undefined ? [] : toParts(value.content)
+    return { content: [...content, error], error, isError: true, meta: value.meta }
   }
   return {
     content:

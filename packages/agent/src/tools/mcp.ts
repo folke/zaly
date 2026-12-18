@@ -3,7 +3,7 @@ import type { McpManager } from "@zaly/ai/mcp"
 import type { QuickJSHostFunction } from "@zaly/shared/quickjs"
 import type { ToolPermissions } from "../permissions/types.ts"
 
-import { AiError, defineTool, Type } from "@zaly/ai"
+import { AiError, defineTool, toErrorPart, Type } from "@zaly/ai"
 import { inspectTool } from "@zaly/ai/mcp"
 import { truncateAnsi } from "@zaly/shared/ansi"
 import { bm25 } from "@zaly/shared/bm25"
@@ -16,13 +16,16 @@ export type McpRunTool = ReturnType<typeof createMcpTools>[2]
 const MCP_OUTPUT_TOKENS = 16 * 1024
 const MCP_CAPTURE_LIMIT = 4 * 1024 * 1024
 
-function limitOutput(parts: ContentPart[], captureTruncated: boolean): ContentPart[] {
+function limitOutput(
+  parts: ContentPart[],
+  captureTruncated: boolean,
+  budget = MCP_OUTPUT_TOKENS
+): ContentPart[] {
   const costs = parts.map((part) => estimatePart(part).tokens)
-  if (!captureTruncated && costs.reduce((total, cost) => total + cost, 0) <= MCP_OUTPUT_TOKENS)
-    return parts
+  if (!captureTruncated && costs.reduce((total, cost) => total + cost, 0) <= budget) return parts
 
   const marker = { text: "[Output truncated]", type: "text" } as const
-  let remaining = MCP_OUTPUT_TOKENS - estimatePart(marker).tokens
+  let remaining = budget - estimatePart(marker).tokens
   const output: ContentPart[] = []
   for (const [index, part] of parts.entries()) {
     if (remaining <= 0) break
@@ -209,14 +212,22 @@ export function createMcpTools(mcp: McpManager) {
         const globals = Object.fromEntries(
           [...namespaces].map(([server, methods]) => [server, Object.fromEntries(methods)])
         )
-        const { runQuickJS } = await import("@zaly/shared/quickjs")
-        const output = await runQuickJS(code, {
-          globals,
-          outputLimit: MCP_CAPTURE_LIMIT,
-          signal: ctx.signal,
-          timeout: 120_000,
-        })
-        return limitOutput(logs.format(output), output.truncated)
+        const { QuickJSRunError, runQuickJS } = await import("@zaly/shared/quickjs")
+        try {
+          const output = await runQuickJS(code, {
+            globals,
+            outputLimit: MCP_CAPTURE_LIMIT,
+            signal: ctx.signal,
+            timeout: 120_000,
+          })
+          return limitOutput(logs.format(output), output.truncated)
+        } catch (error) {
+          if (!(error instanceof QuickJSRunError)) throw error
+          const part = toErrorPart(error)
+          const budget = MCP_OUTPUT_TOKENS - estimatePart(part).tokens
+          const content = limitOutput(logs.format(error.partial), error.partial.truncated, budget)
+          return { content, error: part }
+        }
       },
     }),
   ] as const

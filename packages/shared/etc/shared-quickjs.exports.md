@@ -1,4 +1,8 @@
-# @zaly/shared/quickjs (10)
+# @zaly/shared/quickjs (11)
+
+## Classes (1)
+
+- QuickJSRunError
 
 ## Functions (2)
 

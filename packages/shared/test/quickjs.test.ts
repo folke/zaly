@@ -227,7 +227,17 @@ describe("runQuickJS", () => {
         },
       })
     ).rejects.toThrow("lookup failed")
-    await expect(runQuickJS("throw new Error('guest failed');")).rejects.toThrow("guest failed")
+    await expect(
+      runQuickJS("console.log('completed', { count: 1 }); throw new Error('guest failed');")
+    ).rejects.toMatchObject({
+      message: "Error: guest failed",
+      name: "QuickJSRunError",
+      partial: {
+        logs: ["completed", '{"count":1}'],
+        output: ["completed", { json: '{"count":1}' }],
+        truncated: false,
+      },
+    })
   })
 
   test("limits captured output", async () => {
@@ -240,14 +250,19 @@ describe("runQuickJS", () => {
 
   test("terminates a runaway script and can run again", async () => {
     await runQuickJS("")
-    await expect(runQuickJS("while (true) {}", { timeout: 500 })).rejects.toThrow("timed out")
+    await expect(
+      runQuickJS("console.log('before loop'); while (true) {}", { timeout: 500 })
+    ).rejects.toMatchObject({
+      message: expect.stringContaining("timed out"),
+      partial: { output: ["before loop"], truncated: false },
+    })
     await expect(runQuickJS("console.log('ok');")).resolves.toMatchObject({ logs: ["ok"] })
   })
 
   test("cancels the host call when the run is aborted", async () => {
     const controller = new AbortController()
     let hostSignal: AbortSignal | undefined
-    const run = runQuickJS("await wait();", {
+    const run = runQuickJS("console.log('before wait'); await wait();", {
       signal: controller.signal,
       globals: {
         wait: (_, signal) => {
@@ -259,7 +274,10 @@ describe("runQuickJS", () => {
         },
       },
     })
-    await expect(run).rejects.toThrow("cancelled")
+    await expect(run).rejects.toMatchObject({
+      message: "cancelled",
+      partial: { output: ["before wait"] },
+    })
     expect(hostSignal?.aborted).toBe(true)
   })
 })

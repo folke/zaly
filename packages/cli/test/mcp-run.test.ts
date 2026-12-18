@@ -209,6 +209,21 @@ test("mcp_run limits the guest to enabled tools, validates and approves each cal
       ],
       isError: false,
     })
+    const failed = await run(`
+      const ret = await fixture.lookup({key: 'media'});
+      console.log(ret.result, ret.images);
+      throw new Error('script failed after lookup');
+    `)
+    expect(failed).toMatchObject({
+      content: [
+        { format: "json", text: '{"ok":false}', type: "text" },
+        { mime: "image/png", source: { data: "aGk=", type: "base64" }, type: "image" },
+        { message: expect.stringContaining("script failed after lookup"), type: "error" },
+      ],
+      error: { message: expect.stringContaining("script failed after lookup") },
+      isError: true,
+      partial: false,
+    })
   } finally {
     await mcp.close()
   }

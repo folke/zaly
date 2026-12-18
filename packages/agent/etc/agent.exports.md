@@ -1,4 +1,4 @@
-# @zaly/agent (121)
+# @zaly/agent (124)
 
 ## Classes (3)
 
@@ -55,7 +55,7 @@
 
 - SEARCH_FRESHNESS
 
-## Types (84)
+## Types (87)
 
 - AgentContextEvents
 - AgentEvents
@@ -88,7 +88,10 @@
 - FindToolMeta
 - GrepTool
 - GrepToolMeta
+- McpInspectTool
 - McpRules
+- McpRunTool
+- McpSearchTool
 - MessageTokenContext
 - PathRules
 - PermissionOptions

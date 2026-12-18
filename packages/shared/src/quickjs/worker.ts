@@ -24,7 +24,9 @@ async function run(request: Run) {
     memoryLimit: request.memoryLimit,
     wasm: request.wasm,
   })
-  const logs = new QuickJSLogs(vm, request.outputLimit, request.interrupted)
+  const logs = new QuickJSLogs(vm, request.outputLimit, request.interrupted, (parts, truncated) =>
+    send({ parts, truncated, type: "output" })
+  )
   let calls = 0
 
   using call = vm.newFunction("call", (name, args) => {
@@ -136,7 +138,7 @@ async function run(request: Run) {
     throw new Error(error.toString())
   }
   result.value.dispose()
-  send({ output: logs.output, truncated: logs.truncated, type: "done" })
+  send({ type: "done" })
 }
 
 port.on("message", (message: Request) => {

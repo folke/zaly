@@ -38,6 +38,13 @@ export type QuickJSLogReference = {
     readonly id: string;
 };
 
+// @public
+export class QuickJSRunError extends Error {
+    constructor(message: string, partial: QuickJSRunResult, cause: unknown);
+    // (undocumented)
+    readonly partial: QuickJSRunResult;
+}
+
 // @public (undocumented)
 export type QuickJSRunOptions = {
     globals?: QuickJSBindings;

@@ -56,6 +56,18 @@ export type QuickJSRunResult = {
   truncated: boolean
 }
 
+/** A failed run, with any console output captured before it stopped. */
+export class QuickJSRunError extends Error {
+  constructor(
+    message: string,
+    readonly partial: QuickJSRunResult,
+    cause: unknown
+  ) {
+    super(message, { cause })
+    this.name = "QuickJSRunError"
+  }
+}
+
 let compiled: Promise<WebAssembly.Module> | undefined
 
 function loadWasm(): Promise<WebAssembly.Module> {
@@ -105,12 +117,29 @@ export async function runQuickJS(
 
   const lifetime = new AbortController()
   const result = Promise.withResolvers<QuickJSRunResult>()
+  const output: QuickJSLogPart[] = []
+  let truncated = false
+  const captured = (): QuickJSRunResult => ({
+    logs: output.flatMap((part) => {
+      if (typeof part === "string") return [part]
+      return "json" in part ? [part.json] : []
+    }),
+    output,
+    truncated,
+  })
   // Bun cannot terminate a worker while it is executing a tight WASM loop.
   const interrupted = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT))
   let worker: Worker | undefined
   const stop = (error: unknown) => {
+    if (lifetime.signal.aborted) return
     lifetime.abort(error)
-    result.reject(error)
+    result.reject(
+      new QuickJSRunError(
+        error instanceof Error ? error.message : "QuickJS execution stopped",
+        captured(),
+        error
+      )
+    )
   }
   const abort = () => stop(signal?.reason)
   const timer = setTimeout(() => stop(new Error(`QuickJS timed out after ${timeout}ms`)), timeout)
@@ -129,16 +158,13 @@ export async function runQuickJS(
       active.on("message", (message: Response) => {
         if (lifetime.signal.aborted) return
         switch (message.type) {
+          case "output": {
+            for (const part of message.parts) output.push(part)
+            truncated ||= message.truncated
+            break
+          }
           case "done": {
-            const { output, truncated } = message
-            result.resolve({
-              logs: output.flatMap((part) => {
-                if (typeof part === "string") return [part]
-                return "json" in part ? [part.json] : []
-              }),
-              output,
-              truncated,
-            })
+            result.resolve(captured())
             break
           }
           case "error": {

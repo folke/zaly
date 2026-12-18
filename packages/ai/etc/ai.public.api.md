@@ -1140,7 +1140,7 @@ export type ToolReturn<Meta extends object = object> = Content | ({
     error?: never;
 } | {
     error: ErrorInfo | AiError;
-    content?: never;
+    content?: Content;
     result?: never;
 }));
 

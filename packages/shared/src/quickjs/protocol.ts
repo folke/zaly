@@ -15,7 +15,8 @@ export type Request = Run | { type: "reply"; id: number; json: string; error?: t
 
 export type Response =
   | { type: "call"; id: number; name: string; json: string }
-  | { type: "done"; output: QuickJSLogPart[]; truncated: boolean }
+  | { type: "output"; parts: QuickJSLogPart[]; truncated: boolean }
+  | { type: "done" }
   | { type: "error"; message: string }
 
 export const MAX_CALLS = 100

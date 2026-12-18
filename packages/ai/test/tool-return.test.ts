@@ -79,6 +79,21 @@ describe("tool returns", () => {
     expect(result.result).toBeUndefined()
   })
 
+  test("appends an error after content from an unsuccessful tool call", () => {
+    const result = toToolResult({
+      content: "Completed the first step",
+      error: { code: "ERROR", message: "Second step failed" },
+    })
+    expect(result).toMatchObject({
+      content: [
+        { text: "Completed the first step", type: "text" },
+        { code: "ERROR", message: "Second step failed", type: "error" },
+      ],
+      error: { code: "ERROR", message: "Second step failed" },
+      isError: true,
+    })
+  })
+
   test("normalizes returned errors and preserves their metadata", async () => {
     const tool = defineTool({
       call: () => ({

@@ -552,9 +552,18 @@ export function isUuidv7(s: string): boolean;
 export function isUuidv7Like(s: string): boolean;
 
 // @public (undocumented)
+export type McpInspectTool = ReturnType<typeof createMcpTools>[1];
+
+// @public (undocumented)
 export type McpRules = {
     tools?: PathRules;
 };
+
+// @public (undocumented)
+export type McpRunTool = ReturnType<typeof createMcpTools>[2];
+
+// @public (undocumented)
+export type McpSearchTool = ReturnType<typeof createMcpTools>[0];
 
 // @public (undocumented)
 export function messageTail(messages: readonly Message[], opts: {

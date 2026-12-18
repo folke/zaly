@@ -11,7 +11,6 @@ type Entry =
 const UNSERIALIZABLE = "[unserializable]"
 
 export class QuickJSLogs {
-  readonly output: QuickJSLogPart[] = []
   truncated = false
   #emitted = new Set<string>()
   #size = 0
@@ -19,7 +18,8 @@ export class QuickJSLogs {
   constructor(
     private vm: QuickJS,
     private limit: number,
-    private interrupted: Int32Array
+    private interrupted: Int32Array,
+    private emit: (parts: QuickJSLogPart[], truncated: boolean) => void
   ) {}
 
   capture(args: JSValueHandle[], getRef: JSValueHandle, format: JSValueHandle, get: JSValueHandle) {
@@ -62,11 +62,12 @@ export class QuickJSLogs {
       }
       if (this.#size + size > this.limit) {
         this.truncated = true
+        this.emit([], true)
         return
       }
-      for (const part of parts) this.output.push(part)
       for (const ref of refs) this.#emitted.add(ref)
       this.#size += size
+      if (parts.length) this.emit(parts, false)
     })
   }
 
