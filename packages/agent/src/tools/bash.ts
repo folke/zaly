@@ -64,8 +64,7 @@ export const bashTool = defineTool({
           description:
             "Short, human-readable description of what this command does. " +
             "Shown to the user in the TUI alongside the command. Keep it under " +
-            "~10 words. Don't restate the command itself — describe the intent " +
-            '(e.g. "check the test suite passes", not "run bun test").',
+            "~10 words.",
         })
       ),
       limit: Type.Optional(
