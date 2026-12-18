@@ -222,7 +222,7 @@ export function createMcpTools(mcp: McpManager) {
             memoryLimit: MCP_HEAP_LIMIT,
             outputLimit: MCP_CAPTURE_LIMIT,
             signal: ctx.signal,
-            timeout: 120_000,
+            timeout: 600_000,
           })
           return limitOutput(logs.format(output), output.truncated)
         } catch (error) {
