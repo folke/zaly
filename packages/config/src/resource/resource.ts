@@ -92,7 +92,10 @@ export class ResourceMatcher {
   }
 
   match(path: string) {
-    if (!this.#enabled) return false
+    return this.#enabled && this.selected(path)
+  }
+
+  selected(path: string) {
     const prefix = `${this.#dir}/`
     if (!path.startsWith(prefix)) return false
     const rel = path.slice(prefix.length)
@@ -136,7 +139,7 @@ export class ResourcePack extends ResourceProvider {
 
   get filter(): ResourceFilter {
     const ret = this.#config.$.resources?.[this.id] ?? {}
-    return this.scope === "user" ? ret : { ...ret, default: false }
+    return this.scope === "user" ? ret : { ...ret, default: false, enabled: ret.enabled ?? false }
   }
 
   get matcher() {
@@ -180,7 +183,7 @@ export class ResourcePack extends ResourceProvider {
 
   async all(type: ResourceType): Promise<Map<string, boolean>> {
     const all = await this.#get(type, false)
-    return new Map(all.map((path) => [path, this.matcher.match(path)]))
+    return new Map(all.map((path) => [path, this.matcher.selected(path)]))
   }
 
   async #get(type: ResourceType, filter = true) {

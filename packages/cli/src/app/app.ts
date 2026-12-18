@@ -384,8 +384,11 @@ export class App {
   async postStartup(): Promise<void> {
     if (this.isExiting()) return
     await import("./skills.ts").then(({ attachSkills }) => attachSkills(this))
-    await this.loadResources()
-    await this.#ctx.mcp()
+    const { confirmProjectTrust } = await import("./resources.ts")
+    const trusted = await confirmProjectTrust(this)
+    if (this.isExiting()) return
+    await (trusted ? this.reload() : this.loadResources())
+    if (!this.isExiting()) await this.#ctx.mcp()
   }
 
   async reload(): Promise<void> {

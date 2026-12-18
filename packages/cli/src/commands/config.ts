@@ -7,7 +7,7 @@ export async function run(ctx: CliContext): Promise<void> {
   const config = await ctx.loadConfig()
   const settings: Config = {
     ...config.$,
-    plugins: config.resources.list({ plugin: true }).map((p) => p.plugin.uri),
+    packs: config.resources.list({ plugin: true }).map((p) => p.plugin.uri),
   }
   const resources = {
     commands: await config.resources.commands(),

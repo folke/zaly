@@ -1,4 +1,4 @@
-import type { ConfigScope } from "@zaly/config"
+import type { ConfigScope, ResourcePackFilter } from "@zaly/config"
 import type { Plugin, PluginManager } from "@zaly/config/plugin"
 import type { PickerItem } from "@zaly/tui/widgets/picker"
 import type { CliContext } from "../core/ctx.ts"
@@ -6,39 +6,55 @@ import type { App } from "./app.ts"
 
 import { createProgressive, signal } from "@zaly/tui"
 
-async function pluginManager(ctx: CliContext): Promise<PluginManager> {
+function declaredPacks(ctx: CliContext, scope?: ConfigScope) {
+  const filter: ResourcePackFilter & { plugin: true } = { plugin: true, scope }
+  return ctx.config.resources.list(filter)
+}
+
+async function packManager(
+  ctx: CliContext,
+  packs = declaredPacks(ctx).filter((p) => p.enabled)
+): Promise<PluginManager> {
   const { defaultSettings } = await import("@zaly/config")
   const { PluginManager } = await import("@zaly/config/plugin")
   const system = ctx.config.user.$.system
-  const plugins = ctx.config.resources.list({ plugin: true }).map((p) => p.plugin)
-  return new PluginManager(plugins, {
+  const refs = packs.map((p) => p.plugin)
+  return new PluginManager(refs, {
     git: system?.git ?? defaultSettings.system.git,
     npm: system?.npm ?? defaultSettings.system.npm,
   })
 }
 
-function pluginList(packs: Plugin[]): string {
+function packList(packs: Plugin[]): string {
   return packs.map((p) => `- \`${p.source.uri}\``).join("\n")
 }
 
-export async function updatePlugins(app: App, opts: { plugins?: Plugin[] } = {}): Promise<boolean> {
-  const packs = await pluginManager(app.ctx)
-  const updates = opts.plugins ?? (await packs.updates())
+export async function updatePlugins(app: App, opts: { packs?: Plugin[] } = {}): Promise<boolean> {
+  const packs = await packManager(app.ctx)
+  const requested = opts.packs
+  const available = requested ? await packs.packs() : await packs.updates()
+  const updates = requested
+    ? available.filter((p) =>
+        requested.some(
+          (item) => item.source.scope === p.source.scope && item.source.uri === p.source.uri
+        )
+      )
+    : available
   if (updates.length === 0) {
-    app.notify("All plugins are up to date.", { level: "success" })
+    app.notify("All packs are up to date.", { level: "success" })
     return false
   }
   return app.withLoading(async () => {
     let updating = true
-    app.notify(`Updating plugins:\n${pluginList(updates)}`, {
+    app.notify(`Updating packs:\n${packList(updates)}`, {
       keep: () => updating,
     })
     const ok = await app.ctx.logger.try(async () => {
       await packs.update(updates)
-      app.notify(`Updated:\n${pluginList(updates)}`, { level: "success" })
+      app.notify(`Updated:\n${packList(updates)}`, { level: "success" })
       return true
     }, "packs")
-    if (!ok) app.notify("Failed to update plugins.", { level: "error", timeout: 10_000 })
+    if (!ok) app.notify("Failed to update packs.", { level: "error", timeout: 10_000 })
     updating = false
 
     // Reload, so that updates are loaded and any new resources are available
@@ -49,17 +65,17 @@ export async function updatePlugins(app: App, opts: { plugins?: Plugin[] } = {})
 }
 
 export async function installMissing(app: App): Promise<boolean> {
-  const packs = await pluginManager(app.ctx)
+  const packs = await packManager(app.ctx)
   const missing = await packs.missing()
   if (missing.length === 0) return false
   let installing = true
-  app.notify(`Installing plugins:\n${pluginList(missing)}`, { keep: () => installing })
+  app.notify(`Installing packs:\n${packList(missing)}`, { keep: () => installing })
   const ok = await app.ctx.logger.try(async () => {
     await packs.install(missing)
-    app.notify(`Installed:\n${pluginList(missing)}`, { level: "success" })
+    app.notify(`Installed:\n${packList(missing)}`, { level: "success" })
     return true
   }, "packs")
-  if (!ok) app.notify("Failed to install plugins.", { level: "error", timeout: 10_000 })
+  if (!ok) app.notify("Failed to install packs.", { level: "error", timeout: 10_000 })
   app.config.resources.refresh()
   await app.ctx.plugins.load({ state: app.state })
   installing = false
@@ -68,11 +84,11 @@ export async function installMissing(app: App): Promise<boolean> {
 
 export async function installPlugins(
   app: App,
-  opts: { scope?: ConfigScope; plugins?: string[] } = {}
+  opts: { scope?: ConfigScope; packs?: string[] } = {}
 ): Promise<boolean> {
-  const uris = opts.plugins ?? []
+  const uris = [...(opts.packs ?? [])]
   if (uris.length === 0) {
-    const uri = await app.ctx.input("Enter the plugin URI to install:")
+    const uri = await app.ctx.input("Enter the pack URI to install:")
     if (!uri) return false
     uris.push(uri)
   }
@@ -80,25 +96,33 @@ export async function installPlugins(
   return app.withLoading(async () => {
     const scope = opts.scope ?? "user"
 
-    await app.ctx.config[scope]?.update((config) => {
-      const plugins = new Set(config?.plugins)
-      for (const uri of uris) plugins.add(uri)
-      return { ...config, plugins: [...plugins] }
-    })
+    const config = app.ctx.config
+    await config.update(
+      (prev) => ({ ...prev, packs: [...new Set([...(prev?.packs ?? []), ...uris])] }),
+      scope
+    )
+    // An explicit /install selects the pack, but not any of its project resources.
+    for (const pack of declaredPacks(app.ctx, scope).filter(
+      (p) => uris.includes(p.plugin.uri) && !p.enabled
+    )) {
+      const { default: _default, ...filter } = pack.filter
+      // oxlint-disable-next-line no-await-in-loop
+      await pack.updateFilter({ ...filter, enabled: true })
+    }
 
-    // Reload will install missing plugins and load them
+    // Reload will install missing packs and load them
     await app.reload()
     return true
   })
 }
 
-export async function removePlugin(app: App, plugin: Plugin): Promise<boolean> {
-  const scope = plugin.source.scope
-  const uri = plugin.source.uri
+export async function removePlugin(app: App, pack: Plugin): Promise<boolean> {
+  const scope = pack.source.scope
+  const uri = pack.source.uri
 
   await app.ctx.config[scope]?.update((config) => ({
     ...config,
-    plugins: (config?.plugins ?? []).filter((p) => p !== uri),
+    packs: (config?.packs ?? []).filter((p) => p !== uri),
   }))
 
   await app.reload()
@@ -106,32 +130,40 @@ export async function removePlugin(app: App, plugin: Plugin): Promise<boolean> {
 }
 
 export async function pluginUpdates(app: App, opts: { notify?: boolean } = {}): Promise<void> {
-  const packs = await pluginManager(app.ctx)
+  const packs = await packManager(app.ctx)
   const updates = await packs.updates()
   if (updates.length === 0) {
-    if (opts.notify) app.notify("All plugins are up to date.", { level: "success" })
+    if (opts.notify) app.notify("All packs are up to date.", { level: "success" })
     return
   }
-  app.notify(`Plugin updates available:\n${pluginList(updates)}`, { level: "warn" })
+  app.notify(`Pack updates available:\n${packList(updates)}`, { level: "warn" })
 }
 
-type PluginItem = PickerItem & { plugin: Plugin; update?: boolean }
+type PackItem = PickerItem & { pack: Plugin; update?: boolean; active: boolean }
 
 export async function managePlugins(app: App, opts: { scope?: ConfigScope } = {}): Promise<void> {
   const [gen, setGen] = signal(0)
 
-  const items = createProgressive<PluginItem[]>(
+  const items = createProgressive<PackItem[]>(
     async (ctx) => {
       gen() // track generation
-      const manager = await pluginManager(app.ctx)
+      const packs = declaredPacks(app.ctx, opts.scope)
+      const manager = await packManager(app.ctx, packs)
       const all = await manager.packs()
-      const ret: PluginItem[] = all.map((p) => ({
-        plugin: p,
+      const active = new Set(packs.filter((p) => p.enabled).map((p) => p.plugin))
+      const ret: PackItem[] = all.map((p) => ({
+        active: active.has(p.source),
+        pack: p,
         text: p.source.uri,
       }))
       ctx.set(ret)
-      const updates = new Set(await manager.updates())
-      for (const item of ret) item.update = updates.has(item.plugin)
+      await Promise.all(
+        ret
+          .filter((item) => item.active)
+          .map(async (item) => {
+            item.update = await item.pack.hasUpdate()
+          })
+      )
       return ret
     },
     { initialValue: [], throttle: 0 }
@@ -139,10 +171,10 @@ export async function managePlugins(app: App, opts: { scope?: ConfigScope } = {}
 
   const update = () => setGen((g) => g + 1)
 
-  await app.pick<PluginItem>({
+  await app.pick<PackItem>({
     actions: {
       "plugin.install": {
-        desc: "Install a plugin.",
+        desc: "Install a pack.",
         fn: async () => {
           await installPlugins(app, opts)
           update()
@@ -150,11 +182,11 @@ export async function managePlugins(app: App, opts: { scope?: ConfigScope } = {}
         keys: ["alt-i"],
       },
       "plugin.remove": {
-        desc: "Remove the selected plugin.",
+        desc: "Remove the selected pack.",
         fn: async ({ node }) => {
           const item = node.item
           if (!item) return
-          const ok = await removePlugin(app, item.plugin)
+          const ok = await removePlugin(app, item.pack)
           if (ok) {
             node.invalidate()
             update()
@@ -163,11 +195,11 @@ export async function managePlugins(app: App, opts: { scope?: ConfigScope } = {}
         keys: ["alt-r"],
       },
       "plugin.update": {
-        desc: "Update the selected plugin.",
+        desc: "Update the selected pack.",
         fn: async ({ node }) => {
           const item = node.item
-          if (!item) return
-          const ok = await updatePlugins(app, { plugins: [item.plugin] })
+          if (!item?.active) return
+          const ok = await updatePlugins(app, { packs: [item.pack] })
           if (ok) {
             item.update = false
             node.invalidate()
@@ -181,14 +213,14 @@ export async function managePlugins(app: App, opts: { scope?: ConfigScope } = {}
     render: (item, ctx) => {
       const delim = ctx.style.delim(" • ")
       const s = ctx.style
-      const p = item.plugin
+      const p = item.pack
       const scope = s.primary(p.source.scope)
-      let status = s.muted("checking...")
+      let status = s.muted(item.active ? "checking..." : "disabled")
       if (item.update !== undefined)
         status = item.update ? s.warn("update available") : s.success("up to date")
       return `${s.bold(p.source.uri)}${delim}${scope}${delim}${status}`
     },
-    title: "Manage Plugins",
+    title: "Manage Packs",
     whichKey: true,
   })
 }

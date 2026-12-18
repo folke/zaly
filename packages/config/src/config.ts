@@ -156,7 +156,7 @@ export class ConfigManager extends Emitter<ConfigEvents> {
 
     add("user config", zalyPaths.env.config)
     add("project config", this.paths.env.config)
-    add("configured plugins", this.$.plugins)
+    add("configured packs", this.$.packs)
     const resources = await Promise.all([
       this.resources.commands(),
       this.resources.plugins(),

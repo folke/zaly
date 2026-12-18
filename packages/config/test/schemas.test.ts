@@ -17,6 +17,17 @@ test("config accepts partial settings and normalizes keymaps without mutating th
   expect(validateConfig({})).toEqual({ keymap: {} })
 })
 
+test("config reads legacy plugins and resource hashes without granting project trust", () => {
+  const resources = { project: { configHash: "legacy-revision", include: ["commands"] } }
+  expect(validateConfig({ plugins: ["npm:example"], resources })).toEqual({
+    keymap: {},
+    packs: ["npm:example"],
+    resources: { project: { include: ["commands"] } },
+  })
+  expect(validateConfig({ packs: [], plugins: ["npm:example"] }).packs).toEqual([])
+  expect(() => validateConfig({ plugins: [false] })).toThrow(/Invalid config/)
+})
+
 test("config validates MCP server definitions without making transport settings optional", () => {
   const mcp = {
     local: {

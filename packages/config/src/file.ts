@@ -4,23 +4,15 @@ import type { Config, ConfigScope } from "./types.ts"
 
 import { homePath, normPath } from "@zaly/shared"
 import { JsonFile } from "@zaly/shared/json"
-import { createHash } from "node:crypto"
-import { readFile, realpath } from "node:fs/promises"
-import { ResourceMatcher } from "./resource/resource.ts"
+import { readFile } from "node:fs/promises"
 import { settingsReviver } from "./reviver.ts"
 import { merge } from "./utils.ts"
 
 type ConfigPatch = Config | ((prev?: Config) => Config)
 
-function configRevision(path: string, bytes: Buffer | string) {
-  return createHash("sha256").update(path).update("\0").update(bytes).digest("hex")
-}
-
 export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Config, Config> {
   #scope: T
   #user?: ConfigFile<"user">
-  #revision?: string
-  #approved = false
   #permissionError?: Error
   #paths: EnvPaths
 
@@ -28,7 +20,6 @@ export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Co
     super(normPath(paths.config, "config.json"), {
       default: {},
       logger: logger.child(`config:${scope}`),
-      onWrite: scope === "user" ? undefined : (data) => this.#onWrite(data),
       reader: scope === "user" ? undefined : (op) => this.#reader(op),
       reviver: settingsReviver,
       schema: "https://zaly.dev/schemas/config.schema.json",
@@ -52,16 +43,9 @@ export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Co
   }
 
   async #reader(op: "read" | "update"): Promise<string | undefined> {
-    const path = await realpath(this.path)
-    const data = await readFile(path, "utf8")
-    this.#revision = configRevision(path, data)
-    const filter = this.#user?.$.resources?.[homePath(this.dir)]
-    this.#approved =
-      filter?.configHash === this.#revision &&
-      new ResourceMatcher(this.dir, { ...filter, default: false }).match(this.path)
-    if (op === "update" && !this.#approved)
-      throw new Error(`Review and trust the current project config before updating ${this.path}`)
-    return this.#approved ? data : undefined
+    if (this.trusted) return readFile(this.path, "utf8")
+    if (op === "update") throw new Error(`Trust the project before updating ${this.path}`)
+    return undefined
   }
 
   get paths(): EnvPaths {
@@ -82,17 +66,11 @@ export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Co
     return this.#scope
   }
 
-  get revision(): string | undefined {
-    return this.#revision
-  }
-
-  get approved(): boolean {
-    return this.#approved
+  get trusted(): boolean {
+    return this.#scope === "user" || this.#user?.$.resources?.[homePath(this.dir)]?.enabled === true
   }
 
   override async refresh(): Promise<this> {
-    this.#revision = undefined
-    this.#approved = false
     this.#permissionError = undefined
     await super.refresh()
     // JsonFile normally logs validation errors and falls back to defaults.
@@ -105,30 +83,12 @@ export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Co
     if (this.#permissionError) throw this.#permissionError
   }
 
-  async #onWrite(data: string) {
-    const path = await realpath(this.path)
-    const configHash = configRevision(path, data)
-    const user = this.#user
-    if (!user) throw new Error("Project configuration updates require user settings")
-    const key = homePath(this.dir)
-    await user.update((raw) => {
-      const filter = raw?.resources?.[key]
-      const trust = {
-        ...filter,
-        configHash,
-        include: [...new Set([...(filter?.include ?? []), "config.json"])],
-      }
-      return { ...raw, resources: { ...raw?.resources, [key]: trust } }
-    })
-  }
-
   override async update(patch: ConfigPatch): Promise<this> {
     const update = typeof patch === "function" ? patch : (prev?: Config) => merge({}, patch, prev)
-    if (this.scope === "user") return super.update(update)
-    const user = this.#user
-    if (!user) throw new Error("Project configuration updates require user settings")
-    await super.update(update)
-    if (!this.approved) throw new Error(`Updated project config is not trusted: ${this.path}`)
-    return this
+    const { migrateConfig } = await import("./schemas/config.ts")
+    return super.update((prev) => {
+      migrateConfig(prev)
+      return update(prev)
+    })
   }
 }

@@ -5,8 +5,9 @@ import type { TreeItem } from "@zaly/tui/widgets/tree"
 import type { App } from "./app.ts"
 
 import { RESOURCE_TYPES } from "@zaly/config"
-import { prettyPath } from "@zaly/shared"
+import { homePath, prettyPath } from "@zaly/shared"
 import { capitalize } from "@zaly/tui/text"
+import { stat } from "node:fs/promises"
 import { basename, dirname } from "pathe"
 
 type ResourceItem = Option & {
@@ -18,7 +19,7 @@ type ResourceItem = Option & {
     | { kind: "root" }
     | { kind: "pack"; pack: ResourcePack }
     | { kind: "type"; type: ResourceType }
-    | { kind: "resource" | "config"; path: string }
+    | { kind: "resource"; path: string }
   )
 
 const icons = {
@@ -33,18 +34,18 @@ function resourceGroup(item: ResourceItem): ResourceItem {
   return {
     ...item,
     get enabled() {
-      return this.children?.some((c) => c.kind !== "config" && c.enabled) ?? false
+      return this.children?.some((c) => c.enabled) ?? false
     },
     set enabled(value: boolean) {
       const current = this.enabled
       if (current === value) return
       for (const child of this.children ?? []) {
-        if (child.kind !== "config") child.enabled = value
+        child.enabled = value
       }
     },
     icon(color: AnyStyle, ctx: RenderCtx) {
       const s = ctx.style
-      const children = this.children?.filter((c) => c.kind !== "config") ?? []
+      const children = this.children ?? []
       const count = children.length
       const enabled = children.filter((c) => c.enabled).length
       return s.add(color)(
@@ -58,21 +59,20 @@ function resourceGroup(item: ResourceItem): ResourceItem {
 type PackState = {
   prev: Map<string, boolean>
   next: Map<string, boolean>
-  config?: { path: string; hash: string }
+  enabled: boolean
+  initial: boolean
 }
 
 class Resources {
   #packs = new Map<ResourcePack, PackState>()
   constructor(public app: App) {}
 
-  async packResources(pack: ResourcePack, type: ResourceType): Promise<ResourceItem[]> {
-    return this.packItems(pack, await pack.all(type), type)
-  }
-
-  packItems(pack: ResourcePack, all: Map<string, boolean>, type?: ResourceType): ResourceItem[] {
-    if (!all.size) return []
-    const group: PackState = this.#packs.get(pack) ?? { next: new Map(), prev: new Map() }
-    this.#packs.set(pack, group)
+  async packResources(
+    pack: ResourcePack,
+    type: ResourceType,
+    group: PackState
+  ): Promise<ResourceItem[]> {
+    const all = await pack.all(type)
     for (const [path, enabled] of all) {
       group.prev.set(path, enabled)
       group.next.set(path, enabled)
@@ -85,27 +85,26 @@ class Resources {
       set enabled(value: boolean) {
         group.next.set(path, value)
       },
-      kind: type ? ("resource" as const) : ("config" as const),
+      kind: "resource" as const,
       path,
       render(ctx: RenderCtx) {
         const s = ctx.style
-        let name = type ? prettyPath(path, `${pack.dir}/${type}`) : "config.json"
+        let name = prettyPath(path, `${pack.dir}/${type}`)
         if (type === "skills") name = dirname(name)
         else if (type === "commands") name = basename(name, ".md")
         const ref = this.enabled ? "mdListChecked" : "mdListUnchecked"
         const marker = s.add(ref)(this.enabled ? icons.checked : icons.unchecked)
-        const hint = type ? "" : s.muted(" (applies settings and installs declared packs)")
-        return `${marker} ${this.enabled ? name : s.muted(name)}${hint}`
+        return `${marker} ${group.enabled && this.enabled ? name : s.muted(name)}`
       },
       text: path,
     }))
   }
 
-  async packTypes(pack: ResourcePack): Promise<ResourceItem[]> {
+  async packTypes(pack: ResourcePack, group: PackState): Promise<ResourceItem[]> {
     const types: ResourceItem[] = []
     await Promise.all(
       RESOURCE_TYPES.map(async (type) => {
-        const children = await this.packResources(pack, type)
+        const children = await this.packResources(pack, type, group)
         if (!children.length) return
         types.push(
           resourceGroup({
@@ -115,7 +114,7 @@ class Resources {
             render(ctx: RenderCtx) {
               const s = ctx.style
               const enabled = this.enabled
-              return `${this.icon?.("primary", ctx)} ${s[enabled ? "primary" : "muted"](capitalize(type))}`
+              return `${this.icon?.("primary", ctx)} ${s[group.enabled && enabled ? "primary" : "muted"](capitalize(type))}`
             },
             text: type,
             type,
@@ -127,26 +126,42 @@ class Resources {
   }
 
   async pack(pack: ResourcePack): Promise<ResourceItem | undefined> {
-    const children = await this.packTypes(pack)
-    const config = pack.scope === "user" ? undefined : this.app.ctx.config[pack.scope]
-    if (!pack.isPlugin() && config?.dir === pack.dir && config.revision) {
-      children.unshift(...this.packItems(pack, new Map([[config.path, config.approved]])))
-      const state = this.#packs.get(pack)!
-      state.config = { hash: config.revision, path: config.path }
+    const state: PackState = {
+      enabled: pack.enabled,
+      initial: pack.enabled,
+      next: new Map(),
+      prev: new Map(),
     }
-    if (!children.length) return
-    return resourceGroup({
+    const children = await this.packTypes(pack, state)
+    const project = this.app.ctx.config.project
+    const isProjectConfig = pack.scope === "project" && !pack.isPlugin() && project.dir === pack.dir
+    if (
+      !children.length &&
+      !pack.isPlugin() &&
+      !(isProjectConfig && (await hasProjectConfig(project.path)))
+    )
+      return
+    this.#packs.set(pack, state)
+    return {
       children,
-      enabled: true,
-      kind: "pack" as const,
+      get enabled() {
+        return state.enabled
+      },
+      set enabled(value: boolean) {
+        state.enabled = value
+      },
+      kind: "pack",
       pack,
       render(ctx: RenderCtx) {
         const s = ctx.style
         const name = pack.plugin?.uri ?? prettyPath(pack.dir)
-        return `${this.icon?.("accent", ctx)} ${s.title(name)} ${s.muted(`[${pack.scope}]`)}`
+        const marker = state.enabled
+          ? s.mdListChecked(icons.checked)
+          : s.mdListUnchecked(icons.unchecked)
+        return `${marker} ${s.title(name)} ${s.muted(`[${pack.scope}]`)}`
       },
-      text: pack.dir,
-    })
+      text: pack.plugin?.uri ?? pack.dir,
+    }
   }
 
   async tree(filter?: ResourcePackFilter): Promise<ResourceItem> {
@@ -166,29 +181,23 @@ class Resources {
   async save() {
     let reload = false
     for (const [pack, state] of this.#packs.entries()) {
-      const changed =
-        state.prev.size !== state.next.size ||
-        [...state.prev.entries()].some(([path, enabled]) => state.next.get(path) !== enabled)
-      if (!changed) continue
-      const total = state.next.size
-      const all = [...state.next.keys()]
-      const enabled = all
-        .filter((path) => state.next.get(path))
-        .map((path) => path.slice(pack.dir.length + 1))
-      const disabled = all
-        .filter((path) => !state.next.get(path))
-        .map((path) => path.slice(pack.dir.length + 1))
-
-      let filter: ResourceFilter = {}
-      if (pack.filter.default === false) filter = { include: enabled }
-      else if (total === enabled.length) filter = {}
-      else if (enabled.length === 0) filter = { enabled: false }
-      else if (enabled.length < total / 2) {
-        filter = { include: enabled }
-      } else {
-        filter = { exclude: disabled }
+      const selectionChanged = [...state.prev].some(
+        ([path, enabled]) => state.next.get(path) !== enabled
+      )
+      if (!selectionChanged && state.initial === state.enabled) continue
+      const filter: ResourceFilter = { ...pack.filter, enabled: state.enabled }
+      if (selectionChanged) {
+        const include: string[] = []
+        const exclude: string[] = []
+        for (const [path, enabled] of state.next) {
+          ;(enabled ? include : exclude).push(path.slice(pack.dir.length + 1))
+        }
+        delete filter.include
+        delete filter.exclude
+        if (filter.default === false || include.length <= exclude.length) filter.include = include
+        else if (exclude.length) filter.exclude = exclude
       }
-      if (state.config && state.next.get(state.config.path)) filter.configHash = state.config.hash
+      if (pack.scope === "project") delete filter.default
       // oxlint-disable-next-line no-await-in-loop
       await pack.updateFilter(filter)
       reload = true
@@ -197,20 +206,35 @@ class Resources {
   }
 }
 
+async function hasProjectConfig(path: string) {
+  const file = await stat(path).catch(() => undefined)
+  return file?.isFile() ?? false
+}
+
+export async function confirmProjectTrust(app: App) {
+  const { project, user } = app.ctx.config
+  const id = homePath(project.dir)
+  if (user.$.resources?.[id]?.enabled !== undefined || !(await hasProjectConfig(project.path)))
+    return false
+  if (app.isExiting()) return false
+  const trusted = await app.ctx.confirm({
+    default: false,
+    details:
+      "Zaly will apply this project's configuration, including future changes. Unselected resources stay disabled.",
+    prompt: "Trust this project?",
+  })
+  if (trusted === undefined || app.isExiting()) return false
+  await user.update((config) => ({
+    ...config,
+    resources: { ...config?.resources, [id]: { ...config?.resources?.[id], enabled: trusted } },
+  }))
+  return trusted
+}
+
 export async function notifyProjectResources(app: App) {
   const config = app.ctx.config
   const saved = config.user.$.resources ?? {}
   const packs = config.resources.list({ scope: "project" })
-  const project = config.project
-  const pack = packs.find((p) => !p.isPlugin() && p.dir === project.dir)
-  const approvedHash = pack && saved[pack.id]?.configHash
-  if (project.revision && approvedHash && project.revision !== approvedHash) {
-    app.notify(
-      "Project settings changed and were not loaded. Run `/resources -p` to review and approve `config.json` again.",
-      { level: "warn" }
-    )
-    return
-  }
   if (packs.some((p) => Object.hasOwn(saved, p.id))) return
 
   const root = await new Resources(app).tree({ scope: "project" })

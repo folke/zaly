@@ -28,8 +28,7 @@ export class ResourceManager extends ResourceProvider {
     // Add any file resources from this directory
     this.#packs.push(new ResourcePack(config.dir, user, config.scope))
 
-    // Add any packs from settings.resources.packs
-    for (const uri of config.$.plugins ?? []) {
+    for (const uri of config.$.packs ?? []) {
       const plugin = pluginRef(uri, {
         cwd: config.dir,
         data: config.paths.data,

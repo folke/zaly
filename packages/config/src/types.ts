@@ -6,7 +6,7 @@ import type { JsonObject } from "@zaly/shared/json"
 import type { KeyPatterns, ShikiSelection } from "@zaly/tui"
 
 export type ResourceFilter = {
-  /** Whether the plugin is enabled. Defaults to true. */
+  /** Whether the pack is active. User packs default on; project packs default off. */
   enabled?: boolean
   /** When set, only include the resources, matching these paths/globs from the plugin. */
   include?: string[]
@@ -18,8 +18,6 @@ export type ResourceFilter = {
   /** When no include list is set, whether to load resources that are not excluded.
    * Defaults to true for user resources. Project resources require an include list. */
   default?: boolean
-  /** Approved revision of a project config. Managed by the resource picker. */
-  configHash?: string
 }
 
 export type FooterConfig = {
@@ -127,7 +125,8 @@ export type ResolvedConfig = {
     read?: PathRules
     write?: PathRules
   }
-  plugins?: string[]
+  /** Resource packs declared by this config. */
+  packs?: string[]
   keymap?: Record<string, KeyPatterns>
   /** Resource configuration for zaly. */
   resources?: Record<string, ResourceFilter>
