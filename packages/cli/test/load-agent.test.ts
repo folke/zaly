@@ -92,15 +92,28 @@ test("plugin-only MCP servers are available to the agent until unregistered", as
     })
     const { agent } = await loadAgent(ctx, { model: mockModel([]), session: {} })
     expect(mcp).not.toHaveBeenCalled()
-    const tools = await agent.tools()
-    expect(tools.map(({ name }) => name)).toContain("mcp_run")
-    const prompt = await agent.prompt()
-    expect(prompt.join("\n")).toContain("- Functions: echo")
     const manager = await ctx.mcp()
+    await manager.waitReady()
+    const context = async () => {
+      const request = {
+        messages: [],
+        prompt: await agent.prompt(),
+        signal: ctx.signal,
+        tools: await agent.tools(),
+      }
+      await agent.emitSerial("context", request)
+      return request
+    }
+    const before = await context()
+    expect(before.tools.map(({ name }) => name)).toContain("mcp_run")
+    expect(before.prompt.join("\n")).toContain("- Functions: echo")
+
     unregister()
-    expect(await manager.clients()).toEqual([])
-    const remaining = await agent.tools()
-    expect(remaining.map(({ name }) => name)).not.toContain("mcp_run")
+    await manager.waitReady()
+    expect(manager.clients()).toEqual([])
+    const after = await context()
+    expect(after.tools.map(({ name }) => name)).not.toContain("mcp_run")
+    expect(after.prompt.join("\n")).not.toContain("- Functions: echo")
   })
 })
 

@@ -53,6 +53,9 @@ export async function run(ctx: CliContext): Promise<void> {
 
   if (!agent.model) throw new Error("No model loaded. Pass --model <provider/model>.")
 
+  const mcp = await ctx.mcp()
+  await mcp.waitReady()
+
   const plain = new Set(["text", "txt", "plain", "plaintext"])
 
   let format = ctx.flags.format?.trim().toLowerCase()

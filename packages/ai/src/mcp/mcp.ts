@@ -1,4 +1,5 @@
 import type { Logger } from "@zaly/shared/logger"
+import type { McpToolFilter } from "./client.ts"
 import type { McpSignInCallbacks } from "./oauth.ts"
 import type { McpResourceFilter } from "./resource.ts"
 import type { McpTool, McpToolContext } from "./tools.ts"
@@ -116,7 +117,7 @@ export class McpManager {
 
   /** Open a configured server for inspection, even if it is disabled. */
   async client(id: string): Promise<McpClient> {
-    await this.#ready()
+    await this.waitReady()
     if (this.#closed) throw new Error("MCP manager is closed")
     const { servers } = this.#opts
     const config = Object.hasOwn(servers, id) ? servers[id] : undefined
@@ -128,7 +129,7 @@ export class McpManager {
 
   /** Explicitly authorize an HTTP server, even if it is disabled. */
   async signIn(id: string, callbacks: McpSignInCallbacks): Promise<McpClient | undefined> {
-    await this.#ready()
+    await this.waitReady()
     if (this.#closed) throw new Error("MCP manager is closed")
     const { cwd, logger, servers } = this.#opts
     const config = Object.hasOwn(servers, id) ? servers[id] : undefined
@@ -163,11 +164,9 @@ export class McpManager {
     return signingIn
   }
 
-  async clients({
-    id,
-    enabled = id === undefined ? true : undefined,
-  }: { id?: string; enabled?: boolean } = {}): Promise<McpClient[]> {
-    await this.#ready()
+  clients(opts: { id?: string; enabled?: boolean } = {}): McpClient[] {
+    const id = opts.id
+    const enabled = opts.enabled ?? (id === undefined ? true : undefined)
     return [...this.#clients.values()].filter(
       (client) =>
         (id === undefined || client.id === id) &&
@@ -175,34 +174,30 @@ export class McpManager {
     )
   }
 
-  #actions() {
-    const actions = new Map<string, McpTool | undefined>()
+  actions(opts: McpToolFilter = {}): Map<string, McpTool> {
+    const actions = new Map<string, McpTool>()
     for (const client of this.#clients.values()) {
       if (client.config.enabled === false) continue
-      for (const tool of client.tools({ enabled: true })) {
-        actions.set(tool.name, actions.has(tool.name) ? undefined : tool)
+      for (const tool of client.tools({ enabled: true, ...opts })) {
+        actions.set(tool.name, tool)
       }
     }
     return actions
   }
 
-  async tools({ server }: { server?: string } = {}): Promise<McpTool[]> {
-    await this.#ready()
-    return [...this.#actions().values()].filter(
-      (tool): tool is McpTool =>
-        tool !== undefined && (server === undefined || tool.client.id === server)
-    )
+  tools(opts: McpToolFilter = {}): McpTool[] {
+    return [...this.actions(opts).values()]
   }
 
   async call(tool: McpTool, args: unknown, ctx: McpToolContext) {
     const { callMcpTool } = await import("./tools.ts")
     return callMcpTool(tool, args, ctx, {
-      enabled: () => !this.#loading && this.#actions().get(tool.name) === tool,
-      ready: () => this.#ready(),
+      enabled: () => !this.#loading && this.actions().get(tool.name) === tool,
+      ready: () => this.waitReady(),
     })
   }
 
-  async #ready(): Promise<void> {
+  async waitReady(): Promise<void> {
     // A settings change may queue another load while this one is running.
     // oxlint-disable-next-line no-await-in-loop
     while (this.#loading) await this.#loading
@@ -219,12 +214,9 @@ export class McpManager {
     ])
   }
 
-  async prompt(visible: (action: string) => boolean = () => true): Promise<string> {
-    const clients = await this.clients()
-    const actions = this.#actions()
-    const sections = clients
-      .map((client) => client.prompt((name) => Boolean(actions.get(name)) && visible(name)))
-      .filter(Boolean)
+  prompt(opts: McpToolFilter = {}): string {
+    const clients = this.clients().toSorted((a, b) => a.id.localeCompare(b.id))
+    const sections = clients.map((client) => client.prompt(opts)).filter(Boolean)
     const help = [
       '- Find functions by task with `mcp_search({ query: "list entities by area" })`.',
       '- Get details and input/output types with `mcp_inspect({ tools: ["namespace.functionName"] })`.',

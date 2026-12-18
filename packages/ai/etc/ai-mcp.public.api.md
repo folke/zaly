@@ -24,23 +24,25 @@ export class McpLogs {
 export class McpManager {
     constructor(opts: McpOptions);
     // (undocumented)
+    actions(opts?: McpToolFilter): Map<string, McpTool>;
+    // (undocumented)
     call(tool: McpTool, args: unknown, ctx: McpToolContext): Promise<McpResult<JsonValue>>;
     client(id: string): Promise<McpClient>;
     // (undocumented)
-    clients(input?: {
+    clients(opts?: {
         id?: string;
         enabled?: boolean;
-    }): Promise<McpClient[]>;
+    }): McpClient[];
     // (undocumented)
     close(): Promise<void>;
     load(opts?: Partial<Omit<McpOptions, "authPath">>): Promise<void>;
     // (undocumented)
-    prompt(visible?: (action: string) => boolean): Promise<string>;
+    prompt(opts?: McpToolFilter): string;
     signIn(id: string, callbacks: McpSignInCallbacks): Promise<McpClient | undefined>;
     // (undocumented)
-    tools(input?: {
-        server?: string;
-    }): Promise<McpTool[]>;
+    tools(opts?: McpToolFilter): McpTool[];
+    // (undocumented)
+    waitReady(): Promise<void>;
 }
 
 // @public (undocumented)

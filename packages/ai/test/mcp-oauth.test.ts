@@ -262,10 +262,10 @@ test("MCP OAuth is passive until sign-in, then registers, exchanges PKCE, and re
   try {
     const mcp = fixture.manager()
     await mcp.load()
-    const [pending] = await mcp.clients({ id: "fixture" })
+    const [pending] = mcp.clients({ id: "fixture" })
     expect(pending.status).toBe("sign-in-required")
     expect(pending.canSignIn).toBe(true)
-    expect(await mcp.tools()).toEqual([])
+    expect(mcp.tools()).toEqual([])
     expect(fixture.requests).not.toHaveLength(0)
     expect(fixture.requests.every(({ path, auth }) => path === "/mcp" && !auth)).toBe(true)
 
@@ -285,7 +285,7 @@ test("MCP OAuth is passive until sign-in, then registers, exchanges PKCE, and re
       { redirect_uris: [authorization.get("redirect_uri")], token_endpoint_auth_method: "none" },
     ])
     expect(fixture.grants).toMatchObject([{ grant_type: "authorization_code" }])
-    const [tool] = await mcp.tools()
+    const [tool] = mcp.tools()
     expect(tool.name).toBe("fixture.info")
     await expect(mcp.call(tool, {}, {})).resolves.toMatchObject({
       text: "signed in",
@@ -295,7 +295,7 @@ test("MCP OAuth is passive until sign-in, then registers, exchanges PKCE, and re
     const restarted = fixture.manager()
     const firstRestartRequest = fixture.requests.length
     await restarted.load()
-    const [persisted] = await restarted.clients({ id: "fixture" })
+    const [persisted] = restarted.clients({ id: "fixture" })
     expect(persisted.status).toBe("connected")
     expect(fixture.requests.slice(firstRestartRequest)).toContainEqual({
       auth: "Bearer fixture-access",
@@ -305,7 +305,7 @@ test("MCP OAuth is passive until sign-in, then registers, exchanges PKCE, and re
     expect(fixture.grants).toHaveLength(1)
 
     fixture.expireAccess()
-    const [restartedTool] = await restarted.tools()
+    const [restartedTool] = restarted.tools()
     await expect(restarted.call(restartedTool, {}, {})).resolves.toMatchObject({
       text: "signed in",
     })
@@ -325,7 +325,7 @@ test("MCP OAuth is passive until sign-in, then registers, exchanges PKCE, and re
     const rotated = fixture.manager()
     const firstRotatedRequest = fixture.requests.length
     await rotated.load()
-    const [persistedRotation] = await rotated.clients({ id: "fixture" })
+    const [persistedRotation] = rotated.clients({ id: "fixture" })
     expect(persistedRotation.status).toBe("connected")
     expect(fixture.requests.slice(firstRotatedRequest)).toContainEqual({
       auth: "Bearer fixture-access-rotated",
@@ -374,7 +374,7 @@ test("MCP OAuth explains when no supported registration method is advertised", a
         },
       })
     ).rejects.toThrow("advertises neither client metadata documents nor dynamic registration")
-    const clients = await mcp.clients({ id: "fixture" })
+    const clients = mcp.clients({ id: "fixture" })
     expect(clients[0]).toMatchObject({ canSignIn: false, status: "credentials-rejected" })
     expect(opened).toBe(false)
     expect(fixture.registrations).toEqual([])
@@ -388,7 +388,7 @@ test("an explicitly configured Authorization header takes precedence over MCP OA
   try {
     const mcp = fixture.manager({ aUthorizAtion: "Bearer configured-token" })
     await mcp.load()
-    const [rejected] = await mcp.clients({ id: "fixture" })
+    const [rejected] = mcp.clients({ id: "fixture" })
     expect(rejected.status).toBe("credentials-rejected")
     expect(rejected.canSignIn).toBe(false)
     expect(fixture.requests).not.toHaveLength(0)
@@ -434,7 +434,7 @@ test("canceling MCP OAuth while waiting for the browser leaves the server availa
     ).resolves.toBeUndefined()
     expect(opened).toBe(true)
     expect(fixture.grants).toEqual([])
-    const [pending] = await mcp.clients({ id: "fixture" })
+    const [pending] = mcp.clients({ id: "fixture" })
     expect(pending.status).toBe("sign-in-required")
     expect(pending.canSignIn).toBe(true)
     const connected = await fixture.signIn(mcp)
@@ -452,7 +452,7 @@ test("a disabled MCP server retains auth status and accepts a pasted callback UR
       servers: { fixture: { enabled: false, type: "http", url: fixture.resource } },
     })
     await expect(mcp.client("fixture")).rejects.toThrow("sign-in required")
-    const [pending] = await mcp.clients({ id: "fixture" })
+    const [pending] = mcp.clients({ id: "fixture" })
     expect(pending.status).toBe("sign-in-required")
     expect(pending.canSignIn).toBe(true)
     const authorization = Promise.withResolvers<string>()
@@ -465,7 +465,7 @@ test("a disabled MCP server retains auth status and accepts a pasted callback UR
       signal: AbortSignal.timeout(3000),
     })
     expect(connected?.status).toBe("connected")
-    expect(await mcp.tools()).toEqual([])
+    expect(mcp.tools()).toEqual([])
     expect(fixture.authorizations).toHaveLength(1)
     expect(fixture.grants).toMatchObject([{ grant_type: "authorization_code" }])
   } finally {
@@ -485,10 +485,10 @@ test("MCP OAuth reports rejected credentials if the resource rejects the refresh
     fixture.rejectTokens()
     const restarted = fixture.manager()
     await restarted.load()
-    const [rejected] = await restarted.clients({ id: "fixture" })
+    const [rejected] = restarted.clients({ id: "fixture" })
     expect(rejected.status).toBe("credentials-rejected")
     expect(rejected.canSignIn).toBe(true)
-    expect(await restarted.tools()).toEqual([])
+    expect(restarted.tools()).toEqual([])
     expect(fixture.grants).toMatchObject([
       { grant_type: "authorization_code" },
       { grant_type: "refresh_token" },
@@ -509,7 +509,7 @@ test("MCP OAuth never refreshes persisted credentials with a changed issuer", as
     fixture.switchIssuer()
     const restarted = fixture.manager()
     await restarted.load()
-    const [rejected] = await restarted.clients({ id: "fixture" })
+    const [rejected] = restarted.clients({ id: "fixture" })
     expect(rejected.status).toBe("credentials-rejected")
     expect(rejected.canSignIn).toBe(true)
     expect(fixture.grants).toMatchObject([{ grant_type: "authorization_code" }])

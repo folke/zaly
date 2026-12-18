@@ -48,7 +48,8 @@ function tokenize(text: string): string[] {
 
 export function createMcpTools(mcp: McpManager) {
   const visibleTools = async (permissions?: ToolPermissions) => {
-    const tools = await mcp.tools()
+    await mcp.waitReady()
+    const tools = mcp.tools()
     const visible = await permissions?.mcpVisible()
     return visible ? tools.filter(({ name }) => visible(name)) : tools
   }

@@ -26,7 +26,8 @@ function setup(
       ? [{ config: server, id: "fixture", scope: "plugin", source: "plugin:test" }]
       : []
   const update = vi.fn((patch: (raw: Config) => Config) => Object.assign(config, patch(config)))
-  const clients = vi.fn(async () => [{ id: "fixture", status: "connected" }])
+  const clients = vi.fn(() => [{ id: "fixture", status: "connected" }])
+  const waitReady = vi.fn(async () => {})
   const annotations = new Map([
     ["get_a", { openWorldHint: true, readOnlyHint: true }],
     ["get_hidden", { openWorldHint: true, readOnlyHint: true }],
@@ -63,7 +64,7 @@ function setup(
     config: { ...configFiles, update },
     ctx: {
       $agent: { ctx: { cwd: "/repo" } },
-      mcp: async () => ({ client, clients, load }),
+      mcp: async () => ({ client, clients, load, waitReady }),
       config: configFiles,
       plugins: { mcpServers: registrations },
     },

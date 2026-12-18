@@ -69,11 +69,11 @@ test("stdio discovery is paginated and calls require approval after activation",
     servers: { fixture: config },
   })
   try {
-    expect(await mcp.clients()).toEqual([])
+    expect(mcp.clients()).toEqual([])
     await mcp.load()
-    expect(await mcp.tools()).toEqual([])
-    expect(await mcp.prompt()).toBe("")
-    const [client] = await mcp.clients({ id: "fixture" })
+    expect(mcp.tools()).toEqual([])
+    expect(mcp.prompt()).toBe("")
+    const [client] = mcp.clients({ id: "fixture" })
     expect(client.status).toBe("connected")
     expect(client.tools().map(({ def, enabled }) => [def.name, enabled])).toEqual([
       ["echo", true],
@@ -85,10 +85,10 @@ test("stdio discovery is paginated and calls require approval after activation",
         fixture: { ...config, description: "Echo fixture", tools: { include: ["ech*"] } },
       },
     })
-    const [tool] = await mcp.tools()
+    const [tool] = mcp.tools()
     expect(tool.client).toBe(client)
     expect(tool.name).toBe("fixture.echo")
-    const prompt = await mcp.prompt()
+    const prompt = mcp.prompt()
     expect(prompt).toContain('mcp_inspect({ tools: ["namespace.functionName"] })')
     expect(prompt).toContain(
       "### fixture\n\nEcho fixture\n\n- Namespace: fixture\n\n- Functions: echo"
@@ -114,7 +114,7 @@ test("stdio discovery is paginated and calls require approval after activation",
     abort.abort()
     await expect(pending).rejects.toBeDefined()
     await mcp.load({ servers: { fixture: { ...config, enabled: false } } })
-    expect(await mcp.clients({ id: "fixture" })).toEqual([])
+    expect(mcp.clients({ id: "fixture" })).toEqual([])
     expect(client.status).toBe("disconnected")
     await expect(call({ value: "hello" })).rejects.toMatchObject({ code: "MCP_UNAVAILABLE" })
   } finally {
@@ -185,11 +185,11 @@ test.each(["legacy", "modern"])(
           },
         },
       })
-      const [tool] = await mcp.tools()
+      const [tool] = mcp.tools()
       expect(await mcp.call(tool, {}, {})).toMatchObject({
         text: "ok",
       })
-      const [connection] = await mcp.clients({ id: "http" })
+      const [connection] = mcp.clients({ id: "http" })
       expect(connection.sdk?.getNegotiatedProtocolVersion()).toBe(
         era === "modern" ? "2026-07-28" : "2025-11-25"
       )
@@ -215,17 +215,17 @@ test("a failed MCP server doesn't affect other connections and can be retried", 
   const good = { ...local(), tools: {} }
   try {
     await mcp.load({ servers: { a: { enabled: true, type: "http", url: "not a URL" }, b: good } })
-    const before = await mcp.tools()
+    const before = mcp.tools()
     expect(before.map(({ name }) => name)).toEqual(["b.echo", "b.other"])
-    const [failed] = await mcp.clients({ id: "a" })
+    const [failed] = mcp.clients({ id: "a" })
     expect(failed.status).toBe("failed")
     await mcp.load()
-    expect(await mcp.clients({ id: "a" })).toEqual([failed])
+    expect(mcp.clients({ id: "a" })).toEqual([failed])
     await mcp.load({ servers: { a: local(), b: { ...good, enabled: false } } })
-    expect(await mcp.clients({ id: "b" })).toEqual([])
-    const after = await mcp.tools()
+    expect(mcp.clients({ id: "b" })).toEqual([])
+    const after = mcp.tools()
     expect(after.map(({ name }) => name)).toEqual(["a.echo", "a.other"])
-    const [connected] = await mcp.clients({ id: "a" })
+    const [connected] = mcp.clients({ id: "a" })
     expect(connected).not.toBe(failed)
     expect(connected.status).toBe("connected")
   } finally {
@@ -241,25 +241,25 @@ test("browsing a disabled server does not activate or retain its connection", as
   })
   try {
     await mcp.load()
-    expect(await mcp.clients()).toEqual([])
-    expect(await mcp.tools({ server: "fixture" })).toEqual([])
+    expect(mcp.clients()).toEqual([])
+    expect(mcp.tools({ server: "fixture" })).toEqual([])
     const client = await mcp.client("fixture")
     expect(client.tools().map(({ name, enabled }) => [name, enabled])).toEqual([
       ["fixture.echo", true],
       ["fixture.other", false],
     ])
     expect(client.status).toBe("connected")
-    expect(await mcp.clients()).toEqual([])
-    expect(await mcp.clients({ id: "fixture" })).toEqual([client])
-    expect(await mcp.clients({ enabled: false })).toEqual([client])
-    expect(await mcp.tools({ server: "fixture" })).toEqual([])
-    expect(await mcp.prompt()).toBe("")
+    expect(mcp.clients()).toEqual([])
+    expect(mcp.clients({ id: "fixture" })).toEqual([client])
+    expect(mcp.clients({ enabled: false })).toEqual([client])
+    expect(mcp.tools({ server: "fixture" })).toEqual([])
+    expect(mcp.prompt()).toBe("")
     await expect(mcp.call(client.tools()[0], { value: "hello" }, {})).rejects.toMatchObject({
       code: "MCP_UNAVAILABLE",
     })
     await mcp.load()
     expect(client.status).toBe("disconnected")
-    expect(await mcp.clients({ id: "fixture" })).toEqual([])
+    expect(mcp.clients({ id: "fixture" })).toEqual([])
   } finally {
     await mcp.close()
   }
@@ -278,8 +278,8 @@ test("enabling a server keeps the connection opened for inspection", async () =>
     const update = mcp.load({ servers: { fixture: config } })
     await mcp.load()
     await update
-    expect(await mcp.clients()).toEqual([client])
-    expect(await mcp.tools()).toEqual(client.tools())
+    expect(mcp.clients()).toEqual([client])
+    expect(mcp.tools()).toEqual(client.tools())
     expect(client.status).toBe("connected")
   } finally {
     await mcp.close()
@@ -300,7 +300,7 @@ test.each([
     })
     try {
       await mcp.load()
-      const [tool] = await mcp.tools()
+      const [tool] = mcp.tools()
       expect(tool.name).toBe("fixture.echo")
       let approvals = 0
       await expect(
@@ -317,14 +317,14 @@ test.each([
         )
       ).rejects.toMatchObject({ code: "MCP_UNAVAILABLE" })
       expect(approvals).toBe(1)
-      const [client] = await mcp.clients({ id: "fixture" })
+      const [client] = mcp.clients({ id: "fixture" })
       expect(client).toBe(tool.client)
       expect(client.status).toBe("connected")
-      const tools = await mcp.tools()
+      const tools = mcp.tools()
       expect(client.tools()).toContain(tool)
       expect(tool.enabled).toBe(selected)
       expect(tools.map(({ name }) => name)).toEqual(expected)
-      const prompt = await mcp.prompt()
+      const prompt = mcp.prompt()
       if (expected.length) {
         expect(prompt).toContain("### fixture\n\n- Namespace: fixture\n\n- Functions: other")
       } else {
@@ -345,13 +345,12 @@ test("changing cwd replaces the stdio connection and makes old tools unavailable
   })
   try {
     await mcp.load()
-    const [oldTool] = await mcp.tools()
+    const [oldTool] = mcp.tools()
     await expect(mcp.call(oldTool, { value: "cwd" }, {})).resolves.toMatchObject({
       result: { cwd: await realpath(process.cwd()) },
     })
-    const reload = mcp.load({ cwd: dir })
-    const [tool] = await mcp.tools()
-    await reload
+    await mcp.load({ cwd: dir })
+    const [tool] = mcp.tools()
     expect(tool.client).not.toBe(oldTool.client)
     expect(oldTool.client.signal.aborted).toBe(true)
     await expect(mcp.call(oldTool, { value: "cwd" }, {})).rejects.toMatchObject({

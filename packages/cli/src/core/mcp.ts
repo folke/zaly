@@ -1,3 +1,4 @@
+import type { createMcpTools } from "@zaly/agent/mcp"
 import type { McpManager, McpRegistration } from "@zaly/ai/mcp"
 import type { CliContext } from "./ctx.ts"
 
@@ -45,7 +46,66 @@ export async function loadMcp(ctx: CliContext): Promise<McpManager> {
   ctx.agent.ctx.on("cwd", load, { signal })
   ctx.events.on("mcp-change", load, { signal })
   void load().catch((error: unknown) => ctx.logger.error(error))
+  await attachContext(ctx, manager)
   return manager
+}
+
+async function attachContext(ctx: CliContext, mcp: McpManager) {
+  const signal = ctx.signal
+  let prompt: string | undefined
+  let tools: ReturnType<typeof createMcpTools> | undefined
+  let actions = new Set<string>()
+
+  // update available actions
+  const updateActions = async () => {
+    const permissions = await ctx.agent.ctx.permissions()
+    actions = new Set(
+      [...mcp.actions().keys()].filter(
+        (action) => permissions.check({ action, kind: "mcp" }).verdict !== "deny"
+      )
+    )
+  }
+
+  ctx.agent.on(
+    "step-start",
+    async () => {
+      if (!prompt) return
+      const prev = actions
+      await updateActions()
+      const removed = [...prev.difference(actions)]
+      const added = [...actions.difference(prev)]
+      if (removed.length === 0 && added.length === 0) return
+      const changes: { removed?: string[]; added?: string[] } = {}
+      if (removed.length) changes.removed = removed
+      if (added.length) changes.added = added
+      ctx.agent.notify("mcp-functions", changes)
+    },
+    { signal }
+  )
+
+  ctx.agent.on(
+    "context",
+    async (context) => {
+      if (!hasMcpServers(ctx)) return
+
+      // Inject MCP prompt
+      if (!prompt) {
+        await updateActions()
+        prompt = mcp.prompt({ filter: (tool) => actions.has(tool.name) })
+      }
+      context.prompt.push(prompt)
+
+      // Inject MCP tools
+      if (!tools) {
+        const { createMcpTools } = await import("@zaly/agent/mcp")
+        tools = createMcpTools(mcp)
+      }
+      const names = new Set(context.tools.map((t) => t.name))
+      context.tools.push(...tools.filter((t) => !names.has(t.name)))
+    },
+    { signal }
+  )
+  ctx.agent.ctx.on("session", () => (prompt = undefined), { signal })
 }
 
 export function hasMcpServers(ctx: CliContext) {

@@ -2,8 +2,6 @@ import type { Agent, AgentOptions } from "@zaly/agent"
 import type { AgentState } from "@zaly/plugin"
 import type { CliContext } from "../core/ctx.ts"
 
-import { hasMcpServers } from "./mcp.ts"
-
 /**
  * Build a fresh Agent from a resolved `Config` and a pre-loaded
  * session. Pre-loading the session lets the TUI paint replay history
@@ -52,16 +50,7 @@ export async function loadAgent(ctx: CliContext, opts?: AgentOptions): Promise<{
         model,
         session: agent.ctx.session,
       })
-      const sections = rendered.map((p) => p.text)
-      if (hasMcpServers(ctx)) {
-        const mcp = await ctx.mcp()
-        const permissions = await agent.ctx.permissions()
-        const catalog = await mcp.prompt(
-          (action) => permissions.check({ action, kind: "mcp" }).verdict !== "deny"
-        )
-        if (catalog) sections.push(catalog)
-      }
-      return sections
+      return rendered.map((p) => p.text)
     },
     request: {
       reasoning: ctx.flags.reasoning ?? ss.reasoning ?? settings.reasoning,
@@ -69,12 +58,7 @@ export async function loadAgent(ctx: CliContext, opts?: AgentOptions): Promise<{
     search: () => ctx.$.search,
     tools: async () => {
       const tools = await ctx.tools()
-      const base = await tools.load()
-      if (!hasMcpServers(ctx)) return base
-      const mcp = await ctx.mcp()
-      const { createMcpTools } = await import("@zaly/agent/mcp")
-      const names = new Set(base.map((tool) => tool.name))
-      return [...base, ...createMcpTools(mcp).filter((tool) => !names.has(tool.name))]
+      return await tools.load()
     },
     ...opts,
     session,

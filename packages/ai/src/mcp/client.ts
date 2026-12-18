@@ -68,6 +68,12 @@ export type McpClientOptions = {
   logger?: Logger
 }
 
+export type McpToolFilter = {
+  enabled?: boolean
+  server?: string
+  filter?: (tool: McpTool) => boolean
+}
+
 /** One SDK connection and its current catalog. Reconnect with a new instance. */
 export class McpClient {
   #opts: McpClientOptions
@@ -104,9 +110,8 @@ export class McpClient {
     return true
   }
 
-  prompt(visible: (action: string) => boolean = () => true): string | undefined {
-    const names = this.tools({ enabled: true })
-      .filter(({ name }) => visible(name))
+  prompt(opts: McpToolFilter): string | undefined {
+    const names = this.tools({ enabled: true, ...opts })
       .map(({ name }) => name.split(".").pop() ?? "")
       .toSorted()
     if (!names.length) return
@@ -165,10 +170,14 @@ export class McpClient {
     return this.#client?.getServerCapabilities()
   }
 
-  tools(opts: { enabled?: boolean } = {}): readonly Readonly<McpTool>[] {
-    if (opts.enabled === undefined) return this.#tools
+  tools(opts: McpToolFilter = {}): readonly Readonly<McpTool>[] {
     if (opts.enabled && this.config.tools?.enabled === false) return []
-    return this.#tools.filter(({ enabled }) => enabled === opts.enabled)
+    return this.#tools.filter(
+      (t) =>
+        (opts.enabled === undefined || t.enabled === opts.enabled) &&
+        (opts.filter?.(t) ?? true) &&
+        (opts.server === undefined || t.client.id === opts.server)
+    )
   }
 
   connect(callbacks?: McpSignInCallbacks): Promise<void> {

@@ -293,7 +293,8 @@ test("MCP denies hide actions and still win after an approval is pending", async
     await mcp.load()
     const [search, inspect, run] = createMcpTools(mcp)
     const permissions = denied.toolPermissions()
-    expect(await mcp.prompt(await permissions.mcpVisible())).not.toContain("### second")
+    const visible = await permissions.mcpVisible()
+    expect(mcp.prompt({ filter: ({ name }) => visible(name) })).not.toContain("### second")
     expect(await runTool(search, {}, { permissions })).toMatchObject({
       content: "- `first.lookup`: ",
       isError: false,

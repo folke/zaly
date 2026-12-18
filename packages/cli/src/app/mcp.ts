@@ -59,7 +59,8 @@ type Definition = ReturnType<typeof mcpCatalog>["definitions"][number]
 type Client = Awaited<ReturnType<McpManager["client"]>>
 
 async function pickServer(app: App, manager: McpManager, definitions: Definition[]) {
-  const clients = await app.withLoading(() => manager.clients())
+  await app.withLoading(() => manager.waitReady())
+  const clients = manager.clients()
   const byId = new Map(clients.map((client) => [client.id, client]))
   return app.pick({
     items: definitions.map((definition) => {
@@ -252,7 +253,7 @@ async function editServer(app: App, manager: McpManager, selected: ServerSelecti
     )
   }
   const canSignIn = async () => {
-    const clients = await manager.clients({ id })
+    const clients = manager.clients({ id })
     return clients.some((client) => client.canSignIn)
   }
   let needsSignIn =

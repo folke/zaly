@@ -385,6 +385,7 @@ export class App {
     if (this.isExiting()) return
     await import("./skills.ts").then(({ attachSkills }) => attachSkills(this))
     await this.loadResources()
+    await this.#ctx.mcp()
   }
 
   async reload(): Promise<void> {
