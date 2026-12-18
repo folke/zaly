@@ -28,10 +28,8 @@ export class ActionsComposer implements ComposerPlugin {
 
     const s = ctx.style
     const cmd = actionMatch[2]
-    const args = actionMatch[3] || ""
-    value = await codeToAnsi(`${cmd} ${args}`, "bash", { theme: shikiTheme(s.theme) })
-    value = s.primary(cmd) + sliceAnsi(value, cmd.length)
-    return `${s.delim(actionMatch[1])}${value}`
+    const highlighted = await codeToAnsi(value.slice(1), "bash", { theme: shikiTheme(s.theme) })
+    return `${s.delim(actionMatch[1])}${s.primary(cmd)}${sliceAnsi(highlighted, cmd.length)}`
   }
 
   validate(value: string, ctx: ComposerCtx): true | string {
