@@ -9,7 +9,7 @@ import type {
   TextPart,
 } from "../types.ts"
 
-import { safeStringify } from "@zaly/shared"
+import { safeParseJson, safeStringify } from "@zaly/shared"
 import { ContentTransform } from "./transform.ts"
 
 export type WithoutPart<
@@ -87,7 +87,13 @@ export function stringifyContent(
     if (opts?.markdown && p.type === "meta") xml.push(text)
     else {
       flushXml()
-      ret.push(text)
+      if (p.type === "text" && p.format && opts?.markdown && p.format !== "markdown") {
+        const code =
+          p.format === "json"
+            ? JSON.stringify(safeParseJson(p.text) ?? p.text, undefined, 2)
+            : p.text
+        ret.push(`\`\`\`${p.format}\n${code}\n\`\`\``)
+      } else ret.push(text)
     }
   }
   flushXml()

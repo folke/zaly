@@ -4,6 +4,7 @@ import { createMcpTools } from "@zaly/agent/mcp"
 import { runTool } from "@zaly/ai"
 import { McpManager } from "@zaly/ai/mcp"
 import { Logger } from "@zaly/shared/logger"
+import { strict as assert } from "node:assert"
 import { expect, test } from "vitest"
 import { PermissionManager } from "../../agent/src/permissions/manager.ts"
 
@@ -32,6 +33,8 @@ readline.createInterface({input: process.stdin}).on('line', (line) => {
       { type: 'text', text: 'caption' },
       { type: 'image', data: 'aGk=', mimeType: 'image/png' },
       { type: 'resource_link', name: 'notes', uri: 'fixture://notes' },
+      { type: 'resource', resource: { uri: 'fixture://text', mimeType: 'text/plain', text: 'embedded notes' } },
+      { type: 'resource', resource: { uri: 'fixture://blob', mimeType: 'application/octet-stream', blob: 'aGk=' } },
       { type: 'text', text: 'more details' }
     ],
     structuredContent: { ok: false }
@@ -63,45 +66,37 @@ test("mcp_search ranks tool names and accepts partial keyword matches", async ()
       "HOME_ASSISTANT.HA_SEARCH",
       "Home Assistant list entities area kitchen lights search get registry",
     ]) {
-      const { result } = await runTool(search, { query }, {})
-      expect(Object.entries((result as { tools: Record<string, string> }).tools)[0]).toEqual([
-        "home_assistant.ha_search",
-        "Search Home Assistant entities by area and domain.\n [ … truncated 2 lines]",
-      ])
+      const { content, isError } = await runTool(search, { query }, {})
+      expect(isError).toBe(false)
+      assert(typeof content === "string")
+      const [first] = content.split("\n")
+      expect(first).toMatch(
+        /^- `home_assistant\.ha_search`: Search Home Assistant entities by area and domain\. Extra details\./
+      )
+      expect(first!.length).toBeLessThan(450)
     }
     await loading
     const unmatched = await runTool(search, { query: "unmatched" }, {})
-    expect(unmatched.result).toEqual({
-      tools: {},
-      total: 0,
-    })
+    expect(unmatched.content).toBe("No matching MCP tools found.")
     const byTitle = await runTool(search, { query: "current values", limit: 1 }, {})
-    expect(byTitle.result).toEqual({
-      tools: { "home_assistant.ha_get_state": "Current values" },
-      total: 1,
-    })
+    expect(byTitle.content).toBe("- `home_assistant.ha_get_state`: Current values")
     const ranked = await runTool(search, { query: "ha" }, {})
-    expect(ranked.result).toHaveProperty("total", 4)
-    expect(Object.keys((ranked.result as { tools: Record<string, string> }).tools)).toHaveLength(3)
+    assert(typeof ranked.content === "string")
+    expect(ranked.content.split("\n")).toHaveLength(3)
     for (const params of [{}, { query: "" }, { query: "  " }]) {
       const all = await runTool(search, params, {})
-      expect(all.result).toEqual({
-        tools: {
-          "home_assistant.ha_get_calendar": "Get calendar events. See ha_search for entities.",
-          "home_assistant.ha_get_device": "",
-          "home_assistant.ha_get_state": "Current values",
-          "home_assistant.ha_search": "Search entities",
-        },
-        total: 4,
-      })
+      assert(typeof all.content === "string")
+      expect(all.content.split("\n").toSorted()).toEqual([
+        "- `home_assistant.ha_get_calendar`: Get calendar events. See ha_search for entities.",
+        "- `home_assistant.ha_get_device`: ",
+        "- `home_assistant.ha_get_state`: Current values",
+        "- `home_assistant.ha_search`: Search entities",
+      ])
     }
     const page = await runTool(search, { limit: 1, offset: 1 }, {})
-    expect(page.result).toEqual({
-      tools: { "home_assistant.ha_search": "Search entities" },
-      total: 4,
-    })
+    expect(page.content).toBe("- `home_assistant.ha_search`: Search entities")
     const pastEnd = await runTool(search, { offset: 4 }, {})
-    expect(pastEnd.result).toEqual({ tools: {}, total: 4 })
+    expect(pastEnd.content).toBe("No matching MCP tools found.")
   } finally {
     await mcp.close()
   }
@@ -162,18 +157,55 @@ test("mcp_run limits the guest to enabled tools, validates and approves each cal
     expect(
       await run(`
       const ret = await fixture.lookup({key: 'media'});
-      console.log(typeof ret.text, typeof ret.content);
-      console.log([ret.images], ret, ret.images[0], ret.links[0]);
+      console.log(typeof ret.text, typeof ret.content, typeof ret.links[0].server, typeof ret.resources[0].server);
+      console.log([ret.images], ret, ret.images[0], ret.links[0], ret.resources[0]);
       console.log(ret.text);
+      console.log('foo', 'bar', ret.result, JSON.stringify(ret.result));
     `)
     ).toMatchObject({
       content: [
-        { text: "string undefined", type: "text" },
+        { text: "string undefined undefined undefined", type: "text" },
         { mime: "image/png", source: { data: "aGk=", type: "base64" }, type: "image" },
         { format: "json", text: '{"ok":false}', type: "text" },
         { text: "caption\n\nmore details", type: "text" },
-        { text: "notes: fixture://notes", type: "text" },
+        {
+          content: "embedded notes",
+          data: { mimeType: "text/plain", uri: "fixture://text" },
+          tag: "resource",
+          type: "meta",
+        },
+        {
+          data: {
+            binary: true,
+            mimeType: "application/octet-stream",
+            uri: "fixture://blob",
+          },
+          tag: "resource",
+          type: "meta",
+        },
+        {
+          data: { name: "notes", uri: "fixture://notes" },
+          tag: "resource-link",
+          type: "meta",
+        },
         { text: "caption\n\nmore details", type: "text" },
+        { text: "foo bar", type: "text" },
+        { format: "json", text: '{"ok":false}', type: "text" },
+        { text: '{"ok":false}', type: "text" },
+      ],
+      isError: false,
+    })
+    expect(
+      await run(`
+      const ret = await fixture.lookup({key: 'media'});
+      console.log(ret.images);
+      console.log('x'.repeat(100_000));
+    `)
+    ).toMatchObject({
+      content: [
+        { mime: "image/png", source: { data: "aGk=", type: "base64" }, type: "image" },
+        { text: `${"x".repeat((16_384 - 1500 - 5) * 4 - 1)}…`, type: "text" },
+        { text: "[Output truncated]", type: "text" },
       ],
       isError: false,
     })
@@ -207,9 +239,8 @@ test("mcp_run combines enabled servers without collisions or implicit access", a
       console.log(typeof unselected, typeof first.disabled);
     `
     expect(await runTool(search, { query: "lookup" }, {})).toMatchObject({
-      result: {
-        tools: { "first.lookup": "", "second.lookup": "" },
-      },
+      content: "- `first.lookup`: \n- `second.lookup`: ",
+      isError: false,
     })
     const details = await runTool(inspect, { tools: ["second.lookup"] }, {})
     expect(details).toMatchObject({
@@ -249,7 +280,8 @@ test("MCP denies hide actions and still win after an approval is pending", async
     const permissions = denied.toolPermissions()
     expect(await mcp.prompt(await permissions.mcpVisible())).not.toContain("### second")
     expect(await runTool(search, {}, { permissions })).toMatchObject({
-      result: { tools: { "first.lookup": "" }, total: 1 },
+      content: "- `first.lookup`: ",
+      isError: false,
     })
     expect(await runTool(inspect, { tools: ["second.lookup"] }, { permissions })).toMatchObject({
       content: "/** Error:** second.lookup is not an enabled MCP tool. */",

@@ -1,6 +1,6 @@
 import type { CallToolResult, JsonSchemaType } from "@modelcontextprotocol/client"
 import type { AjvJsonSchemaValidator } from "@modelcontextprotocol/client/validators/ajv"
-import type { MaybePromise, Simplify } from "@zaly/shared"
+import type { MaybePromise } from "@zaly/shared"
 import type { QuickJSHostLogBinding, QuickJSRunResult } from "@zaly/shared/quickjs"
 import type { ContentPart, JsonValue } from "../types.ts"
 import type { McpClient, McpToolDefinition } from "./client.ts"
@@ -9,10 +9,9 @@ import { isDeepStrictEqual } from "node:util"
 import { AiError } from "../error.ts"
 
 type Block = CallToolResult["content"][number]
-type Resource = Simplify<Extract<Block, { type: "resource" }> & { server: string }>
-type ResourceLink = Simplify<Extract<Block, { type: "resource_link" }> & { server: string }>
-type AnyResource = Resource | ResourceLink
-type Part = Extract<Block, { type: "image" | "audio" }> | AnyResource
+type Resource = Extract<Block, { type: "resource" }>
+type ResourceLink = Extract<Block, { type: "resource_link" }>
+type Part = Exclude<Block, { type: "text" }>
 
 export type McpResult<T = JsonValue> = {
   result?: T
@@ -108,12 +107,12 @@ export async function callMcpTool(
       })
     })
   if (result.isError) {
-    const message = result.content
+    const message = getBlocks(result, "assistant")
       .flatMap((part) => (part.type === "text" ? [part.text] : []))
       .join("\n")
     throw new AiError({ code: "MCP_TOOL_ERROR", message: message || `${name} returned an error` })
   }
-  return normalizeMcpResult(client.id, result)
+  return normalizeMcpResult(result)
 }
 
 function isJsonCopy(text: string, value: unknown): boolean {
@@ -124,11 +123,21 @@ function isJsonCopy(text: string, value: unknown): boolean {
   }
 }
 
-export function normalizeMcpResult(server: string, response: CallToolResult): McpResult {
+function getBlocks(res: CallToolResult, audience?: "user" | "assistant"): Block[] {
+  const ret: Block[] = []
+  for (const p of res.content) {
+    const { annotations, ...part } = p
+    if (audience && annotations?.audience && !annotations.audience.includes(audience)) continue
+    ret.push(part)
+  }
+  return ret
+}
+
+export function normalizeMcpResult(response: CallToolResult): McpResult {
   const result = response.structuredContent as JsonValue | undefined
   const ret: McpResult = { result }
   const text: string[] = []
-  for (const part of response.content) {
+  for (const part of getBlocks(response, "assistant")) {
     if (part.type === "text") {
       if (result !== undefined && isJsonCopy(part.text, result)) continue
       text.push(part.text)
@@ -137,9 +146,9 @@ export function normalizeMcpResult(server: string, response: CallToolResult): Mc
     } else if (part.type === "audio") {
       ;(ret.audio ??= []).push(part)
     } else if (part.type === "resource_link") {
-      ;(ret.links ??= []).push({ ...part, server })
+      ;(ret.links ??= []).push(part)
     } else {
-      ;(ret.resources ??= []).push({ ...part, server })
+      ;(ret.resources ??= []).push(part)
       continue
     }
   }
@@ -164,11 +173,24 @@ function formatPart(part: Part): ContentPart {
       break
     }
     case "resource_link": {
-      return { text: `${part.name}: ${part.uri}`, type: "text" }
+      const { description, mimeType, name, uri } = part
+      return {
+        data: { description, mimeType, name, uri },
+        tag: "resource-link",
+        type: "meta",
+      }
     }
     case "resource": {
-      if ("text" in part.resource) return { text: part.resource.text, type: "text" }
-      return { text: `[Embedded binary resource: ${part.resource.uri}]`, type: "text" }
+      const { resource } = part
+      const { mimeType, uri } = resource
+      if ("text" in resource)
+        return {
+          content: resource.text,
+          data: { mimeType, uri },
+          tag: "resource",
+          type: "meta",
+        }
+      return { data: { binary: true, mimeType, uri }, tag: "resource", type: "meta" }
     }
   }
   return { text: `[Unsupported MCP ${part.type}: ${part.mimeType}]`, type: "text" }
@@ -177,6 +199,7 @@ function formatPart(part: Part): ContentPart {
 /** A per-run registry for host-produced log values. IDs never come from the guest. */
 export class McpLogs {
   #parts = new Map<string, ContentPart[]>()
+  #groups = new Map<string, string[]>()
   #next = 0
 
   async bind(result: McpResult) {
@@ -203,51 +226,22 @@ export class McpLogs {
     return quickJSHostResult(result as unknown as JsonValue, references)
   }
 
-  #groups = new Map<string, string[]>()
-
   format(run: QuickJSRunResult): ContentPart[] {
     const output: ContentPart[] = []
     const emitted = new Set<string>()
-    let textSize = 0
-    let mediaSize = 0
-    let truncated = run.truncated
-    const push = (part: ContentPart) => {
-      if (part.type === "text") {
-        const remaining = 64 * 1024 - textSize
-        if (remaining <= 0) {
-          truncated = true
-          return
-        }
-        textSize += part.text.length + 1
-        if (part.text.length > remaining) {
-          truncated = true
-          part = { text: part.text.slice(0, remaining), type: "text" }
-        }
-      } else if (
-        (part.type === "image" || part.type === "audio") &&
-        part.source.type === "base64"
-      ) {
-        mediaSize += part.source.data.length
-        if (mediaSize > 4 * 1024 * 1024) {
-          truncated = true
-          return
-        }
-      }
-      output.push(part)
-    }
     const emit = (id: string) => {
       if (emitted.has(id)) return
       emitted.add(id)
-      for (const part of this.#parts.get(id) ?? []) push(part)
+      output.push(...(this.#parts.get(id) ?? []))
     }
     for (const item of run.output) {
-      if (typeof item === "string") push({ text: item, type: "text" })
+      if (typeof item === "string") output.push({ text: item, type: "text" })
+      else if ("json" in item) output.push({ format: "json", text: item.json, type: "text" })
       else {
         emit(item.id)
         for (const id of this.#groups.get(item.id) ?? []) emit(id)
       }
     }
-    if (truncated) output.push({ text: "[Output truncated]", type: "text" })
     return output
   }
 }

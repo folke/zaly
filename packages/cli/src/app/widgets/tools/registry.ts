@@ -1,4 +1,4 @@
-import type { SearchTool, TaskListTool } from "@zaly/agent"
+import type { McpInspectTool, SearchTool, TaskListTool } from "@zaly/agent"
 import type { Tool } from "@zaly/ai"
 import type { ToolWidget } from "@zaly/plugin"
 
@@ -9,6 +9,7 @@ import { bashRenderer } from "./bash.ts"
 import { defaultRenderer, genericRenderer } from "./default.ts"
 import { editRenderer } from "./edit.ts"
 import { fetchRenderer } from "./fetch.ts"
+import { mcpRunRenderer } from "./mcp-run.ts"
 import { readRenderer } from "./read.ts"
 import { sessionSearchRenderer } from "./session-search.ts"
 import { skillRenderer } from "./skill.ts"
@@ -44,10 +45,9 @@ const builtin = {
   find: () => bashRenderer,
   grep: () => bashRenderer,
   mcp_inspect: () =>
-    genericRenderer<TaskListTool>({
-      lang: "typescript",
-      limit: 20,
-    }) as ToolRenderer,
+    genericRenderer<McpInspectTool>({ lang: "typescript", limit: 20 }) as ToolRenderer,
+  mcp_run: () => mcpRunRenderer,
+  mcp_search: () => genericRenderer<McpInspectTool>({ lang: "markdown" }) as ToolRenderer,
   read: () => readRenderer,
   search: () =>
     genericRenderer<SearchTool>({

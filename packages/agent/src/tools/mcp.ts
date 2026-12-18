@@ -1,25 +1,73 @@
-import type { Tool } from "@zaly/ai"
+import type { ContentPart } from "@zaly/ai"
 import type { McpManager } from "@zaly/ai/mcp"
 import type { QuickJSHostFunction } from "@zaly/shared/quickjs"
 import type { ToolPermissions } from "../permissions/types.ts"
 
 import { AiError, defineTool, Type } from "@zaly/ai"
 import { inspectTool } from "@zaly/ai/mcp"
+import { truncateAnsi } from "@zaly/shared/ansi"
 import { bm25 } from "@zaly/shared/bm25"
-import { truncate } from "../utils/truncate.ts"
+import { estimatePart, truncateText } from "../context/tokens.ts"
+
+export type McpSearchTool = ReturnType<typeof createMcpTools>[0]
+export type McpInspectTool = ReturnType<typeof createMcpTools>[1]
+export type McpRunTool = ReturnType<typeof createMcpTools>[2]
+
+const MCP_OUTPUT_TOKENS = 16 * 1024
+const MCP_CAPTURE_LIMIT = 4 * 1024 * 1024
+
+function limitOutput(parts: ContentPart[], captureTruncated: boolean): ContentPart[] {
+  const costs = parts.map((part) => estimatePart(part).tokens)
+  if (!captureTruncated && costs.reduce((total, cost) => total + cost, 0) <= MCP_OUTPUT_TOKENS)
+    return parts
+
+  const marker = { text: "[Output truncated]", type: "text" } as const
+  let remaining = MCP_OUTPUT_TOKENS - estimatePart(marker).tokens
+  const output: ContentPart[] = []
+  for (const [index, part] of parts.entries()) {
+    if (remaining <= 0) break
+    const cost = costs[index]
+    if (cost <= remaining) {
+      output.push(part)
+      remaining -= cost
+    } else if (part.type === "text") {
+      output.push({ text: truncateText(part.text, remaining), type: "text" })
+      break
+    }
+  }
+  output.push(marker)
+  return output
+}
 
 function tokenize(text: string): string[] {
   return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
 }
 
-export function createMcpTools(mcp: McpManager): Tool[] {
+export function createMcpTools(mcp: McpManager) {
   const visibleTools = async (permissions?: ToolPermissions) => {
     const tools = await mcp.tools()
     const visible = await permissions?.mcpVisible()
     return visible ? tools.filter(({ name }) => visible(name)) : tools
   }
   return [
+    // oxlint-disable-next-line sort-keys
     defineTool({
+      name: "mcp_search",
+      desc: "Find enabled MCP tools by alias, server, or description. Omit query to browse. Use mcp_inspect for schemas.",
+      params: () =>
+        Type.Object({
+          limit: Type.Optional(
+            Type.Integer({
+              description: "Defaults to 3 for search or 30 for browsing.",
+              maximum: 30,
+              minimum: 1,
+            })
+          ),
+          offset: Type.Optional(
+            Type.Integer({ default: 0, description: "Number of matches to skip.", minimum: 0 })
+          ),
+          query: Type.Optional(Type.String()),
+        }),
       async call({ limit, offset = 0, query = "" }, ctx) {
         const enabled = await visibleTools(ctx.permissions)
         const catalog = enabled.map(({ client, def, name }) => {
@@ -64,41 +112,25 @@ export function createMcpTools(mcp: McpManager): Tool[] {
             .map(({ tool }) => tool)
         }
         const pageSize = limit ?? (exact ? 3 : 30)
-        const tools = Object.fromEntries(
-          matches.slice(offset, offset + pageSize).map(({ name, title, description }, index) => {
-            const label =
-              exact && offset + index < 3 ? (description ?? title) : (title ?? description)
-            return [
-              name,
-              truncate(label ?? "", {
-                maxChars: 400,
-                maxLineChars: 300,
-                maxLines: 1,
-                strategy: "head",
-              }).text,
-            ]
-          })
-        )
-        return { result: { tools, total: matches.length } }
+        const lines: string[] = []
+        for (const [m, { name, title, description }] of matches
+          .slice(offset, offset + pageSize)
+          .entries()) {
+          const label = (
+            exact && offset + m < 3 ? (description ?? title ?? "") : (title ?? description ?? "")
+          ).replace(/\s+/g, " ")
+          lines.push(`- \`${name}\`: ${truncateAnsi(label, 400)}`)
+        }
+        return lines.join("\n") || "No matching MCP tools found."
       },
-      desc: "Find enabled MCP tools by alias, server, or description. Omit query to browse. Use mcp_inspect for schemas.",
-      name: "mcp_search",
-      params: () =>
-        Type.Object({
-          limit: Type.Optional(
-            Type.Integer({
-              description: "Defaults to 3 for search or 30 for browsing.",
-              maximum: 30,
-              minimum: 1,
-            })
-          ),
-          offset: Type.Optional(
-            Type.Integer({ default: 0, description: "Number of matches to skip.", minimum: 0 })
-          ),
-          query: Type.Optional(Type.String()),
-        }),
     }),
+
+    // oxlint-disable-next-line sort-keys
     defineTool({
+      name: "mcp_inspect",
+      desc: "Get input and output schemas for MCP tool aliases found with mcp_search.",
+      params: () =>
+        Type.Object({ tools: Type.Array(Type.String(), { maxItems: 30, minItems: 1 }) }),
       async call({ tools }, ctx) {
         const enabled = await visibleTools(ctx.permissions)
         const catalog = new Map(enabled.map((tool) => [tool.name, tool]))
@@ -112,12 +144,27 @@ export function createMcpTools(mcp: McpManager): Tool[] {
         )
         return { content: ret.join(`\n${"─".repeat(8)}\n`) }
       },
-      desc: "Get input and output schemas for MCP tool aliases found with mcp_search.",
-      name: "mcp_inspect",
-      params: () =>
-        Type.Object({ tools: Type.Array(Type.String(), { maxItems: 30, minItems: 1 }) }),
     }),
+
+    // oxlint-disable-next-line sort-keys
     defineTool({
+      name: "mcp_run",
+      desc: "Run JavaScript with enabled MCP tools from all configured servers. Call aliases from mcp_search directly, e.g. await server_name.tool_name(args). Read structured data as result. Only console.log output reaches the model.",
+      params: () =>
+        Type.Object({
+          code: Type.String({
+            description: "JavaScript body, with top-level await.",
+            minLength: 1,
+          }),
+          description: Type.Optional(
+            Type.String({
+              description:
+                "Short, human-readable description of what this command does. " +
+                "Shown to the user in the TUI alongside the command. Keep it under " +
+                "~10 words.",
+            })
+          ),
+        }),
       async call({ code }, ctx) {
         const { permissions } = ctx
         if (!permissions)
@@ -165,20 +212,12 @@ export function createMcpTools(mcp: McpManager): Tool[] {
         const { runQuickJS } = await import("@zaly/shared/quickjs")
         const output = await runQuickJS(code, {
           globals,
+          outputLimit: MCP_CAPTURE_LIMIT,
           signal: ctx.signal,
           timeout: 120_000,
         })
-        return logs.format(output)
+        return limitOutput(logs.format(output), output.truncated)
       },
-      desc: "Run JavaScript with enabled MCP tools from all configured servers. Call aliases from mcp_search directly, e.g. await server_name.tool_name(args). Read structured data as result. Only console.log output reaches the model.",
-      name: "mcp_run",
-      params: () =>
-        Type.Object({
-          code: Type.String({
-            description: "JavaScript body, with top-level await.",
-            minLength: 1,
-          }),
-        }),
     }),
-  ]
+  ] as const
 }
