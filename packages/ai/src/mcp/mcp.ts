@@ -229,7 +229,46 @@ export class McpManager {
       '- Find functions by task with `mcp_search({ query: "list entities by area" })`.',
       '- Get details and input/output types with `mcp_inspect({ tools: ["namespace.functionName"] })`.',
       "- In `mcp_run`, call `await namespace.functionName(args)` and use `console.log()` to return only what you need, including images.",
+      "",
+      `\`\`\`ts\n${types.trim()}\n\`\`\``,
     ]
     return sections.length ? ["## MCP Servers", help.join("\n"), ...sections].join("\n\n") : ""
   }
 }
+
+const types = `
+type Resource = {
+  type: "resource"
+  resource: {
+    uri: string
+    mimeType?: string
+  } & ({ /** base64 */ blob: string } | { text: string })
+}
+
+type ResourceLink = {
+  type: "resource_link"
+  uri: string
+  name: string
+  description?: string
+  mimeType?: string
+}
+
+/** data is base64-encoded. */
+type Media<T> = { type: T; mimeType: string; data: string }
+
+type McpResult<T = never> = {
+  result?: T
+  text?: string
+  images?: Media<"image">[]
+  audio?: Media<"audio">[]
+  links?: ResourceLink[]
+  resources?: Resource[]
+}
+
+/** MCP function errors throw */
+const r = await namespace.functionName({ /* args */ }) // → McpResult<OptionalStructuredResultType>
+
+console.log(r) // Get back full result
+console.log(r.result ?? r.text) // Get back structured result or text only
+console.log(r.images) // Get back images only
+`

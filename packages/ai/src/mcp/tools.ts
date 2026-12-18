@@ -1,6 +1,6 @@
 import type { CallToolResult, JsonSchemaType } from "@modelcontextprotocol/client"
 import type { AjvJsonSchemaValidator } from "@modelcontextprotocol/client/validators/ajv"
-import type { MaybePromise } from "@zaly/shared"
+import type { MaybePromise, Simplify } from "@zaly/shared"
 import type { QuickJSHostLogBinding, QuickJSRunResult } from "@zaly/shared/quickjs"
 import type { ContentPart, JsonValue } from "../types.ts"
 import type { McpClient, McpToolDefinition } from "./client.ts"
@@ -9,16 +9,18 @@ import { isDeepStrictEqual } from "node:util"
 import { AiError } from "../error.ts"
 
 type Block = CallToolResult["content"][number]
-type Resource = Extract<Block, { type: "resource" | "resource_link" }> & { server: string }
-type Part = Exclude<Block, { type: "resource" | "resource_link" }> | Resource
+type Resource = Simplify<Extract<Block, { type: "resource" }> & { server: string }>
+type ResourceLink = Simplify<Extract<Block, { type: "resource_link" }> & { server: string }>
+type AnyResource = Resource | ResourceLink
+type Part = Extract<Block, { type: "image" | "audio" }> | AnyResource
 
 export type McpResult<T = JsonValue> = {
   result?: T
-  content: Part[]
-  text?: string[]
+  text?: string
   images?: Extract<Block, { type: "image" }>[]
   audio?: Extract<Block, { type: "audio" }>[]
   resources?: Resource[]
+  links?: ResourceLink[]
 }
 
 export type McpTool = {
@@ -124,31 +126,29 @@ function isJsonCopy(text: string, value: unknown): boolean {
 
 export function normalizeMcpResult(server: string, response: CallToolResult): McpResult {
   const result = response.structuredContent as JsonValue | undefined
-  const ret: McpResult = { content: [], ...(result === undefined ? {} : { result }) }
+  const ret: McpResult = { result }
+  const text: string[] = []
   for (const part of response.content) {
     if (part.type === "text") {
       if (result !== undefined && isJsonCopy(part.text, result)) continue
-      ;(ret.text ??= []).push(part.text)
+      text.push(part.text)
     } else if (part.type === "image") {
       ;(ret.images ??= []).push(part)
     } else if (part.type === "audio") {
       ;(ret.audio ??= []).push(part)
+    } else if (part.type === "resource_link") {
+      ;(ret.links ??= []).push({ ...part, server })
     } else {
-      const resource = { ...part, server }
-      ;(ret.resources ??= []).push(resource)
-      ret.content.push(resource)
+      ;(ret.resources ??= []).push({ ...part, server })
       continue
     }
-    ret.content.push(part)
   }
+  ret.text = text.length > 0 ? text.join("\n\n") : undefined
   return ret
 }
 
 function formatPart(part: Part): ContentPart {
   switch (part.type) {
-    case "text": {
-      return { text: part.text, type: "text" }
-    }
     case "image": {
       const mime = part.mimeType
       if (mime === "image/png" || mime === "image/jpeg" || mime === "image/webp") {
@@ -182,27 +182,24 @@ export class McpLogs {
   async bind(result: McpResult) {
     const { quickJSHostResult } = await import("@zaly/shared/quickjs")
     const references: QuickJSHostLogBinding[] = []
-    const ids = new Map<Part, string>()
+    const children: string[] = []
     const root: ContentPart[] = []
     if (result.result !== undefined)
       root.push({ format: "json", text: JSON.stringify(result.result), type: "text" })
+    if (result.text !== undefined) root.push({ text: result.text, type: "text" })
     const ref = (path: (string | number)[], id: string) => references.push({ path, ref: { id } })
-    for (const [index, part] of result.content.entries()) {
-      const id = String(++this.#next)
-      ids.set(part, id)
-      this.#parts.set(id, [formatPart(part)])
-      ref(["content", index], id)
-    }
-    for (const key of ["images", "audio", "resources"] as const) {
+    for (const key of ["images", "audio", "resources", "links"] as const) {
       result[key]?.forEach((part, index) => {
-        const id = ids.get(part)
-        if (id !== undefined) ref([key, index], id)
+        const id = String(++this.#next)
+        this.#parts.set(id, [formatPart(part)])
+        ref([key, index], id)
+        children.push(id)
       })
     }
     const id = String(++this.#next)
     ref([], id)
     this.#parts.set(id, root)
-    this.#groups.set(id, [...ids.values()])
+    this.#groups.set(id, children)
     return quickJSHostResult(result as unknown as JsonValue, references)
   }
 

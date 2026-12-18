@@ -11,8 +11,41 @@ const prettier = {
   useTabs: false,
 } as const
 
+function clean(schema: JSONSchema): JSONSchema {
+  const required = new Set(Array.isArray(schema.required) ? schema.required : [])
+  for (const [key, prop] of Object.entries(schema.properties ?? {})) {
+    if (required.has(key) || prop.default !== null) continue
+    delete prop.default
+    if (Array.isArray(prop.type)) {
+      prop.type = prop.type.filter((t) => t !== "null")
+      if (prop.type.length === 1) prop.type = prop.type[0]
+    }
+    for (const k of ["anyOf", "oneOf"] as const) {
+      const alts = prop[k]?.filter((s) => s.type !== "null")
+      if (!alts) continue
+      if (alts.length === 1) {
+        delete prop[k]
+        Object.assign(prop, alts[0]) // unwrap: anyOf:[{type:string}] → type:string
+      } else prop[k] = alts
+    }
+  }
+  return schema
+}
+
 export async function inspectTool(name: string, def: McpToolDefinition): Promise<string> {
   const { compile } = await import("json-schema-to-typescript")
+
+  const schema2ts = async (schema: JSONSchema, typeName: string) => {
+    const ret = await compile({ ...schema, title: typeName }, typeName, {
+      $refOptions: { resolve: { external: false } },
+      bannerComment: "",
+      style: prettier,
+    })
+    return ret
+      .replace(/^\s*export /gm, "")
+      .replace(/\/\*\*\s*\*/g, "/** ")
+      .replace(/\s*\*\//g, " */")
+  }
 
   const parts = def.name
     .split(/[^0-9a-zA-Z]+/)
@@ -24,49 +57,22 @@ export async function inspectTool(name: string, def: McpToolDefinition): Promise
   const inputSchema = {
     ...structuredClone(def.inputSchema),
     description: def.description,
-    title: inputType,
   } as JSONSchema
 
   const outputSchema = def.outputSchema
     ? ({
         ...structuredClone(def.outputSchema),
-        title: outputType,
       } as JSONSchema)
     : undefined
 
-  const input = await compile(inputSchema, name, {
-    bannerComment: "",
-    style: prettier,
-  })
+  const input = await schema2ts(clean(inputSchema), inputType)
+  const output = outputSchema ? await schema2ts(outputSchema, outputType) : undefined
 
-  const output = outputSchema
-    ? await compile(outputSchema, name, {
-        bannerComment: "",
-        style: prettier,
-      })
-    : undefined
-  const [server, method] = name.split(".")
-  const declaration = method
-    ? `declare const ${server}: { ${method}(args: ${inputType}): Promise<McpResult> }`
-    : `declare function ${name}(args: ${inputType}): Promise<McpResult>`
   return `
-${input.trim()}
+${input.trim()}${output ? `\n\n${output.trim()}` : ""}
 
-${output?.trim() ?? ""}
-
-type Block = CallToolResult["content"][number]
-type Resource = Extract<Block, { type: "resource" | "resource_link" }> & { server: string }
-type Part = Exclude<Block, { type: "resource" | "resource_link" }> | Resource
-
-export type McpResult = {
-  result?: ${output ? outputType : "never"}
-  content: Part[]
-  text?: string[]
-  images?: Extract<Block, { type: "image" }>[]
-  audio?: Extract<Block, { type: "audio" }>[]
-  resources?: Resource[]
-}
-
-${declaration}
+const r = await ${name}({ /* args */ }) // → McpResult${output ? `<${outputType}>` : ""}
+console.log(r) // Get back full result
+${output ? `console.log(r.result) // Get back structured result only` : ""}
 `.trim()
 }

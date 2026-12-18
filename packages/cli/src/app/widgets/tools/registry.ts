@@ -43,6 +43,11 @@ const builtin = {
   fetch: () => fetchRenderer,
   find: () => bashRenderer,
   grep: () => bashRenderer,
+  mcp_inspect: () =>
+    genericRenderer<TaskListTool>({
+      lang: "typescript",
+      limit: 20,
+    }) as ToolRenderer,
   read: () => readRenderer,
   search: () =>
     genericRenderer<SearchTool>({

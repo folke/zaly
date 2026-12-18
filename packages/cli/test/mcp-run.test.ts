@@ -28,9 +28,11 @@ readline.createInterface({input: process.stdin}).on('line', (line) => {
     ]
   } : params.arguments.key === 'media' ? {
     content: [
+      { type: 'text', text: '{"ok":false}' },
       { type: 'text', text: 'caption' },
       { type: 'image', data: 'aGk=', mimeType: 'image/png' },
-      { type: 'resource_link', name: 'notes', uri: 'fixture://notes' }
+      { type: 'resource_link', name: 'notes', uri: 'fixture://notes' },
+      { type: 'text', text: 'more details' }
     ],
     structuredContent: { ok: false }
   } : {
@@ -160,14 +162,18 @@ test("mcp_run limits the guest to enabled tools, validates and approves each cal
     expect(
       await run(`
       const ret = await fixture.lookup({key: 'media'});
-      console.log([ret.images], ret, ret.content[1]);
+      console.log(typeof ret.text, typeof ret.content);
+      console.log([ret.images], ret, ret.images[0], ret.links[0]);
+      console.log(ret.text);
     `)
     ).toMatchObject({
       content: [
+        { text: "string undefined", type: "text" },
         { mime: "image/png", source: { data: "aGk=", type: "base64" }, type: "image" },
         { format: "json", text: '{"ok":false}', type: "text" },
-        { text: "caption", type: "text" },
+        { text: "caption\n\nmore details", type: "text" },
         { text: "notes: fixture://notes", type: "text" },
+        { text: "caption\n\nmore details", type: "text" },
       ],
       isError: false,
     })
@@ -206,9 +212,12 @@ test("mcp_run combines enabled servers without collisions or implicit access", a
       },
     })
     const details = await runTool(inspect, { tools: ["second.lookup"] }, {})
-    expect(details.result).toMatchObject([
-      { serverId: "second", types: expect.stringContaining("declare const second: { lookup(") },
-    ])
+    expect(details).toMatchObject({
+      content: expect.stringMatching(
+        /interface LookupArgs[\s\S]*key: string[\s\S]*const r = await second\.lookup\(/
+      ),
+      isError: false,
+    })
     expect(approvals).toEqual([])
     expect(await runTool(tool, { code }, { permissions })).toMatchObject({
       content: [
@@ -243,7 +252,7 @@ test("MCP denies hide actions and still win after an approval is pending", async
       result: { tools: { "first.lookup": "" }, total: 1 },
     })
     expect(await runTool(inspect, { tools: ["second.lookup"] }, { permissions })).toMatchObject({
-      result: [{ error: "Unknown MCP tool", name: "second.lookup" }],
+      content: "/** Error:** second.lookup is not an enabled MCP tool. */",
     })
     expect(
       await runTool(run, { code: "console.log(typeof second)" }, { permissions })

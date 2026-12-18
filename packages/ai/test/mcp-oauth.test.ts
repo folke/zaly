@@ -288,7 +288,7 @@ test("MCP OAuth is passive until sign-in, then registers, exchanges PKCE, and re
     const [tool] = await mcp.tools()
     expect(tool.name).toBe("fixture.info")
     await expect(mcp.call(tool, {}, {})).resolves.toMatchObject({
-      content: [{ text: "signed in", type: "text" }],
+      text: "signed in",
     })
     await mcp.close()
 
@@ -307,7 +307,7 @@ test("MCP OAuth is passive until sign-in, then registers, exchanges PKCE, and re
     fixture.expireAccess()
     const [restartedTool] = await restarted.tools()
     await expect(restarted.call(restartedTool, {}, {})).resolves.toMatchObject({
-      content: [{ text: "signed in", type: "text" }],
+      text: "signed in",
     })
     expect(fixture.grants).toMatchObject([
       { grant_type: "authorization_code" },

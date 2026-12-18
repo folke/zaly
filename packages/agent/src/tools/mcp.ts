@@ -102,21 +102,15 @@ export function createMcpTools(mcp: McpManager): Tool[] {
       async call({ tools }, ctx) {
         const enabled = await visibleTools(ctx.permissions)
         const catalog = new Map(enabled.map((tool) => [tool.name, tool]))
-        return {
-          result: await Promise.all(
-            tools.map(async (name) => {
-              const tool = catalog.get(name)
-              if (!tool) return { error: "Unknown MCP tool", name }
-              const types = await inspectTool(name, tool.def)
-              const info = tool.client.sdk?.getServerVersion()
-              return {
-                server: info?.title ?? info?.name ?? tool.client.id,
-                serverId: tool.client.id,
-                types,
-              }
-            })
-          ),
-        }
+        const ret = await Promise.all(
+          tools.map(async (name) => {
+            const tool = catalog.get(name)
+            return tool
+              ? await inspectTool(name, tool.def)
+              : `/** Error:** ${name} is not an enabled MCP tool. */`
+          })
+        )
+        return { content: ret.join(`\n${"─".repeat(8)}\n`) }
       },
       desc: "Get input and output schemas for MCP tool aliases found with mcp_search.",
       name: "mcp_inspect",

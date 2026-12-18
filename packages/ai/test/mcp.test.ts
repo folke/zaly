@@ -6,6 +6,7 @@ import { createServer } from "node:http"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { expect, test } from "vitest"
+import { inspectTool } from "../src/mcp/inspect.ts"
 import { McpManager } from "../src/mcp/mcp.ts"
 
 const fixture = String.raw`
@@ -40,6 +41,24 @@ readline.createInterface({input: process.stdin}).on('line', (line) => {
 
 const stdio = { args: ["-e", fixture], command: process.execPath, type: "stdio" } as const
 const local = (): McpServerConfig => ({ ...stdio, args: [...stdio.args] })
+
+test("MCP inspection uses generated type names and preserves nullable output", async () => {
+  const schema = {
+    // oxlint-disable-next-line unicorn/no-null -- JSON Schema explicitly permits and defaults to null.
+    properties: { value: { default: null, type: ["string", "null"] } },
+    type: "object" as const,
+  }
+  const types = await inspectTool("fixture.lookup", {
+    inputSchema: { ...structuredClone(schema), title: "Server Input" },
+    name: "lookup",
+    outputSchema: { ...structuredClone(schema), title: "Server Output" },
+  })
+  expect(types).toMatch(/interface LookupArgs \{\n\s+value\?: string\n/)
+  expect(types).toMatch(
+    /interface LookupResult \{\n\s+value\?: (?:string \| null|null \| string)\n/
+  )
+  expect(types).toContain("McpResult<LookupResult>")
+})
 
 test("stdio discovery is paginated and calls require approval after activation", async () => {
   let approved = false
@@ -78,14 +97,11 @@ test("stdio discovery is paginated and calls require approval after activation",
     await expect(call({ value: "hello" })).rejects.toMatchObject({ code: "PERMISSION_DENIED" })
     approved = true
     await expect(call({ value: "hello" })).resolves.toMatchObject({
-      content: [
-        { text: "hello", type: "text" },
-        { data: "aGk=", mimeType: "image/png", type: "image" },
-      ],
+      images: [{ data: "aGk=", mimeType: "image/png", type: "image" }],
       result: { value: "hello" },
+      text: "hello",
     })
     await expect(call({ value: "json" })).resolves.toEqual({
-      content: [],
       result: { first: 1, second: 2 },
     })
     await expect(call({})).rejects.toMatchObject({ code: "INVALID_INPUT" })
@@ -171,7 +187,7 @@ test.each(["legacy", "modern"])(
       })
       const [tool] = await mcp.tools()
       expect(await mcp.call(tool, {}, {})).toMatchObject({
-        content: [{ text: "ok", type: "text" }],
+        text: "ok",
       })
       const [connection] = await mcp.clients({ id: "http" })
       expect(connection.sdk?.getNegotiatedProtocolVersion()).toBe(
