@@ -20,4 +20,5 @@ export type Response =
   | { type: "error"; message: string }
 
 export const MAX_CALLS = 100
-export const MAX_PAYLOAD = 4 * 1024 * 1024
+export const MAX_ARGUMENT_PAYLOAD = 4 * 1024 * 1024
+export const MAX_RESULT_PAYLOAD = 32 * 1024 * 1024

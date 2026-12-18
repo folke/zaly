@@ -3,7 +3,7 @@ import type { QuickJSLogPart, QuickJSLogReference, Request, Response, Run } from
 
 import { readFile } from "node:fs/promises"
 import { Worker } from "node:worker_threads"
-import { MAX_PAYLOAD } from "./protocol.ts"
+import { MAX_RESULT_PAYLOAD } from "./protocol.ts"
 
 export type { QuickJSLogPart, QuickJSLogReference } from "./protocol.ts"
 
@@ -185,7 +185,8 @@ export async function runQuickJS(
                   references: wrapped ? value.references : [],
                   value: wrapped ? value.value : value,
                 })
-                if (json.length > MAX_PAYLOAD) throw new Error("QuickJS host result is too large")
+                if (json.length > MAX_RESULT_PAYLOAD)
+                  throw new Error("QuickJS host result is too large")
                 reply = { id: message.id, json, type: "reply" }
               } catch (error) {
                 const text = error instanceof Error ? error.message : "QuickJS host call failed"

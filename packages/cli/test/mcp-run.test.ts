@@ -27,6 +27,10 @@ readline.createInterface({input: process.stdin}).on('line', (line) => {
       { name: 'ha_get_state', title: 'Current values', inputSchema },
       { name: 'ha_get_device', inputSchema },
     ]
+  } : params.arguments.key === 'screenshots' ? {
+    content: Array.from({ length: 7 }, () => ({
+      type: 'image', data: 'AAAA'.repeat(1024 * 1024), mimeType: 'image/png'
+    }))
   } : params.arguments.key === 'media' ? {
     content: [
       { type: 'text', text: '{"ok":false}' },
@@ -154,6 +158,15 @@ test("mcp_run limits the guest to enabled tools, validates and approves each cal
       isError: false,
     })
     expect(approvals).toBe(4)
+    expect(
+      await run(`
+      const ret = await fixture.lookup({key: 'screenshots'});
+      console.log(ret.images.length, ret.images.reduce((size, image) => size + image.data.length, 0));
+    `)
+    ).toMatchObject({
+      content: [{ text: `7 ${28 * 1024 * 1024}`, type: "text" }],
+      isError: false,
+    })
     expect(
       await run(`
       const ret = await fixture.lookup({key: 'media'});

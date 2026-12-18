@@ -3,7 +3,7 @@ import type { Request, Response, Run } from "./protocol.ts"
 import { parentPort } from "node:worker_threads"
 import { QuickJS } from "quickjs-wasi"
 import { QuickJSLogs } from "./logs.ts"
-import { MAX_CALLS, MAX_PAYLOAD } from "./protocol.ts"
+import { MAX_CALLS, MAX_ARGUMENT_PAYLOAD } from "./protocol.ts"
 
 function workerPort() {
   if (!parentPort) throw new Error("QuickJS worker requires a parent port")
@@ -32,7 +32,7 @@ async function run(request: Run) {
   using call = vm.newFunction("call", (name, args) => {
     if (calls >= MAX_CALLS) throw new Error("QuickJS host call limit exceeded")
     const json = args!.toString()
-    if (json.length > MAX_PAYLOAD) throw new Error("QuickJS host arguments are too large")
+    if (json.length > MAX_ARGUMENT_PAYLOAD) throw new Error("QuickJS host arguments are too large")
     const id = ++calls
     const reply = Promise.withResolvers<string>()
     pending.set(id, reply)

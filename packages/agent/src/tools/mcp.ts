@@ -15,6 +15,8 @@ export type McpRunTool = ReturnType<typeof createMcpTools>[2]
 
 const MCP_OUTPUT_TOKENS = 16 * 1024
 const MCP_CAPTURE_LIMIT = 4 * 1024 * 1024
+// Parsing a large reply briefly holds both the serialized and parsed values in QuickJS.
+const MCP_HEAP_LIMIT = 128 * 1024 * 1024
 
 function limitOutput(
   parts: ContentPart[],
@@ -217,6 +219,7 @@ export function createMcpTools(mcp: McpManager) {
         try {
           const output = await runQuickJS(code, {
             globals,
+            memoryLimit: MCP_HEAP_LIMIT,
             outputLimit: MCP_CAPTURE_LIMIT,
             signal: ctx.signal,
             timeout: 120_000,

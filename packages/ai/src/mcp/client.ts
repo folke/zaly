@@ -285,6 +285,7 @@ export class McpClient {
         command: config.command,
         cwd: this.cwd,
         env: resolveEnv(config.env),
+        maxBufferSize: 32 * 1024 * 1024,
         stderr: "ignore",
       })
     }
