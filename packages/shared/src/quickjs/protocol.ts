@@ -1,4 +1,5 @@
 export type QuickJSLogReference = { readonly id: string }
+export type QuickJSLogPart = string | { readonly json: string } | QuickJSLogReference
 
 export type Run = {
   type: "run"
@@ -14,7 +15,7 @@ export type Request = Run | { type: "reply"; id: number; json: string; error?: t
 
 export type Response =
   | { type: "call"; id: number; name: string; json: string }
-  | { type: "done"; output: (string | QuickJSLogReference)[]; truncated: boolean }
+  | { type: "done"; output: QuickJSLogPart[]; truncated: boolean }
   | { type: "error"; message: string }
 
 export const MAX_CALLS = 100

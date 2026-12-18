@@ -29,6 +29,11 @@ export type QuickJSHostResult = {
 export function quickJSHostResult(value: JsonValue, references: readonly QuickJSHostLogBinding[]): QuickJSHostResult;
 
 // @public (undocumented)
+export type QuickJSLogPart = string | {
+    readonly json: string;
+} | QuickJSLogReference;
+
+// @public (undocumented)
 export type QuickJSLogReference = {
     readonly id: string;
 };
@@ -45,7 +50,7 @@ export type QuickJSRunOptions = {
 // @public (undocumented)
 export type QuickJSRunResult = {
     logs: string[];
-    output: (string | QuickJSLogReference)[];
+    output: QuickJSLogPart[];
     truncated: boolean;
 };
 

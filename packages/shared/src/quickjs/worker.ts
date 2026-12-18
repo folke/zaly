@@ -1,7 +1,8 @@
-import type { QuickJSLogReference, Request, Response, Run } from "./protocol.ts"
+import type { Request, Response, Run } from "./protocol.ts"
 
 import { parentPort } from "node:worker_threads"
 import { QuickJS } from "quickjs-wasi"
+import { QuickJSLogs } from "./logs.ts"
 import { MAX_CALLS, MAX_PAYLOAD } from "./protocol.ts"
 
 function workerPort() {
@@ -23,10 +24,7 @@ async function run(request: Run) {
     memoryLimit: request.memoryLimit,
     wasm: request.wasm,
   })
-  const output: (string | QuickJSLogReference)[] = []
-  const emitted = new Set<string>()
-  let outputSize = 0
-  let truncated = false
+  const logs = new QuickJSLogs(vm, request.outputLimit, request.interrupted)
   let calls = 0
 
   using call = vm.newFunction("call", (name, args) => {
@@ -39,50 +37,17 @@ async function run(request: Run) {
     send({ id, json, name: name!.toString(), type: "call" })
     return vm.hostToHandle(reply.promise)
   })
-  using log = vm.newFunction("log", (arg) => {
-    if (truncated) return vm.undefined
-    // The guest-side logger sends pairs of kind and value using captured intrinsics.
-    const packet: string[] = JSON.parse(arg!.toString())
-    const parts: (string | QuickJSLogReference)[] = []
-    const refs = new Set<string>()
-    let text: string | undefined
-    for (let i = 0; i < packet.length; i += 2) {
-      const value = packet[i + 1]!
-      if (packet[i] === "text") {
-        text = text === undefined ? value : `${text} ${value}`
-      } else if (!emitted.has(value) && !refs.has(value)) {
-        if (text !== undefined) parts.push(text)
-        text = undefined
-        refs.add(value)
-        parts.push({ id: value })
-      }
-    }
-    if (text !== undefined) parts.push(text)
-    const size = parts.reduce(
-      (total, part) => total + (typeof part === "string" ? part.length : part.id.length) + 1,
-      0
-    )
-    if (outputSize + size > request.outputLimit) {
-      truncated = true
-    } else {
-      for (const part of parts) output.push(part)
-      for (const ref of refs) emitted.add(ref)
-      outputSize += size
-    }
+  using log = vm.newFunction("log", (...args) => {
+    logs.capture(args, getRef, format, get)
     return vm.undefined
   })
   using setup = vm.evalCode(`(call, log, names) => {
     const { parse, stringify } = JSON;
-    const { create, defineProperty, freeze, getOwnPropertyDescriptor, hasOwn, setPrototypeOf, values } = Object;
+    const { create, defineProperty, freeze, hasOwn, values } = Object;
     const isArray = Array.isArray;
     const toString = String;
     const GuestError = Error;
-    const GuestWeakSet = WeakSet;
-    const bind = Function.prototype.call.bind(Function.prototype.bind);
-    const weakSetHas = WeakSet.prototype.has;
-    const weakSetAdd = WeakSet.prototype.add;
-    const weakSetDelete = WeakSet.prototype.delete;
-    const isPromise = Object.prototype.isPrototypeOf.bind(Promise.prototype);
+    const formatError = Function.prototype.call.bind(GuestError.prototype.toString);
     const refs = new WeakMap();
     const getRef = refs.get.bind(refs);
     const setRef = refs.set.bind(refs);
@@ -141,68 +106,23 @@ async function run(request: Run) {
       const value = globals[name];
       defineProperty(globalThis, name, { value: object(value) ? seal(value) : value });
     }
-    globalThis.console = freeze({ log: (...args) => {
-      // A null prototype keeps guest-defined Array.prototype.toJSON out of the packet.
-      const packet = setPrototypeOf([], null);
-      const active = new GuestWeakSet();
-      const seen = bind(weakSetHas, active);
-      const enter = bind(weakSetAdd, active);
-      const leave = bind(weakSetDelete, active);
-      function format(value) {
-        if (typeof value === 'string') return value;
-        try { return stringify(value) ?? toString(value); }
-        catch { return '[unserializable]'; }
-      }
-      function visit(value) {
-        if (isPromise(value)) throw new GuestError('Cannot log a Promise; await it before console.log');
-        const ref = object(value) ? getRef(value) : undefined;
-        if (ref !== undefined) {
-          packet[packet.length] = 'ref';
-          packet[packet.length] = ref;
-          return true;
-        }
-        if (isArray(value) && !seen(value)) {
-          enter(value);
-          const start = packet.length;
-          let marked = false;
-          for (let i = 0, length = value.length; i < length; i++) {
-            const descriptor = getOwnPropertyDescriptor(value, i);
-            if (!descriptor) continue;
-            if (hasOwn(descriptor, 'value')) {
-              if (visit(descriptor.value)) marked = true;
-            } else {
-              // Do not invoke getters while checking whether an ordinary array needs expansion.
-              packet[packet.length] = 'accessor';
-              packet[packet.length] = () => value[i];
-            }
-          }
-          leave(value);
-          if (marked) return true;
-          packet.length = start;
-        }
-        packet[packet.length] = 'text';
-        packet[packet.length] = value;
-        return false;
-      }
-      if (args.length === 0) visit('');
-      for (let i = 0; i < args.length; i++) visit(args[i]);
-      for (let i = 0; i < packet.length; i += 2) {
-        if (packet[i] === 'accessor') {
-          packet[i] = 'text';
-          let value;
-          try { value = (0, packet[i + 1])(); }
-          catch { packet[i + 1] = '[unserializable]'; continue; }
-          if (isPromise(value)) throw new GuestError('Cannot log a Promise; await it before console.log');
-          packet[i + 1] = format(value);
-        } else if (packet[i] === 'text') {
-          packet[i + 1] = format(packet[i + 1]);
-        }
-      }
-      log(stringify(packet));
-    } });
+    globalThis.console = freeze({ log });
+    return {
+      getRef,
+      format: (value, error) => {
+        if (error) return formatError(value);
+        const json = stringify(value);
+        if (json === undefined) return toString(value);
+        return object(value) && (json[0] === '{' || json[0] === '[') ? { json } : json;
+      },
+      get: (array, key) => array[key],
+    };
   }`)
   using names = vm.newString(JSON.stringify(request.functions))
-  vm.callFunction(setup, vm.undefined, call, log, names).dispose()
+  using helpers = vm.callFunction(setup, vm.undefined, call, log, names)
+  using getRef = helpers.getProp("getRef")
+  using format = helpers.getProp("format")
+  using get = helpers.getProp("get")
 
   using script = vm.evalCode(`(async () => {\n${request.source}\n})`, "script.js")
   using promise = vm.callFunction(script, vm.undefined)
@@ -216,7 +136,7 @@ async function run(request: Run) {
     throw new Error(error.toString())
   }
   result.value.dispose()
-  send({ output, truncated, type: "done" })
+  send({ output: logs.output, truncated: logs.truncated, type: "done" })
 }
 
 port.on("message", (message: Request) => {

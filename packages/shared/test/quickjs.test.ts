@@ -31,8 +31,8 @@ describe("runQuickJS", () => {
         },
       }
     )
-    const logs = ['found [{"key":"a"},{"key":"b"}]']
-    expect(result).toEqual({ logs, output: logs, truncated: false })
+    const json = '[{"key":"a"},{"key":"b"}]'
+    expect(result).toEqual({ logs: ["found", json], output: ["found", { json }], truncated: false })
   })
 
   test("logs whole results and nested parts by identity, grouped with ordinary text", async () => {
@@ -61,17 +61,26 @@ describe("runQuickJS", () => {
       }
     )
     expect(result).toEqual({
-      logs: ["before 1", "after", "nested", '["ordinary","array"]', "end", '{"n":1} {"id":"part"}'],
+      logs: [
+        "before 1",
+        "after",
+        "nested",
+        '["ordinary","array"]',
+        "end",
+        '{"n":1}',
+        '{"id":"part"}',
+      ],
       output: [
         "before 1",
         whole,
         "after",
         "nested",
         part,
-        '["ordinary","array"]',
+        { json: '["ordinary","array"]' },
         other,
         "end",
-        '{"n":1} {"id":"part"}',
+        { json: '{"n":1}' },
+        { json: '{"id":"part"}' },
       ],
       truncated: false,
     })
@@ -102,7 +111,63 @@ describe("runQuickJS", () => {
         },
       }
     )
-    expect(result.output).toEqual(["[1] ordinary", "1", { id: "list" }, { id: "item" }])
+    expect(result.output).toEqual([
+      { json: "[1]" },
+      "ordinary",
+      "1",
+      { id: "list" },
+      { id: "item" },
+    ])
+  })
+
+  test("logs errors with their name and message", async () => {
+    const result = await runQuickJS(
+      `
+      console.log(new Error('foo'));
+      try { await lookup(); }
+      catch (error) { console.log('caught', error); }
+      console.log(new TypeError('bad input'), { message: 'plain object' });
+    `,
+      {
+        globals: {
+          lookup: () => {
+            throw new Error("lookup failed")
+          },
+        },
+      }
+    )
+    expect(result.logs).toEqual([
+      "Error: foo",
+      "caught Error: lookup failed",
+      "TypeError: bad input",
+      '{"message":"plain object"}',
+    ])
+  })
+
+  test("captures values at log time without treating guest properties as references", async () => {
+    const result = await runQuickJS(
+      `
+      const bound = await lookup();
+      const plain = { n: 1 };
+      Object.defineProperty(plain, '$id', { value: 'bound' });
+      console.log(plain);
+      plain.n = 2;
+      console.log(plain, bound);
+      `,
+      { globals: { lookup: () => quickJSHostResult({}, [{ path: [], ref: { id: "bound" } }]) } }
+    )
+    expect(result.output).toEqual([{ json: '{"n":1}' }, { json: '{"n":2}' }, { id: "bound" }])
+  })
+
+  test("deduplicates references emitted during guest formatting", async () => {
+    const result = await runQuickJS(
+      `
+      const bound = await lookup();
+      console.log('before', bound, { toJSON() { console.log(bound); return 42; } });
+      `,
+      { globals: { lookup: () => quickJSHostResult({}, [{ path: [], ref: { id: "bound" } }]) } }
+    )
+    expect(result.output).toEqual([{ id: "bound" }, "before 42"])
   })
 
   test("rejects logging a promise with a hint to await it", async () => {
@@ -120,7 +185,7 @@ describe("runQuickJS", () => {
     `,
       { globals: { lookup: () => ({ n: 1 }) } }
     )
-    expect(result.output).toEqual(['{"n":1}'])
+    expect(result.output).toEqual([{ json: '{"n":1}' }])
   })
 
   test("rejects invalid reference paths and primitive bindings", async () => {

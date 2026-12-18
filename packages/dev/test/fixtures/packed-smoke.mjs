@@ -27,7 +27,7 @@ assert.deepEqual(
   }),
   {
     logs: ['{"key":"packed","found":true}'],
-    output: ['{"key":"packed","found":true}'],
+    output: [{ json: '{"key":"packed","found":true}' }],
     truncated: false,
   }
 )

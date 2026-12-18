@@ -1,11 +1,11 @@
 import type { JsonValue } from "../json.ts"
-import type { QuickJSLogReference, Request, Response, Run } from "./protocol.ts"
+import type { QuickJSLogPart, QuickJSLogReference, Request, Response, Run } from "./protocol.ts"
 
 import { readFile } from "node:fs/promises"
 import { Worker } from "node:worker_threads"
 import { MAX_PAYLOAD } from "./protocol.ts"
 
-export type { QuickJSLogReference } from "./protocol.ts"
+export type { QuickJSLogPart, QuickJSLogReference } from "./protocol.ts"
 
 export type QuickJSHostLogBinding = {
   /** Own-property path to an object or array in the returned JSON; [] marks the whole value. */
@@ -49,10 +49,10 @@ export type QuickJSRunOptions = {
 }
 
 export type QuickJSRunResult = {
-  /** Text-only projection of output. */
+  /** Text and serialized JSON, without references. */
   logs: string[]
   /** Console output in order, with adjacent text grouped per call. Each reference ID appears once at most. */
-  output: (string | QuickJSLogReference)[]
+  output: QuickJSLogPart[]
   truncated: boolean
 }
 
@@ -132,7 +132,10 @@ export async function runQuickJS(
           case "done": {
             const { output, truncated } = message
             result.resolve({
-              logs: output.filter((part) => typeof part === "string"),
+              logs: output.flatMap((part) => {
+                if (typeof part === "string") return [part]
+                return "json" in part ? [part.json] : []
+              }),
               output,
               truncated,
             })
