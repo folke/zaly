@@ -4,11 +4,13 @@ Plugins extend zaly with features such as new tools, commands, and interface
 customizations. They run locally with zaly’s privileges, so only enable plugins
 from sources you trust. To write your own, see [Building Plugins](./building-plugins.md).
 
-## Install and manage plugins
+## Install and manage packs
 
-`/install`, `/plugins`, and `/update` manage plugins. `/install --project` and
-`/install --user` choose the scope. Plugin references are recorded in configuration;
-resources can be enabled or filtered separately with `/resources`.
+Install a pack to add plugins, skills, commands, or themes. Use `/packs` to browse,
+install, remove, or update packs, or use `/install <source>` and `/update` as
+shortcuts. `/install --project` and `/install --user` choose the scope. Pack
+references are recorded under `packs` in config; `/resources` controls which
+packs and individual resources are active.
 
 Supported reference forms include local paths, npm packages, and Git-based
 references. zaly disables package lifecycle scripts when installing or updating
@@ -25,8 +27,8 @@ requiring every user to copy files manually.
 
 Use the same [resource layout](../config/resources.md) as project and user
 resources. Installing a pack and enabling its resources are separate. Use
-`/resources --plugin` to choose which resources to load. Selections are saved in
-your user config; resources from project packs start disabled.
+`/resources` to choose which resources to load. Selections are saved in your user
+config; resources from project packs start disabled.
 
 Start with a project-local resource directory. Package and distribute it only
 once its behavior and scope are clear.

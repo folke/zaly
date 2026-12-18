@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "pathe"
 import { afterEach, expect, test, vi } from "vitest"
-import { installMissing } from "../src/app/plugins.ts"
+import { installMissingPacks } from "../src/app/packs.ts"
 import { confirmProjectTrust, notifyProjectResources, pickResources } from "../src/app/resources.ts"
 
 const dirs: string[] = []
@@ -169,10 +169,10 @@ test("only active packs reach the automatic installer", async () => {
     notify: vi.fn(),
   } as unknown as App
 
-  await expect(installMissing(app)).resolves.toBe(false)
+  await expect(installMissingPacks(app)).resolves.toBe(false)
   expect(install).not.toHaveBeenCalled()
   pack.enabled = true
-  await expect(installMissing(app)).resolves.toBe(true)
+  await expect(installMissingPacks(app)).resolves.toBe(true)
   expect(install).toHaveBeenCalledWith([expect.objectContaining({ source })])
 })
 

@@ -292,56 +292,56 @@ export function appActions({ app }: { app: App }) {
       fn: () => app.ctx.exit(),
       keys: [],
     },
-    "plugins.install": defineAction({
+    "packs.install": defineAction({
       args: {
-        plugins: {
-          desc: "The plugin URI(s) to install.",
+        packs: {
+          desc: "The pack URI(s) to install.",
           multiple: true,
           positional: true,
           type: "string",
         },
         project: {
-          desc: "Install a plugin in the current project.",
+          desc: "Install a pack in the current project.",
           short: "p",
           type: "boolean",
         },
         user: {
-          desc: "Install a plugin in the user config.",
+          desc: "Install a pack in the user config.",
           short: "u",
           type: "boolean",
         },
       },
       cmd: "install",
-      desc: "Install one or more plugins",
+      desc: "Install one or more packs.",
       fn: async ({ args }) => {
-        const { installPlugins } = await import("./plugins.ts")
-        await installPlugins(app, {
-          plugins: args?.plugins,
+        const { installPacks } = await import("./packs.ts")
+        await installPacks(app, {
+          packs: args?.packs,
           // oxlint-disable-next-line no-nested-ternary
           scope: args?.project ? "project" : args?.user ? "user" : undefined,
         })
       },
     }),
-    "plugins.manage": {
-      cmd: "plugins",
-      desc: "Manage installed plugins.",
+    "packs.manage": {
+      cmd: "packs",
+      desc: "Manage packs that provide plugins, skills, commands, or themes.",
       fn: async () => {
-        const { managePlugins } = await import("./plugins.ts")
-        await managePlugins(app)
+        const { managePacks } = await import("./packs.ts")
+        await managePacks(app)
       },
     },
-    "plugins.update": {
+    "packs.update": {
       cmd: "update",
-      desc: "Update all installed plugins.",
+      desc: "Update enabled packs.",
       fn: async () => {
-        const { updatePlugins: pluginUpdate } = await import("./plugins.ts")
-        await pluginUpdate(app)
+        const { updatePacks } = await import("./packs.ts")
+        await updatePacks(app)
       },
     },
     "resources.pick": defineAction({
       args: {
         plugin: {
-          desc: "Configure plugin resources only.",
+          desc: "Configure resources from packs only.",
           type: "boolean",
         },
         project: {

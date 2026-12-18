@@ -29,7 +29,7 @@ function packList(packs: Plugin[]): string {
   return packs.map((p) => `- \`${p.source.uri}\``).join("\n")
 }
 
-export async function updatePlugins(app: App, opts: { packs?: Plugin[] } = {}): Promise<boolean> {
+export async function updatePacks(app: App, opts: { packs?: Plugin[] } = {}): Promise<boolean> {
   const packs = await packManager(app.ctx)
   const requested = opts.packs
   const available = requested ? await packs.packs() : await packs.updates()
@@ -64,7 +64,7 @@ export async function updatePlugins(app: App, opts: { packs?: Plugin[] } = {}): 
   })
 }
 
-export async function installMissing(app: App): Promise<boolean> {
+export async function installMissingPacks(app: App): Promise<boolean> {
   const packs = await packManager(app.ctx)
   const missing = await packs.missing()
   if (missing.length === 0) return false
@@ -82,7 +82,7 @@ export async function installMissing(app: App): Promise<boolean> {
   return true
 }
 
-export async function installPlugins(
+export async function installPacks(
   app: App,
   opts: { scope?: ConfigScope; packs?: string[] } = {}
 ): Promise<boolean> {
@@ -116,7 +116,7 @@ export async function installPlugins(
   })
 }
 
-export async function removePlugin(app: App, pack: Plugin): Promise<boolean> {
+export async function removePack(app: App, pack: Plugin): Promise<boolean> {
   const scope = pack.source.scope
   const uri = pack.source.uri
 
@@ -129,7 +129,7 @@ export async function removePlugin(app: App, pack: Plugin): Promise<boolean> {
   return true
 }
 
-export async function pluginUpdates(app: App, opts: { notify?: boolean } = {}): Promise<void> {
+export async function packUpdates(app: App, opts: { notify?: boolean } = {}): Promise<void> {
   const packs = await packManager(app.ctx)
   const updates = await packs.updates()
   if (updates.length === 0) {
@@ -141,7 +141,7 @@ export async function pluginUpdates(app: App, opts: { notify?: boolean } = {}): 
 
 type PackItem = PickerItem & { pack: Plugin; update?: boolean; active: boolean }
 
-export async function managePlugins(app: App, opts: { scope?: ConfigScope } = {}): Promise<void> {
+export async function managePacks(app: App, opts: { scope?: ConfigScope } = {}): Promise<void> {
   const [gen, setGen] = signal(0)
 
   const items = createProgressive<PackItem[]>(
@@ -173,20 +173,20 @@ export async function managePlugins(app: App, opts: { scope?: ConfigScope } = {}
 
   await app.pick<PackItem>({
     actions: {
-      "plugin.install": {
+      "pack.install": {
         desc: "Install a pack.",
         fn: async () => {
-          await installPlugins(app, opts)
+          await installPacks(app, opts)
           update()
         },
         keys: ["alt-i"],
       },
-      "plugin.remove": {
+      "pack.remove": {
         desc: "Remove the selected pack.",
         fn: async ({ node }) => {
           const item = node.item
           if (!item) return
-          const ok = await removePlugin(app, item.pack)
+          const ok = await removePack(app, item.pack)
           if (ok) {
             node.invalidate()
             update()
@@ -194,12 +194,12 @@ export async function managePlugins(app: App, opts: { scope?: ConfigScope } = {}
         },
         keys: ["alt-r"],
       },
-      "plugin.update": {
+      "pack.update": {
         desc: "Update the selected pack.",
         fn: async ({ node }) => {
           const item = node.item
           if (!item?.active) return
-          const ok = await updatePlugins(app, { packs: [item.pack] })
+          const ok = await updatePacks(app, { packs: [item.pack] })
           if (ok) {
             item.update = false
             node.invalidate()
