@@ -1,11 +1,8 @@
 import type { Logger } from "@zaly/shared/logger"
-import type { McpToolFilter } from "./client.ts"
-import type { McpSignInCallbacks } from "./oauth.ts"
+import type { McpClient, McpToolFilter } from "./client.ts"
+import type { McpAuthStore, McpSignInCallbacks } from "./oauth.ts"
 import type { McpResourceFilter } from "./resource.ts"
 import type { McpTool, McpToolContext } from "./tools.ts"
-
-import { McpClient } from "./client.ts"
-import { McpAuthCancelledError, McpAuthStore } from "./oauth.ts"
 
 export type McpServerConfig = {
   /** One sentence description of what this server is for.
@@ -56,12 +53,11 @@ export class McpManager {
   #loading?: Promise<void>
   #closed = false
   #opts: McpOptions
-  #auth: McpAuthStore
+  #auth?: Promise<McpAuthStore>
   #signingIn = new Map<string, Promise<McpClient | undefined>>()
 
   constructor(opts: McpOptions) {
     this.#opts = opts
-    this.#auth = new McpAuthStore(opts.authPath)
   }
 
   /** Reconcile enabled servers without reconnecting for catalog policy changes. */
@@ -105,11 +101,23 @@ export class McpManager {
     await Promise.all([...retired.values(), ...opening])
   }
 
+  #assertOpen() {
+    if (this.#closed) throw new Error("MCP manager is closed")
+  }
+
+  #authStore(): Promise<McpAuthStore> {
+    return (this.#auth ??= import("./oauth.ts").then(
+      ({ McpAuthStore }) => new McpAuthStore(this.#opts.authPath)
+    ))
+  }
+
   async #connect(id: string, config: McpServerConfig): Promise<McpClient> {
     const { cwd, logger } = this.#opts
+    const [{ McpClient }, auth] = await Promise.all([import("./client.ts"), this.#authStore()])
+    this.#assertOpen()
     const client =
       this.#clients.get(id) ??
-      new McpClient({ config, cwd, id, logger: logger.child(id) }, this.#auth)
+      new McpClient({ config, cwd, id, logger: logger.child(id) }, auth)
     this.#clients.set(id, client)
     await client.connect()
     return client
@@ -118,7 +126,7 @@ export class McpManager {
   /** Open a configured server for inspection, even if it is disabled. */
   async client(id: string): Promise<McpClient> {
     await this.waitReady()
-    if (this.#closed) throw new Error("MCP manager is closed")
+    this.#assertOpen()
     const { servers } = this.#opts
     const config = Object.hasOwn(servers, id) ? servers[id] : undefined
     if (!config) throw new Error(`Unknown MCP server ${id}`)
@@ -130,17 +138,20 @@ export class McpManager {
   /** Explicitly authorize an HTTP server, even if it is disabled. */
   async signIn(id: string, callbacks: McpSignInCallbacks): Promise<McpClient | undefined> {
     await this.waitReady()
-    if (this.#closed) throw new Error("MCP manager is closed")
+    this.#assertOpen()
     const { cwd, logger, servers } = this.#opts
     const config = Object.hasOwn(servers, id) ? servers[id] : undefined
     if (!config) throw new Error(`Unknown MCP server ${id}`)
     if (config.type !== "http") throw new Error(`MCP server ${id} does not use HTTP`)
     if (callbacks.signal?.aborted) return
+    const [{ McpClient }, auth] = await Promise.all([import("./client.ts"), this.#authStore()])
+    this.#assertOpen()
+    if (callbacks.signal?.aborted) return
     const pending = this.#signingIn.get(id)
     if (pending) return pending
     const existing = this.#clients.get(id)
     if (existing?.status === "connected") return existing
-    const client = new McpClient({ config, cwd, id, logger: logger.child(id) }, this.#auth)
+    const client = new McpClient({ config, cwd, id, logger: logger.child(id) }, auth)
     this.#clients.set(id, client)
     const signingIn = (async () => {
       try {
@@ -149,6 +160,7 @@ export class McpManager {
         client.signal.throwIfAborted()
         return client
       } catch (error) {
+        const { McpAuthCancelledError } = await import("./oauth.ts")
         if (
           callbacks.signal?.aborted ||
           error instanceof McpAuthCancelledError ||
