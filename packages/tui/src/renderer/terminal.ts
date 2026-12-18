@@ -282,7 +282,7 @@ export class Terminal {
       if (this.#progressInterval) clearInterval(this.#progressInterval)
       this.#progressInterval = undefined
     } else if (!this.#progressInterval) {
-      this.#progressInterval = setInterval(() => this.#writeProgress(), 100)
+      this.#progressInterval = setInterval(() => this.#writeProgress(), 250)
       this.#progressInterval.unref()
     }
   }
