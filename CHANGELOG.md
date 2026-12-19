@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.12.0](https://github.com/folke/zaly/compare/v0.11.0...v0.12.0) (2026-12-19)
+
+
+### 🚀 Enhancements
+
+* **cli:** render full tool output without preview limits ([490f372](https://github.com/folke/zaly/commit/490f37227696c7c342404ed2d86f868cf01f9045))
+
+
+### 🩹 Fixes
+
+* **cli:** separate collapsed tool content from global join spacing ([ab96582](https://github.com/folke/zaly/commit/ab9658253ab26db94d8c64f741c410e89668c9e2))
+
+
+### 📖 Documentation
+
+* quickstart mp4 ([6f332d0](https://github.com/folke/zaly/commit/6f332d036e81aaef4540088e4fc68cb95c671f49))
+
 ## [0.11.0](https://github.com/folke/zaly/compare/v0.10.0...v0.11.0) (2026-12-19)
 
 
