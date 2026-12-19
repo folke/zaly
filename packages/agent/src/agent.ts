@@ -2,18 +2,17 @@
 import type {
   AssistantMessage,
   Content,
-  Context,
   Message,
-  ResultOf,
   MetaPart,
   Model,
   ModelStreamOptions,
   ParamsOf,
-  ToolResult,
+  ResultOf,
   TokenCount,
   Tool,
   ToolCallPart,
   ToolContext,
+  ToolResult,
   ToolResultPart,
 } from "@zaly/ai"
 import type { AgentContext } from "./ctx.ts"
@@ -23,7 +22,7 @@ import type { Session } from "./session/session.ts"
 import type { AgentOptions, ContextPressure, SendMode, StepResult, TurnResult } from "./types.ts"
 
 import { AiError, isContextOverflow, runTool } from "@zaly/ai"
-import { Emitter, toValue, toError } from "@zaly/shared"
+import { Emitter, toError, toValue } from "@zaly/shared"
 import { isDeepStrictEqual } from "node:util"
 import { StopPolicy } from "./stop.ts"
 import { Tasks, taskCompletionMessage, taskInfoPart } from "./tasks.ts"
@@ -544,7 +543,7 @@ export class Agent extends Emitter<AgentEvents> {
       sessionId: this.ctx.session.id,
       signal,
       tools: await this.tools(),
-    } satisfies Context & { signal: AbortSignal }
+    }
 
     await this.emitSerial("context", context)
     ac.signal.throwIfAborted()

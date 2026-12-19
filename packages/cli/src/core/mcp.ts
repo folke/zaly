@@ -1,4 +1,4 @@
-import type { createMcpTools } from "@zaly/agent/mcp"
+import type { Tool } from "@zaly/ai"
 import type { McpManager, McpOptions, McpRegistration } from "@zaly/ai/mcp"
 import type { ConfigScope } from "@zaly/config"
 import type { CliContext } from "./ctx.ts"
@@ -86,7 +86,6 @@ export async function loadMcp(ctx: CliContext): Promise<McpManager> {
 async function attachContext(ctx: CliContext, mcp: McpManager) {
   const signal = ctx.signal
   let prompt: string | undefined
-  let tools: ReturnType<typeof createMcpTools> | undefined
   let actions = new Set<string>()
 
   // update available actions
@@ -127,14 +126,6 @@ async function attachContext(ctx: CliContext, mcp: McpManager) {
         prompt = mcp.prompt({ filter: (tool) => actions.has(tool.name) })
       }
       context.prompt.push(prompt)
-
-      // Inject MCP tools
-      if (!tools) {
-        const { createMcpTools } = await import("@zaly/agent/mcp")
-        tools = createMcpTools(mcp)
-      }
-      const names = new Set(context.tools.map((t) => t.name))
-      context.tools.push(...tools.filter((t) => !names.has(t.name)))
     },
     { signal }
   )
@@ -145,4 +136,14 @@ export function hasMcpServers(ctx: CliContext) {
   return mcpCatalog(ctx)
     .effective.values()
     .some(({ enabled }) => enabled)
+}
+
+export async function addMcpTools(ctx: CliContext, tools: Tool[]) {
+  if (!hasMcpServers(ctx)) return tools
+  const { createMcpTools } = await import("@zaly/agent/mcp")
+  const mcp = await ctx.mcp()
+  const mcpTools = createMcpTools(mcp)
+  const names = new Set(tools.map((t) => t.name))
+  tools.push(...mcpTools.filter((t) => !names.has(t.name)))
+  return tools
 }

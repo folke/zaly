@@ -1,6 +1,7 @@
 import type { Model, StreamEvent } from "@zaly/ai"
 import type { ArgsDef } from "citty"
 
+import { McpManager } from "@zaly/ai/mcp"
 import { normPath, toError } from "@zaly/shared"
 import { stripAnsi } from "@zaly/shared/ansi"
 import { hasColors } from "@zaly/shared/env"
@@ -57,6 +58,9 @@ async function runPrompt(model: Model, flags: string[] = []) {
   const rawArgs = ["-p", "Test prompt", "--model", "mock/x", "--tools", "write", ...flags]
   await cli.setup(parseArgs(rawArgs, cmd.args as ArgsDef))
   const ctx = cli.ctx
+  // These tests exercise headless output, not the user's configured MCP servers.
+  const mcp = new McpManager({ cwd: process.cwd(), logger: ctx.logger, servers: {} })
+  const mcpSpy = vi.spyOn(ctx, "mcp").mockResolvedValue(mcp)
   // Don't consume the test runner's stdin.
   const stdin = vi
     .spyOn(process.stdin, Symbol.asyncIterator)
@@ -98,6 +102,8 @@ async function runPrompt(model: Model, flags: string[] = []) {
     stderr.mockRestore()
     stdout.mockRestore()
     await cli.cleanup()
+    await mcp.close()
+    mcpSpy.mockRestore()
   }
 }
 

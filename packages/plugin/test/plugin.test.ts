@@ -1586,7 +1586,6 @@ describe("PluginApi", () => {
       await Promise.resolve()
       event.messages = messages
       event.prompt = ["replaced"]
-      event.tools = []
     })
     api.events.on("agent:context", (event) => {
       expect(event.messages).toBe(messages)

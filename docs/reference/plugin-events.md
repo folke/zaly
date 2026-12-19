@@ -9,7 +9,7 @@ Use `ApiEvent<"event:name">` from `@zaly/plugin` for the event's typed payload.
 
 | Event | Mutable | Abortable | Description |
 | --- | --- | --- | --- |
-| `agent:context` | Yes | No | Awaited before the model request. Mutate or replace `prompt`, `tools`, or `messages` for this request; stored messages are unaffected. |
+| `agent:context` | Yes | No | Awaited before the model request. Mutate or replace `prompt`, or `messages` for this request; stored messages are unaffected. |
 | `agent:cwd` | No | No | Reports the new and previous working directories. Not awaited. |
 | `agent:end` | No | No | Reports the stop kind, usage, and final status after a run ends. Not awaited and cannot extend the run. |
 | `agent:message-end` | Yes | No | Awaited before queued messages and tool-result batches are persisted. For a successful provider response, runs before tool-call hooks and any persistence. Edit or replace `message`, preserving its role and required metadata. Not abortable. |

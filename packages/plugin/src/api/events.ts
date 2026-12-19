@@ -78,10 +78,14 @@ function sessionSnapshot(session: Session): SessionSnapshot {
 
 const events = {
   /**
-   * Awaited before the model request. Mutate or replace `prompt`, `tools`, or `messages` for
+   * Awaited before the model request. Mutate or replace `prompt`, or `messages` for
    * this request; stored messages are unaffected.
    */
-  "agent:context": agentEvent("context", { mutable: true }),
+  "agent:context": agentEvent("context", {
+    event: (data: AgentEvents["context"]) =>
+      data as Pick<AgentEvents["context"], "prompt" | "messages" | "signal">,
+    mutable: true,
+  }),
   /** Reports the new and previous working directories. Not awaited. */
   "agent:cwd": contextEvent("cwd"),
   /**

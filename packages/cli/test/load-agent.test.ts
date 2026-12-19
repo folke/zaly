@@ -79,6 +79,7 @@ test("plugin-only MCP servers are available to the agent until unregistered", as
           const response = method === 'server/discover' ? { error: { code: -32601, message: 'Method not found' } }
             : { result: method === 'initialize'
               ? { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '1' } }
+              : method === 'tools/call' ? { content: [], structuredContent: { echo: 'ok' } }
               : { tools: [{ name: 'echo', inputSchema: { type: 'object' } }] } };
           console.log(JSON.stringify({ jsonrpc: '2.0', id, ...response }));
         });`,
@@ -90,7 +91,23 @@ test("plugin-only MCP servers are available to the agent until unregistered", as
       scope: "user",
       source: "plugin:test",
     })
-    const { agent } = await loadAgent(ctx, { model: mockModel([]), session: {} })
+    ctx.config.user.$.resources = { ".": { mcp: { servers: ["fixture"], tools: ["fixture.*"] } } }
+    const model = mockModel([
+      [
+        {
+          id: "run-mcp",
+          name: "mcp_run",
+          params: { code: "console.log((await fixture.echo({})).result.echo)" },
+          type: "tool-call",
+        },
+        { finishReason: "tool-calls", type: "finish", usage: { input: 1, output: 1 } },
+      ],
+      [
+        { delta: "done", type: "text-delta" },
+        { finishReason: "stop", type: "finish", usage: { input: 1, output: 1 } },
+      ],
+    ])
+    const { agent } = await loadAgent(ctx, { model, permissions: { preset: "yolo" }, session: {} })
     expect(mcp).not.toHaveBeenCalled()
     const manager = await ctx.mcp()
     await manager.waitReady()
@@ -107,6 +124,15 @@ test("plugin-only MCP servers are available to the agent until unregistered", as
     const before = await context()
     expect(before.tools.map(({ name }) => name)).toContain("mcp_run")
     expect(before.prompt.join("\n")).toContain("- Functions: echo")
+    const taskTools = await agent.tasks.tools()
+    expect(taskTools.map(({ name }) => name)).toContain("mcp_run")
+    agent.send({ content: "use the fixture", role: "user" }, { run: false })
+    await agent.run()
+    const results = agent.messages.filter((message) => message.role === "tool")
+    expect(results).toHaveLength(1)
+    expect(results[0].content).toMatchObject([
+      { name: "mcp_run", isError: false, content: [{ type: "text", text: "ok" }] },
+    ])
 
     unregister()
     await manager.waitReady()
