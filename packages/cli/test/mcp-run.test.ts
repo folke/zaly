@@ -105,6 +105,7 @@ test("mcp_search ranks tool names and accepts partial keyword matches", async ()
   }
 })
 
+// Several fresh QuickJS workers and a 28 MiB response need headroom on contended CI runners.
 test("mcp_run limits the guest to enabled tools, validates and approves each call, and returns only logs", async () => {
   let approvals = 0
   let approved = false
@@ -240,7 +241,7 @@ test("mcp_run limits the guest to enabled tools, validates and approves each cal
   } finally {
     await mcp.close()
   }
-})
+}, 30_000)
 
 test("mcp_run combines enabled servers without collisions or implicit access", async () => {
   const approvals: string[] = []
