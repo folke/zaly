@@ -27,5 +27,5 @@ function searchTools(): string | undefined {
   if (which("fd")) tools.push("fd")
   else if (which("fdfind")) tools.push("fdfind")
   if (tools.length === 0) return
-  return `- Search tools: ${tools.join(", ")} available; prefer them over grep/find because they are fast and respect .gitignore by default.`
+  return `- Search tools: ${tools.join(", ")}`
 }
