@@ -88,6 +88,13 @@ Ask Zaly for what you want done—for example, “Who am I signed in as on Linea
 
 The agent sees a short description and the available tool names for each server. It can search by task with `mcp_search` and get input and output types for specific tools with `mcp_inspect`. It doesn't load every tool schema into the prompt.
 
-The agent calls tools through `mcp_run` (Code Mode), a JavaScript sandbox where it can combine calls and process results. Only what the script logs is returned to the model. Logging a resource link does not fetch it.
+The agent calls tools through `mcp_run` (Code Mode), a JavaScript sandbox where it
+can combine calls across servers, use loops and conditionals, and filter large
+responses before they enter the conversation. Only what the script logs is
+returned to the model—not every raw response. Logs can include structured data,
+images, and resource links. Logging a resource link does not fetch it.
+
+Each nested call is validated and checked against your permissions. Approving a
+script does not implicitly approve the tool calls inside it.
 
 Zaly currently supports MCP tools, not resource browsing or reads, prompts, or subscriptions. It negotiates MCP `2026-07-28` and `2025-11-25`.

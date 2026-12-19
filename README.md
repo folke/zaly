@@ -44,9 +44,11 @@ TypeScript plugins. Built for long-running sessions.
 - **Keep working in long sessions** — Resume large conversations quickly, revisit
   earlier messages with `/tree`, and search the full session even after masking
   and background compaction make room in the model’s context.
-- **Use your terminal’s native scrollback** — Browse the transcript like any other
-  terminal output, with streaming Markdown, highlighted code and diffs, and
-  customizable themes and footers.
+- **Native terminal UI** — Browse the transcript with streaming Markdown,
+  highlighted code and diffs, and customizable themes and footers.
+- **Use MCP through Code Mode** — Discover tools on demand, combine calls in
+  sandboxed JavaScript, and return only the results you need to the model’s
+  context. Each tool call still follows your permission rules.
 - **Keep tools running in the background** — Long-running tools can yield the
   conversation back to you while their output and results stay visible.
 - **Choose your model and set permissions** — Switch models mid-session and
