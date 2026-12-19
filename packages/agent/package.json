@@ -74,7 +74,7 @@
     "@types/shell-quote": "^1.7.5",
     "@types/turndown": "^5.0.6",
     "diff": "^9.0.0",
-    "ignore": "^7.0.17",
+    "ignore": "^7.0.18",
     "jsonpath-plus": "^11.3.0",
     "linkedom": "^0.18.15",
     "shell-quote": "^1.12.0",
