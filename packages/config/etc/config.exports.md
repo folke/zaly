@@ -1,9 +1,10 @@
 # @zaly/config (29)
 
-## Classes (2)
+## Classes (3)
 
 - ConfigFile
 - ConfigManager
+- ResourceMatcher
 
 ## Functions (5)
 
@@ -19,10 +20,9 @@
 - defaultSettings
 - defaultTools
 
-## Types Classes (4)
+## Types Classes (3)
 
 - ResourceManager
-- ResourceMatcher
 - ResourcePack
 - ResourceProvider
 

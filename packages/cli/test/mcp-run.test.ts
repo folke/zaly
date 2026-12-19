@@ -51,8 +51,6 @@ readline.createInterface({input: process.stdin}).on('line', (line) => {
 const server: McpServerConfig = {
   args: ["-e", fixture],
   command: process.execPath,
-  enabled: true,
-  tools: { include: ["look*"] },
   type: "stdio",
 }
 
@@ -60,7 +58,8 @@ test("mcp_search ranks tool names and accepts partial keyword matches", async ()
   const mcp = new McpManager({
     cwd: process.cwd(),
     logger: new Logger(),
-    servers: { "home-assistant": { ...server, tools: { include: ["ha_*"] } } },
+    servers: { "home-assistant": server },
+    toolEnabled: ({ def }) => def.name.startsWith("ha_"),
   })
   try {
     const loading = mcp.load()
@@ -114,6 +113,7 @@ test("mcp_run limits the guest to enabled tools, validates and approves each cal
     cwd: process.cwd(),
     logger: new Logger(),
     servers: { fixture: server },
+    toolEnabled: ({ def }) => def.name === "lookup",
   })
   try {
     await mcp.load()
@@ -247,7 +247,8 @@ test("mcp_run combines enabled servers without collisions or implicit access", a
   const mcp = new McpManager({
     cwd: process.cwd(),
     logger: new Logger(),
-    servers: { first: server, second: server, unselected: { ...server, enabled: false } },
+    servers: { first: server, second: server },
+    toolEnabled: ({ def }) => def.name === "lookup",
   })
   try {
     await mcp.load()
@@ -301,6 +302,7 @@ test("MCP denies hide actions and still win after an approval is pending", async
     cwd: process.cwd(),
     logger: new Logger(),
     servers: { first: server, second: server },
+    toolEnabled: ({ def }) => def.name === "lookup",
   })
   try {
     await mcp.load()

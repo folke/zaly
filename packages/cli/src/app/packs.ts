@@ -1,10 +1,7 @@
-import type { ConfigScope, PluginPack, ResourcePackFilter } from "@zaly/config"
+import type { ConfigScope, PluginPack, ResourcePack, ResourcePackFilter } from "@zaly/config"
 import type { Plugin, PluginManager } from "@zaly/config/plugin"
-import type { PickerItem } from "@zaly/tui/widgets/picker"
 import type { CliContext } from "../core/ctx.ts"
 import type { App } from "./app.ts"
-
-import { createProgressive, signal } from "@zaly/tui"
 
 function declaredPacks(ctx: CliContext, scope?: ConfigScope) {
   const filter: ResourcePackFilter & { plugin: true } = { plugin: true, scope }
@@ -149,88 +146,35 @@ export async function packUpdates(app: App, opts: { notify?: boolean } = {}): Pr
   app.notify(`Pack updates available:\n${packList(updates)}`, { level: "warn" })
 }
 
-type PackItem = PickerItem & { pack: Plugin; update?: boolean; active: boolean }
+export async function findPack(app: App, pack: ResourcePack) {
+  if (!pack.isPlugin()) return
+  const manager = await packManager(app.ctx, [pack as PluginPack])
+  const [entry] = await manager.packs()
+  return entry
+}
+
+export function packActions(app: App) {
+  return {
+    async install(scope: ConfigScope) {
+      if (scope === "project" && !app.ctx.config.trusted) {
+        app.notify("Trust the project before installing a project pack.", { level: "warn" })
+        return false
+      }
+      return installPacks(app, { scope })
+    },
+    async remove(_scope: ConfigScope, resource?: ResourcePack) {
+      const pack = resource && (await findPack(app, resource))
+      return pack ? removePack(app, pack) : false
+    },
+    async update(_scope: ConfigScope, resource?: ResourcePack) {
+      if (!resource?.enabled) return false
+      const pack = await findPack(app, resource)
+      return pack ? updatePacks(app, { packs: [pack] }) : false
+    },
+  }
+}
 
 export async function managePacks(app: App, opts: { scope?: ConfigScope } = {}): Promise<void> {
-  const [gen, setGen] = signal(0)
-
-  const items = createProgressive<PackItem[]>(
-    async (ctx) => {
-      gen() // track generation
-      const packs = declaredPacks(app.ctx, opts.scope)
-      const manager = await packManager(app.ctx, packs)
-      const all = await manager.packs()
-      const active = new Set(packs.filter((p) => p.enabled).map((p) => p.plugin))
-      const ret: PackItem[] = all.map((p) => ({
-        active: active.has(p.source),
-        pack: p,
-        text: p.source.uri,
-      }))
-      ctx.set(ret)
-      await Promise.all(
-        ret
-          .filter((item) => item.active)
-          .map(async (item) => {
-            item.update = await item.pack.hasUpdate()
-          })
-      )
-      return ret
-    },
-    { initialValue: [], throttle: 0 }
-  )
-
-  const update = () => setGen((g) => g + 1)
-
-  await app.pick<PackItem>({
-    actions: {
-      "pack.install": {
-        desc: "Install a pack.",
-        fn: async () => {
-          await installPacks(app, opts)
-          update()
-        },
-        keys: ["alt-i"],
-      },
-      "pack.remove": {
-        desc: "Remove the selected pack.",
-        fn: async ({ node }) => {
-          const item = node.item
-          if (!item) return
-          const ok = await removePack(app, item.pack)
-          if (ok) {
-            node.invalidate()
-            update()
-          }
-        },
-        keys: ["alt-r"],
-      },
-      "pack.update": {
-        desc: "Update the selected pack.",
-        fn: async ({ node }) => {
-          const item = node.item
-          if (!item?.active) return
-          const ok = await updatePacks(app, { packs: [item.pack] })
-          if (ok) {
-            item.update = false
-            node.invalidate()
-            update()
-          }
-        },
-        keys: ["alt-u"],
-      },
-    },
-    items,
-    render: (item, ctx) => {
-      const delim = ctx.style.delim(" • ")
-      const s = ctx.style
-      const p = item.pack
-      const scope = s.primary(p.source.scope)
-      let status = s.muted(item.active ? "checking..." : "disabled")
-      if (item.update !== undefined)
-        status = item.update ? s.warn("update available") : s.success("up to date")
-      return `${s.bold(p.source.uri)}${delim}${scope}${delim}${status}`
-    },
-    title: "Manage Packs",
-    whichKey: true,
-  })
+  const { pickResources } = await import("./resources.ts")
+  await pickResources(app, { ...opts, type: "pack" })
 }

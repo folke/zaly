@@ -33,8 +33,6 @@ test("config validates MCP server definitions without making transport settings 
     local: {
       args: ["--stdio"],
       command: "docs-mcp",
-      enabled: true,
-      tools: { include: ["get_*"], exclude: ["get_private"] },
       type: "stdio",
     },
     remote: {
@@ -43,7 +41,13 @@ test("config validates MCP server definitions without making transport settings 
       url: "https://example.com/mcp",
     },
   }
-  expect(validateConfig({ mcp }).mcp).toEqual(mcp)
+  const resources = {
+    ".": {
+      include: ["mcp/local", "mcp/local/tools/get_*"],
+      exclude: ["mcp/local/tools/get_private"],
+    },
+  }
+  expect(validateConfig({ mcp, resources })).toMatchObject({ mcp, resources })
   expect(validateConfig({}).mcp).toBeUndefined()
   expect(() => validateConfig({ mcp: { local: { type: "stdio" } } })).toThrow()
   expect(() => validateConfig({ mcp: { remote: { type: "http", command: "docs-mcp" } } })).toThrow()

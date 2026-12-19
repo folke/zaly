@@ -151,7 +151,7 @@ export class PluginApi {
       this.#plugin.host.registerMcpServer({
         config,
         id: name,
-        scope: "plugin",
+        plugin: this.#plugin.path,
         source: this.#plugin.name,
       })
     )

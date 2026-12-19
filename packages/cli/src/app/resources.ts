@@ -1,79 +1,24 @@
-import type {
-  PluginPack,
-  ResourceFilter,
-  ResourcePack,
-  ResourcePackFilter,
-  ResourceType,
-} from "@zaly/config"
-import type { AnyStyle, RenderCtx } from "@zaly/tui"
-import type { Option } from "@zaly/tui/widgets/select"
+import type { McpManager } from "@zaly/ai/mcp"
+import type { ConfigScope, PluginPack, ResourcePack, ResourceType } from "@zaly/config"
+import type { RenderCtx } from "@zaly/tui"
+import type { Select } from "@zaly/tui/widgets/select"
+import type { McpDefinition } from "../core/mcp.ts"
 import type { App } from "./app.ts"
+import type { ResourceItem, ResourceView } from "./resources/items.ts"
 
 import { RESOURCE_TYPES } from "@zaly/config"
-import { homePath, prettyPath } from "@zaly/shared"
+import { homePath } from "@zaly/shared"
+import { cleanText } from "@zaly/shared/text"
 import { signal } from "@zaly/tui"
-import { capitalize } from "@zaly/tui/text"
-import { basename, dirname } from "pathe"
-
-type ResourceItem = Option & {
-  render: (ctx: RenderCtx) => string
-  icon?: (color: AnyStyle, ctx: RenderCtx) => string
-  enabled?: boolean
-  iconOffset?: number
-  children?: ResourceItem[]
-} & (
-    | { kind: "root" | "project" | "user" | "packs" }
-    | { kind: "pack"; pack: ResourcePack }
-    | { kind: "type"; type: ResourceType }
-    | { kind: "resource"; path: string }
-  )
-
-const icons = {
-  checked: "[x]",
-  disabled: "○",
-  enabled: "●",
-  partial: "◓",
-  unchecked: "[ ]",
-}
-
-function resourceGroup(item: ResourceItem): ResourceItem {
-  return {
-    ...item,
-    get enabled() {
-      return this.children?.some((c) => c.enabled) ?? false
-    },
-    set enabled(value: boolean) {
-      const current = this.enabled
-      if (current === value) return
-      for (const child of this.children ?? []) {
-        child.enabled = value
-      }
-    },
-    icon(color: AnyStyle, ctx: RenderCtx) {
-      const s = ctx.style
-      const children = this.children ?? []
-      const count = children.length
-      const enabled = children.filter((c) => c.enabled).length
-      return s.add(color)(
-        // oxlint-disable-next-line no-nested-ternary
-        enabled === count ? icons.enabled : enabled === 0 ? icons.disabled : icons.partial
-      )
-    },
-  }
-}
-
-type PackState = {
-  prev: Map<string, boolean>
-  next: Map<string, boolean>
-  enabled: boolean
-  initial: boolean
-  project: boolean
-}
+import { mcpCatalog, mcpResourcePath } from "../core/mcp.ts"
+import { editMcpServer, mcpStatus, saveMcpSelection } from "./mcp.ts"
+import { icons, resourceGroup } from "./resources/items.ts"
+import { PackEntry } from "./resources/pack.ts"
 
 class Resources {
-  #packs = new Map<ResourcePack, PackState>()
+  #packs = new Map<ResourcePack, PackEntry>()
+  #mcp = new Map<McpDefinition, ResourceItem>()
   #projectTrust?: boolean
-  #previews = new Map<ResourcePack, (children: ResourceItem[]) => void>()
   #pending = Promise.resolve()
   constructor(public app: App) {}
 
@@ -98,115 +43,82 @@ class Resources {
     }
   }
 
-  async packResources(
-    pack: ResourcePack,
-    type: ResourceType,
-    group: PackState
-  ): Promise<ResourceItem[]> {
-    const all = await pack.all(type)
-    for (const [path, enabled] of all) {
-      group.prev.set(path, enabled)
-      group.next.set(path, enabled)
-    }
-
-    const { project, user } = this.app.ctx.config
-    const root = pack.scope === "project" ? project.dir : user.dir
-    const source = !pack.isPlugin() && pack.dir !== root ? homePath(pack.dir) : undefined
-
-    return [...all.keys()].toSorted().map((path) => ({
+  mcp(definition: McpDefinition, manager?: McpManager): ResourceItem {
+    const { id, overriddenBy, plugin } = definition
+    const [enabled, setEnabled] = signal(definition.enabled)
+    const item: ResourceItem = {
+      definition,
       get enabled() {
-        return group.next.get(path) ?? false
+        return overriddenBy === undefined ? enabled() : undefined
       },
-      set enabled(value: boolean) {
-        group.next.set(path, value)
+      set enabled(value) {
+        if (overriddenBy === undefined && value !== undefined) setEnabled(value)
       },
-      kind: "resource" as const,
-      path,
-      render(ctx: RenderCtx) {
+      kind: "mcp",
+      render(ctx) {
         const s = ctx.style
-        let name = prettyPath(path, `${pack.dir}/${type}`)
-        if (type === "skills") name = dirname(name)
-        else if (type === "commands") name = basename(name, ".md")
-        const ref = this.enabled ? "mdListChecked" : "mdListUnchecked"
-        const marker = s.add(ref)(this.enabled ? icons.checked : icons.unchecked)
-        const label = group.enabled && this.enabled ? name : s.muted(name)
-        return `${marker} ${label}${source ? s.muted(` (${source})`) : ""}`
-      },
-      text: path,
-    }))
-  }
-
-  async packTypes(pack: ResourcePack, group: PackState): Promise<ResourceItem[]> {
-    const types: ResourceItem[] = []
-    await Promise.all(
-      RESOURCE_TYPES.map(async (type) => {
-        const children = await this.packResources(pack, type, group)
-        if (!children.length) return
-        types.push(
-          resourceGroup({
-            children,
-            enabled: true,
-            kind: "type" as const,
-            render(ctx: RenderCtx) {
-              const s = ctx.style
-              const enabled = this.enabled
-              return `${this.icon?.("primary", ctx)} ${s[group.enabled && enabled ? "primary" : "muted"](capitalize(type))}`
-            },
-            text: type,
-            type,
-          })
-        )
-      })
-    )
-    return types
-  }
-
-  async pack(pack: ResourcePack, project = false): Promise<ResourceItem | undefined> {
-    const initial = project ? this.app.ctx.config.trusted === true : pack.enabled
-    const [enabled, setEnabled] = signal(initial)
-    const state: PackState = {
-      get enabled() {
-        return enabled()
-      },
-      initial,
-      next: new Map(),
-      prev: new Map(),
-      project,
-    }
-    const initialChildren = initial ? await this.packTypes(pack, state) : []
-    if (!initialChildren.length && !pack.isPlugin() && (initial || project)) return
-    const [children, setChildren] = signal(initialChildren)
-    if (!initial) this.#previews.set(pack, setChildren)
-    this.#packs.set(pack, state)
-    return {
-      get children() {
-        return state.enabled ? children() : []
-      },
-      get enabled() {
-        return project ? undefined : state.enabled
-      },
-      set enabled(value: boolean | undefined) {
-        if (!project && value !== undefined) setEnabled(value)
-      },
-      iconOffset: 1,
-      kind: "pack",
-      pack,
-      render(ctx: RenderCtx) {
-        const s = ctx.style
-        const name = pack.plugin?.uri ?? prettyPath(pack.dir)
-        if (project) return s.title(name)
-        const marker = state.enabled
+        const client = enabled() && !overriddenBy ? manager?.clients({ id })[0] : undefined
+        const name = client?.serverName
+        const marker = enabled()
           ? s.mdListChecked(icons.checked)
           : s.mdListUnchecked(icons.unchecked)
-        return `${marker} ${s.title(name)}`
+        const parts = [
+          overriddenBy ? s.title(cleanText(id)) : `${marker} ${s.title(cleanText(id))}`,
+        ]
+        if (name && name !== id) parts.push(s.muted(cleanText(name)))
+        if (plugin) parts.push(s.muted(`via ${cleanText(definition.source ?? plugin)} plugin`))
+        if (overriddenBy) parts.push(s.warn(`Overridden by ${cleanText(overriddenBy)}`))
+        else if (enabled()) parts.push(mcpStatus(ctx, client?.status ?? "disconnected"))
+        return parts.join(s.delim(" · "))
       },
-      text: pack.plugin?.uri ?? pack.dir,
+      text: cleanText(id),
     }
+    if (overriddenBy === undefined)
+      item.open = async () => {
+        await this.saveMcp(definition)
+        if (!this.app.isExiting()) await editMcpServer(this.app, definition)
+      }
+    this.#mcp.set(definition, item)
+    return item
   }
 
-  async tree(filter?: ResourcePackFilter): Promise<ResourceItem> {
+  async saveMcp(only?: McpDefinition) {
+    const changes = new Map<ConfigScope, Map<string, boolean>>()
+    const updated: [McpDefinition, boolean][] = []
+    for (const [definition, item] of this.#mcp) {
+      if (only && definition !== only) continue
+      const { enabled } = item
+      if (enabled === undefined || enabled === definition.enabled) continue
+      const { scope } = definition
+      const paths = changes.get(scope) ?? new Map<string, boolean>()
+      paths.set(mcpResourcePath(definition.id), enabled)
+      changes.set(scope, paths)
+      updated.push([definition, enabled])
+    }
+    await saveMcpSelection(this.app, changes)
+    for (const [definition, enabled] of updated) definition.enabled = enabled
+  }
+
+  async pack(pack: ResourcePack, opts: { projectRoot?: boolean; checkStatus?: boolean } = {}) {
+    const entry = new PackEntry(this.app, pack, opts)
+    const row = await entry.row(opts)
+    if (row) this.#packs.set(pack, entry)
+    return row
+  }
+
+  async tree(filter: ResourceView): Promise<ResourceItem> {
     const config = this.app.ctx.config
-    const packs = config.resources.list(filter)
+    const packs =
+      filter.type === "mcp"
+        ? []
+        : config.resources.list(filter.type === "pack" ? { ...filter, plugin: true } : filter)
+    const definitions =
+      this.app.ctx.$agent && !filter.plugin && filter.type !== "pack"
+        ? mcpCatalog(this.app.ctx).definitions
+        : []
+    const manager = definitions.some((def) => def.enabled && !def.overriddenBy)
+      ? await this.app.ctx.mcp()
+      : undefined
     const project = packs.find(
       (p) => p.scope === "project" && !p.isPlugin() && p.dir === config.project.dir
     )
@@ -218,7 +130,9 @@ class Resources {
       render: (ctx: RenderCtx) => ctx.style.title("Resources"),
       text: "Resources",
     }
-    const items = await Promise.all(packs.map((pack) => this.pack(pack, pack === project)))
+    const items = await Promise.all(
+      packs.map((pack) => this.pack(pack, { checkStatus: true, projectRoot: pack === project }))
+    )
     const sources = (scope: ResourcePack["scope"]): ResourceItem[] => {
       const declared: ResourceItem[] = []
       const disabled: ResourceItem[] = []
@@ -238,6 +152,11 @@ class Resources {
           }
         }
       }
+      const servers = definitions
+        .filter((def) => def.scope === scope)
+        .map((def) => this.mcp(def, manager))
+      if (filter.type === "mcp") return servers
+      if (filter.type === "pack") return declared
       const groups = RESOURCE_TYPES.flatMap((type) => loose.get(type) ?? [])
       if (declared.length) {
         groups.push(
@@ -252,9 +171,61 @@ class Resources {
           })
         )
       }
+      if (servers.length)
+        groups.push(
+          resourceGroup({
+            children: servers,
+            kind: "mcp-servers",
+            render(ctx) {
+              const s = ctx.style
+              return `${this.icon?.("primary", ctx)} ${s[this.enabled ? "primary" : "muted"]("MCP Servers")}`
+            },
+            text: "MCP Servers",
+          })
+        )
       return [...groups, ...disabled]
     }
-    if (filter?.scope !== "user") {
+    if (filter.type) {
+      for (const scope of ["project", "user"] as const) {
+        if (filter.scope && filter.scope !== scope) continue
+        const text = scope === "project" ? "Project" : "User"
+        if (scope === "project" && !config.trusted) {
+          children.push({
+            kind: "project",
+            render: ({ style }) =>
+              `${style.muted(icons.disabled)} ${style.accent.bold(text)} ${style.muted("· Not trusted")}`,
+            scope,
+            text,
+          })
+          continue
+        }
+        const entries = sources(scope)
+        if (!entries.length) {
+          const message = filter.type === "pack" ? "No packs" : "No MCP servers"
+          children.push({
+            kind: filter.type === "pack" ? "packs" : "mcp-servers",
+            render: ({ style }) => style.muted(`${icons.disabled} ${text} · ${message}`),
+            scope,
+            text,
+          })
+          continue
+        }
+        children.push(
+          resourceGroup({
+            children: entries,
+            iconOffset: 1,
+            kind: filter.type === "pack" ? "packs" : "mcp-servers",
+            render(ctx) {
+              return `${this.icon?.("primary", ctx)} ${ctx.style.accent.bold(text)}`
+            },
+            scope,
+            text,
+          })
+        )
+      }
+      return root
+    }
+    if (filter.scope !== "user") {
       const projectChildren = sources("project")
       const initial = config.trusted === true
       const toggle = this.projectToggle(initial)
@@ -284,7 +255,7 @@ class Resources {
         text: "Project",
       })
     }
-    if (filter?.scope !== "project") {
+    if (filter.scope !== "project") {
       children.push({
         children: sources("user"),
         iconOffset: 1,
@@ -302,7 +273,9 @@ class Resources {
     item.enabled = enabled
     if (!enabled) return Promise.resolve()
     const items = item.kind === "packs" ? (item.children ?? []) : [item]
-    const previews = items.filter((row) => row.kind === "pack" && this.#previews.has(row.pack))
+    const previews = items.filter(
+      (row) => row.kind === "pack" && this.#packs.get(row.pack)?.needsPreview
+    )
     if (!previews.length) return Promise.resolve()
     this.#pending = this.#pending.then(() => this.#preview(previews))
     return this.#pending
@@ -310,70 +283,47 @@ class Resources {
 
   async #preview(items: ResourceItem[]) {
     const pending = items.flatMap((item) => {
-      if (item.kind !== "pack" || !item.enabled) return []
-      const setChildren = this.#previews.get(item.pack)
-      return setChildren ? [{ item, pack: item.pack, setChildren }] : []
+      if (item.kind !== "pack") return []
+      const entry = this.#packs.get(item.pack)
+      return entry?.needsPreview ? [entry] : []
     })
     if (!pending.length) return
     const { ctx } = this.app
     const ok = await ctx.logger.try(async () => {
       const declared = pending
-        .map(({ pack }) => pack)
+        .map((entry) => entry.pack)
         .filter((pack): pack is PluginPack => pack.isPlugin())
       if (declared.length) {
         const { installPackFiles } = await import("./packs.ts")
         await installPackFiles(this.app, declared)
       }
-      await Promise.all(
-        pending.map(async ({ pack, setChildren }) => {
-          pack.refresh()
-          setChildren(await this.packTypes(pack, this.#packs.get(pack)!))
-          this.#previews.delete(pack)
-        })
-      )
+      await Promise.all(pending.map((entry) => entry.preview()))
       return true
     }, "packs")
     if (!ok) {
-      for (const { item, pack } of pending) {
-        if (this.#previews.has(pack)) item.enabled = false
-      }
+      for (const entry of pending) if (entry.needsPreview) entry.enabled = false
       this.app.notify("Failed to prepare pack resources.", { level: "warn" })
     }
+  }
+
+  async open(item: ResourceItem) {
+    await this.#pending
+    if (!this.app.isExiting()) await item.open?.()
   }
 
   async save() {
     await this.#pending
     let reload = false
-    for (const [pack, state] of this.#packs.entries()) {
-      const selectionChanged = [...state.prev].some(
-        ([path, enabled]) => state.next.get(path) !== enabled
-      )
-      if (!selectionChanged && state.initial === state.enabled) continue
-      const filter: ResourceFilter = { ...pack.filter, enabled: state.enabled }
-      if (state.project && state.initial === state.enabled) {
-        filter.enabled = this.app.ctx.config.user.$.resources?.[pack.id]?.enabled
-      }
-      if (selectionChanged) {
-        const include: string[] = []
-        const exclude: string[] = []
-        for (const [path, enabled] of state.next) {
-          ;(enabled ? include : exclude).push(path.slice(pack.dir.length + 1))
-        }
-        delete filter.include
-        delete filter.exclude
-        if (filter.default === false || include.length <= exclude.length) filter.include = include
-        else if (exclude.length) filter.exclude = exclude
-      }
-      if (pack.scope === "project" && !pack.isPlugin()) delete filter.default
+    for (const entry of this.#packs.values()) {
       // oxlint-disable-next-line no-await-in-loop
-      await pack.updateFilter(filter)
-      reload = true
+      if (await entry.save()) reload = true
     }
     if (this.#projectTrust !== undefined) {
       await saveProjectTrust(this.app, this.#projectTrust)
       reload = true
     }
     if (reload) await this.app.reload()
+    await this.saveMcp()
   }
 }
 
@@ -408,7 +358,9 @@ export async function notifyProjectResources(app: App) {
 
   const resources = new Resources(app)
   const items = await Promise.all(
-    packs.map((pack) => resources.pack(pack, pack.dir === config.project.dir && !pack.isPlugin()))
+    packs.map((pack) =>
+      resources.pack(pack, { projectRoot: pack.dir === config.project.dir && !pack.isPlugin() })
+    )
   )
   if (
     items.some(
@@ -424,40 +376,92 @@ export async function notifyProjectResources(app: App) {
   }
 }
 
-export async function pickResources(app: App, opts: ResourcePackFilter = {}) {
-  const resources = new Resources(app)
-  const root = await resources.tree(opts)
-  if (!root.children?.length) {
-    app.notify(`No ${opts.scope ? `**${opts.scope}** ` : ""}resources found.`, {
-      level: "warn",
-      title: "Resources",
-    })
-    return
-  }
-  await app.pick({
-    actions: {
-      "resources.toggle": {
-        desc: "Toggle item",
-        fn: ({ node }) => {
-          const item = node.item
-          if (item?.kind === "user") {
-            app.notify("Toggle user resources individually.", { level: "info" })
-            return
-          }
-          if (item?.enabled === undefined) return
-          const pending = resources.toggle(item)
-          node.invalidate()
-          return pending
+export async function pickResources(app: App, opts: ResourceView = {}) {
+  let focus: ResourceItem | undefined
+  /* oxlint-disable no-await-in-loop -- Pack management refreshes the tree after a mutation. */
+  do {
+    const resources = new Resources(app)
+    const root = await resources.tree(opts)
+    const toggle = ({ node }: { node: Select<ResourceItem> }) => {
+      const item = node.item
+      if (item?.kind === "user") {
+        app.notify("Toggle user resources individually.", { level: "info" })
+        return
+      }
+      if (item?.enabled === undefined) return
+      const pending = resources.toggle(item)
+      node.invalidate()
+      return pending
+    }
+    const packs = opts.type === "pack" ? await import("./packs.ts") : undefined
+    const packActions = packs?.packActions(app)
+    let title = `Manage ${opts.scope ?? "all"} resources`
+    if (opts.type === "mcp") title = "MCP Servers"
+    if (opts.type === "pack") title = "Manage Packs"
+    let management: (() => Promise<boolean>) | undefined
+    const manage = (node: Select<ResourceItem>, operation: "install" | "remove" | "update") => {
+      const item = node.item
+      if (!item || !packActions) return
+      const pack = item.kind === "pack" ? item.pack : undefined
+      const scope =
+        item.scope ??
+        pack?.scope ??
+        (item.kind === "user" || item.kind === "project" ? item.kind : opts.scope)
+      if (!scope || (operation !== "install" && !pack)) return
+      management = () => packActions[operation](scope, pack)
+      node.action("select.accept")
+    }
+    const selected = await app.pick<ResourceItem>({
+      actions: {
+        "resources.open": {
+          desc: "Open details or toggle item",
+          fn: async ({ node }) => {
+            const item = node.item
+            try {
+              await (item?.open ? resources.open(item) : toggle({ node }))
+            } catch (error) {
+              if (!app.isExiting()) app.notify(String(error), { level: "error" })
+            }
+            node.invalidate()
+          },
+          keys: ["enter"],
+          priority: 10,
         },
-        keys: ["tab", "enter"],
-        priority: 10,
+        "resources.toggle": { desc: "Toggle item", fn: toggle, keys: ["tab"], priority: 10 },
+        ...(packActions && {
+          "pack.install": {
+            desc: "Install a pack in this scope",
+            fn: ({ node }) => manage(node, "install"),
+            keys: ["alt-i"],
+          },
+          "pack.remove": {
+            desc: "Remove the selected pack",
+            fn: ({ node }) => manage(node, "remove"),
+            keys: ["alt-r"],
+          },
+          "pack.update": {
+            desc: "Update the selected pack",
+            fn: ({ node }) => manage(node, "update"),
+            keys: ["alt-u"],
+          },
+        }),
       },
-    },
-    maxHeight: app.$.ui.treeHeight,
-    render: (item, ctx) => item.render(ctx),
-    title: `Manage ${opts.scope ?? "all"} resources`,
-    tree: root,
-    whichKey: true,
-  })
-  await resources.save()
+      active:
+        focus &&
+        ((item) =>
+          item.kind === focus?.kind &&
+          item.text === focus.text &&
+          (item.kind !== "pack" || focus.kind !== "pack" || item.pack.scope === focus.pack.scope)),
+      maxHeight: app.$.ui.treeHeight,
+      render: (item, ctx) => item.render(ctx),
+      title,
+      tree: root,
+      whichKey: true,
+    })
+    await resources.save()
+    if (!management || app.isExiting()) return
+    await management()
+    focus = selected
+  } while (!app.isExiting())
+  /* oxlint-enable no-await-in-loop */
 }

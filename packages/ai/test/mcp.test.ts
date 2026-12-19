@@ -62,11 +62,12 @@ test("MCP inspection uses generated type names and preserves nullable output", a
 
 test("stdio discovery is paginated and calls require approval after activation", async () => {
   let approved = false
-  const config = { ...local(), tools: { enabled: false } }
+  const config = local()
   const mcp = new McpManager({
     cwd: process.cwd(),
     logger: new Logger(),
     servers: { fixture: config },
+    toolEnabled: () => false,
   })
   try {
     expect(mcp.clients()).toEqual([])
@@ -76,14 +77,15 @@ test("stdio discovery is paginated and calls require approval after activation",
     const [client] = mcp.clients({ id: "fixture" })
     expect(client.status).toBe("connected")
     expect(client.tools().map(({ def, enabled }) => [def.name, enabled])).toEqual([
-      ["echo", true],
-      ["other", true],
+      ["echo", false],
+      ["other", false],
     ])
     expect(client.tools({ enabled: true })).toEqual([])
     await mcp.load({
       servers: {
-        fixture: { ...config, description: "Echo fixture", tools: { include: ["ech*"] } },
+        fixture: { ...config, description: "Echo fixture" },
       },
+      toolEnabled: ({ def }) => def.name === "echo",
     })
     const [tool] = mcp.tools()
     expect(tool.client).toBe(client)
@@ -113,7 +115,7 @@ test("stdio discovery is paginated and calls require approval after activation",
     const pending = mcp.call(tool, { value: "hang" }, { signal: abort.signal })
     abort.abort()
     await expect(pending).rejects.toBeDefined()
-    await mcp.load({ servers: { fixture: { ...config, enabled: false } } })
+    await mcp.load({ servers: {} })
     expect(mcp.clients({ id: "fixture" })).toEqual([])
     expect(client.status).toBe("disconnected")
     await expect(call({ value: "hello" })).rejects.toMatchObject({ code: "MCP_UNAVAILABLE" })
@@ -178,7 +180,6 @@ test.each(["legacy", "modern"])(
       await mcp.load({
         servers: {
           http: {
-            enabled: true,
             headers: { Authorization: `Bearer \${ZALY_MCP_TEST_TOKEN}` },
             type: "http",
             url: `http://127.0.0.1:${address.port}/mcp`,
@@ -212,16 +213,16 @@ test.each(["legacy", "modern"])(
 
 test("a failed MCP server doesn't affect other connections and can be retried", async () => {
   const mcp = new McpManager({ cwd: process.cwd(), logger: new Logger(), servers: {} })
-  const good = { ...local(), tools: {} }
+  const good = local()
   try {
-    await mcp.load({ servers: { a: { enabled: true, type: "http", url: "not a URL" }, b: good } })
+    await mcp.load({ servers: { a: { type: "http", url: "not a URL" }, b: good } })
     const before = mcp.tools()
     expect(before.map(({ name }) => name)).toEqual(["b.echo", "b.other"])
     const [failed] = mcp.clients({ id: "a" })
     expect(failed.status).toBe("failed")
     await mcp.load()
     expect(mcp.clients({ id: "a" })).toEqual([failed])
-    await mcp.load({ servers: { a: local(), b: { ...good, enabled: false } } })
+    await mcp.load({ servers: { a: local() } })
     expect(mcp.clients({ id: "b" })).toEqual([])
     const after = mcp.tools()
     expect(after.map(({ name }) => name)).toEqual(["a.echo", "a.other"])
@@ -233,65 +234,29 @@ test("a failed MCP server doesn't affect other connections and can be retried", 
   }
 })
 
-test("browsing a disabled server does not activate or retain its connection", async () => {
-  const mcp = new McpManager({
-    cwd: process.cwd(),
-    logger: new Logger(),
-    servers: { fixture: { ...local(), enabled: false, tools: { include: ["echo"] } } },
-  })
+test("a server outside the enabled catalog cannot be opened", async () => {
+  const mcp = new McpManager({ cwd: process.cwd(), logger: new Logger(), servers: {} })
   try {
-    await mcp.load()
+    await expect(mcp.client("fixture")).rejects.toThrow("Unknown MCP server")
     expect(mcp.clients()).toEqual([])
-    expect(mcp.tools({ server: "fixture" })).toEqual([])
-    const client = await mcp.client("fixture")
-    expect(client.tools().map(({ name, enabled }) => [name, enabled])).toEqual([
-      ["fixture.echo", true],
-      ["fixture.other", false],
-    ])
-    expect(client.status).toBe("connected")
-    expect(mcp.clients()).toEqual([])
-    expect(mcp.clients({ id: "fixture" })).toEqual([client])
-    expect(mcp.clients({ enabled: false })).toEqual([client])
-    expect(mcp.tools({ server: "fixture" })).toEqual([])
-    expect(mcp.prompt()).toBe("")
-    await expect(mcp.call(client.tools()[0], { value: "hello" }, {})).rejects.toMatchObject({
-      code: "MCP_UNAVAILABLE",
-    })
-    await mcp.load()
-    expect(client.status).toBe("disconnected")
-    expect(mcp.clients({ id: "fixture" })).toEqual([])
-  } finally {
-    await mcp.close()
-  }
-})
-
-test("enabling a server keeps the connection opened for inspection", async () => {
-  const config = local()
-  const mcp = new McpManager({
-    cwd: process.cwd(),
-    logger: new Logger(),
-    servers: { fixture: { ...config, enabled: false } },
-  })
-  try {
-    await mcp.load()
-    const client = await mcp.client("fixture")
-    const update = mcp.load({ servers: { fixture: config } })
-    await mcp.load()
-    await update
-    expect(mcp.clients()).toEqual([client])
-    expect(mcp.tools()).toEqual(client.tools())
-    expect(client.status).toBe("connected")
+    await mcp.load({ servers: { fixture: local() } })
+    const first = await mcp.client("fixture")
+    expect(first.serverName).toBe("fixture")
+    const next = await mcp.reconnect("fixture")
+    expect(first.signal.aborted).toBe(true)
+    expect(next).not.toBe(first)
+    expect(mcp.clients()).toEqual([next])
   } finally {
     await mcp.close()
   }
 })
 
 test.each([
-  { expected: ["fixture.other"], filter: { exclude: ["echo"] }, selected: false },
-  { expected: [], filter: { enabled: false }, selected: true },
+  { expected: ["fixture.other"], keepOther: true },
+  { expected: [], keepOther: false },
 ])(
-  "changing the tool filter to $filter during approval prevents dispatch",
-  async ({ expected, filter, selected }) => {
+  "changing the tool filter (keep other: $keepOther) during approval prevents dispatch",
+  async ({ expected, keepOther }) => {
     const config = local()
     const mcp = new McpManager({
       cwd: process.cwd(),
@@ -310,7 +275,7 @@ test.each([
           {
             allow: async () => {
               approvals++
-              await mcp.load({ servers: { fixture: { ...config, tools: filter } } })
+              await mcp.load({ toolEnabled: ({ def }) => keepOther && def.name === "other" })
               return true
             },
           }
@@ -322,7 +287,7 @@ test.each([
       expect(client.status).toBe("connected")
       const tools = mcp.tools()
       expect(client.tools()).toContain(tool)
-      expect(tool.enabled).toBe(selected)
+      expect(tool.enabled).toBe(false)
       expect(tools.map(({ name }) => name)).toEqual(expected)
       const prompt = mcp.prompt()
       if (expected.length) {
@@ -341,7 +306,8 @@ test("changing cwd replaces the stdio connection and makes old tools unavailable
   const mcp = new McpManager({
     cwd: process.cwd(),
     logger: new Logger(),
-    servers: { fixture: { ...local(), tools: { include: ["echo"] } } },
+    servers: { fixture: local() },
+    toolEnabled: ({ def }) => def.name === "echo",
   })
   try {
     await mcp.load()

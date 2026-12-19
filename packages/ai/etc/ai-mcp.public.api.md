@@ -31,13 +31,13 @@ export class McpManager {
     // (undocumented)
     clients(opts?: {
         id?: string;
-        enabled?: boolean;
     }): McpClient[];
     // (undocumented)
     close(): Promise<void>;
     load(opts?: Partial<Omit<McpOptions, "authPath">>): Promise<void>;
     // (undocumented)
     prompt(opts?: McpToolFilter): string;
+    reconnect(id: string): Promise<McpClient>;
     signIn(id: string, callbacks: McpSignInCallbacks): Promise<McpClient | undefined>;
     // (undocumented)
     tools(opts?: McpToolFilter): McpTool[];
@@ -48,6 +48,7 @@ export class McpManager {
 // @public (undocumented)
 export type McpOptions = {
     servers: Partial<Record<string, McpServerConfig>>;
+    toolEnabled?: (tool: McpTool) => boolean;
     logger: Logger;
     cwd: string;
     authPath?: string;
@@ -57,22 +58,14 @@ export type McpOptions = {
 export type McpRegistration = {
     id: string;
     config: McpServerConfig;
+    plugin?: string;
     source?: string;
-    scope: "user" | "project" | "plugin";
+    scope?: "user" | "project";
 };
-
-// @public (undocumented)
-export class McpResourceMatcher {
-    constructor(opts?: McpResourceFilter);
-    // (undocumented)
-    match(rel: string): boolean;
-}
 
 // @public (undocumented)
 export type McpServerConfig = {
     description?: string;
-    enabled?: boolean;
-    tools?: McpResourceFilter;
 } & ({
     type: "stdio";
     command: string;
@@ -97,6 +90,14 @@ export type McpSignInCallbacks = {
 
 // @public (undocumented)
 export type McpStatus = "disconnected" | "connecting" | "connected" | "failed" | "sign-in-required" | "credentials-rejected";
+
+// @public (undocumented)
+export type McpTool = {
+    name: string;
+    client: McpClient;
+    def: McpToolDefinition;
+    enabled: boolean;
+};
 
 // @public (undocumented)
 export type McpToolCall = {

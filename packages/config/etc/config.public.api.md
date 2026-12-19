@@ -6,7 +6,6 @@
 
 import { DeepPartial } from '@zaly/shared';
 import { Emitter } from '@zaly/shared';
-import { EnvPaths } from '@zaly/shared/paths';
 import { JsonFile } from '@zaly/shared/json';
 import { JsonObject } from '@zaly/shared/json';
 import { KeyPatterns } from '@zaly/tui';
@@ -41,17 +40,11 @@ export type ConfigEvents = {
 
 // @public (undocumented)
 export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Config, Config> {
-    constructor(paths: EnvPaths, scope: T, logger: Logger, user?: ConfigFile<"user">);
+    constructor(dir: string, scope: T, logger: Logger, trusted?: () => boolean);
     // (undocumented)
-    get approved(): boolean;
-    // (undocumented)
-    static load<T extends ConfigScope>(paths: EnvPaths, scope: T, logger: Logger, user?: ConfigFile<"user">): Promise<ConfigFile<T>>;
-    // (undocumented)
-    get paths(): EnvPaths;
+    static load<T extends ConfigScope>(dir: string, scope: T, logger: Logger, trusted?: () => boolean): Promise<ConfigFile<T>>;
     // (undocumented)
     refresh(): Promise<this>;
-    // (undocumented)
-    get revision(): string | undefined;
     // (undocumented)
     get scope(): T;
     // (undocumented)
@@ -87,6 +80,8 @@ export class ConfigManager extends Emitter<ConfigEvents> {
     // (undocumented)
     get state(): JsonFile<State, State>;
     // (undocumented)
+    get trusted(): boolean | undefined;
+    // (undocumented)
     update(patch: ConfigPatch, scope?: "user" | "project"): Promise<void>;
     // (undocumented)
     get user(): ConfigFile<"user">;
@@ -113,6 +108,7 @@ export const defaultSettings: {
         preset: "permissive";
     };
     reasoning: "medium";
+    trust: "ask";
     ui: {
         collapsedTools: string[];
         copyOnSelect: true;
@@ -192,6 +188,7 @@ export type PluginPack = ResourcePack & {
 
 // @public (undocumented)
 export type ResolvedConfig = {
+    trust?: "always" | "never" | "ask";
     editor?: string;
     model?: string;
     reasoning: ReasoningEffort;
@@ -250,7 +247,7 @@ export type ResolvedConfig = {
         read?: PathRules;
         write?: PathRules;
     };
-    plugins?: string[];
+    packs?: string[];
     keymap?: Record<string, KeyPatterns>;
     resources?: Record<string, ResourceFilter>;
     bash: {
@@ -272,7 +269,6 @@ export type ResourceFilter = {
     include?: string[];
     exclude?: string[];
     default?: boolean;
-    configHash?: string;
 };
 
 // @public
@@ -288,6 +284,8 @@ export class ResourceManager extends ResourceProvider {
     // (undocumented)
     list(filter?: ResourcePackFilter): ResourcePack[];
     // (undocumented)
+    owner(path: string): ResourcePack | undefined;
+    // (undocumented)
     refresh(): void;
 }
 
@@ -298,6 +296,8 @@ export class ResourceMatcher {
     get enabled(): boolean;
     // (undocumented)
     match(path: string): boolean;
+    // (undocumented)
+    selected(path: string): boolean;
     // (undocumented)
     use(type: ResourceType): boolean;
 }

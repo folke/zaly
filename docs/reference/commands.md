@@ -158,26 +158,26 @@ Action: `global.quit`
 
 ## /install
 
-Install one or more plugins
+Install one or more packs.
 
-Action: `plugins.install`
+Action: `packs.install`
 
-- `plugins`: The plugin URI(s) to install. (string)
-- `--project`: Install a plugin in the current project. (boolean)
-- `--user`: Install a plugin in the user config. (boolean)
+- `packs`: The pack URI(s) to install. (string)
+- `--project`: Install a pack in the current project. (boolean)
+- `--user`: Install a pack in the user config. (boolean)
 
-## /plugins
+## /packs
 
-Manage installed plugins.
+Manage packs that provide plugins, skills, commands, or themes.
 
-Action: `plugins.manage`
+Action: `packs.manage`
 
 
 ## /update
 
-Update all installed plugins.
+Update enabled packs.
 
-Action: `plugins.update`
+Action: `packs.update`
 
 
 ## /resources
@@ -186,7 +186,7 @@ Pick which resources are enabled in the current workspace.
 
 Action: `resources.pick`
 
-- `--plugin`: Configure plugin resources only. (boolean)
+- `--plugin`: Configure resources from packs only. (boolean)
 - `--project`: Configure project resources only. (boolean)
 - `--user`: Configure user resources only. (boolean)
 

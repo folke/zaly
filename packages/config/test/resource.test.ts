@@ -263,7 +263,7 @@ test("MCP merges trusted project definitions by server name without inheriting c
     await manager.refresh()
     expect(manager.$.mcp).toEqual(user.mcp)
 
-    const observed: (Config["mcp"])[] = []
+    const observed: Config["mcp"][] = []
     manager.on("update", () => {
       observed.push(manager.$.mcp)
     })
@@ -409,4 +409,23 @@ describe("ResourceManager", () => {
     await expect(manager.commands()).resolves.toEqual([join(userDir, "commands/user.md")])
     await expect(manager.themes()).resolves.toEqual([])
   })
+})
+
+test("resource ownership resolves roots and nested packs with directory boundaries", () => {
+  const root = tmp()
+  const userDir = join(root, "user")
+  const projectDir = join(root, "project")
+  const projectPack = join(userDir, "packs", "project-pack")
+  const userPack = join(projectDir, "packs", "user-pack")
+  const manager = new ResourceManager({
+    paths: { dotAgents: [], env: { data: join(root, "data") } },
+    project: config(projectDir, "project", { packs: [projectPack] }),
+    trusted: true,
+    user: config(userDir, "user", { packs: [userPack] }),
+  } as never)
+  expect(manager.owner(join(projectPack, "plugins", "entry.ts"))?.scope).toBe("project")
+  expect(manager.owner(join(userPack, "plugins", "index.ts"))?.scope).toBe("user")
+  expect(manager.owner(join(userDir, "plugins", "entry.ts"))?.scope).toBe("user")
+  expect(manager.owner(join(projectDir, "plugins", "entry.ts"))?.scope).toBe("project")
+  expect(manager.owner(join(`${userDir}-other`, "plugins", "entry.ts"))).toBeUndefined()
 })

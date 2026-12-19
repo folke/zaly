@@ -12,7 +12,6 @@ import type { McpTool } from "./tools.ts"
 import { SdkError, SdkErrorCode } from "@modelcontextprotocol/client"
 import { isDeepStrictEqual } from "node:util"
 import { isLoopback, McpAuthCancelledError, McpAuthError, McpOAuth } from "./oauth.ts"
-import { McpResourceMatcher } from "./resource.ts"
 
 const CONNECT_TIMEOUT = 10_000
 const SUPPORTED_PROTOCOL_VERSIONS = ["2026-07-28", "2025-11-25"]
@@ -66,6 +65,7 @@ export type McpClientOptions = {
   cwd: string
   config: McpServerConfig
   logger?: Logger
+  toolEnabled?: (tool: McpTool) => boolean
 }
 
 export type McpToolFilter = {
@@ -77,7 +77,6 @@ export type McpToolFilter = {
 /** One SDK connection and its current catalog. Reconnect with a new instance. */
 export class McpClient {
   #opts: McpClientOptions
-  #matcher: McpResourceMatcher
   #controller = new AbortController()
   #client?: Client
   #oauth?: McpOAuth
@@ -91,23 +90,28 @@ export class McpClient {
     private auth?: McpAuthStore
   ) {
     this.#opts = opts
-    this.#matcher = new McpResourceMatcher(opts.config.tools)
   }
 
   get config(): McpServerConfig {
     return this.#opts.config
   }
 
-  configure(opts: { config?: McpServerConfig; cwd?: string } = {}): boolean {
-    const { config, cwd } = { ...this.#opts, ...opts }
-    if (!isDeepStrictEqual(transportConfig(this.config, this.cwd), transportConfig(config, cwd)))
+  configure(opts: Pick<McpClientOptions, "config" | "cwd" | "toolEnabled">): boolean {
+    if (
+      !isDeepStrictEqual(
+        transportConfig(this.config, this.cwd),
+        transportConfig(opts.config, opts.cwd)
+      )
+    )
       return false
-    if (!isDeepStrictEqual(this.config.tools, config.tools)) {
-      this.#matcher = new McpResourceMatcher(config.tools)
-      for (const tool of this.#tools) tool.enabled = this.#matcher.match(tool.def.name)
-    }
-    this.#opts = { ...this.#opts, config, cwd }
+    this.#opts = { ...this.#opts, ...opts }
+    for (const tool of this.#tools) tool.enabled = opts.toolEnabled?.(tool) ?? true
     return true
+  }
+
+  get serverName(): string | undefined {
+    const info = this.sdk?.getServerVersion()
+    return info?.title ?? info?.name
   }
 
   prompt(opts: McpToolFilter): string | undefined {
@@ -171,7 +175,6 @@ export class McpClient {
   }
 
   tools(opts: McpToolFilter = {}): readonly Readonly<McpTool>[] {
-    if (opts.enabled && this.config.tools?.enabled === false) return []
     return this.#tools.filter(
       (t) =>
         (opts.enabled === undefined || t.enabled === opts.enabled) &&
@@ -266,12 +269,14 @@ export class McpClient {
     for (const def of defs) {
       const method = norm(def.name)
       const name = `${namespace(this.id)}.${/^\d/.test(method) ? `_${method}` : method}`
-      ret.push({
+      const tool: McpTool = {
         client: this,
         def,
-        enabled: this.#matcher.match(def.name),
+        enabled: true,
         name,
-      })
+      }
+      tool.enabled = this.#opts.toolEnabled?.(tool) ?? true
+      ret.push(tool)
     }
     this.#tools = ret
   }

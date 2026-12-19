@@ -1,17 +1,12 @@
 import type { Logger } from "@zaly/shared/logger"
 import type { McpClient, McpToolFilter } from "./client.ts"
 import type { McpAuthStore, McpSignInCallbacks } from "./oauth.ts"
-import type { McpResourceFilter } from "./resource.ts"
 import type { McpTool, McpToolContext } from "./tools.ts"
 
 export type McpServerConfig = {
   /** One sentence description of what this server is for.
    * If not set, the server's instructions is used instead. */
   description?: string
-  /** Enable this server. Defaults to true. */
-  enabled?: boolean
-  /** Filter advertised tool names. Defaults to all tools on an enabled server. */
-  tools?: McpResourceFilter
 } & (
   | {
       type: "stdio"
@@ -27,8 +22,10 @@ export type McpRegistration = {
   id: string
   /** Server configuration to register. */
   config: McpServerConfig
+  /** Plugin entry path, when registered by a plugin. */
+  plugin?: string
   source?: string
-  scope: "user" | "project" | "plugin"
+  scope?: "user" | "project"
 }
 
 export type McpStatus =
@@ -41,6 +38,7 @@ export type McpStatus =
 
 export type McpOptions = {
   servers: Partial<Record<string, McpServerConfig>>
+  toolEnabled?: (tool: McpTool) => boolean
   logger: Logger
   cwd: string
   /** File for endpoint-bound OAuth credentials. Omit for in-memory credentials. */
@@ -81,13 +79,13 @@ export class McpManager {
     const retired = new Map<string, Promise<void>>()
     for (const [id, client] of this.#clients) {
       const config = Object.hasOwn(servers, id) ? servers[id] : undefined
-      if (!config || config.enabled === false || !client.configure({ config, cwd })) {
+      if (!config || !client.configure({ config, cwd, toolEnabled: opts.toolEnabled })) {
         this.#clients.delete(id)
         retired.set(id, client.close())
       }
     }
     const opening = Object.entries(servers).map(async ([id, config]) => {
-      if (!config || config.enabled === false || this.#clients.has(id)) return
+      if (!config || this.#clients.has(id)) return
       const closing = retired.get(id)
       if (closing) await closing
       if (this.#closed || opts !== this.#opts) return
@@ -112,18 +110,20 @@ export class McpManager {
   }
 
   async #connect(id: string, config: McpServerConfig): Promise<McpClient> {
-    const { cwd, logger } = this.#opts
     const [{ McpClient }, auth] = await Promise.all([import("./client.ts"), this.#authStore()])
     this.#assertOpen()
+    const { cwd, logger, servers, toolEnabled } = this.#opts
+    if (!Object.hasOwn(servers, id) || servers[id] !== config)
+      throw new Error(`MCP server ${id} changed before connecting`)
     const client =
       this.#clients.get(id) ??
-      new McpClient({ config, cwd, id, logger: logger.child(id) }, auth)
+      new McpClient({ config, cwd, id, logger: logger.child(id), toolEnabled }, auth)
     this.#clients.set(id, client)
     await client.connect()
     return client
   }
 
-  /** Open a configured server for inspection, even if it is disabled. */
+  /** Connect or retry an enabled server. */
   async client(id: string): Promise<McpClient> {
     await this.waitReady()
     this.#assertOpen()
@@ -135,23 +135,35 @@ export class McpManager {
     return this.#connect(id, config)
   }
 
-  /** Explicitly authorize an HTTP server, even if it is disabled. */
+  /** Replace the connection to an enabled server. */
+  async reconnect(id: string): Promise<McpClient> {
+    await this.waitReady()
+    const existing = this.#clients.get(id)
+    if (existing) {
+      this.#clients.delete(id)
+      await existing.close()
+    }
+    return this.client(id)
+  }
+
+  /** Explicitly authorize an enabled HTTP server. */
   async signIn(id: string, callbacks: McpSignInCallbacks): Promise<McpClient | undefined> {
     await this.waitReady()
     this.#assertOpen()
-    const { cwd, logger, servers } = this.#opts
+    if (callbacks.signal?.aborted) return
+    const [{ McpClient }, auth] = await Promise.all([import("./client.ts"), this.#authStore()])
+    await this.waitReady()
+    this.#assertOpen()
+    if (callbacks.signal?.aborted) return
+    const { cwd, logger, servers, toolEnabled } = this.#opts
     const config = Object.hasOwn(servers, id) ? servers[id] : undefined
     if (!config) throw new Error(`Unknown MCP server ${id}`)
     if (config.type !== "http") throw new Error(`MCP server ${id} does not use HTTP`)
-    if (callbacks.signal?.aborted) return
-    const [{ McpClient }, auth] = await Promise.all([import("./client.ts"), this.#authStore()])
-    this.#assertOpen()
-    if (callbacks.signal?.aborted) return
     const pending = this.#signingIn.get(id)
     if (pending) return pending
     const existing = this.#clients.get(id)
     if (existing?.status === "connected") return existing
-    const client = new McpClient({ config, cwd, id, logger: logger.child(id) }, auth)
+    const client = new McpClient({ config, cwd, id, logger: logger.child(id), toolEnabled }, auth)
     this.#clients.set(id, client)
     const signingIn = (async () => {
       try {
@@ -176,20 +188,15 @@ export class McpManager {
     return signingIn
   }
 
-  clients(opts: { id?: string; enabled?: boolean } = {}): McpClient[] {
-    const id = opts.id
-    const enabled = opts.enabled ?? (id === undefined ? true : undefined)
+  clients(opts: { id?: string } = {}): McpClient[] {
     return [...this.#clients.values()].filter(
-      (client) =>
-        (id === undefined || client.id === id) &&
-        (enabled === undefined || (client.config.enabled ?? true) === enabled)
+      (client) => opts.id === undefined || client.id === opts.id
     )
   }
 
   actions(opts: McpToolFilter = {}): Map<string, McpTool> {
     const actions = new Map<string, McpTool>()
     for (const client of this.#clients.values()) {
-      if (client.config.enabled === false) continue
       for (const tool of client.tools({ enabled: true, ...opts })) {
         actions.set(tool.name, tool)
       }

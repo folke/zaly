@@ -1,19 +1,50 @@
 import type { createMcpTools } from "@zaly/agent/mcp"
-import type { McpManager, McpRegistration } from "@zaly/ai/mcp"
+import type { McpManager, McpOptions, McpRegistration } from "@zaly/ai/mcp"
+import type { ConfigScope } from "@zaly/config"
 import type { CliContext } from "./ctx.ts"
 
+import { ResourceMatcher } from "@zaly/config"
+import { homePath } from "@zaly/shared"
 import { zalyPaths } from "@zaly/shared/paths"
 import { join } from "pathe"
 
+export type McpDefinition = McpRegistration & {
+  scope: ConfigScope
+  overriddenBy?: string
+  enabled: boolean
+}
+
+export function mcpResourceKey(ctx: CliContext, scope: ConfigScope) {
+  return scope === "user" ? "." : homePath(ctx.config.project.dir)
+}
+
+// Keep a server or tool name in exactly one path segment, including literal glob characters.
+function segment(name: string) {
+  return encodeURIComponent(name).replaceAll("*", "%2A")
+}
+
+export function mcpResourcePath(id: string, tool?: string) {
+  const server = `mcp/${segment(id)}`
+  return tool === undefined ? server : `${server}/tools/${segment(tool)}`
+}
+
 export function mcpCatalog(ctx: CliContext) {
-  type Definition = McpRegistration & { overriddenBy?: string }
-  const definitions: Definition[] = []
-  const effective = new Map<string, Definition>()
-  const add = (def: Definition) => {
+  const definitions: McpDefinition[] = []
+  const effective = new Map<string, McpDefinition>()
+  const matchers = (scope: ConfigScope) =>
+    new ResourceMatcher("", {
+      ...ctx.config.user.$.resources?.[mcpResourceKey(ctx, scope)],
+      default: scope === "user",
+    })
+  const matcher = { project: matchers("project"), user: matchers("user") }
+  const add = (reg: McpRegistration) => {
+    const scope = reg.scope ?? "user"
+    if (scope === "project" && !ctx.config.trusted) return
+    const def = { ...reg, enabled: matcher[scope].match(`/${mcpResourcePath(reg.id)}`), scope }
     effective.set(def.id, def)
     definitions.push(def)
   }
-  for (const reg of ctx.plugins.mcpServers) add({ ...reg })
+  for (const reg of ctx.plugins.mcpServers) add(reg)
   for (const scope of ["user", "project"] as const) {
     for (const [id, config] of Object.entries(ctx.config[scope].$.mcp ?? {})) {
       add({ config, id, scope, source: `${scope === "user" ? "User" : "Project"} config` })
@@ -23,23 +54,35 @@ export function mcpCatalog(ctx: CliContext) {
     const winner = effective.get(def.id)
     if (winner && winner !== def) def.overriddenBy = winner.source ?? winner.scope
   }
+  const toolEnabled: NonNullable<McpOptions["toolEnabled"]> = ({ client, def }) => {
+    const server = effective.get(client.id)
+    return (
+      !!server?.enabled && matcher[server.scope].match(`/${mcpResourcePath(server.id, def.name)}`)
+    )
+  }
   return {
     definitions,
     effective,
-    servers: Object.fromEntries([...effective.values()].map(({ id, config }) => [id, config])),
+    servers: Object.fromEntries(
+      [...effective.values()].filter((def) => def.enabled).map(({ id, config }) => [id, config])
+    ),
+    toolEnabled,
   }
 }
 
 export async function loadMcp(ctx: CliContext): Promise<McpManager> {
   const { McpManager } = await import("@zaly/ai/mcp")
   if (ctx.exiting) throw new Error("CLI is exiting")
+  const policy = () => {
+    const { servers, toolEnabled } = mcpCatalog(ctx)
+    return { cwd: ctx.agent.ctx.cwd, servers, toolEnabled }
+  }
   const manager = new McpManager({
     authPath: join(zalyPaths.env.state, "mcp-auth.json"),
-    cwd: ctx.agent.ctx.cwd,
+    ...policy(),
     logger: ctx.logger.child("mcp"),
-    servers: mcpCatalog(ctx).servers,
   })
-  const load = () => manager.load({ cwd: ctx.agent.ctx.cwd, servers: mcpCatalog(ctx).servers })
+  const load = () => manager.load(policy())
   const signal = ctx.signal
   ctx.config.on("refresh", load, { signal })
   ctx.config.on("update", load, { signal })
@@ -111,5 +154,5 @@ async function attachContext(ctx: CliContext, mcp: McpManager) {
 export function hasMcpServers(ctx: CliContext) {
   return mcpCatalog(ctx)
     .effective.values()
-    .some(({ config }) => config.enabled !== false)
+    .some(({ enabled }) => enabled)
 }

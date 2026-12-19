@@ -239,7 +239,7 @@ async function oauthFixture({ clientMetadataSupported = false, dynamicRegistrati
         authPath: join(dir, "mcp-auth.json"),
         cwd: dir,
         logger: new Logger(),
-        servers: { fixture: { enabled: true, headers, type: "http", url: `${origin}/mcp` } },
+        servers: { fixture: { headers, type: "http", url: `${origin}/mcp` } },
       })
       managers.add(mcp)
       return mcp
@@ -444,12 +444,12 @@ test("canceling MCP OAuth while waiting for the browser leaves the server availa
   }
 })
 
-test("a disabled MCP server retains auth status and accepts a pasted callback URL", async () => {
+test("an MCP server retains auth status and accepts a pasted callback URL", async () => {
   const fixture = await oauthFixture()
   try {
     const mcp = fixture.manager()
     await mcp.load({
-      servers: { fixture: { enabled: false, type: "http", url: fixture.resource } },
+      toolEnabled: () => false,
     })
     await expect(mcp.client("fixture")).rejects.toThrow("sign-in required")
     const [pending] = mcp.clients({ id: "fixture" })

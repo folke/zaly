@@ -12,7 +12,7 @@ export const tree: <T extends TreeItem>(props: TreeProps<T>) => Select<T> & {
 // @public (undocumented)
 export type TreeItem<T extends Option = Option> = T & {
     children?: TreeItem<T>[];
-    icon?: string;
+    iconOffset?: number;
 };
 
 // @public (undocumented)

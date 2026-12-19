@@ -37,7 +37,7 @@ Plugins run with zaly’s privileges. Avoid logging secrets or entire conversati
 
 ## MCP servers
 
-Use `api.registerMcpServer(id, config)` to supply an MCP server definition. It accepts the same server options as [MCP configuration](../config/mcp.md), returns an unregister function, and removes the registration automatically when the plugin unloads. User and project definitions with the same ID override it, even when disabled.
+Use `api.registerMcpServer(id, config)` to supply an MCP server definition. It accepts the same server options as [MCP configuration](../config/mcp.md), returns an unregister function, and removes the registration automatically when the plugin unloads. Registered servers appear in `/resources` and `/mcp` under the plugin's User or Project scope, including for plugins loaded from packs. User and project config definitions with the same ID override the registration, even when disabled.
 
 ## Tasks and tool results
 

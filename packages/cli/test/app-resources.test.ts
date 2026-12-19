@@ -48,11 +48,12 @@ function setup(
   const pick = vi.fn<
     (opts: {
       tree: Item
-      actions: {
-        "resources.toggle": {
+      actions: Record<
+        "resources.open" | "resources.toggle",
+        {
           fn: (ctx: { node: { item: Item; invalidate: () => void } }) => Promise<void>
         }
-      }
+      >
     }) => void | Promise<void>
   >()
   const reload = vi.fn()
@@ -212,25 +213,28 @@ test.each([true, false])(
     })
     const install = vi.spyOn(PluginManager.prototype, "install").mockResolvedValue(undefined)
     if (installed) vi.spyOn(PluginManager.prototype, "missing").mockResolvedValue([])
-    pick.mockImplementation(async ({ actions, tree }) => {
-      const packs = tree.children![0]!.children![0]!
-      const pack = packs.children![0]!
-      const toggle = () =>
-        actions["resources.toggle"].fn({ node: { item: packs, invalidate: vi.fn() } })
-      expect(pack.children).toEqual([])
-      await toggle()
-      const command = pack.children![0]!.children![0]!
-      expect(command.enabled).toBe(true)
-      expect(install).toHaveBeenCalledTimes(installed ? 0 : 1)
-      expect(loadPlugins).not.toHaveBeenCalled()
-      expect(updateFilter).not.toHaveBeenCalled()
-      expect(reload).not.toHaveBeenCalled()
-      command.enabled = false
-      await toggle()
-      expect(pack.children).toEqual([])
-      await toggle()
-      expect(pack.children![0]!.children![0]!.enabled).toBe(false)
-    })
+    pick
+      .mockImplementationOnce(async ({ actions, tree }) => {
+        const packs = tree.children![0]!.children![0]!
+        const pack = packs.children![0]!
+        const toggle = () =>
+          actions["resources.toggle"].fn({ node: { item: packs, invalidate: vi.fn() } })
+        await toggle()
+        expect(pack.enabled).toBe(true)
+        expect(pack.children).toEqual([])
+        expect(install).toHaveBeenCalledTimes(installed ? 0 : 1)
+        expect(loadPlugins).not.toHaveBeenCalled()
+        expect(updateFilter).not.toHaveBeenCalled()
+        await actions["resources.open"].fn({ node: { item: pack, invalidate: vi.fn() } })
+        await toggle()
+        await toggle()
+        expect(reload).not.toHaveBeenCalled()
+      })
+      .mockImplementationOnce(({ tree }) => {
+        const command = tree.children![0]!.children![0]!
+        expect(command.enabled).toBe(true)
+        command.enabled = false
+      })
     await pickResources(app, { scope: "project" })
     expect(updateFilter).toHaveBeenCalledWith({ enabled: true, include: [] })
     expect(reload).toHaveBeenCalledTimes(1)
@@ -355,4 +359,67 @@ test.each([true, false])("does not ask again after a saved trust answer (%s)", a
   const { app, confirm } = setup({ config: true, saved: { enabled } })
   await confirmProjectTrust(app)
   expect(confirm).not.toHaveBeenCalled()
+})
+
+test("editing loose project resources preserves MCP rules in the same filter", async () => {
+  const saved = {
+    enabled: true,
+    include: ["commands/review.md", "mcp/fixture", "mcp/fixture/tools/get_*"],
+    exclude: ["mcp/fixture/tools/get_secret"],
+  }
+  const { app, pick, updateFilter } = setup({ command: true, saved })
+  pick.mockImplementation(({ tree }) => {
+    tree.children![0]!.children![0]!.children![0]!.enabled = false
+  })
+  await pickResources(app, { scope: "project" })
+  expect(updateFilter).toHaveBeenCalledWith({
+    enabled: true,
+    include: ["mcp/fixture", "mcp/fixture/tools/get_*"],
+    exclude: ["mcp/fixture/tools/get_secret"],
+  })
+})
+
+test("filtered pack scope rows use category toggles without changing trust", async () => {
+  const { app, pick, update, updateFilter } = setup({
+    plugin: true,
+    trust: true,
+    saved: { enabled: true },
+    userPack: true,
+  })
+  const ctx = await createCtx({ width: 120 })
+  pick.mockImplementation(async ({ tree, actions }) => {
+    const [project, user] = tree.children!
+    expect(project.kind).toBe("packs")
+    expect(user.kind).toBe("packs")
+    expect(stripAnsi(project.render(ctx))).toMatch(/^● Project/)
+    expect(stripAnsi(user.render(ctx))).toMatch(/^● User/)
+    await actions["resources.toggle"].fn({ node: { item: project, invalidate: vi.fn() } })
+    expect(project.children![0]!.enabled).toBe(false)
+    expect(user.children![0]!.enabled).toBe(true)
+    await actions["resources.open"].fn({ node: { item: user, invalidate: vi.fn() } })
+    expect(stripAnsi(project.render(ctx))).toMatch(/^○ Project/)
+    expect(stripAnsi(user.render(ctx))).toMatch(/^○ User/)
+  })
+  await pickResources(app, { type: "pack" })
+  expect(update).not.toHaveBeenCalled()
+  expect(updateFilter).toHaveBeenCalledTimes(2)
+})
+
+test("empty pack scopes remain available as install targets without a toggle", async () => {
+  const { app, pick, update, updateFilter, reload } = setup({ trust: true })
+  const ctx = await createCtx({ width: 120 })
+  pick.mockImplementation(async ({ tree, actions }) => {
+    expect(tree.children).toHaveLength(2)
+    for (const row of tree.children!) {
+      expect(row.kind).toBe("packs")
+      expect(row.enabled).toBeUndefined()
+      expect(stripAnsi(row.render(ctx))).toMatch(/^○ (Project|User) · No packs$/)
+      await actions["resources.toggle"].fn({ node: { item: row, invalidate: vi.fn() } })
+      await actions["resources.open"].fn({ node: { item: row, invalidate: vi.fn() } })
+    }
+  })
+  await pickResources(app, { type: "pack" })
+  expect(update).not.toHaveBeenCalled()
+  expect(updateFilter).not.toHaveBeenCalled()
+  expect(reload).not.toHaveBeenCalled()
 })

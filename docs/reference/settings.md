@@ -557,14 +557,6 @@ Values:
         "description": {
           "type": "string",
           "description": "One sentence description of what this server is for. If not set, the server's instructions is used instead."
-        },
-        "enabled": {
-          "type": "boolean",
-          "description": "Enable this server. Defaults to true."
-        },
-        "tools": {
-          "$ref": "#/definitions/McpResourceFilter",
-          "description": "Filter advertised tool names. Defaults to all tools on an enabled server."
         }
       },
       "required": [
@@ -592,14 +584,6 @@ Values:
         "description": {
           "type": "string",
           "description": "One sentence description of what this server is for. If not set, the server's instructions is used instead."
-        },
-        "enabled": {
-          "type": "boolean",
-          "description": "Enable this server. Defaults to true."
-        },
-        "tools": {
-          "$ref": "#/definitions/McpResourceFilter",
-          "description": "Filter advertised tool names. Defaults to all tools on an enabled server."
         }
       },
       "required": [

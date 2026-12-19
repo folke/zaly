@@ -363,6 +363,25 @@ describe("loadPlugin", () => {
     expect(() => result.plugin.api).toThrow("is not loaded")
   })
 
+  test("MCP registrations carry the plugin entry path and unregister on disposal", async () => {
+    const path = moduleFile(`export default api => {
+      api.registerMcpServer("fixture", { type: "http", url: "https://example.com/mcp" })
+    }`)
+    const h = host()
+    const unregister = vi.fn()
+    h.registerMcpServer = vi.fn(() => unregister)
+    const result = await loadPlugin(path, h)
+    if (!result.ok) throw result.error
+    expect(h.registerMcpServer).toHaveBeenCalledWith({
+      config: { type: "http", url: "https://example.com/mcp" },
+      id: "fixture",
+      plugin: result.plugin.path,
+      source: "plugin",
+    })
+    await result.plugin.dispose()
+    expect(unregister).toHaveBeenCalledOnce()
+  })
+
   test("health checks share a plugin group and isolate failures", async () => {
     const result = await loadPlugin(moduleFile("export default function plugin() {}"), host())
     if (!result.ok) throw result.error

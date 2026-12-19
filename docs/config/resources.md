@@ -31,13 +31,24 @@ roots; this compatibility discovery is for skills, not every zaly resource type.
 ## Inspect and enable resources
 
 Run `/resources` to see all resources, or use `--project` or `--user` to show one
-scope. Toggle **Project** to change [project trust](./index.md#project-trust).
-In a trusted project, select individual resources or enable a pack under **Packs**.
+scope. In this view, toggle **Project** to change [project trust](./index.md#project-trust);
+**User** is a display-only heading. Press **Tab** to toggle a row. **Enter** opens
+pack or MCP server details and toggles other selectable rows. **Esc** returns to
+the list from details.
+
+`/packs` and `/mcp` open the same tree filtered to one category. Their circle-marked
+**Project** and **User** rows toggle only that category in their scope, not project
+trust. Empty scopes stay visible and muted as **No packs** or **No MCP servers**,
+without a toggle. An untrusted project is marked **Not trusted**, rather than
+reported as empty; use `/resources` to change trust.
+
 Local project resources are off until selected. Once a project pack is enabled,
 its resources are selected by default unless you narrow the selection.
 
 User resources are enabled by default. Resource and pack selections are saved in
-your user configuration. Use `/reload` to rediscover resources after files change.
+your user configuration. Editing selections in the UI takes over the relevant
+`include` and `exclude` rules; filtered views preserve unrelated resource selections.
+Use `/reload` to rediscover resources after files change.
 
 For diagnostics, `zaly --print-config` includes resolved resource locations. To
 start without a category, use `--no-skills`, `--no-commands`, `--no-themes`,

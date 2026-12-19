@@ -687,6 +687,8 @@ export interface PromptCtx {
     model: Model;
     // (undocumented)
     session: Session;
+    // (undocumented)
+    trusted: boolean;
 }
 
 // @public (undocumented)

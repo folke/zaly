@@ -4,7 +4,7 @@ MCP servers give the agent access to tools from external services and local prog
 
 ## Set up a server
 
-Add an `mcp` entry to your [user `config.json` or project `.zaly/config.json`](./index.md#configuration-files). Servers are **enabled by default**; set `"enabled": false` to keep a definition without activating it. Zaly connects when the agent or `/mcp` first needs the server, not during startup.
+Add an `mcp` entry to your [user `config.json` or project `.zaly/config.json`](./index.md#configuration-files). User servers and their tools are enabled by default. In a trusted project, enable project servers and their tools separately. Opening a disabled server does not connect it.
 
 ```json
 {
@@ -17,8 +17,12 @@ Add an `mcp` entry to your [user `config.json` or project `.zaly/config.json`](.
     "local-docs": {
       "type": "stdio",
       "command": "docs-mcp",
-      "args": ["--stdio"],
-      "tools": { "include": ["get_*"] }
+      "args": ["--stdio"]
+    }
+  },
+  "resources": {
+    ".": {
+      "exclude": ["mcp/local-docs/tools/private_*"]
     }
   }
 }
@@ -37,11 +41,16 @@ Zaly uses a public OAuth client metadata document when the server supports it, o
 
 ## Manage servers and tools
 
-In `/mcp`, press **Enter** to open a server, **Tab** to toggle a row, and **Esc** to save. You can turn off the whole Tools category without losing your selection. Under **Tools**, rows such as **Read-only** toggle all tools with that server-provided hint. The picker saves only the resulting tool selection as an `include` list, not the hints.
+Open **MCP Servers** in `/resources`, or run `/mcp` to show only servers. Press **Tab** to enable or disable a server and **Enter** to open its details. From there you can sign in or reconnect, and toggle individual tools or groups such as **Read-only**. Press **Esc** to return to the same server. Disabling a server preserves its tool selections.
 
-In config, `tools.include` and `tools.exclude` match original tool names and support globs; exclusions win. Use `tools.enabled: false` to turn off all tools for a server. [MCP action permissions](permissions.md#mcp-actions) separately control which exposed tools the agent can see and which calls require approval.
+In `/mcp`, the circle-marked **Project** and **User** rows toggle all servers in
+that scope, not project trust. Empty scopes stay visible as **No MCP servers**,
+without a toggle. An untrusted project shows **Not trusted**; enable trust in
+`/resources` before choosing its servers.
 
-Project definitions are available when the [project is trusted](./index.md#project-trust). Project config overrides user config, which overrides plugin definitions. The winning entry replaces the entire definition, even when disabled; it never inherits headers or environment variables from another entry. When plugins share an ID, the last registration wins. `/mcp` shows overridden entries as read-only. Editing an active plugin definition saves a user config override.
+Selections live alongside other resources in user config: `resources["."]` for user resources and `resources["<project .zaly path>"]` for project resources. Patterns in `include` and `exclude` match `mcp/<server>` or `mcp/<server>/tools/<original-tool-name>`; exclusions win over includes. A pattern like `mcp/*` selects servers, not tools. Special characters in names are percent-encoded as path segments. The picker takes over `include` and `exclude` for the resources being edited; `/mcp` preserves unrelated resource selections. [MCP action permissions](permissions.md#mcp-actions) still control whether a selected tool can be called and whether it requires approval.
+
+Project definitions are available only when the [project is trusted](./index.md#project-trust). Plugin registrations appear under their plugin's scope, labeled with the plugin name. Project config overrides user config, which overrides plugin registrations; among plugins, the last registration wins. A disabled winner still shadows other definitions. Overridden entries remain visible but read-only, and selections never copy or merge server definitions.
 
 ## How the agent discovers tools
 

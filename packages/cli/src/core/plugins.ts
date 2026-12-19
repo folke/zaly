@@ -41,7 +41,10 @@ export class PluginManager {
       this.#ctx.logger
         .child("plugins")
         .warn(`MCP server ${reg.id}: ${reg.source} overrides ${previous.source}`)
-    const entry = { ...reg }
+    const scope = reg.plugin
+      ? (this.#ctx.config.resources.owner(reg.plugin)?.scope ?? "user")
+      : (reg.scope ?? "user")
+    const entry = { ...reg, scope }
     this.#mcp.add(entry)
     void this.#ctx.events.emit("mcp-change")
     return () => {
@@ -97,7 +100,7 @@ export class PluginManager {
     const t = opts.span ?? ctx.timings
 
     const paths = [...(await t.span("resources", () => ctx.config.resources.plugins()))]
-    if (this.#ctx.flags.plugin) paths.push(this.#ctx.flags.plugin)
+    if (ctx.flags.plugin && !paths.includes(ctx.flags.plugin)) paths.push(ctx.flags.plugin)
 
     // oxlint-disable-next-line typescript/no-unnecessary-condition
     if (ctx.exiting || !paths.length) return

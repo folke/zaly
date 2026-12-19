@@ -87,7 +87,7 @@ test("plugin-only MCP servers are available to the agent until unregistered", as
         type: "stdio",
       },
       id: "fixture",
-      scope: "plugin",
+      scope: "user",
       source: "plugin:test",
     })
     const { agent } = await loadAgent(ctx, { model: mockModel([]), session: {} })
@@ -165,5 +165,27 @@ test("explicit tools and prompt providers override the CLI defaults", async () =
     expect(await agent.prompt()).toEqual(["custom"])
     expect(customTools).toHaveBeenCalledOnce()
     expect(load).not.toHaveBeenCalled()
+  })
+})
+
+test("MCP registrations derive scope from plugin ownership, with explicit-plugin fallback", async () => {
+  await withContext(async (ctx) => {
+    const owner = vi.spyOn(ctx.config.resources, "owner")
+    owner.mockReturnValueOnce({ scope: "project" } as never)
+    owner.mockReturnValueOnce({ scope: "user" } as never)
+    owner.mockReturnValueOnce(undefined)
+    const paths = ["/pack/project/plugins/entry.ts", "/pack/user/plugins/entry.ts", "/extra.ts"]
+    const unregister = paths.map((plugin, index) =>
+      ctx.plugins.registerMcpServer({
+        config: { type: "http", url: "https://example.com/mcp" },
+        id: `fixture${index}`,
+        plugin,
+        source: "fixture",
+      })
+    )
+    expect(ctx.plugins.mcpServers.map(({ scope }) => scope)).toEqual(["project", "user", "user"])
+    paths.forEach((path) => expect(owner).toHaveBeenCalledWith(path))
+    unregister.forEach((fn) => fn())
+    owner.mockRestore()
   })
 })

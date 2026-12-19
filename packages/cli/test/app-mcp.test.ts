@@ -1,71 +1,95 @@
 import type { McpServerConfig } from "@zaly/ai/mcp"
 import type { Config } from "@zaly/config"
+import type { RenderCtx } from "@zaly/tui"
 import type { App } from "../src/app/app.ts"
 
+import { stripAnsi } from "@zaly/shared/ansi"
+import { createCtx } from "@zaly/tui"
 import { expect, test, vi } from "vitest"
 import { pickMcp } from "../src/app/mcp.ts"
+import { pickResources } from "../src/app/resources.ts"
+import { mcpCatalog, mcpResourceKey, mcpResourcePath } from "../src/core/mcp.ts"
 
-type Row = { children?: Row[]; enabled?: boolean; mixed?: boolean; text: string }
+type Row = {
+  children?: Row[]
+  enabled?: boolean
+  mixed?: boolean
+  text: string
+  render: (ctx: RenderCtx) => string
+}
+type Options = {
+  tree: Row
+  title: string
+  actions: Record<string, { fn: (ctx: { node: { item: Row; invalidate: () => void } }) => unknown }>
+}
 
-function setup(
-  edit?: (server: Row, tools: Row) => void,
-  mode?: "plugin" | "project" | "shadowed" | "hints"
-) {
-  const server: McpServerConfig = {
-    tools: { exclude: ["get_hidden"], include: ["get_*"] },
-    type: "http",
-    url: "https://example.com/mcp",
-  }
-  const config: Config = mode === "plugin" ? {} : { mcp: { fixture: server } }
-  const configFiles = {
-    project: { $: mode === "project" ? config : {} },
-    user: { $: mode === "project" ? {} : config },
-  }
-  const registrations =
-    mode === "plugin" || mode === "shadowed"
-      ? [{ config: server, id: "fixture", scope: "plugin", source: "plugin:test" }]
-      : []
-  const update = vi.fn((patch: (raw: Config) => Config) => Object.assign(config, patch(config)))
-  const clients = vi.fn(() => [{ id: "fixture", status: "connected" }])
-  const waitReady = vi.fn(async () => {})
-  const annotations = new Map([
-    ["get_a", { openWorldHint: true, readOnlyHint: true }],
-    ["get_hidden", { openWorldHint: true, readOnlyHint: true }],
-    ["write_a", { destructiveHint: false }],
+const server: McpServerConfig = { type: "http", url: "https://example.com/mcp" }
+
+function setup(opts: { trusted?: boolean; user?: Config; project?: Config } = {}) {
+  const user = opts.user ?? { mcp: { fixture: server } }
+  const project = opts.project ?? {}
+  const registrations = [
+    {
+      config: server,
+      id: "local",
+      plugin: "/user/plugins/local.ts",
+      scope: "user",
+      source: "local-plugin",
+    },
+    {
+      config: server,
+      id: "project",
+      plugin: "/repo/pack/plugins/index.ts",
+      scope: "project",
+      source: "pack-plugin",
+    },
+    {
+      config: server,
+      id: "fixture",
+      plugin: "/repo/plugins/shadowed.ts",
+      scope: "project",
+      source: "shadowed-plugin",
+    },
+  ]
+  const update = vi.fn(async (patch: (raw: Config) => Config) => {
+    Object.assign(user, patch(user))
+  })
+  const connect = vi.fn()
+  const reconnect = vi.fn()
+  const signIn = vi.fn()
+  const clients = vi.fn(() => [
+    {
+      id: "fixture",
+      serverName: "Fixture server",
+      status: "connected",
+      tools: () => [
+        { def: { annotations: { readOnlyHint: true }, name: "get_a" }, enabled: true },
+        { def: { annotations: { readOnlyHint: true }, name: "get_*" }, enabled: false },
+        { def: { name: "write" }, enabled: false },
+      ],
+    },
   ])
-  const client = vi.fn(async () => ({
-    tools: () =>
-      ["get_a", "get_b", "get_hidden", "write_a"].map((name, i) => ({
-        def: { annotations: mode === "hints" ? annotations.get(name) : undefined, name },
-        enabled: i < 2,
-      })),
+  const mcp = vi.fn(async () => ({
+    client: connect,
+    clients,
+    reconnect,
+    signIn,
+    waitReady: async () => {},
   }))
-  const load = vi.fn(async () => {})
-  const pick = vi.fn(
-    (opts: { items?: { definition: { id: string }; enabled?: boolean }[]; tree?: Row }) => {
-      if (opts.items) {
-        expect(clients).toHaveBeenCalledOnce()
-        expect(client).not.toHaveBeenCalled()
-        if (mode === "shadowed") {
-          expect(opts.items).toHaveLength(2)
-          expect(opts.items.map((item) => item.enabled)).toEqual([undefined, true])
-          return opts.items[0]
-        }
-        return edit && opts.items.find(({ definition }) => definition.id === "fixture")
-      }
-      expect(client).toHaveBeenCalledOnce()
-      expect(client).toHaveBeenCalledWith("fixture")
-      const row = opts.tree!
-      edit?.(row, row.children![0])
-    }
-  )
+  const pick = vi.fn<(options: Options) => Promise<void>>()
   const app = {
     $: { ui: { treeHeight: 20 } },
-    config: { ...configFiles, update },
     ctx: {
-      $agent: { ctx: { cwd: "/repo" } },
-      mcp: async () => ({ client, clients, load, waitReady }),
-      config: configFiles,
+      $agent: {},
+      config: {
+        project: { $: project, dir: "/repo/.zaly" },
+        resources: { list: () => [] },
+        trusted: opts.trusted,
+        update,
+        user: { $: user },
+      },
+      flags: {},
+      mcp,
       plugins: { mcpServers: registrations },
     },
     isExiting: () => false,
@@ -73,105 +97,196 @@ function setup(
     pick,
     withLoading: (fn: () => Promise<unknown>) => fn(),
   } as unknown as App
-  return { app, client, config, load, pick, server, update }
+  return { app, connect, mcp, pick, reconnect, signIn, update, user }
 }
 
-test("closing the server list does not load a catalog", async () => {
-  const { app, client, load, pick, update } = setup()
+const action = (opts: Options, name: string, item: Row) =>
+  opts.actions[`resources.${name}`].fn({ node: { invalidate: vi.fn(), item } })
+
+test("shows plugin servers under their source scope and marks overrides read-only", async () => {
+  const { app, connect, pick, update } = setup({ trusted: true })
+  pick.mockImplementationOnce(async (opts) => {
+    const [project, user] = opts.tree.children!
+    const [own, shadowed] = project.children!
+    expect([own.text, shadowed.text]).toEqual(["project", "fixture"])
+    expect(user.children?.map((row) => row.text)).toEqual(["local", "fixture"])
+    expect(own.enabled).toBe(false)
+    expect(shadowed.enabled).toBeUndefined()
+    const ctx = await createCtx({ width: 120 })
+    expect(stripAnsi(own.render(ctx))).toContain("via pack-plugin plugin")
+    expect(stripAnsi(shadowed.render(ctx))).toContain("Overridden by User config")
+    expect(stripAnsi(user.children![1].render(ctx))).toContain("Fixture server")
+    await action(opts, "open", shadowed)
+  })
   await pickMcp(app)
   expect(pick).toHaveBeenCalledOnce()
-  expect(client).not.toHaveBeenCalled()
-  expect(load).not.toHaveBeenCalled()
+  expect(connect).not.toHaveBeenCalled()
   expect(update).not.toHaveBeenCalled()
 })
 
-test("selecting a server opens its resource picker and preserves untouched filters", async () => {
-  const { app, load, pick, update } = setup((_, tools) => {
-    expect(tools.children?.map(({ enabled }) => enabled)).toEqual([true, true, false, false])
+test("Tab in /resources selects a server without copying its definition", async () => {
+  const { app, pick, user } = setup({ trusted: true })
+  pick.mockImplementationOnce(async (opts) => {
+    const category = opts.tree.children![0].children![0]
+    expect(category.text).toBe("MCP Servers")
+    await action(opts, "toggle", category.children![0])
+  })
+  await pickResources(app)
+  expect(user.mcp).toEqual({ fixture: server })
+  expect(user.resources?.[mcpResourceKey(app.ctx, "project")]?.include).toContain("mcp/project")
+})
+
+test("opening a disabled server does not connect, reconnect, or sign in", async () => {
+  const { app, connect, pick, reconnect, signIn, update } = setup({ trusted: true })
+  pick.mockImplementationOnce(async (opts) => {
+    await action(opts, "open", opts.tree.children![0].children![0])
+  })
+  pick.mockImplementationOnce(async ({ tree, title }) => {
+    expect(title).toContain("Disabled")
+    expect(tree.enabled).toBeUndefined()
+    expect(tree.children?.map(({ text }) => text)).toEqual([
+      "Enable this server in the list first.",
+    ])
   })
   await pickMcp(app)
   expect(pick).toHaveBeenCalledTimes(2)
+  expect(connect).not.toHaveBeenCalled()
+  expect(reconnect).not.toHaveBeenCalled()
+  expect(signIn).not.toHaveBeenCalled()
   expect(update).not.toHaveBeenCalled()
-  expect(load).toHaveBeenCalledOnce()
 })
 
-test("server and category switches preserve the tool filter", async () => {
-  const { app, config, load, update } = setup((server, tools) => {
-    server.enabled = false
-    tools.enabled = false
+test("tool hint selection replaces MCP globs in the shared resource filter", async () => {
+  const { app, connect, pick, user } = setup({
+    user: {
+      mcp: { fixture: server },
+      resources: {
+        ".": {
+          include: ["commands/**", "mcp/*", "mcp/fixture/tools/get*"],
+          exclude: ["commands/private.md", "mcp/fixture/tools/get_%2A"],
+        },
+      },
+    },
   })
-  await pickMcp(app)
-  expect(config.mcp?.fixture).toMatchObject({
-    enabled: false,
-    tools: { enabled: false, exclude: ["get_hidden"], include: ["get_*"] },
+  pick.mockImplementationOnce(async (opts) => {
+    await action(opts, "open", opts.tree.children![1].children![1])
   })
-  expect(update).toHaveBeenCalledOnce()
-  expect(load).toHaveBeenCalledOnce()
-  expect(update.mock.invocationCallOrder[0]).toBeLessThan(load.mock.invocationCallOrder[0])
-})
-
-test("changing a leaf saves an explicit list of checked tool names", async () => {
-  const { app, config } = setup((_, tools) => {
-    tools.children![0].enabled = false
-  })
-  await pickMcp(app)
-  expect(config.mcp?.fixture.tools).toEqual({ include: ["get_b"] })
-})
-
-test("hint rows toggle overlapping tool selections without saving hint rules", async () => {
-  const { app, config } = setup((_, tools) => {
-    const [readOnly, openWorld, getA, getB, getHidden, writeA] = tools.children!
-    expect(tools.children?.map(({ text }) => text)).toEqual([
-      "Read-only",
-      "Open world",
-      "get_a",
-      "get_b",
-      "get_hidden",
-      "write_a",
-    ])
+  pick.mockImplementationOnce(async ({ tree }) => {
+    const [reconnect, tools] = tree.children!
+    expect(reconnect.text).toBe("Reconnect")
+    expect(tree.enabled).toBeUndefined()
+    const [readOnly] = tools.children!
     expect(readOnly.mixed).toBe(true)
-    expect(openWorld.mixed).toBe(true)
-    readOnly.enabled = !readOnly.enabled
-    expect(getHidden.enabled).toBe(true)
-    expect(openWorld.enabled).toBe(true)
-    openWorld.enabled = !openWorld.enabled
-    expect(readOnly.enabled).toBe(false)
-    expect(readOnly.mixed).toBe(false)
-    expect(getB.enabled).toBe(true)
-    expect(writeA.enabled).toBe(false)
-    getA.enabled = true
-    expect(openWorld.mixed).toBe(true)
-    openWorld.enabled = !openWorld.enabled
-  }, "hints")
-  await pickMcp(app)
-  expect(config.mcp?.fixture.tools).toEqual({ include: ["get_a", "get_b", "get_hidden"] })
-})
-
-test("editing a plugin server saves a user override", async () => {
-  const { app, config, server, update } = setup((row) => {
-    row.enabled = false
-  }, "plugin")
-  await pickMcp(app)
-  expect(update).toHaveBeenCalledWith(expect.any(Function), "user")
-  expect(config.mcp?.fixture).toEqual({ ...server, enabled: false })
-})
-
-test("editing a project server saves to the project config", async () => {
-  const { app, config, update } = setup((row) => {
-    row.enabled = false
-  }, "project")
-  await pickMcp(app)
-  expect(update).toHaveBeenCalledWith(expect.any(Function), "project")
-  expect(config.mcp?.fixture.enabled).toBe(false)
-})
-
-test("shadowed definitions cannot open a resource picker", async () => {
-  const { app, client, pick, update } = setup(undefined, "shadowed")
-  await pickMcp(app)
-  expect(pick).toHaveBeenCalledOnce()
-  expect(client).not.toHaveBeenCalled()
-  expect(update).not.toHaveBeenCalled()
-  expect(app.notify).toHaveBeenCalledWith(expect.stringContaining("overridden by User config"), {
-    level: "warn",
+    readOnly.enabled = true
   })
+  await pickMcp(app)
+  expect(connect).not.toHaveBeenCalled()
+  expect(user.resources?.["."]).toEqual({
+    include: [
+      "commands/**",
+      "mcp/fixture",
+      "mcp/fixture/tools/get_%2A",
+      "mcp/fixture/tools/get_a",
+      "mcp/local",
+    ],
+    exclude: ["commands/private.md"],
+  })
+})
+
+test("project trust and server activation are checked separately from tool globs", () => {
+  const resources = {
+    "/repo/.zaly": { include: ["mcp/project", "mcp/project/tools/*"] },
+    ".": { include: ["mcp/*"] },
+  }
+  const { app } = setup({ trusted: true, user: { mcp: { fixture: server }, resources } })
+  const enabled = mcpCatalog(app.ctx)
+  expect(Object.keys(enabled.servers).toSorted()).toEqual(["fixture", "local", "project"])
+  const tool = (id: string) =>
+    ({ client: { id }, def: { name: "get" } }) as Parameters<typeof enabled.toolEnabled>[0]
+  expect(enabled.toolEnabled(tool("fixture"))).toBe(false)
+  expect(enabled.toolEnabled(tool("project"))).toBe(true)
+  resources["/repo/.zaly"].include = ["mcp/project/tools/*"]
+  expect(Object.keys(mcpCatalog(app.ctx).servers)).not.toContain("project")
+  const untrusted = setup({ user: { resources } })
+  expect(mcpCatalog(untrusted.app.ctx).definitions.map(({ scope }) => scope)).toEqual(["user"])
+  expect(mcpResourcePath("a/b", "*%2A")).toBe("mcp/a%2Fb/tools/%2A%252A")
+})
+
+test("disabling a server preserves tool selections and other resources", async () => {
+  const { app, user } = setup({
+    user: {
+      mcp: { fixture: server },
+      resources: {
+        ".": {
+          include: ["commands/**", "mcp/*", "mcp/fixture/tools/get_a", "mcp/local/tools/**"],
+          exclude: ["commands/private.md", "mcp/local/tools/secret"],
+        },
+      },
+    },
+  })
+  const { saveMcpSelection } = await import("../src/app/mcp.ts")
+  await saveMcpSelection(app, new Map([["user", new Map([["mcp/fixture", false]])]]))
+  expect(user.resources?.["."]?.include).toContain("mcp/fixture/tools/get_a")
+  expect(user.resources?.["."]?.include).toContain("commands/**")
+  expect(user.resources?.["."]?.include).toContain("mcp/local/tools/**")
+  expect(user.resources?.["."]?.exclude).toEqual(["commands/private.md", "mcp/local/tools/secret"])
+  expect(mcpCatalog(app.ctx).effective.get("fixture")?.enabled).toBe(false)
+  await saveMcpSelection(app, new Map([["user", new Map([["mcp/fixture", true]])]]))
+  expect(user.resources?.["."]?.include).toContain("mcp/fixture/tools/get_a")
+  expect(mcpCatalog(app.ctx).effective.get("fixture")?.enabled).toBe(true)
+})
+
+test("filtered MCP scope rows toggle servers rather than project trust", async () => {
+  const { app, pick, user } = setup({ trusted: true })
+  const ctx = await createCtx({ width: 120 })
+  pick.mockImplementationOnce(async (opts) => {
+    const [project, userGroup] = opts.tree.children!
+    expect(project.enabled).toBe(false)
+    expect(stripAnsi(project.render(ctx))).toMatch(/^○ Project/)
+    await action(opts, "open", project)
+    expect(stripAnsi(project.render(ctx))).toMatch(/^● Project/)
+    expect(project.children![1].enabled).toBeUndefined()
+    expect(stripAnsi(userGroup.render(ctx))).toMatch(/^● User/)
+    await action(opts, "toggle", userGroup)
+    expect(stripAnsi(userGroup.render(ctx))).toMatch(/^○ User/)
+  })
+  await pickMcp(app)
+  const catalog = mcpCatalog(app.ctx)
+  expect(catalog.effective.get("project")?.enabled).toBe(true)
+  expect(catalog.effective.get("fixture")?.enabled).toBe(false)
+  expect(catalog.effective.get("local")?.enabled).toBe(false)
+  expect(user.resources?.[mcpResourceKey(app.ctx, "project")]?.enabled).toBeUndefined()
+  expect(app.ctx.config.trusted).toBe(true)
+})
+
+test("an untrusted project cannot change trust from the filtered MCP view", async () => {
+  const { app, pick, update } = setup()
+  const ctx = await createCtx({ width: 120 })
+  pick.mockImplementationOnce(async (opts) => {
+    const project = opts.tree.children![0]
+    expect(project.enabled).toBeUndefined()
+    expect(stripAnsi(project.render(ctx))).toBe("○ Project · Not trusted")
+    await action(opts, "toggle", project)
+    await action(opts, "open", project)
+  })
+  await pickMcp(app)
+  expect(update).not.toHaveBeenCalled()
+  expect(app.ctx.config.trusted).toBeUndefined()
+})
+
+test("empty MCP scopes remain visible but cannot be toggled", async () => {
+  const { app, pick, update } = setup({ trusted: true, user: {} })
+  Object.defineProperty(app.ctx.plugins, "mcpServers", { value: [] })
+  const ctx = await createCtx({ width: 120 })
+  pick.mockImplementationOnce(async (opts) => {
+    expect(opts.tree.children).toHaveLength(2)
+    for (const row of opts.tree.children!) {
+      expect(row.enabled).toBeUndefined()
+      expect(stripAnsi(row.render(ctx))).toBe(`○ ${row.text} · No MCP servers`)
+      await action(opts, "toggle", row)
+      await action(opts, "open", row)
+    }
+  })
+  await pickMcp(app)
+  expect(update).not.toHaveBeenCalled()
 })

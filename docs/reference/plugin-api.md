@@ -18,6 +18,14 @@ config: ResolvedConfig
 
 Detached snapshot of the current resolved configuration; changes do not affect the host.
 
+### api.trusted
+
+```ts
+trusted: boolean
+```
+
+Whether this project is trusted
+
 ### api.log
 
 ```ts

@@ -538,14 +538,6 @@
             "description": {
               "type": "string",
               "description": "One sentence description of what this server is for. If not set, the server's instructions is used instead."
-            },
-            "enabled": {
-              "type": "boolean",
-              "description": "Enable this server. Defaults to true."
-            },
-            "tools": {
-              "$ref": "#/definitions/McpResourceFilter",
-              "description": "Filter advertised tool names. Defaults to all tools on an enabled server."
             }
           },
           "required": [
@@ -573,14 +565,6 @@
             "description": {
               "type": "string",
               "description": "One sentence description of what this server is for. If not set, the server's instructions is used instead."
-            },
-            "enabled": {
-              "type": "boolean",
-              "description": "Enable this server. Defaults to true."
-            },
-            "tools": {
-              "$ref": "#/definitions/McpResourceFilter",
-              "description": "Filter advertised tool names. Defaults to all tools on an enabled server."
             }
           },
           "required": [
@@ -589,27 +573,6 @@
           ]
         }
       ]
-    },
-    "McpResourceFilter": {
-      "type": "object",
-      "properties": {
-        "enabled": {
-          "type": "boolean"
-        },
-        "include": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "exclude": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "additionalProperties": false
     }
   }
 }

@@ -3,6 +3,7 @@ import type { ConfigFile } from "../file.ts"
 import type { ConfigScope } from "../types.ts"
 import type { PluginPack, ResourceType } from "./resource.ts"
 
+import { normPath } from "@zaly/shared"
 import { zalyPaths } from "@zaly/shared/paths"
 import { pluginRef } from "../plugin/uri.ts"
 import { RESOURCE_TYPES, ResourcePack, ResourceProvider } from "./resource.ts"
@@ -62,6 +63,16 @@ export class ResourceManager extends ResourceProvider {
       if (filter.plugin !== undefined && res.isPlugin() !== filter.plugin) return false
       return true
     })
+  }
+
+  owner(path: string): ResourcePack | undefined {
+    const file = normPath(path)
+    let owner: ResourcePack | undefined
+    for (const pack of this.#packs) {
+      if (file.startsWith(`${pack.dir}/`) && (!owner || pack.dir.length > owner.dir.length))
+        owner = pack
+    }
+    return owner
   }
 
   async get(type: ResourceType, scope?: ConfigScope): Promise<string[]> {

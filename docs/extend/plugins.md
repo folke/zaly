@@ -9,8 +9,11 @@ from sources you trust. To write your own, see [Building Plugins](./building-plu
 Install a pack to add plugins, skills, commands, or themes. Use `/packs` to browse,
 install, remove, or update packs, or use `/install <source>` and `/update` as
 shortcuts. `/install --project` and `/install --user` choose the scope. Pack
-references are recorded under `packs` in config; `/resources` controls which
-packs and individual resources are active.
+references are recorded under `packs` in config. In `/packs`, press **Tab** to toggle
+a pack and **Enter** to choose its resources. The circle-marked **Project** and
+**User** rows toggle all packs in that scope, without changing project trust.
+**Alt+I** installs into the focused Project or User scope, including an empty
+**No packs** row. **Alt+R** and **Alt+U** remove or update the focused pack.
 
 Supported reference forms include local paths, npm packages, and Git-based
 references. zaly disables package lifecycle scripts when installing or updating

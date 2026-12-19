@@ -1,7 +1,6 @@
 export { McpManager } from "./mcp.ts"
 export type { McpOptions, McpServerConfig, McpStatus, McpRegistration } from "./mcp.ts"
 export type { McpSignInCallbacks } from "./oauth.ts"
-export { McpResourceMatcher } from "./resource.ts"
 export { McpLogs } from "./tools.ts"
-export type { McpToolCall } from "./tools.ts"
+export type { McpTool, McpToolCall } from "./tools.ts"
 export * from "./inspect.ts"

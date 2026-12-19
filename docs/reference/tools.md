@@ -99,7 +99,7 @@ Run a bash command. Returns its output once the command exits, or a partial snap
     },
     "description": {
       "type": "string",
-      "description": "Short, human-readable description of what this command does. Shown to the user in the TUI alongside the command. Keep it under ~10 words. Don't restate the command itself — describe the intent (e.g. \"check the test suite passes\", not \"run bun test\")."
+      "description": "Short, human-readable description of what this command does. Shown to the user in the TUI alongside the command. Keep it under ~10 words."
     },
     "limit": {
       "type": "integer",

@@ -242,6 +242,7 @@ export class PluginApi {
     get tasks(): TasksApi;
     get terminal(): TerminalApi;
     get tools(): ToolsApi;
+    get trusted(): boolean;
     get ui(): UiApi;
 }
 
