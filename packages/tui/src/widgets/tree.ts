@@ -8,7 +8,7 @@ import { widget } from "./widget.ts"
 
 export type TreeItem<T extends Option = Option> = T & {
   children?: TreeItem<T>[]
-  icon?: string
+  iconOffset?: number
 }
 
 export type TreeProps<T extends TreeItem = TreeItem> = Omit<SelectState<T>, "items" | "active"> & {
@@ -75,6 +75,7 @@ export const tree = widget(
         let icon = ""
         if (n !== itemNode) icon = n.last ? "  " : icons.vertical
         else icon = n.last ? icons.last : icons.middle
+        if (n.parent.iconOffset) icon = " ".repeat(n.parent.iconOffset) + icon
         path.unshift(icon)
         n = t.node(n.parent)
       }

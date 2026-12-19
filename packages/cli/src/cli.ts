@@ -159,6 +159,10 @@ export function mainCommand(cli = new Cli()) {
         type: "string",
         description: "Theme name (bundled) or path to a theme file",
       },
+      trust: {
+        type: "boolean",
+        description: "Trust the project config, or --no-trust to ignore it",
+      },
       yolo: {
         type: "boolean",
         alias: ["y"],

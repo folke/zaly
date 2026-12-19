@@ -2,7 +2,6 @@ import type { Config, ConfigScope } from "../src/types.ts"
 
 import { homePath, normPath } from "@zaly/shared"
 import { Logger } from "@zaly/shared/logger"
-import { zalyPaths } from "@zaly/shared/paths"
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "pathe"
@@ -176,9 +175,7 @@ test("config loading does not fall back to defaults for invalid permission rules
     join(dir, "config.json"),
     JSON.stringify({ permissions: { deny: ["read(/private)"] } })
   )
-  await expect(
-    ConfigFile.load({ ...zalyPaths.env, config: dir }, "user", new Logger())
-  ).rejects.toThrow(/permissions\/deny/)
+  await expect(ConfigFile.load(dir, "user", new Logger())).rejects.toThrow(/permissions\/deny/)
 })
 
 test("permissions retain raw paths and combine lists across layers", async () => {
@@ -266,8 +263,7 @@ test("MCP merges trusted project definitions by server name without inheriting c
     await manager.refresh()
     expect(manager.$.mcp).toEqual(user.mcp)
 
-    const [pack] = manager.resources.list({ scope: "project" })
-    await pack.updateFilter({ enabled: true })
+    await manager.user.set(["resources", homePath(projectDir)], { enabled: true })
     await manager.refresh()
     expect(manager.$.mcp).toEqual({ ...user.mcp, ...project.mcp })
   } finally {
@@ -279,10 +275,14 @@ test("MCP merges trusted project definitions by server name without inheriting c
 describe("Project config resource", () => {
   test("rejects writes to a new untrusted project config", async () => {
     const logger = new Logger()
-    const user = await ConfigFile.load({ ...zalyPaths.env, config: tmp() }, "user", logger)
-    const paths = { ...zalyPaths.env, config: tmp() }
-    const project = await ConfigFile.load(paths, "project", logger, user)
-    expect(project.trusted).toBe(false)
+    const user = await ConfigFile.load(tmp(), "user", logger)
+    const dir = tmp()
+    const project = await ConfigFile.load(
+      dir,
+      "project",
+      logger,
+      () => user.$.resources?.[homePath(dir)]?.enabled === true
+    )
     await expect(project.update({ reasoning: "high" })).rejects.toThrow(/Trust the project/)
     expect(existsSync(project.path)).toBe(false)
 
@@ -293,23 +293,24 @@ describe("Project config resource", () => {
 
   test("uses the user filter for trust and keeps trust across file edits", async () => {
     const logger = new Logger()
-    const user = await ConfigFile.load({ ...zalyPaths.env, config: tmp() }, "user", logger)
+    const user = await ConfigFile.load(tmp(), "user", logger)
     const dir = tmp()
     const path = join(dir, "config.json")
-    const paths = { ...zalyPaths.env, config: dir, data: join(dir, "data") }
+    const paths = { dotAgents: [], env: { data: join(dir, "data") } }
     const raw = { plugins: ["npm:example"], reasoning: "high" }
     writeFileSync(path, JSON.stringify(raw))
     touch(join(dir, "commands/review.md"))
-    const project = await ConfigFile.load(paths, "project", logger, user)
-    const manager = () => new ResourceManager({ paths: { dotAgents: [] }, project, user } as never)
-    const [pack] = manager().list({ scope: "project" })
-    expect(project.trusted).toBe(false)
+    const trusted = () => user.$.resources?.[homePath(dir)]?.enabled === true
+    const project = await ConfigFile.load(dir, "project", logger, trusted)
+    const manager = () => new ResourceManager({ paths, project, trusted: trusted(), user } as never)
+    const pack = new ResourcePack(dir, user, "project")
+    expect(trusted()).toBe(false)
     expect(project.$).toEqual({})
     expect(manager().list({ plugin: true })).toEqual([])
 
     await pack.updateFilter({ include: ["config.json", "commands/review.md"] })
     await project.refresh()
-    expect(project.trusted).toBe(false)
+    expect(trusted()).toBe(false)
     expect(project.$).toEqual({})
     await expect(pack.commands()).resolves.toEqual([])
     await expect(pack.all("commands")).resolves.toEqual(
@@ -318,24 +319,32 @@ describe("Project config resource", () => {
 
     await pack.updateFilter({ enabled: true, include: [] })
     await project.refresh()
-    expect(project.trusted).toBe(true)
+    expect(trusted()).toBe(true)
     expect(project.$.reasoning).toBe("high")
     const [declared] = manager().list({ plugin: true })
     expect(declared.plugin.uri).toBe("npm:example")
+    expect(declared.id).toBe(homePath(declared.dir))
+    const plugin = join(declared.dir, "plugins/demo.ts")
+    touch(plugin)
     expect(declared.enabled).toBe(false)
+    await expect(declared.plugins()).resolves.toEqual([])
     await declared.updateFilter({ enabled: true })
+    expect(user.$.resources?.[homePath(declared.dir)]).toEqual({ enabled: true })
     expect(declared.enabled).toBe(true)
+    await expect(declared.plugins()).resolves.toEqual([plugin])
+    await declared.updateFilter({ enabled: false, include: [] })
+    await declared.updateFilter({ ...declared.filter, enabled: true })
     await expect(declared.plugins()).resolves.toEqual([])
     await expect(pack.commands()).resolves.toEqual([])
 
     writeFileSync(path, JSON.stringify({ ...raw, reasoning: "low" }))
     await project.refresh()
-    expect(project.trusted).toBe(true)
+    expect(trusted()).toBe(true)
     expect(project.$.reasoning).toBe("low")
 
     await pack.updateFilter({ enabled: false })
     await project.refresh()
-    expect(project.trusted).toBe(false)
+    expect(trusted()).toBe(false)
     expect(project.$).toEqual({})
     expect(manager().list({ plugin: true })).toEqual([])
     await expect(project.set(["reasoning"], "medium")).rejects.toThrow(/Trust the project/)
@@ -356,10 +365,10 @@ describe("ResourceManager", () => {
     const user = config(userDir, "user")
     const manager = new ResourceManager(
       {
-        paths: { dotAgents: [dotAgents] },
+        paths: { dotAgents: [dotAgents], env: { data: join(projectDir, "data") } },
         project,
         user,
-        workspace: undefined,
+        trusted: true,
       } as never,
       { disabled: ["themes"], logger: undefined as never }
     )

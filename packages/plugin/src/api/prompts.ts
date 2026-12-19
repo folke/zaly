@@ -39,6 +39,7 @@ export class PromptsApi implements Collection<AnyPrompt[], Prompt[], Prompt> {
       model,
       prompts,
       session: this.#plugin.ctx.session,
+      trusted: this.#plugin.config.trusted ?? false,
     })
   }
 

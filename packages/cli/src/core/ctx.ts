@@ -1,7 +1,7 @@
 import type { Agent, AgentOptions } from "@zaly/agent"
 import type { Session } from "@zaly/agent/session"
 import type { ModelOpts } from "@zaly/ai"
-import type { ConfigManager } from "@zaly/config"
+import type { Config, ConfigManager } from "@zaly/config"
 import type { MaybePromise } from "@zaly/shared"
 import type { LogEntry, LogLevel } from "@zaly/shared/logger"
 import type { Node, Renderer } from "@zaly/tui"
@@ -225,6 +225,8 @@ export class CliContext extends BaseLogger {
     if (this.#config) return this.#config
     await this.dotenv()
     const { loadConfig } = await import("@zaly/config")
+    let trust: Config["trust"] = undefined
+    if (this.flags.trust !== undefined) trust = this.flags.trust ? "always" : "never"
     this.#config = await this.timings.span("config", () =>
       loadConfig({
         disabled: (["commands", "plugins", "skills", "themes"] as const).filter(
@@ -235,6 +237,7 @@ export class CliContext extends BaseLogger {
           model: this.flags.model,
           reasoning: this.flags.reasoning,
           tools: this.flags.tools,
+          trust,
           ui: {
             theme: this.flags.theme,
           },

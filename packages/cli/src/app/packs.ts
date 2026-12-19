@@ -1,4 +1,4 @@
-import type { ConfigScope, ResourcePackFilter } from "@zaly/config"
+import type { ConfigScope, PluginPack, ResourcePackFilter } from "@zaly/config"
 import type { Plugin, PluginManager } from "@zaly/config/plugin"
 import type { PickerItem } from "@zaly/tui/widgets/picker"
 import type { CliContext } from "../core/ctx.ts"
@@ -64,22 +64,32 @@ export async function updatePacks(app: App, opts: { packs?: Plugin[] } = {}): Pr
   })
 }
 
-export async function installMissingPacks(app: App): Promise<boolean> {
-  const packs = await packManager(app.ctx)
+export async function installPackFiles(app: App, requested?: PluginPack[]): Promise<boolean> {
+  const packs = await packManager(app.ctx, requested)
   const missing = await packs.missing()
   if (missing.length === 0) return false
   let installing = true
   app.notify(`Installing packs:\n${packList(missing)}`, { keep: () => installing })
-  const ok = await app.ctx.logger.try(async () => {
+  try {
     await packs.install(missing)
     app.notify(`Installed:\n${packList(missing)}`, { level: "success" })
     return true
-  }, "packs")
-  if (!ok) app.notify("Failed to install packs.", { level: "error", timeout: 10_000 })
-  app.config.resources.refresh()
-  await app.ctx.plugins.load({ state: app.state })
-  installing = false
-  return true
+  } finally {
+    installing = false
+  }
+}
+
+export async function installMissingPacks(app: App): Promise<boolean> {
+  const installed = await app.ctx.logger.try(() => installPackFiles(app), "packs")
+  if (installed === undefined) {
+    app.notify("Failed to install packs.", { level: "error", timeout: 10_000 })
+    return true
+  }
+  if (installed) {
+    app.config.resources.refresh()
+    await app.ctx.plugins.load({ state: app.state })
+  }
+  return installed
 }
 
 export async function installPacks(

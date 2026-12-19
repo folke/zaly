@@ -139,7 +139,9 @@ export class ResourcePack extends ResourceProvider {
 
   get filter(): ResourceFilter {
     const ret = this.#config.$.resources?.[this.id] ?? {}
-    return this.scope === "user" ? ret : { ...ret, default: false, enabled: ret.enabled ?? false }
+    if (this.scope === "user") return ret
+    const filter = { ...ret, enabled: ret.enabled ?? false }
+    return this.#plugin ? filter : { ...filter, default: false }
   }
 
   get matcher() {
@@ -154,7 +156,7 @@ export class ResourcePack extends ResourceProvider {
 
   get id() {
     const dir = homePath(this.#dir)
-    if (this.#plugin) return this.scope === "user" ? this.#plugin.uri : `${dir}|${this.#plugin.uri}`
+    if (this.#plugin && this.scope === "user") return this.#plugin.uri
     if (this.scope === "user" && this.#dir === this.#config.dir) return "."
     return dir
   }

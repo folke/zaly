@@ -22,13 +22,15 @@ test("the default prompts include the current session log path when available", 
       "session",
     ])
     const model = mockModel([])
-    const rendered = await prompts.render({ cwd, model, session })
+    const rendered = await prompts.render({ cwd, model, session, trusted: false })
     expect(rendered.find((p) => p.name === "session")).toEqual({
       name: "session",
       text: `## Session\n- path: ${path}`,
     })
     const memory = await Session.load()
-    expect(await prompts.render({ cwd, model, prompts: ["session"], session: memory })).toEqual([])
+    expect(
+      await prompts.render({ cwd, model, prompts: ["session"], session: memory, trusted: false })
+    ).toEqual([])
   } finally {
     await session.close()
     await rm(cwd, { force: true, recursive: true })

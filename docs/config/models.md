@@ -25,7 +25,7 @@ from that file to Bash and `!` commands, reference it explicitly in `bash.env`:
 ```
 
 Bash starts with the environment inherited when Zaly launched, then applies
-user and approved project `bash.env` settings. Keep secrets out of version control.
+user and trusted project `bash.env` settings. Keep secrets out of version control.
 
 `--api-key` overrides credentials for the selected model, but command-line
 arguments may be visible in shell history/process listings. Prefer interactive

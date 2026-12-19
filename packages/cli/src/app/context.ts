@@ -33,7 +33,14 @@ export async function contextTree(app: App) {
   }
   const prompt = await app.ctx
     .prompts()
-    .then((p) => p.render({ cwd: app.agent.ctx.cwd, model, session: app.agent.ctx.session }))
+    .then((p) =>
+      p.render({
+        cwd: app.agent.ctx.cwd,
+        model,
+        session: app.agent.ctx.session,
+        trusted: app.config.trusted ?? false,
+      })
+    )
   const tools = await app.ctx.tools().then((t) => t.load())
   const masker = await app.agent.ctx.masker()
 

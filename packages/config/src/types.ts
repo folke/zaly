@@ -16,7 +16,7 @@ export type ResourceFilter = {
    * Exclude is applied after include. */
   exclude?: string[]
   /** When no include list is set, whether to load resources that are not excluded.
-   * Defaults to true for user resources. Project resources require an include list. */
+   * Defaults to true for declared packs and user resources. Loose project resources require an include list. */
   default?: boolean
 }
 
@@ -26,6 +26,8 @@ export type FooterConfig = {
 }
 
 export type ResolvedConfig = {
+  /** Whether to trust the project config. Defaults to "ask". */
+  trust?: "always" | "never" | "ask"
   /** External editor command for Ctrl+G. Set in user config; defaults to $EDITOR, then $VISUAL. */
   editor?: string
   /** Default model to use for the agent. */

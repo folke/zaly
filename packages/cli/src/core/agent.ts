@@ -49,6 +49,7 @@ export async function loadAgent(ctx: CliContext, opts?: AgentOptions): Promise<{
         cwd: agent.ctx.cwd,
         model,
         session: agent.ctx.session,
+        trusted: ctx.config.trusted ?? false,
       })
       return rendered.map((p) => p.text)
     },

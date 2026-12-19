@@ -1,6 +1,6 @@
 # Settings
 
-Generated from the configuration schema and default settings. CLI overrides approved project settings, which override user settings and built-in defaults. See [configuration](../config/index.md).
+Generated from the configuration schema and default settings. CLI overrides trusted project settings, which override user settings and built-in defaults. See [configuration](../config/index.md).
 
 Defaults for `system.npm` depend on the runtime: Bun under Bun, npm under Node. The default tool list includes `search`. Select a backend in the config editor under **Search Backend**, or set `search.provider` directly. The default, `auto`, checks Exa (`EXA_API_KEY`), Brave (`BRAVE_API_KEY`), Tavily (`TAVILY_API_KEY`), and Firecrawl (`FIRECRAWL_API_KEY`) in that order. Setting a provider’s environment variable is enough to enable it in `auto` mode. If no provider can be selected, `search` shows setup instructions without sending a request. Keep API keys in environment variables or the user credential store rather than in project files. Exa uses Lite search with cached highlights; an explicit `freshness` filter limits publication dates. Tavily uses Basic search and returns up to 20 sources. Firecrawl uses Search Highlights without scraping result pages.
 
@@ -26,6 +26,14 @@ Values:
   ]
 }
 ```
+
+## `trust`
+
+**Type:** `"always" | "never" | "ask"`
+
+Whether to trust the project config. Defaults to "ask".
+
+**Default:** `"ask"`
 
 ## `editor`
 
@@ -421,9 +429,11 @@ Allow or deny MCP actions by their namespace.functionName.
 
 **Type:** `Array<string>`
 
-## `plugins`
+## `packs`
 
 **Type:** `Array<string>`
+
+Resource packs declared by this config.
 
 ## `resources`
 
@@ -439,7 +449,7 @@ Values:
   "properties": {
     "enabled": {
       "type": "boolean",
-      "description": "Whether the plugin is enabled. Defaults to true."
+      "description": "Whether the pack is active. User packs default on; project packs default off."
     },
     "include": {
       "type": "array",
@@ -457,11 +467,7 @@ Values:
     },
     "default": {
       "type": "boolean",
-      "description": "When no include list is set, whether to load resources that are not excluded. Defaults to true for user resources. Project resources require an include list."
-    },
-    "configHash": {
-      "type": "string",
-      "description": "Approved revision of a project config. Managed by the resource picker."
+      "description": "When no include list is set, whether to load resources that are not excluded. Defaults to true for declared packs and user resources. Loose project resources require an include list."
     }
   },
   "additionalProperties": false

@@ -41,7 +41,7 @@ In `/mcp`, press **Enter** to open a server, **Tab** to toggle a row, and **Esc*
 
 In config, `tools.include` and `tools.exclude` match original tool names and support globs; exclusions win. Use `tools.enabled: false` to turn off all tools for a server. [MCP action permissions](permissions.md#mcp-actions) separately control which exposed tools the agent can see and which calls require approval.
 
-Project definitions are available after you approve that revision of the project config in `/resources --project`. Project config overrides user config, which overrides plugin definitions. The winning entry replaces the entire definition, even when disabled; it never inherits headers or environment variables from another entry. When plugins share an ID, the last registration wins. `/mcp` shows overridden entries as read-only. Editing an active plugin definition saves a user config override.
+Project definitions are available when the [project is trusted](./index.md#project-trust). Project config overrides user config, which overrides plugin definitions. The winning entry replaces the entire definition, even when disabled; it never inherits headers or environment variables from another entry. When plugins share an ID, the last registration wins. `/mcp` shows overridden entries as read-only. Editing an active plugin definition saves a user config override.
 
 ## How the agent discovers tools
 

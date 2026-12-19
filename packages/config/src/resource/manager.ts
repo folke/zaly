@@ -3,6 +3,7 @@ import type { ConfigFile } from "../file.ts"
 import type { ConfigScope } from "../types.ts"
 import type { PluginPack, ResourceType } from "./resource.ts"
 
+import { zalyPaths } from "@zaly/shared/paths"
 import { pluginRef } from "../plugin/uri.ts"
 import { RESOURCE_TYPES, ResourcePack, ResourceProvider } from "./resource.ts"
 
@@ -12,26 +13,27 @@ export type ResourcePackFilter = { scope?: ConfigScope; plugin?: boolean }
 export class ResourceManager extends ResourceProvider {
   #packs: ResourcePack[] = []
   #disabled: Set<ResourceType>
+  #config: ConfigManager
 
   constructor(config: ConfigManager, opts?: ConfigManagerOpts) {
     super()
+    this.#config = config
     this.#disabled = new Set(opts?.disabled)
 
     // Project resources have the highest precedence
-    this.#add(config.user, config.project, config.paths.dotAgents)
+    if (config.trusted) this.#add(config.project, config.paths.env.data, config.paths.dotAgents)
 
     // User resources have the lowest precedence
-    this.#add(config.user, config.user, ["~/.agents"])
+    this.#add(config.user, zalyPaths.env.data, ["~/.agents"])
   }
 
-  #add(user: ConfigFile, config: ConfigFile, dotAgents?: string[]) {
-    // Add any file resources from this directory
+  #add(config: ConfigFile, data: string, dotAgents?: string[]) {
+    const user = this.#config.user
     this.#packs.push(new ResourcePack(config.dir, user, config.scope))
-
     for (const uri of config.$.packs ?? []) {
       const plugin = pluginRef(uri, {
         cwd: config.dir,
-        data: config.paths.data,
+        data,
         scope: config.scope,
       })
       const pack = new ResourcePack(plugin, user, config.scope)

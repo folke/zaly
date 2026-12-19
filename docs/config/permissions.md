@@ -113,8 +113,7 @@ Rules match callable action names (`namespace.functionName`) and support globs s
 **Allow for this turn** grants the requested access until the turn ends. For MCP, the grant covers only the exact action. Outside a turn, **Allow once** approves only the pending operation. **Always allow** saves a rule in
 the project’s `.zaly/config.json`, typically for the containing directory or
 network destination. For an external Git worktree, the dialog can also suggest its root.
-Zaly keeps a trusted project config trusted when it saves an update. If the
-file was edited externally, review and trust it again before saving a rule.
+Saving a project rule requires [project trust](./index.md#project-trust).
 
 The agent can use `request_permission` to ask for a file path or a concrete
 network destination such as `registry.npmjs.org:443`. A temporary approval
@@ -155,7 +154,7 @@ doesn't grant workspace writes; `permissive` does. `strict` needs an explicit
 read grant for the working directory to start Bash.
 
 Bash starts with the environment inherited when Zaly launched, then applies
-`bash.env` from user and approved project settings. Variables loaded from
+`bash.env` from user and trusted project settings. Variables loaded from
 Zaly’s user configuration `.env` are not passed to Bash unless explicitly
 forwarded through `bash.env` (see [API key configuration](models.md#api-key)). The sandbox
 sets `TMPDIR` to its scratch directory and `GIT_OPTIONAL_LOCKS` to `0`.

@@ -9,6 +9,7 @@ export interface PromptCtx {
   model: Model
   cwd: string
   session: Session
+  trusted: boolean
 }
 
 export type PromptLoader = (ctx: PromptCtx) => MaybePromise<string>

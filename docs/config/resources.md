@@ -30,27 +30,14 @@ roots; this compatibility discovery is for skills, not every zaly resource type.
 
 ## Inspect and enable resources
 
-Project resources start disabled. Run `/resources --project` to
-choose which project resources to use, or `/resources` to see all scopes. Your
-choices are saved in your user configuration, not in the project. If someone
-adds a new project resource later, it stays unchecked until you enable it—even
-if you previously enabled everything in that group. Until you save a project
-selection, zaly briefly reminds you about `/resources -p` when you open or reload
-a project that provides settings or resources.
+Run `/resources` to see all resources, or use `--project` or `--user` to show one
+scope. Toggle **Project** to change [project trust](./index.md#project-trust).
+In a trusted project, select individual resources or enable a pack under **Packs**.
+Local project resources are off until selected. Once a project pack is enabled,
+its resources are selected by default unless you narrow the selection.
 
-User resources are enabled by default. Use `/resources --user` to change those
-selections. If you prefer editing your user config directly, see the
-[`resources` setting](../reference/settings.md#resources). Use `/reload` to
-rediscover resources after files change.
-
-Under `.zaly [project]`, check `config.json` separately to apply the project’s
-settings and let zaly install the packs it declares. Installing a pack does not
-enable its resources. Toggling the whole group does not approve `config.json`.
-
-Approval applies to that version of the file. If `config.json` changes, zaly
-stops using it the next time settings load. Review it and re-enable it in
-`/resources --project`. Your other resource selections are unchanged. This
-approval does not track changes to resource files or remote packs.
+User resources are enabled by default. Resource and pack selections are saved in
+your user configuration. Use `/reload` to rediscover resources after files change.
 
 For diagnostics, `zaly --print-config` includes resolved resource locations. To
 start without a category, use `--no-skills`, `--no-commands`, `--no-themes`,

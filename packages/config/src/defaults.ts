@@ -11,6 +11,7 @@ export const defaultSettings = {
     preset: "permissive",
   },
   reasoning: "medium",
+  trust: "ask",
   ui: {
     collapsedTools: ["read"],
     copyOnSelect: true,

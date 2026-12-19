@@ -42,6 +42,12 @@ export class PluginApi {
     return structuredClone(this.#plugin.config.$)
   }
 
+  /** Whether this project is trusted */
+  get trusted(): boolean {
+    this.#plugin.assertLoaded()
+    return this.#plugin.config.trusted ?? false
+  }
+
   /** Inspect and navigate the current session. A cached facade follows session changes. */
   get session() {
     this.#plugin.assertLoaded()

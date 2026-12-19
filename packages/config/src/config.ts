@@ -4,7 +4,7 @@ import type { ProjectPaths } from "@zaly/shared/paths"
 import type { ResourceType } from "./resource/resource.ts"
 import type { Config, ResolvedConfig, State } from "./types.ts"
 
-import { Emitter, normPath, prettyPath } from "@zaly/shared"
+import { Emitter, homePath, normPath, prettyPath } from "@zaly/shared"
 import { JsonFile } from "@zaly/shared/json"
 import { zalyPaths } from "@zaly/shared/paths"
 import { defaultSettings } from "./defaults.ts"
@@ -59,8 +59,8 @@ export class ConfigManager extends Emitter<ConfigEvents> {
       validate: (data) =>
         import("./schemas/models.ts").then(({ validateModels }) => validateModels(data)),
     })
-    this.#user = new ConfigFile(zalyPaths.env, "user", this.#opts.logger)
-    this.#project = new ConfigFile(this.#paths.env, "project", this.#opts.logger, this.#user)
+    this.#user = new ConfigFile(zalyPaths.env.config, "user", this.#opts.logger)
+    this.#project = this.#loadProject()
   }
 
   static async load(opts: ConfigManagerOpts): Promise<ConfigManager> {
@@ -128,12 +128,20 @@ export class ConfigManager extends Emitter<ConfigEvents> {
     void this.emit("update", { prev, scope })
   }
 
+  #loadProject() {
+    return new ConfigFile(
+      this.#paths.dotZaly,
+      "project",
+      this.#opts.logger,
+      () => this.trusted ?? false
+    )
+  }
+
   async refresh(): Promise<this> {
     if (this.#loaded) {
       this.#paths = zalyPaths.project(this.#cwd)
       // Reload project config if the project path has changed (e.g., a new .zaly was created in a parent directory)
-      if (this.#project.paths.config !== this.#paths.env.config)
-        this.#project = new ConfigFile(this.#paths.env, "project", this.#opts.logger, this.#user)
+      if (this.#project.dir !== this.#paths.dotZaly) this.#project = this.#loadProject()
     }
     await this.#user.refresh()
     await Promise.all([this.#project.refresh(), this.#models.refresh(), this.#state.refresh()])
@@ -154,8 +162,8 @@ export class ConfigManager extends Emitter<ConfigEvents> {
       prompt.push(`- ${key}: ${value}`)
     }
 
-    add("user config", zalyPaths.env.config)
-    add("project config", this.paths.env.config)
+    add("user config", this.#user.dir)
+    add("project config", this.#project.dir)
     add("configured packs", this.$.packs)
     const resources = await Promise.all([
       this.resources.commands(),
@@ -167,6 +175,23 @@ export class ConfigManager extends Emitter<ConfigEvents> {
     add("loaded skills", resources[2])
     prompt.push(`- See docs/config/resources.md for details on resource packs and plugins.`)
     return prompt.join("\n")
+  }
+
+  get trusted(): boolean | undefined {
+    // Flags always override trust config
+    let trust = this.#opts.settings?.trust
+    if (trust === "always" || trust === "never") return trust === "always"
+
+    // If we already have a trust decision for this project, use that
+    const enabled = this.#user.$.resources?.[homePath(this.paths.dotZaly)]?.enabled
+    if (enabled !== undefined) return enabled
+
+    // Otherwise, use the trust config from the user config or default settings
+    trust = this.#user.$.trust ?? defaultSettings.trust
+    if (trust === "always" || trust === "never") return trust === "always"
+
+    // Ask the user for trust if we don't have a decision yet
+    return undefined
   }
 }
 

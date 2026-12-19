@@ -32,7 +32,7 @@ export async function markdownPrompt(ctx: PromptCtx, opts: MarkdownPromptOptions
     }
   }
 
-  if (opts.project) {
+  if (opts.project && ctx.trusted) {
     const file = findUp(ctx.cwd, opts.project, { stop: project.root, type: "file" })
     if (file) resources.push(file)
   }

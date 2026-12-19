@@ -4,7 +4,7 @@ zaly combines built-in defaults, user configuration, project configuration, and
 CLI overrides. Higher priority wins:
 
 1. CLI overrides.
-2. Approved project `config.json`.
+2. Trusted project `config.json`.
 3. User `config.json`.
 4. Built-in defaults.
 
@@ -24,12 +24,29 @@ zaly searches upward for the closest `.zaly/`, stopping at the Git root (or the
 home-directory boundary outside a Git checkout). When none exists, the default
 location is the Git root's `.zaly/config.json`, or the working directory's outside Git.
 
-Project settings are off until you approve `config.json` in
-[`/resources --project`](./resources.md#inspect-and-enable-resources). Edits to the
-file require approval again.
-
 Use `/config --user` or `/config --project` to edit the intended scope. Paths can
 be overridden with XDG and `ZALY_*` variables; see [paths](../reference/paths.md).
+
+## Project trust
+
+Trust a project only if you're comfortable with Zaly applying its settings and
+instructions, including future edits. A trusted project can provide `.zaly/config.json`,
+project instructions and memory, and [resources](./resources.md). An untrusted
+project contributes none of these; user configuration still applies.
+
+By default, Zaly asks when opening a project interactively if you haven't made a
+choice. Your answer is saved for that project in your user configuration. To
+change it, toggle **Project** in `/resources --project`. Resource selections are
+remembered when you turn project trust off.
+
+- Set `"trust": "ask"` (default), `"always"`, or `"never"` in your user config to
+  control what happens for projects without a saved decision.
+- Pass `--trust` or `--no-trust` to override trust for one run without saving a
+  decision. Without an interactive prompt or an explicit trust decision, project
+  configuration stays disabled.
+
+Project trust and [tool permissions](./permissions.md) are separate. Trusting a
+project lets its configuration apply; it does not automatically approve tool calls.
 
 ## Minimal example
 

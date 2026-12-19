@@ -1,8 +1,7 @@
 import type { Logger } from "@zaly/shared/logger"
-import type { EnvPaths } from "@zaly/shared/paths"
 import type { Config, ConfigScope } from "./types.ts"
 
-import { homePath, normPath } from "@zaly/shared"
+import { normPath } from "@zaly/shared"
 import { JsonFile } from "@zaly/shared/json"
 import { readFile } from "node:fs/promises"
 import { settingsReviver } from "./reviver.ts"
@@ -12,12 +11,11 @@ type ConfigPatch = Config | ((prev?: Config) => Config)
 
 export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Config, Config> {
   #scope: T
-  #user?: ConfigFile<"user">
   #permissionError?: Error
-  #paths: EnvPaths
+  #trusted?: () => boolean
 
-  public constructor(paths: EnvPaths, scope: T, logger: Logger, user?: ConfigFile<"user">) {
-    super(normPath(paths.config, "config.json"), {
+  public constructor(dir: string, scope: T, logger: Logger, trusted?: () => boolean) {
+    super(normPath(dir, "config.json"), {
       default: {},
       logger: logger.child(`config:${scope}`),
       reader: scope === "user" ? undefined : (op) => this.#reader(op),
@@ -37,37 +35,28 @@ export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Co
         }
       },
     })
-    this.#paths = paths
     this.#scope = scope
-    this.#user = user
+    this.#trusted = trusted
   }
 
   async #reader(op: "read" | "update"): Promise<string | undefined> {
-    if (this.trusted) return readFile(this.path, "utf8")
+    if (this.#trusted?.() ?? true) return readFile(this.path, "utf8")
     if (op === "update") throw new Error(`Trust the project before updating ${this.path}`)
     return undefined
   }
 
-  get paths(): EnvPaths {
-    return this.#paths
-  }
-
   static async load<T extends ConfigScope>(
-    paths: EnvPaths,
+    dir: string,
     scope: T,
     logger: Logger,
-    user?: ConfigFile<"user">
+    trusted?: () => boolean
   ): Promise<ConfigFile<T>> {
-    const file = new ConfigFile<T>(paths, scope, logger, user)
+    const file = new ConfigFile<T>(dir, scope, logger, trusted)
     return await file.refresh()
   }
 
   get scope(): T {
     return this.#scope
-  }
-
-  get trusted(): boolean {
-    return this.#scope === "user" || this.#user?.$.resources?.[homePath(this.dir)]?.enabled === true
   }
 
   override async refresh(): Promise<this> {
