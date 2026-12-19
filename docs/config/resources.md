@@ -72,6 +72,11 @@ rule arrays. Patterns are relative to that category's directory:
 }
 ```
 
+A rule matches a resource's category-relative path or any of its parent folders.
+For example, `"brainstorming"` selects `brainstorming/SKILL.md`, `"!experimental"`
+excludes that skill folder and its descendants, and `"foo"` selects a plugin at
+`foo/index.ts`. Explicit patterns such as `"brainstorming/**"` also work.
+
 Rules are applied in order: `!pattern` deselects matches, and the last matching
 rule wins. An omitted category uses its normal default: on for user resources
 and enabled declared packs, off for loose project resources. An empty array

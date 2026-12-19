@@ -74,8 +74,11 @@ export class ResourceMatcher {
   }
 
   match(path: string): boolean {
+    const paths = [path]
+    for (let slash = path.lastIndexOf("/"); slash > 0; slash = path.lastIndexOf("/", slash - 1))
+      paths.push(path.slice(0, slash))
     let enabled = this.#initial
-    for (const rule of this.#rules) if (rule.match(path)) enabled = rule.enabled
+    for (const rule of this.#rules) if (paths.some(rule.match)) enabled = rule.enabled
     return enabled
   }
 }

@@ -48,6 +48,19 @@ function config(dir: string, scope: ConfigScope, settings: Config = {}) {
 }
 
 describe("ResourceMatcher", () => {
+  test.each([
+    [["brainstorming"], "brainstorming/SKILL.md", true],
+    [["!brainstorming"], "brainstorming/SKILL.md", false],
+    [["brainstorming/**"], "brainstorming/SKILL.md", true],
+    [["foo"], "foo/index.ts", true],
+    [["!foo"], "foo/index.ts", false],
+    [["!experimental"], "experimental/nested/demo/SKILL.md", false],
+    [["**", "!experimental", "experimental/review"], "experimental/review/SKILL.md", true],
+    [["brainstorming"], "brainstorming-other/SKILL.md", false],
+  ] as const)("matches file or parent folders: %j against %s", (rules, path, expected) => {
+    expect(new ResourceMatcher(rules).match(path)).toBe(expected)
+  })
+
   test("ordered rules support exclusion and later re-inclusion", () => {
     const matcher = new ResourceMatcher(["**", "!disabled/**", "disabled/review/**"])
     expect(matcher.match("demo/SKILL.md")).toBe(true)
