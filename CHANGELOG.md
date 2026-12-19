@@ -1,5 +1,73 @@
 # Changelog
 
+## [0.11.0](https://github.com/folke/zaly/compare/v0.10.0...v0.11.0) (2026-12-19)
+
+
+### ⚠ BREAKING CHANGES
+
+* **config:** ResourceFilter now uses separate ordered rule arrays for plugins, skills, commands, and themes, plus nested mcp.servers and mcp.tools selections. MCP tool rules match callable namespace.functionName actions. ResourceMatcher now matches category-relative names rather than full resource paths. Migration is best-effort and handles only category-prefixed filesystem rules and bare category names; broad or cross-category patterns require manual adjustment. MCP configuration is unreleased and has no migration.
+* **auth:** Stored API keys are now literal credentials rather than env/bash expressions. Remove AuthManager.getSecret and replace loadSearch auth options with secret resolver options; configure search credentials in config or environment variables.
+
+### 🚀 Enhancements
+
+* **agent:** enforce MCP action permissions ([fcf87ad](https://github.com/folke/zaly/commit/fcf87ad4fe0de0c0e5b14f68d2cbf17b28bb808e))
+* **ai:** add MCP connections and tool catalogs ([121f1e7](https://github.com/folke/zaly/commit/121f1e74bcc0d9eea8fcc880d0c8e1df4934f56e))
+* apply project trust across settings and resources ([b3fd207](https://github.com/folke/zaly/commit/b3fd2070da1bdc70d43612f0749538c79d999217))
+* **cli:** add bulk MCP tool hint toggles ([d1631fd](https://github.com/folke/zaly/commit/d1631fd2102691f9fe39050acc0b5e8cb8c6fa3f))
+* **cli:** expose MCP code mode and server picker ([86a1f56](https://github.com/folke/zaly/commit/86a1f568ab04cdfbce7b51c5d518375d66fb96c4))
+* **cli:** rename the pack manager to /packs ([c417cc8](https://github.com/folke/zaly/commit/c417cc88f6a88583cb9d39b2ee4705178051c886))
+* **cli:** unify pack and MCP resource management ([a159675](https://github.com/folke/zaly/commit/a159675240bfb09c830614a844b460e700a864a7))
+* **config:** separate project trust from resource selection ([3362acb](https://github.com/folke/zaly/commit/3362acb33e336d4807f2941f6cb3146c4140a031))
+* **config:** support MCP server definitions ([57dabb3](https://github.com/folke/zaly/commit/57dabb38ee95f31ba05c1e321dc046ab16b359b3))
+* **mcp:** enable servers by default ([66099d4](https://github.com/folke/zaly/commit/66099d446ee0f5cba53c30e12e006c38aed2f5bd))
+* **mcp:** render tool output in dedicated widgets ([842c0ec](https://github.com/folke/zaly/commit/842c0ec51ef56ab143cd296cc698110055bcb9dd))
+* **mcp:** simplify tool results and inspection output ([fccf7a8](https://github.com/folke/zaly/commit/fccf7a858e4506f9ddca5d7c9c9bd4916b1a4b6a))
+* **mcp:** support browser OAuth sign-in ([586db25](https://github.com/folke/zaly/commit/586db256980d109b154e2c28597beb9e69ff4c1e))
+* **mcp:** support OAuth client metadata documents ([f75dead](https://github.com/folke/zaly/commit/f75deaddf46077369fc3c44fccc992fe9468db62))
+* **mcp:** support plugin server registrations ([1b1b0ad](https://github.com/folke/zaly/commit/1b1b0ad8d28a3133ba98532281841441f6389881))
+* **shared:** add QuickJS bindings and BM25 scoring ([22f3cd9](https://github.com/folke/zaly/commit/22f3cd9686f84157376e7a35cc90ffbe3d157384))
+* **shared:** capture typed QuickJS console output ([18b7fa6](https://github.com/folke/zaly/commit/18b7fa6cf1a3b65c5eb5b127d099998f1561a925))
+* **tui:** support cancellation in confirmation dialogs ([471b573](https://github.com/folke/zaly/commit/471b573cfbf5b0098ce2ba5d6e3fe4e5babe96fc))
+
+
+### 🩹 Fixes
+
+* **cli:** preserve whitespace in slash command highlighting ([d512912](https://github.com/folke/zaly/commit/d5129129a23629948f912ba756cd76eb62f7095d))
+* **config:** match parent folders in resource rules ([0f4b0ab](https://github.com/folke/zaly/commit/0f4b0ab4c26e9decc617f4a88912b364f5e2cc79))
+* **config:** refresh project config when trust changes ([b7eefb7](https://github.com/folke/zaly/commit/b7eefb7253129e5b54e873c40261fc13bbc1a2fa))
+* **mcp:** match the Bash default timeout ([56d5759](https://github.com/folke/zaly/commit/56d575991a8cffa6bb2815737619e31e2cc0c7d2))
+* **mcp:** preserve console output when scripts fail ([f0643ad](https://github.com/folke/zaly/commit/f0643adb19c95d2896639d2c5717ecea15ad026a))
+* **mcp:** support larger media replies in code mode ([e914801](https://github.com/folke/zaly/commit/e9148012865c8b1c91200c9d360860ea1245e4d6))
+* **mcp:** warm connections without blocking interactive prompts ([6609aa2](https://github.com/folke/zaly/commit/6609aa28f8a4acddb3c40aaa52d8514606906aaa))
+* **models:** update models.dev catalog ([#119](https://github.com/folke/zaly/issues/119)) ([ae9ca19](https://github.com/folke/zaly/commit/ae9ca1988797869c3c9f487a07e3feb731ec6dea))
+* **shared:** sort JSON keys with schema first ([61fe503](https://github.com/folke/zaly/commit/61fe5039ee1297931120b3f665717621b88c61c8))
+* **tui:** slow down terminal progress interval ([e4494e2](https://github.com/folke/zaly/commit/e4494e23c02d6b4b80d9a6720af0237dabff19cc))
+
+
+### 🔥 Performance
+
+* **mcp:** defer client and OAuth imports until needed ([8c7c4e0](https://github.com/folke/zaly/commit/8c7c4e01262c9e05553ad3e916a57be1a60d1197))
+
+
+### 💅 Refactors
+
+* **agent:** shorten agent and environment prompts ([1dc131a](https://github.com/folke/zaly/commit/1dc131a172614c4f169ec498f4941b121426339b))
+* **agent:** shorten Bash description guidance ([05b2140](https://github.com/folke/zaly/commit/05b214080896f4fadfeb3edecfec29b0baeb9bb6))
+* **auth:** separate secret storage and resolution ([00b9dad](https://github.com/folke/zaly/commit/00b9dadc29c0c92f886f54742674a79ccc383875))
+* **config:** split resource filters into ordered category rules ([4c0b561](https://github.com/folke/zaly/commit/4c0b561329305f764266e4d067e5d42dad858c59))
+
+
+### 📖 Documentation
+
+* highlight MCP Code Mode and native terminal UI ([e201d99](https://github.com/folke/zaly/commit/e201d99ad41574e91dabb9b836f46ca65350469c))
+* sync plugin API and code widget references ([0873795](https://github.com/folke/zaly/commit/08737956bacc987ed04e77082908d08b8424a59d))
+
+
+### ✅ Tests
+
+* **ai:** avoid volatile model ID in session header checks ([b71519d](https://github.com/folke/zaly/commit/b71519db3fdd17442b8497c21a1f5d0b0b62c9ce))
+* **cli:** allow CI headroom for MCP runtime integration ([4959128](https://github.com/folke/zaly/commit/49591283335ddafd060826c3195e346a7cb0b0cf))
+
 ## [0.10.0](https://github.com/folke/zaly/compare/v0.9.0...v0.10.0) (2026-12-16)
 
 
