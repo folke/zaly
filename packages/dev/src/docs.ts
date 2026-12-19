@@ -4,17 +4,17 @@ import type { App } from "../../cli/src/app/app.ts"
 
 import { copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises"
 import { join } from "pathe"
-import { permissionPresets } from "../../agent/src/permissions/presets.ts"
 import { toolRegistry } from "../../agent/src/tools/registry.ts"
 import { appActions } from "../../cli/src/app/actions.ts"
 import { Cli, mainCommand } from "../../cli/src/cli.ts"
 import { modelsCommand } from "../../cli/src/commands/models.ts"
-import ConfigSchema from "../../config/assets/schemas/config.schema.json" with { type: "json" }
-import { defaultSettings } from "../../config/src/defaults.ts"
 import { defaultActions } from "../../tui/src/input/defaults.ts"
 import { pluginReference } from "./docs-plugin.ts"
+import { settingsReference } from "./docs-settings.ts"
 import { widgetReferences } from "./docs-widgets.ts"
 import { workspace } from "./utils.ts"
+
+export { schemaType, settingsReference } from "./docs-settings.ts"
 
 export const referenceRegions: Record<string, string> = {
   "cli.md": "cli",
@@ -32,80 +32,6 @@ const cell = (value: string) =>
     .replaceAll("|", String.raw`\|`)
     .replaceAll("\n", " ")
 const json = (value: unknown) => `\n\`\`\`json\n${JSON.stringify(value, undefined, 2)}\n\`\`\`\n`
-
-type Schema = {
-  type?: string
-  description?: string
-  enum?: unknown[]
-  const?: unknown
-  properties?: Record<string, Schema | undefined>
-  items?: Schema
-  required?: string[]
-  $ref?: string
-  anyOf?: Schema[]
-  oneOf?: Schema[]
-  additionalProperties?: boolean | Schema
-}
-
-export function schemaType(
-  schema: Schema,
-  definitions: Record<string, Schema | undefined> = {}
-): string {
-  if ("const" in schema) return JSON.stringify(schema.const)
-  if (schema.enum) return schema.enum.map((value) => JSON.stringify(value)).join(" | ")
-  if (schema.$ref) {
-    const name = decodeURIComponent(schema.$ref.split("/").at(-1) ?? "object")
-      .replaceAll("~1", "/")
-      .replaceAll("~0", "~")
-    return definitions[name] ? schemaType(definitions[name], definitions) : name
-  }
-  if (schema.type === "array") return `Array<${schemaType(schema.items ?? {}, definitions)}>`
-  const variants = schema.anyOf ?? schema.oneOf
-  if (variants) return variants.map((variant) => schemaType(variant, definitions)).join(" | ")
-  return schema.type ?? "unknown"
-}
-
-export function settingsReference(): string {
-  const definitions = ConfigSchema.definitions as Record<string, Schema | undefined>
-  const root = ConfigSchema as Schema
-  const deref = (schema: Schema): Schema => {
-    if (!schema.$ref) return schema
-    const name = decodeURIComponent(schema.$ref.split("/").at(-1)!)
-      .replaceAll("~1", "/")
-      .replaceAll("~0", "~")
-    const target = definitions[name]
-    if (!target) throw new Error(`Missing settings schema definition: ${name}`)
-    return { ...deref(target), ...schema, $ref: undefined }
-  }
-  const lines: string[] = []
-  const walk = (schema: Schema, path: string, defaults: unknown) => {
-    const resolved = deref(schema)
-    if (path) {
-      lines.push(`## ${code(path)}`, "", `**Type:** ${code(schemaType(resolved, definitions))}`, "")
-      if (resolved.description) lines.push(prose(resolved.description), "")
-      if (defaults !== undefined && !resolved.properties)
-        lines.push(
-          `**Default:** ${path === "system.npm" ? "runtime-dependent" : code(JSON.stringify(defaults))}`,
-          ""
-        )
-      if (resolved.additionalProperties && typeof resolved.additionalProperties === "object")
-        lines.push("Values:", json(deref(resolved.additionalProperties)))
-    }
-    for (const [key, property] of Object.entries(resolved.properties ?? {})) {
-      if (!property) continue
-      walk(
-        property,
-        path ? `${path}.${key}` : key,
-        (defaults as Record<string, unknown> | undefined)?.[key]
-      )
-    }
-  }
-  walk(root, "", { ...defaultSettings, editor: undefined })
-  lines.push("## Permission presets", "")
-  for (const [name, preset] of Object.entries(permissionPresets))
-    lines.push(`### ${name}`, "", preset.description, "", json(preset.rules))
-  return lines.join("\n")
-}
 
 export async function referencePages(): Promise<Record<string, string>> {
   // Construct metadata only: action handlers and CLI setup/run hooks are never executed.

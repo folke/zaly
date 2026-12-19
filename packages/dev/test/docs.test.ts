@@ -17,27 +17,39 @@ test("schema types describe enums, arrays, alternatives, and references", () => 
   expect(schemaType({ anyOf: [{ type: "string" }, { type: "boolean" }] })).toBe("string | boolean")
   expect(schemaType({ $ref: "#/components/schemas/ResourceFilter" })).toBe("ResourceFilter")
   expect(schemaType({})).toBe("unknown")
-  expect(
-    schemaType(
-      { anyOf: [{ const: "auto" }, { $ref: "#/definitions/Theme" }] },
-      {
-        Theme: { enum: ["dark", "light"] },
-      }
-    )
-  ).toBe('"auto" | "dark" | "light"')
+  expect(schemaType({ anyOf: [{ const: "auto" }, { $ref: "#/definitions/Theme" }] })).toBe(
+    '"auto" | Theme'
+  )
 })
 
 test("settings include nested defaults, resolved resource filters, and permission rules", () => {
   const page = settingsReference()
-  expect(page).toContain("## `compaction.threshold`")
+  expect(page).toContain("### `compaction.threshold`")
   expect(page).toContain("**Default:** `0.95`")
-  expect(page).toContain('"enabled"')
+  expect(page).toContain("enabled?: boolean")
   expect(page).toContain("### readonly")
-  expect(page).toContain("permissions.write.allow")
+  expect(page).toContain("### `permissions.write`")
+  expect(page).not.toContain("### `permissions.write.allow`")
+  expect(page).toContain("### `PathRules` {#type-pathrules}")
+  expect(page).toContain("Record<string, ResourceFilter>")
+  expect(page).not.toContain('"additionalProperties"')
+  expect(page).not.toContain('"anyOf"')
   expect(page).not.toContain("bash(sudo:*)")
   expect(page).toContain("runtime-dependent")
   expect(page).toContain('"catppuccin-mocha"')
   expect(page).not.toContain("structure-")
+})
+
+test("settings keep groups compact and link shared types once", () => {
+  const page = settingsReference()
+  expect(page.match(/^### `PathRules`/gm)).toHaveLength(1)
+  expect(page).toContain("[`PathRules`](#type-pathrules)")
+  expect(page).toContain("| `allow` | `Array<string>`")
+  expect(page).toContain('| `ui.footer.right` | `Array<string>` | `["model reasoning"]`')
+  expect(page).toContain("ui?: {\n")
+  expect(page).toContain("footer?: object;")
+  expect(page).not.toContain("## `permissions.write.allow`")
+  expect(page).not.toContain('"$ref"')
 })
 
 test("reference generation reads live CLI, action, keybinding, and tool definitions deterministically", async () => {

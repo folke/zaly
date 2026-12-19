@@ -53,8 +53,6 @@ export default defineConfig<DefaultTheme.Config & { runtime: { bun: string; node
       { text: "Guide", link: "/guide/" },
       { text: "Config", link: "/config/" },
       { text: "Extend", link: "/extend/" },
-      { text: "Reference", link: "/reference/cli" },
-      { text: "Developer", link: "/developer" },
     ],
     sidebar: [
       {
