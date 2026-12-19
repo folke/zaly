@@ -263,9 +263,17 @@ test("MCP merges trusted project definitions by server name without inheriting c
     await manager.refresh()
     expect(manager.$.mcp).toEqual(user.mcp)
 
-    await manager.user.set(["resources", homePath(projectDir)], { enabled: true })
-    await manager.refresh()
+    const observed: (Config["mcp"])[] = []
+    manager.on("update", () => {
+      observed.push(manager.$.mcp)
+    })
+    const id = homePath(projectDir)
+    await manager.update({ resources: { [id]: { enabled: true } } })
     expect(manager.$.mcp).toEqual({ ...user.mcp, ...project.mcp })
+    await manager.update({ resources: { [id]: { enabled: false } } })
+    expect(manager.$.mcp).toEqual(user.mcp)
+    expect(manager.project.$.mcp).toBeUndefined()
+    expect(observed).toEqual([{ ...user.mcp, ...project.mcp }, user.mcp])
   } finally {
     if (previous === undefined) delete process.env.ZALY_CONFIG
     else process.env.ZALY_CONFIG = previous

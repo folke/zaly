@@ -121,10 +121,15 @@ export class ConfigManager extends Emitter<ConfigEvents> {
 
   async update(patch: ConfigPatch, scope: "user" | "project" = "user"): Promise<void> {
     const prev = structuredClone(this.config)
+    const trusted = this.trusted === true
     const file = scope === "user" ? this.#user : this.#project
     await file.update(patch)
-    this.#config = undefined
-    this.#resources = undefined
+    try {
+      if (scope === "user" && trusted !== (this.trusted === true)) await this.#project.refresh()
+    } finally {
+      this.#config = undefined
+      this.#resources = undefined
+    }
     void this.emit("update", { prev, scope })
   }
 
