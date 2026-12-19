@@ -93,12 +93,6 @@ export class AuthManager {
         verify?: boolean;
     }): Promise<ApiKey | undefined>;
     // (undocumented)
-    getSecret(id: string, opts?: {
-        apiKey?: string;
-        env?: string[];
-        resolve?: boolean;
-    }): Promise<ApiKey | undefined>;
-    // (undocumented)
     static load(path: string, opts?: AuthManagerOpts): Promise<AuthManager>;
     // (undocumented)
     get logger(): Logger | undefined;

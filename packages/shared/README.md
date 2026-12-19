@@ -23,6 +23,7 @@ Most users should install [`@zaly/cli`](../cli) instead.
 - **Templates** — small VM-backed template renderer used by zaly commands.
 - **QuickJS** (`@zaly/shared/quickjs`) — run async JavaScript in a fresh worker and VM, with captured logs and explicitly supplied host functions.
 - **Filesystem** — path, glob, find, JSON, and atomic write utilities.
+- **Secrets** (`@zaly/shared/secrets`) — private, literal credential storage with `Secrets`, synchronous env interpolation with `resolveEnv()`, and async env/bash resolution with `resolveSecret()`. Resolution never looks up stored entries or recursively interprets resolved values.
 
 ## License
 

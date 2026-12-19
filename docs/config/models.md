@@ -72,6 +72,47 @@ This means changing an environment variable may not replace a credential already
 stored for that provider. Credential storage is in the user state directory's
 `auth.json`; see [paths](../reference/paths.md). Never share that file.
 
+## Configured secrets
+
+`auth.json` is a managed credential store, not configuration: saved API keys and
+OAuth credentials are used literally. Put environment references or secret-manager
+commands in the provider's `apiKey` setting in `models.json`, not in `auth.json`.
+Configured keys support `$VAR`, `${VAR}`, and an explicit leading `!` command such
+as `!pass show services/example`. Search keys in `config.search.apiKey` use the
+same resolution, but do not look up entries in the provider credential store.
+
+For example, a provider entry in `models.json` can use a password manager:
+
+```json
+{
+  "openai": {
+    "apiKey": "!pass show services/openai"
+  }
+}
+```
+
+Search credentials belong in `config.json` or the backend's environment variables:
+
+```json
+{
+  "search": {
+    "provider": "auto",
+    "apiKey": {
+      "exa": "!pass show services/exa",
+      "brave": "$BRAVE_SEARCH_KEY"
+    }
+  }
+}
+```
+
+Secret-manager commands run locally with Zaly's privileges, outside the agent's
+Bash tool permissions. Only configure commands you trust.
+
+Expressions are resolved once when needed. A value returned by an environment
+variable or command is literal; it is not expanded or executed again. Provider
+listing can inspect a configured command without executing it. Missing variables
+and failed commands are reported without printing the secret expression or output.
+
 ## Select and switch models
 
 Use `/model` to choose a model, `/model --all` to include unauthenticated entries,

@@ -49,6 +49,7 @@ export default defineConfig({
     quickjs: "src/quickjs/index.ts",
     "quickjs/worker": "src/quickjs/worker.ts",
     registry: "src/registry.ts",
+    secrets: "src/secrets.ts",
     shell: "src/shell.ts",
     template: "src/template.ts",
     text: "src/text.ts",

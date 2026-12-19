@@ -1,8 +1,10 @@
+import type { ResolveSecretOptions } from "@zaly/shared/secrets"
 import type { Search, SearchOptions, SearchProvider } from "./types.ts"
 
-import { AiError, AuthManager } from "@zaly/ai"
+import { AiError } from "@zaly/ai"
 import { toError } from "@zaly/shared"
 import { createRegistry } from "@zaly/shared/registry"
+import { resolveSecret } from "@zaly/shared/secrets"
 import { braveSearchBackend } from "./brave.ts"
 import { exaSearchBackend } from "./exa.ts"
 import { firecrawlSearchBackend } from "./firecrawl.ts"
@@ -19,9 +21,8 @@ export const searchRegistry = createRegistry<() => SearchProvider>("search backe
 const builtin = new Set(searchRegistry.keys())
 
 export async function loadSearch(
-  opts: { search?: SearchOptions; auth?: AuthManager } = {}
+  opts: { search?: SearchOptions; secrets?: ResolveSecretOptions } = {}
 ): Promise<Search> {
-  const auth = opts.auth ?? AuthManager.basic()
   const provider = opts.search?.provider ?? "auto"
   const apiKeys = typeof opts.search?.apiKey === "object" ? opts.search.apiKey : {}
   if (provider !== "auto" && typeof opts.search?.apiKey === "string")
@@ -31,13 +32,22 @@ export async function loadSearch(
     const backend = searchRegistry.load(name)
     const ret: Search = { ...backend, available: false, name, provider: backend }
     try {
-      ret.apiKey = await auth.getSecret(`search:${name}`, {
-        apiKey: apiKeys[name],
-        env: backend.env,
-        resolve,
-      })
+      const configured = apiKeys[name]
+      if (configured) {
+        const key = resolve ? await resolveSecret(configured, opts.secrets) : configured
+        if (key) ret.apiKey = { key, source: "config" }
+      } else {
+        for (const variable of backend.env ?? []) {
+          const key = (opts.secrets?.variables ?? process.env)[variable]
+          if (key) {
+            ret.apiKey = { details: variable, key, source: "env" }
+            break
+          }
+        }
+      }
       ret.available = ret.apiKey !== undefined || backend.needApiKey === false
     } catch (error) {
+      opts.secrets?.signal?.throwIfAborted()
       ret.error = toError(error)
     }
     return ret
@@ -90,7 +100,6 @@ function formatHelp(providers: Search[], opts: SearchOptions): string {
             ? "config.search.apiKey"
             : `config.search.apiKey.${s.name}`
       else if (s.apiKey?.source === "env") source = `$${s.apiKey.details}`
-      else if (s.apiKey?.source === "store") source = `store.search:${s.name}`
       source = source ? `\`${source}\`` : "no API key"
       ret.push(`- [x] **${s.name}**: with ${source} (ready)`)
     } else {

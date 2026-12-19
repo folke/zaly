@@ -10,6 +10,7 @@ import type { McpAuthStatus, McpAuthStore, McpSignInCallbacks } from "./oauth.ts
 import type { McpTool } from "./tools.ts"
 
 import { SdkError, SdkErrorCode } from "@modelcontextprotocol/client"
+import { resolveEnv } from "@zaly/shared/secrets"
 import { isDeepStrictEqual } from "node:util"
 import { isLoopback, McpAuthCancelledError, McpAuthError, McpOAuth } from "./oauth.ts"
 
@@ -24,17 +25,10 @@ function authStatus(error: unknown): McpAuthStatus | undefined {
 
 export type McpToolDefinition = ListToolsResult["tools"][number]
 
-function resolveEnv(values?: Record<string, string>): Record<string, string> | undefined {
-  if (!values) return
-  return Object.fromEntries(
-    Object.entries(values).map(([key, value]) => [
-      key,
-      value.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_, name: string) => {
-        const resolved = process.env[name]
-        if (resolved === undefined) throw new Error(`Missing environment variable ${name}`)
-        return resolved
-      }),
-    ])
+function resolveValues(values?: Record<string, string>) {
+  return (
+    values &&
+    Object.fromEntries(Object.entries(values).map(([key, value]) => [key, resolveEnv(value)]))
   )
 }
 
@@ -289,7 +283,7 @@ export class McpClient {
         args: config.args,
         command: config.command,
         cwd: this.cwd,
-        env: resolveEnv(config.env),
+        env: resolveValues(config.env),
         maxBufferSize: 32 * 1024 * 1024,
         stderr: "ignore",
       })
@@ -297,7 +291,7 @@ export class McpClient {
     const url = new URL(config.url)
     if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.hash)
       throw new Error("MCP requires an HTTP(S) URL without user info")
-    const headers = new Headers(resolveEnv(config.headers))
+    const headers = new Headers(resolveValues(config.headers))
     const secure = url.protocol === "https:" || isLoopback(url)
     if (headers.keys().next().done === false && !secure)
       throw new Error("MCP headers require HTTPS outside loopback")

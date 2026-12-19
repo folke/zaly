@@ -9,7 +9,7 @@ import type {
 import type { MaybePromise } from "@zaly/shared"
 
 import { auth, extractWWWAuthenticateParams } from "@modelcontextprotocol/client"
-import { JsonFile } from "@zaly/shared/json"
+import { Secrets } from "@zaly/shared/secrets"
 import { randomBytes } from "node:crypto"
 import { createServer } from "node:http"
 import { oauthPages } from "../auth/oauth/page.ts"
@@ -68,12 +68,12 @@ type Endpoint = { issuer: string; credentials: Record<string, Credentials> }
 type Store = Record<string, Endpoint>
 
 export class McpAuthStore {
-  #file?: JsonFile<Store, Store>
+  #file?: Secrets<Store>
   #loaded?: Promise<unknown>
   #memory: Store = {}
 
   constructor(path?: string) {
-    if (path) this.#file = new JsonFile<Store, Store>(path, { default: {}, mode: 0o600 })
+    if (path) this.#file = new Secrets<Store>(path)
   }
 
   async get(endpoint: string): Promise<Credentials | undefined> {

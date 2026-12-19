@@ -20,6 +20,11 @@ const matcher = new ResourceMatcher("", { include: ["mcp/fixture/tools/get_*"] }
 assert.equal(matcher.match("/mcp/fixture/tools/get_test"), true)
 assert.equal(matcher.match("/mcp/fixture/tools/write_test"), false)
 
+const { Secrets, resolveEnv, resolveSecret } = await import("@zaly/shared/secrets")
+assert.equal(typeof Secrets, "function")
+assert.equal(resolveEnv("$TOKEN", { variables: { TOKEN: "$LITERAL" } }), "$LITERAL")
+assert.equal(await resolveSecret("!printf '%s' '$LITERAL'"), "$LITERAL")
+
 const { bm25 } = await import("@zaly/shared/bm25")
 assert.ok(bm25([["search"], ["write"]])(["search"])[0] > 0)
 

@@ -69,7 +69,10 @@ export const searchTool = defineTool({
     args,
     ctx: ToolContext
   ): Promise<{ content: (MetaPart | TextPart)[]; meta: SearchToolMeta }> {
-    const backend = await loadSearch({ auth: ctx.auth, search: ctx.search })
+    const backend = await loadSearch({
+      search: ctx.search,
+      secrets: { bash: ctx.bash, cwd: ctx.cwd, processEnv: ctx.env, signal: ctx.signal },
+    })
     ctx.signal?.throwIfAborted()
     const limit = args.limit ?? DEFAULT_LIMIT
     const t0 = Date.now()

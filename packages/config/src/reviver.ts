@@ -1,57 +1,62 @@
 import type { Config } from "./types.ts"
 
+import { resolveEnv } from "@zaly/shared/secrets"
+
 export type ReviverType = "env"
 export type ReviverIssue = { type: ReviverType; path: string; value: string; msg: string }
 
-type ReviverCtx = {
-  issues: ReviverIssue[]
-  path: string
+// Consumers resolve these expressions once, when they need the values.
+const excluded = new Set(["editor", "search.apiKey", "mcp.*.headers", "mcp.*.env"])
+
+function isExcluded(path: string[]) {
+  return [...excluded].some((pattern) => {
+    const parts = pattern.split(".")
+    return (
+      parts.length <= path.length &&
+      parts.every((part, index) => part === "*" || part === path[index])
+    )
+  })
 }
 
+function transform(
+  value: unknown,
+  path: string[] = [],
+  display = "settings",
+  issues?: ReviverIssue[]
+): unknown {
+  if (isExcluded(path)) return value
+  if (typeof value === "string")
+    return resolveEnv(value, {
+      onMissing: (_name, reference) =>
+        issues?.push({
+          msg: `env var \`${reference}\` is not set`,
+          path: display,
+          type: "env",
+          value: reference,
+        }),
+      strict: false,
+    })
+  if (Array.isArray(value))
+    return value.map((child, index) =>
+      transform(child, [...path, String(index)], `${display}[${index}]`, issues)
+    )
+  if (value && typeof value === "object")
+    return Object.fromEntries(
+      Object.entries(value).map(([key, child]) => [
+        key,
+        transform(child, [...path, key], `${display}.${key}`, issues),
+      ])
+    )
+  return value
+}
+
+/** JSON.parse invokes this bottom-up; transform only the root so full paths are known. */
 export function settingsReviver(key: string, value: unknown) {
-  return reviver(key, value)
+  return key === "" ? transform(value) : value
 }
 
 export function settingsReviverIssues(settings: Config) {
   const issues: ReviverIssue[] = []
-  check("settings", settings, { issues, path: "settings" })
+  transform(settings, [], "settings", issues)
   return issues
-}
-
-function reviver(key: string, value: unknown, ctx?: ReviverCtx) {
-  // The editor command must not interpolate variables loaded from the project.
-  if (key === "editor" || typeof value !== "string") return value
-  if (value.includes("$")) return envReviver(key, value, ctx)
-  return value
-}
-
-function envReviver(_key: string, value: string, ctx?: ReviverCtx) {
-  return value.replace(
-    /\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g,
-    (match, braced, bare) => {
-      const res = process.env[braced ?? bare]
-      if (res === undefined && ctx)
-        ctx.issues.push({
-          msg: `env var \`${match}\` is not set`,
-          path: ctx.path,
-          type: "env",
-          value: match,
-        })
-      return res ?? match
-    }
-  )
-}
-
-function check(key: string, value: unknown, ctx: ReviverCtx) {
-  reviver(key, value, ctx)
-  if (typeof value === "object" && value !== null) {
-    const isArray = Array.isArray(value)
-    for (const k of Object.keys(value)) {
-      const next = isArray ? `${ctx.path}[${k}]` : `${ctx.path}.${k}`
-      check(k, value[k as keyof typeof value], {
-        issues: ctx.issues,
-        path: next,
-      })
-    }
-  }
 }

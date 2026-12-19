@@ -15,8 +15,10 @@ Important files/directories:
 
 - Config directory: `config.json`, `models.json`, `.env`, `commands/`, `skills/`,
   `themes/`, and `plugins/`.
-- State directory: `state.json` for cross-run preferences and `auth.json` for
-  credentials. Neither is the project configuration file.
+- State directory: `state.json` for cross-run preferences, `auth.json` for managed
+  provider credentials, and `mcp-auth.json` for endpoint/issuer-bound MCP OAuth
+  credentials. Credential stores contain literal values, not env or shell
+  expressions. None of these files is the project configuration file.
 - Data directory: `sessions/` for persisted histories and `plugins/` for installed
   plugin material. Local plugin source in config and installed plugin data are distinct.
 - Project `.zaly/`: `config.json` and project-local resource directories. Discovery

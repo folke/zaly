@@ -31,7 +31,10 @@ Add an `mcp` entry to your [user `config.json` or project `.zaly/config.json`](.
 - **Streamable HTTP:** Set `url` to the server's MCP endpoint. Use optional `headers` for credentials or other request headers. Headers require HTTPS outside loopback.
 - **stdio:** Set `command` to an installed executable and pass arguments separately in `args`. Zaly launches it without a shell, from the agent's working directory. Use `env` for extra environment variables.
 
-Both `headers` and `env` support `${VAR}` references. Only connect to servers you trust. Local servers run with your user's privileges, outside Zaly's Bash sandbox and file permissions.
+Both `headers` and `env` support `$VAR` and `${VAR}` references. These values are
+resolved once when connecting, not while loading config. Missing variables fail
+the connection; resolved values are literal. These fields do not execute `!`
+commands. Only connect to servers you trust. Local servers run with your user's privileges, outside Zaly's Bash sandbox and file permissions.
 
 ### Sign in to an HTTP server
 

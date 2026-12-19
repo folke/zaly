@@ -114,6 +114,10 @@
       "bun": "./src/registry.ts",
       "default": "./dist/registry.mjs"
     },
+    "./secrets": {
+      "bun": "./src/secrets.ts",
+      "default": "./dist/secrets.mjs"
+    },
     "./shell": {
       "bun": "./src/shell.ts",
       "default": "./dist/shell.mjs"
@@ -168,6 +172,7 @@
       "./prop": "./dist/prop.mjs",
       "./quickjs": "./dist/quickjs.mjs",
       "./registry": "./dist/registry.mjs",
+      "./secrets": "./dist/secrets.mjs",
       "./shell": "./dist/shell.mjs",
       "./template": "./dist/template.mjs",
       "./text": "./dist/text.mjs",
