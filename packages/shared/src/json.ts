@@ -8,6 +8,18 @@ import { normPath, prettyPath } from "./path.ts"
 import { propGet, propSet } from "./prop.ts"
 import { atomicWriteFile, safeStringify, withError, withLock } from "./utils.ts"
 
+function sortKeys(_key: string, value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value
+  return Object.fromEntries(
+    Object.entries(value).toSorted(([a], [b]) => {
+      if (a === b) return 0
+      if (a === "$schema") return -1
+      if (b === "$schema") return 1
+      return a < b ? -1 : 1
+    })
+  )
+}
+
 export type JsonObject = { [Key in string]: JsonValue }
 export type JsonArray = JsonValue[] | readonly JsonValue[]
 export type JsonPrimitive = string | number | boolean | null | undefined
@@ -132,7 +144,7 @@ export class JsonFile<T extends JsonObject = JsonObject, D extends T | undefined
       if (value !== undefined) {
         const schema = this.#opts.schema
         if (schema !== undefined) value = { ...value, $schema: schema }
-        const text = `${safeStringify(value, undefined, 2)}\n`
+        const text = `${safeStringify(value, sortKeys, 2)}\n`
         if (this.#opts.validate) await this.#opts.validate(JSON.parse(text, this.#opts.reviver))
         await atomicWriteFile(this.#path, text, { mode: this.#opts.mode })
         await this.#opts.onWrite?.(text)
