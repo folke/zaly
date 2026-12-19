@@ -275,7 +275,7 @@
     "mitata": "^1.0.34",
     "slice-ansi": "^10.0.1",
     "string-width": "^9.0.0",
-    "wrap-ansi": "^10.0.2"
+    "wrap-ansi": "^11.0.0"
   },
   "optionalDependencies": {
     "sharp": "^0.35.6"
