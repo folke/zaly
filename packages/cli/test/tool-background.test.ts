@@ -1,11 +1,11 @@
 import type { Tool } from "@zaly/ai"
 
-import { WidgetCollection } from "@zaly/plugin/widgets"
 import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx } from "@zaly/tui"
 import { expect, test } from "vitest"
 import { Tasks } from "../../agent/src/tasks.ts"
 import { toolCall, ToolView } from "../src/app/widgets/tool.ts"
+import { toolApp } from "./helpers/tool-app.ts"
 
 test.each(["success", "error"] as const)(
   "completed live tasks drop background styling on %s",
@@ -32,8 +32,8 @@ test.each(["success", "error"] as const)(
       taskId: "live-task",
       type: "tool-call" as const,
     }
-    const view = new ToolView({ call, cwd: process.cwd(), tasks })
-    const node = toolCall(view, new WidgetCollection())
+    const view = new ToolView({ call, cwd: process.cwd() })
+    const node = toolCall(view, toolApp({ tasks }))
     const ctx = await createCtx({ width: 100 })
     try {
       const [response] = await tasks.run([call], {})
@@ -69,7 +69,7 @@ test("backgrounded results show the timeline marker and errors take color priori
     cwd: process.cwd(),
     result: { content: "partial output", partial: true },
   })
-  const node = toolCall(view, new WidgetCollection())
+  const node = toolCall(view, toolApp())
   const ctx = await createCtx({ width: 100 })
   try {
     let rows = await node.render(ctx)

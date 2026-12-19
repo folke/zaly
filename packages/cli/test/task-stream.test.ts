@@ -4,6 +4,7 @@ import { createRoot } from "@zaly/tui"
 import { expect, test } from "vitest"
 import { Tasks } from "../../agent/src/tasks.ts"
 import { ToolView } from "../src/app/widgets/tool.ts"
+import { toolApp } from "./helpers/tool-app.ts"
 
 function setup(poll?: () => ToolReturn) {
   const finished = Promise.withResolvers<string>()
@@ -30,8 +31,8 @@ function setup(poll?: () => ToolReturn) {
     type: "tool-call" as const,
   }
   return createRoot((dispose) => {
-    const view = new ToolView({ call, cwd: process.cwd(), tasks })
-    view.attach()
+    const view = new ToolView({ call, cwd: process.cwd() })
+    view.attach(toolApp({ tasks }))
     return { call, dispose, finished, tasks, view, update: (value: string) => update?.(value) }
   })
 }

@@ -1,8 +1,8 @@
 import type { TaskInfo, Tasks } from "@zaly/agent"
 import type { ParamsOf, Tool, ToolCallPart } from "@zaly/ai"
-import type { ToolProps, ToolResultSnapshot, WidgetMode } from "@zaly/plugin"
-import type { WidgetCollection } from "@zaly/plugin/widgets"
-import type { Accessor, Reactive, SignalStore } from "@zaly/tui"
+import type { ToolProps, ToolResultSnapshot } from "@zaly/plugin"
+import type { Accessor, SignalStore } from "@zaly/tui"
+import type { App } from "../app.ts"
 import type { BubbleProps } from "./bubble.ts"
 
 import { parseJson, safeParseToolParams } from "@zaly/ai"
@@ -22,11 +22,8 @@ export type ToolViewOpts<T extends Tool = Tool> = {
   result?: ToolResultSnapshot<T>
   params?: ToolViewParams<T>
   liveResult?: ToolResultSnapshot<T>
-  tasks?: Tasks
   /** Keeps the widget live/sticky; replay can hold already-completed calls. */
   pending?: Accessor<boolean>
-  /** How the tool view is displayed in the transcript. Collapsed views do not show results. */
-  mode?: Reactive<WidgetMode>
   /** When true in compact mode, the bubble won't add extra padding */
   join?: boolean
 }
@@ -87,10 +84,6 @@ export class ToolView<T extends Tool = Tool> {
 
   get desc() {
     return this.#args().desc
-  }
-
-  get mode() {
-    return unwrap(this.#opts.mode) ?? "preview"
   }
 
   get pending() {
@@ -180,8 +173,8 @@ export class ToolView<T extends Tool = Tool> {
     return () => ac.abort()
   }
 
-  attach() {
-    const tasks = this.#opts.tasks
+  attach(app?: App) {
+    const tasks = app?.ctx.$agent?.tasks
     if (tasks)
       effect(() => {
         const id = this.call.taskId
@@ -220,10 +213,16 @@ export class ToolView<T extends Tool = Tool> {
         untrack(repair)
       } else this.#updateParams(args)
     })
-    return this.#props()
+    return this.#props(app)
   }
 
-  #props(): ToolProps<T> {
+  #props(app?: App): ToolProps<T> {
+    const mode = memo(
+      () =>
+        (app?.state.mode === "preview" && app.$.ui.collapsedTools.includes(this.name)
+          ? "compact"
+          : app?.state.mode) ?? "preview"
+    )
     // oxlint-disable-next-line typescript/no-this-alias
     const view = this
     return {
@@ -234,7 +233,7 @@ export class ToolView<T extends Tool = Tool> {
         return view.desc
       },
       get mode() {
-        return view.mode
+        return mode()
       },
       get name() {
         return view.name
@@ -252,10 +251,10 @@ export class ToolView<T extends Tool = Tool> {
   }
 }
 
-export const toolCall = widget((view: Readonly<ToolView>, widgets: WidgetCollection) => {
-  const props = view.attach()
+export const toolCall = widget((view: Readonly<ToolView>, app: App) => {
+  const props = view.attach(app)
   const base = toolRenderer(view.name)
-  const custom = widgets.get("tool", { kind: view.name })
+  const custom = app.ctx.widgets.get("tool", { kind: view.name })
   const r = { ...base, ...custom }
 
   const backgrounded = memo(() => view.toolResult?.partial === true && view.task?.status !== "done")
@@ -269,11 +268,13 @@ export const toolCall = widget((view: Readonly<ToolView>, widgets: WidgetCollect
     return "success"
   })
   const isError = memo(() => view.result?.isError ?? false)
-  const showResult = memo(() => view.mode !== "compact" && view.result !== undefined && !isError())
+  const showResult = memo(() => props.mode !== "compact" && view.result !== undefined && !isError())
 
   return bubble(
     {
-      compact: memo(() => view.join && view.mode === "compact"),
+      // Only show the bubble in compact mode if the tool call is joined with the previous one,
+      // and global widget mode is compact.
+      compact: view.join ? memo(() => app.state.mode === "compact") : undefined,
       pending: memo(() => view.pending),
       style: status,
     },

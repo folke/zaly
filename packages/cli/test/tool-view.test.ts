@@ -1,12 +1,12 @@
 import type { ToolCallPart } from "@zaly/ai"
 
-import { WidgetCollection } from "@zaly/plugin/widgets"
 import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx, createRoot, memo, signal } from "@zaly/tui"
 import { show } from "@zaly/tui/widgets/show"
 import { afterEach, expect, test, vi } from "vitest"
 import { ToolView } from "../src/app/widgets/tool.ts"
 import { genericRenderer } from "../src/app/widgets/tools/default.ts"
+import { toolApp } from "./helpers/tool-app.ts"
 
 const ai = await import("@zaly/ai")
 const cleanups: (() => void)[] = []
@@ -64,10 +64,8 @@ test("pending is caller-controlled presentation state, independent of results an
   const second = new ToolView({ call: call({ path: "two.py" }), cwd: process.cwd(), pending })
   expect(first.pending).toBe(true)
   expect(second.pending).toBe(true)
-  expect(first.mode).toBe("preview")
   first.result = { content: "done" }
   expect(first.pending).toBe(true)
-  expect(first.mode).toBe("preview")
   expect(second.pending).toBe(true)
   batch.set(false)
   expect(first.pending).toBe(false)
@@ -103,7 +101,7 @@ test("a scheduled throttled repair does no work after close", async () => {
 test("widget unmount discards an outstanding argument repair", async () => {
   const { toolCall } = await import("../src/app/widgets/tool.ts")
   const tool = new ToolView({ call: call({ path: "owned.py" }), cwd: process.cwd() })
-  const node = toolCall(tool, new WidgetCollection())
+  const node = toolCall(tool, toolApp())
   const pending = Promise.withResolvers<Awaited<ReturnType<typeof ai.parseJson>>>()
   const parse = vi.spyOn(ai, "parseJson").mockImplementationOnce(() => pending.promise)
   tool.call = call('{"path":"late.py"')
