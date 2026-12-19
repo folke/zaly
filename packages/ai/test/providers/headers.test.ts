@@ -2,7 +2,7 @@ import type { Provider, ProviderRequest } from "../../src/provider.ts"
 import type { ProviderOptions } from "../../src/types.ts"
 
 import { describe, expect, test } from "vitest"
-import { getModel } from "../../src/models/catalog.ts"
+import { loadCatalog } from "../../src/models/catalog.ts"
 import { builtinOverrides } from "../../src/models/overrides.ts"
 import { createAnthropic } from "../../src/providers/anthropic.ts"
 import { createOpenAIResponses } from "../../src/providers/openai-responses.ts"
@@ -102,8 +102,9 @@ test("session headers fall back to cache identity for existing callers", () => {
 })
 
 test("the catalog enables session headers only for the appropriate providers", async () => {
-  const go = await getModel("opencode-go/muse-spark-1.3-contributor")
-  expect(go?.provider.quirks?.sessionHeader).toBe("x-opencode-session")
+  const catalog = await loadCatalog()
+  const go = catalog.provider("opencode-go")
+  expect(go?.quirks?.sessionHeader).toBe("x-opencode-session")
   expect(builtinOverrides["openai-codex"]?.quirks?.sessionHeader).toBe("session-id")
   expect(builtinOverrides.openai?.quirks?.sessionHeader).toBeUndefined()
 })
