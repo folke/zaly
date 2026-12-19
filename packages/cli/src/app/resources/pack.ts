@@ -8,7 +8,7 @@ import { signal } from "@zaly/tui"
 import { capitalize } from "@zaly/tui/text"
 import { basename, dirname } from "pathe"
 import { icons, resourceGroup } from "./items.ts"
-import { looseSelectionFilter, selectionFilter } from "./selection.ts"
+import { selectionFilter } from "./selection.ts"
 
 export class PackEntry {
   #before = new Map<string, boolean>()
@@ -198,18 +198,16 @@ export class PackEntry {
       const selection = new Map(
         [...this.#selection].map(([path, enabled]) => [path.slice(pack.dir.length + 1), enabled])
       )
-      const root = pack.scope === "user" ? "." : homePath(this.app.ctx.config.project.dir)
-      filter =
-        !pack.isPlugin() && pack.id === root
-          ? looseSelectionFilter(
-              filter,
-              selection,
-              this.app.ctx.config.user.$.resources?.[pack.id],
-              pack.scope === "user"
-            )
-          : selectionFilter(filter, selection, { compact: true })
+      const changed = new Set(
+        RESOURCE_TYPES.filter((type) =>
+          [...this.#before].some(
+            ([path, enabled]) =>
+              path.startsWith(`${pack.dir}/${type}/`) && this.#selection.get(path) !== enabled
+          )
+        )
+      )
+      filter = selectionFilter(filter, selection, changed, pack.scope === "user" || pack.isPlugin())
     }
-    if (pack.scope === "project" && !pack.isPlugin()) delete filter.default
     await pack.updateFilter(filter)
     return true
   }

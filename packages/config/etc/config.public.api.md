@@ -266,9 +266,14 @@ export const RESOURCE_TYPES: readonly ["plugins", "skills", "commands", "themes"
 // @public (undocumented)
 export type ResourceFilter = {
     enabled?: boolean;
-    include?: string[];
-    exclude?: string[];
-    default?: boolean;
+    plugins?: ResourceRules;
+    skills?: ResourceRules;
+    commands?: ResourceRules;
+    themes?: ResourceRules;
+    mcp?: {
+        servers?: ResourceRules;
+        tools?: ResourceRules;
+    };
 };
 
 // @public
@@ -291,15 +296,11 @@ export class ResourceManager extends ResourceProvider {
 
 // @public (undocumented)
 export class ResourceMatcher {
-    constructor(dir: string, opts?: ResourceFilter);
-    // (undocumented)
-    get enabled(): boolean;
+    constructor(rules?: readonly string[], opts?: {
+        default?: boolean;
+    });
     // (undocumented)
     match(path: string): boolean;
-    // (undocumented)
-    selected(path: string): boolean;
-    // (undocumented)
-    use(type: ResourceType): boolean;
 }
 
 // @public (undocumented)
@@ -324,7 +325,7 @@ export class ResourcePack extends ResourceProvider {
     // (undocumented)
     isPlugin(): boolean;
     // (undocumented)
-    get matcher(): ResourceMatcher;
+    matcher(type: ResourceType): ResourceMatcher;
     // (undocumented)
     get plugin(): PluginRef | undefined;
     // (undocumented)
@@ -363,6 +364,9 @@ export abstract class ResourceProvider {
     // (undocumented)
     themes(): Promise<string[]>;
 }
+
+// @public
+export type ResourceRules = string[];
 
 // @public (undocumented)
 export type ResourceType = (typeof RESOURCE_TYPES)[number];

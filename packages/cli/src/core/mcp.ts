@@ -18,29 +18,21 @@ export function mcpResourceKey(ctx: CliContext, scope: ConfigScope) {
   return scope === "user" ? "." : homePath(ctx.config.project.dir)
 }
 
-// Keep a server or tool name in exactly one path segment, including literal glob characters.
-function segment(name: string) {
-  return encodeURIComponent(name).replaceAll("*", "%2A")
-}
-
-export function mcpResourcePath(id: string, tool?: string) {
-  const server = `mcp/${segment(id)}`
-  return tool === undefined ? server : `${server}/tools/${segment(tool)}`
-}
-
 export function mcpCatalog(ctx: CliContext) {
   const definitions: McpDefinition[] = []
   const effective = new Map<string, McpDefinition>()
-  const matchers = (scope: ConfigScope) =>
-    new ResourceMatcher("", {
-      ...ctx.config.user.$.resources?.[mcpResourceKey(ctx, scope)],
-      default: scope === "user",
-    })
+  const matchers = (scope: ConfigScope) => {
+    const filter = ctx.config.user.$.resources?.[mcpResourceKey(ctx, scope)]?.mcp
+    return {
+      servers: new ResourceMatcher(filter?.servers, { default: scope === "user" }),
+      tools: new ResourceMatcher(filter?.tools, { default: scope === "user" }),
+    }
+  }
   const matcher = { project: matchers("project"), user: matchers("user") }
   const add = (reg: McpRegistration) => {
     const scope = reg.scope ?? "user"
     if (scope === "project" && !ctx.config.trusted) return
-    const def = { ...reg, enabled: matcher[scope].match(`/${mcpResourcePath(reg.id)}`), scope }
+    const def = { ...reg, enabled: matcher[scope].servers.match(reg.id), scope }
     effective.set(def.id, def)
     definitions.push(def)
   }
@@ -54,11 +46,9 @@ export function mcpCatalog(ctx: CliContext) {
     const winner = effective.get(def.id)
     if (winner && winner !== def) def.overriddenBy = winner.source ?? winner.scope
   }
-  const toolEnabled: NonNullable<McpOptions["toolEnabled"]> = ({ client, def }) => {
+  const toolEnabled: NonNullable<McpOptions["toolEnabled"]> = ({ client, name }) => {
     const server = effective.get(client.id)
-    return (
-      !!server?.enabled && matcher[server.scope].match(`/${mcpResourcePath(server.id, def.name)}`)
-    )
+    return !!server?.enabled && matcher[server.scope].tools.match(name)
   }
   return {
     definitions,

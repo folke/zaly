@@ -5,19 +5,22 @@ import type { DeepPartial, Simplify } from "@zaly/shared"
 import type { JsonObject } from "@zaly/shared/json"
 import type { KeyPatterns, ShikiSelection } from "@zaly/tui"
 
+/** Ordered globs: last matching rule wins; a leading ! excludes. */
+export type ResourceRules = string[]
+
 export type ResourceFilter = {
   /** Whether the pack is active. User packs default on; project packs default off. */
   enabled?: boolean
-  /** When set, only include the resources, matching these paths/globs from the plugin. */
-  include?: string[]
-  /** When set, exclude the resources, matching these paths/globs from the plugin.
-   * Add a resource type to the exclude list to disable that resource type. For example,
-   * `["skills"]` will disable all skills from the plugin.
-   * Exclude is applied after include. */
-  exclude?: string[]
-  /** When no include list is set, whether to load resources that are not excluded.
-   * Defaults to true for declared packs and user resources. Loose project resources require an include list. */
-  default?: boolean
+  plugins?: ResourceRules
+  skills?: ResourceRules
+  commands?: ResourceRules
+  themes?: ResourceRules
+  mcp?: {
+    /** Match configured server IDs, independently of tool selection. */
+    servers?: ResourceRules
+    /** Match callable namespace.functionName actions, as in MCP permissions. */
+    tools?: ResourceRules
+  }
 }
 
 export type FooterConfig = {

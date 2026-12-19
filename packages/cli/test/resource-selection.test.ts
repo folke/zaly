@@ -1,97 +1,119 @@
+import { ResourceMatcher } from "@zaly/config"
 import { expect, test } from "vitest"
-import {
-  looseSelectionFilter,
-  mcpSelectionFilter,
-  selectionFilter,
-} from "../src/app/resources/selection.ts"
+import { compactRules, selectionFilter, toolRules } from "../src/app/resources/selection.ts"
 
-const selection = new Map([
-  ["commands/one.md", true],
-  ["commands/two.md", true],
-  ["commands/three.md", false],
-])
-
-test("compact selections choose excludes without changing the source filter", () => {
-  const filter = { enabled: true, exclude: ["commands/*"], include: ["skills/**"] }
-  expect(selectionFilter(filter, selection, { compact: true })).toEqual({
+test("saving one category leaves all unrelated categories unchanged", () => {
+  const filter = {
     enabled: true,
-    exclude: ["commands/three.md"],
-  })
-  expect(filter).toEqual({ enabled: true, exclude: ["commands/*"], include: ["skills/**"] })
-})
-
-test("default-off resources always save an explicit include list", () => {
-  expect(selectionFilter({ default: false }, selection, { compact: true })).toEqual({
-    default: false,
-    include: ["commands/one.md", "commands/two.md"],
-  })
-  expect(selectionFilter({ default: false }, new Map(), { compact: true })).toEqual({
-    default: false,
-    include: [],
-  })
-})
-
-test("loose resource edits preserve MCP allowlists and deny rules", () => {
-  const filter = {
-    include: ["commands/**", "mcp/fixture", "mcp/fixture/tools/get_*"],
-    exclude: ["mcp/fixture/tools/get_secret"],
+    commands: ["**"],
+    skills: ["review/**"],
+    mcp: { servers: ["ha"], tools: ["ha.*"] },
   }
-  expect(looseSelectionFilter(filter, selection, filter, true)).toEqual({
-    include: ["commands/one.md", "commands/two.md", "mcp/fixture", "mcp/fixture/tools/get_*"],
-    exclude: ["commands/three.md", "mcp/fixture/tools/get_secret"],
+  const selection = new Map([
+    ["commands/one.md", true],
+    ["commands/two.md", false],
+    ["skills/other/SKILL.md", true],
+  ])
+  expect(selectionFilter(filter, selection, new Set(["commands"]))).toEqual({
+    ...filter,
+    commands: ["one.md"],
   })
+  expect(filter.commands).toEqual(["**"])
 })
 
-test("loose resource edits preserve implicit user defaults without inventing an allowlist", () => {
-  expect(looseSelectionFilter({}, selection, undefined, true)).toEqual({
-    exclude: ["commands/three.md"],
-  })
-})
-
-test("turning a server off preserves undiscovered tool rules and filesystem rules", () => {
-  const filter = {
-    include: ["commands/**", "mcp/fixture", "mcp/fixture/tools/get_*"],
-    exclude: ["commands/private.md", "mcp/fixture/tools/get_secret"],
-  }
+test("deselecting a category saves an explicit empty list", () => {
   expect(
-    mcpSelectionFilter(filter, new Set(["mcp/fixture"]), new Map([["mcp/fixture", false]]), {
-      servers: ["mcp/fixture"],
-      user: true,
-    })
-  ).toEqual({
-    include: ["commands/**", "mcp/fixture/tools/get_*"],
-    exclude: ["commands/private.md", "mcp/fixture/tools/get_secret"],
-  })
+    selectionFilter(
+      { commands: ["**"] },
+      new Map([["commands/one.md", false]]),
+      new Set(["commands"])
+    )
+  ).toEqual({ commands: [] })
 })
 
-test("MCP tool edits take over discovered tool globs but retain other resource rules", () => {
-  const filter = {
-    include: ["commands/**", "mcp/fixture", "mcp/fixture/tools/*"],
-    exclude: ["mcp/fixture/tools/*", "commands/private.md"],
-  }
+test("default-off empty selections are omitted, while default-on empty selections stay explicit", () => {
+  const values = new Map([["commands/one.md", false]])
+  expect(selectionFilter({ commands: [] }, values, new Set(["commands"]), false)).toEqual({})
+  expect(compactRules(new Map([["ha", false]]), false)).toBeUndefined()
+  expect(compactRules(new Map([["ha", false]]), true)).toEqual([])
+  expect(compactRules(new Map([["ha", true]]), true)).toBeUndefined()
+})
+
+test("complete selections save only the shorter side", () => {
   expect(
-    mcpSelectionFilter(
-      filter,
-      new Set(["mcp/fixture", "mcp/fixture/tools/get", "mcp/fixture/tools/write"]),
+    compactRules(
       new Map([
-        ["mcp/fixture/tools/get", true],
-        ["mcp/fixture/tools/write", false],
+        ["one", true],
+        ["two", false],
+        ["three", false],
       ]),
-      { servers: ["mcp/fixture"], user: true }
+      true
     )
-  ).toEqual({
-    include: ["commands/**", "mcp/fixture", "mcp/fixture/tools/get"],
-    exclude: ["commands/private.md"],
-  })
+  ).toEqual(["one"])
+  expect(
+    compactRules(
+      new Map([
+        ["one", false],
+        ["two", true],
+        ["three", true],
+      ]),
+      true
+    )
+  ).toEqual(["!one"])
 })
 
-test("MCP-only edits preserve the selected filesystem inventory when replacing a broad glob", () => {
+test("readonly tool selection saves a whitelist and preserves other server selections", () => {
+  const selection = new Map([
+    ["ha.read", true],
+    ["ha.write", false],
+    ["ha.delete", false],
+  ])
+  const rules = toolRules(["**", "!other.private"], selection, true)
+  expect(rules).toEqual(["!other.private", "!ha.*", "ha.read"])
+  const matcher = new ResourceMatcher(rules)
+  expect(matcher.match("ha.read")).toBe(true)
+  expect(matcher.match("ha.write")).toBe(false)
+  expect(matcher.match("other.read")).toBe(true)
+  expect(matcher.match("other.private")).toBe(false)
+})
+
+test("mostly selected tools save a blacklist, not redundant positive entries", () => {
+  const rules = toolRules(
+    undefined,
+    new Map([
+      ["ha.a", true],
+      ["ha.b", true],
+      ["ha.c", false],
+    ]),
+    true
+  )
+  expect(rules).toEqual(["!ha.c"])
+})
+
+test("default-off tool edits cannot implicitly activate other namespaces", () => {
+  const rules = toolRules(
+    undefined,
+    new Map([
+      ["ha.a", false],
+      ["ha.z", true],
+    ]),
+    false
+  )
+  const matcher = new ResourceMatcher(rules, { default: false })
+  expect(matcher.match("ha.a")).toBe(false)
+  expect(matcher.match("ha.z")).toBe(true)
+  expect(matcher.match("other.tool")).toBe(false)
+})
+
+test("restoring all user tools removes a redundant explicit all-tools list", () => {
   expect(
-    mcpSelectionFilter(
-      { include: ["**"] },
-      new Set(["commands/review.md", "mcp/fixture"]),
-      new Map([["mcp/fixture", false]]),
-      { servers: ["mcp/fixture"], user: true }
+    toolRules(
+      ["!ha.*", "ha.read"],
+      new Map([
+        ["ha.read", true],
+        ["ha.write", true],
+      ]),
+      true
     )
-  ).toEqual({ include: ["commands/review.md"], exclude: [] })
+  ).toBeUndefined()
 })

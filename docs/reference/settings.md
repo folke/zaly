@@ -451,23 +451,31 @@ Values:
       "type": "boolean",
       "description": "Whether the pack is active. User packs default on; project packs default off."
     },
-    "include": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "description": "When set, only include the resources, matching these paths/globs from the plugin."
+    "plugins": {
+      "$ref": "#/definitions/ResourceRules"
     },
-    "exclude": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "description": "When set, exclude the resources, matching these paths/globs from the plugin. Add a resource type to the exclude list to disable that resource type. For example, `[\"skills\"]` will disable all skills from the plugin. Exclude is applied after include."
+    "skills": {
+      "$ref": "#/definitions/ResourceRules"
     },
-    "default": {
-      "type": "boolean",
-      "description": "When no include list is set, whether to load resources that are not excluded. Defaults to true for declared packs and user resources. Loose project resources require an include list."
+    "commands": {
+      "$ref": "#/definitions/ResourceRules"
+    },
+    "themes": {
+      "$ref": "#/definitions/ResourceRules"
+    },
+    "mcp": {
+      "type": "object",
+      "properties": {
+        "servers": {
+          "$ref": "#/definitions/ResourceRules",
+          "description": "Match configured server IDs, independently of tool selection."
+        },
+        "tools": {
+          "$ref": "#/definitions/ResourceRules",
+          "description": "Match callable namespace.functionName actions, as in MCP permissions."
+        }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false

@@ -8,7 +8,7 @@ import { createCtx } from "@zaly/tui"
 import { expect, test, vi } from "vitest"
 import { pickMcp } from "../src/app/mcp.ts"
 import { pickResources } from "../src/app/resources.ts"
-import { mcpCatalog, mcpResourceKey, mcpResourcePath } from "../src/core/mcp.ts"
+import { mcpCatalog, mcpResourceKey } from "../src/core/mcp.ts"
 
 type Row = {
   children?: Row[]
@@ -63,9 +63,17 @@ function setup(opts: { trusted?: boolean; user?: Config; project?: Config } = {}
       serverName: "Fixture server",
       status: "connected",
       tools: () => [
-        { def: { annotations: { readOnlyHint: true }, name: "get_a" }, enabled: true },
-        { def: { annotations: { readOnlyHint: true }, name: "get_*" }, enabled: false },
-        { def: { name: "write" }, enabled: false },
+        {
+          def: { annotations: { readOnlyHint: true }, name: "get_a" },
+          enabled: true,
+          name: "fixture.get_a",
+        },
+        {
+          def: { annotations: { readOnlyHint: true }, name: "get_b" },
+          enabled: false,
+          name: "fixture.get_b",
+        },
+        { def: { name: "write" }, enabled: false, name: "fixture.write" },
       ],
     },
   ])
@@ -133,7 +141,7 @@ test("Tab in /resources selects a server without copying its definition", async 
   })
   await pickResources(app)
   expect(user.mcp).toEqual({ fixture: server })
-  expect(user.resources?.[mcpResourceKey(app.ctx, "project")]?.include).toContain("mcp/project")
+  expect(user.resources?.[mcpResourceKey(app.ctx, "project")]?.mcp?.servers).toContain("project")
 })
 
 test("opening a disabled server does not connect, reconnect, or sign in", async () => {
@@ -156,14 +164,14 @@ test("opening a disabled server does not connect, reconnect, or sign in", async 
   expect(update).not.toHaveBeenCalled()
 })
 
-test("tool hint selection replaces MCP globs in the shared resource filter", async () => {
+test("tool hint selection uses callable names and preserves other categories", async () => {
   const { app, connect, pick, user } = setup({
     user: {
       mcp: { fixture: server },
       resources: {
         ".": {
-          include: ["commands/**", "mcp/*", "mcp/fixture/tools/get*"],
-          exclude: ["commands/private.md", "mcp/fixture/tools/get_%2A"],
+          commands: ["**", "!private.md"],
+          mcp: { servers: ["*"], tools: ["fixture.get_*", "!fixture.get_b"] },
         },
       },
     },
@@ -182,34 +190,32 @@ test("tool hint selection replaces MCP globs in the shared resource filter", asy
   await pickMcp(app)
   expect(connect).not.toHaveBeenCalled()
   expect(user.resources?.["."]).toEqual({
-    include: [
-      "commands/**",
-      "mcp/fixture",
-      "mcp/fixture/tools/get_%2A",
-      "mcp/fixture/tools/get_a",
-      "mcp/local",
-    ],
-    exclude: ["commands/private.md"],
+    commands: ["**", "!private.md"],
+    mcp: {
+      servers: ["*"],
+      tools: ["fixture.*", "!fixture.write"],
+    },
   })
 })
 
 test("project trust and server activation are checked separately from tool globs", () => {
   const resources = {
-    "/repo/.zaly": { include: ["mcp/project", "mcp/project/tools/*"] },
-    ".": { include: ["mcp/*"] },
+    "/repo/.zaly": { mcp: { servers: ["project"], tools: ["project.*"] } },
+    ".": { mcp: { servers: ["*"], tools: [] } },
   }
   const { app } = setup({ trusted: true, user: { mcp: { fixture: server }, resources } })
   const enabled = mcpCatalog(app.ctx)
   expect(Object.keys(enabled.servers).toSorted()).toEqual(["fixture", "local", "project"])
   const tool = (id: string) =>
-    ({ client: { id }, def: { name: "get" } }) as Parameters<typeof enabled.toolEnabled>[0]
+    ({ client: { id }, def: { name: "get" }, name: `${id}.get` }) as Parameters<
+      typeof enabled.toolEnabled
+    >[0]
   expect(enabled.toolEnabled(tool("fixture"))).toBe(false)
   expect(enabled.toolEnabled(tool("project"))).toBe(true)
-  resources["/repo/.zaly"].include = ["mcp/project/tools/*"]
+  resources["/repo/.zaly"].mcp.servers = []
   expect(Object.keys(mcpCatalog(app.ctx).servers)).not.toContain("project")
   const untrusted = setup({ user: { resources } })
   expect(mcpCatalog(untrusted.app.ctx).definitions.map(({ scope }) => scope)).toEqual(["user"])
-  expect(mcpResourcePath("a/b", "*%2A")).toBe("mcp/a%2Fb/tools/%2A%252A")
 })
 
 test("disabling a server preserves tool selections and other resources", async () => {
@@ -218,21 +224,22 @@ test("disabling a server preserves tool selections and other resources", async (
       mcp: { fixture: server },
       resources: {
         ".": {
-          include: ["commands/**", "mcp/*", "mcp/fixture/tools/get_a", "mcp/local/tools/**"],
-          exclude: ["commands/private.md", "mcp/local/tools/secret"],
+          commands: ["**", "!private.md"],
+          mcp: {
+            servers: ["*"],
+            tools: ["fixture.get_a", "local.*", "!local.secret"],
+          },
         },
       },
     },
   })
   const { saveMcpSelection } = await import("../src/app/mcp.ts")
-  await saveMcpSelection(app, new Map([["user", new Map([["mcp/fixture", false]])]]))
-  expect(user.resources?.["."]?.include).toContain("mcp/fixture/tools/get_a")
-  expect(user.resources?.["."]?.include).toContain("commands/**")
-  expect(user.resources?.["."]?.include).toContain("mcp/local/tools/**")
-  expect(user.resources?.["."]?.exclude).toEqual(["commands/private.md", "mcp/local/tools/secret"])
+  await saveMcpSelection(app, new Map([["user", new Map([["fixture", false]])]]))
+  expect(user.resources?.["."]?.commands).toEqual(["**", "!private.md"])
+  expect(user.resources?.["."]?.mcp?.tools).toEqual(["fixture.get_a", "local.*", "!local.secret"])
   expect(mcpCatalog(app.ctx).effective.get("fixture")?.enabled).toBe(false)
-  await saveMcpSelection(app, new Map([["user", new Map([["mcp/fixture", true]])]]))
-  expect(user.resources?.["."]?.include).toContain("mcp/fixture/tools/get_a")
+  await saveMcpSelection(app, new Map([["user", new Map([["fixture", true]])]]))
+  expect(user.resources?.["."]?.mcp?.tools).toEqual(["fixture.get_a", "local.*", "!local.secret"])
   expect(mcpCatalog(app.ctx).effective.get("fixture")?.enabled).toBe(true)
 })
 
@@ -289,4 +296,26 @@ test("empty MCP scopes remain visible but cannot be toggled", async () => {
   })
   await pickMcp(app)
   expect(update).not.toHaveBeenCalled()
+})
+
+test("tool selection matches the same normalized callable name as permissions", () => {
+  const { app } = setup({
+    user: {
+      mcp: { "home-assistant": server },
+      resources: {
+        ".": {
+          mcp: { tools: ["home_assistant.get_*", "!home_assistant.get_private"] },
+        },
+      },
+    },
+  })
+  const catalog = mcpCatalog(app.ctx)
+  const tool = (name: string) =>
+    ({
+      client: { id: "home-assistant" },
+      def: { name: "original-name-is-not-used" },
+      name,
+    }) as Parameters<typeof catalog.toolEnabled>[0]
+  expect(catalog.toolEnabled(tool("home_assistant.get_state"))).toBe(true)
+  expect(catalog.toolEnabled(tool("home_assistant.get_private"))).toBe(false)
 })

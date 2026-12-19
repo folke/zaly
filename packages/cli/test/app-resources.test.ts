@@ -64,7 +64,7 @@ function setup(
           ? [
               [
                 `${dir}/commands/review.md`,
-                opts.saved?.include?.includes("commands/review.md") ?? !!opts.plugin,
+                opts.saved?.commands?.includes("review.md") ?? !!opts.plugin,
               ],
             ]
           : []
@@ -72,7 +72,7 @@ function setup(
     dir,
     enabled: opts.saved?.enabled ?? false,
     id,
-    filter: opts.plugin ? (opts.saved ?? {}) : { default: false, ...opts.saved },
+    filter: opts.saved ?? {},
     isPlugin: () => !!opts.plugin,
     plugin: opts.plugin
       ? { dir, name: "example", scope: "project", store: dir, type: "npm", uri: "npm:example" }
@@ -137,7 +137,7 @@ test("shows an empty project checkbox and saves trust without selecting children
 })
 
 test("untrusting the project hides its children and preserves selections", async () => {
-  const saved = { enabled: true, include: ["commands/review.md"] }
+  const saved = { enabled: true, commands: ["review.md"] }
   const { app, id, pick, update, updateFilter } = setup({ command: true, saved })
   pick.mockImplementation(({ tree }) => {
     const project = tree.children![0]!
@@ -190,7 +190,7 @@ test("editing children under --trust does not persist the override", async () =>
     tree.children![0]!.children![0]!.enabled = true
   })
   await pickResources(app, { scope: "project" })
-  expect(updateFilter).toHaveBeenCalledWith({ enabled: false, include: ["commands/review.md"] })
+  expect(updateFilter).toHaveBeenCalledWith({ enabled: false, commands: ["review.md"] })
 })
 
 test("the empty project row does not cause a resource reminder or a save", async () => {
@@ -236,7 +236,7 @@ test.each([true, false])(
         command.enabled = false
       })
     await pickResources(app, { scope: "project" })
-    expect(updateFilter).toHaveBeenCalledWith({ enabled: true, include: [] })
+    expect(updateFilter).toHaveBeenCalledWith({ enabled: true, commands: [] })
     expect(reload).toHaveBeenCalledTimes(1)
   }
 )
@@ -345,7 +345,7 @@ test("only active packs reach the automatic installer", async () => {
 })
 
 test.each([true, false])("saves the project trust answer in user config (%s)", async (trusted) => {
-  const saved = { include: ["commands/review.md"] }
+  const saved = { commands: ["review.md"] }
   const { app, confirm, id, update } = setup({ config: true, saved })
   confirm.mockResolvedValue(trusted)
   await expect(confirmProjectTrust(app)).resolves.toBe(trusted)
@@ -364,8 +364,8 @@ test.each([true, false])("does not ask again after a saved trust answer (%s)", a
 test("editing loose project resources preserves MCP rules in the same filter", async () => {
   const saved = {
     enabled: true,
-    include: ["commands/review.md", "mcp/fixture", "mcp/fixture/tools/get_*"],
-    exclude: ["mcp/fixture/tools/get_secret"],
+    commands: ["review.md"],
+    mcp: { servers: ["fixture"], tools: ["fixture.get_*", "!fixture.get_secret"] },
   }
   const { app, pick, updateFilter } = setup({ command: true, saved })
   pick.mockImplementation(({ tree }) => {
@@ -374,8 +374,7 @@ test("editing loose project resources preserves MCP rules in the same filter", a
   await pickResources(app, { scope: "project" })
   expect(updateFilter).toHaveBeenCalledWith({
     enabled: true,
-    include: ["mcp/fixture", "mcp/fixture/tools/get_*"],
-    exclude: ["mcp/fixture/tools/get_secret"],
+    mcp: { servers: ["fixture"], tools: ["fixture.get_*", "!fixture.get_secret"] },
   })
 })
 

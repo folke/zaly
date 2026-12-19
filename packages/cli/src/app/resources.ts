@@ -10,7 +10,7 @@ import { RESOURCE_TYPES } from "@zaly/config"
 import { homePath } from "@zaly/shared"
 import { cleanText } from "@zaly/shared/text"
 import { signal } from "@zaly/tui"
-import { mcpCatalog, mcpResourcePath } from "../core/mcp.ts"
+import { mcpCatalog } from "../core/mcp.ts"
 import { editMcpServer, mcpStatus, saveMcpSelection } from "./mcp.ts"
 import { icons, resourceGroup } from "./resources/items.ts"
 import { PackEntry } from "./resources/pack.ts"
@@ -91,7 +91,7 @@ class Resources {
       if (enabled === undefined || enabled === definition.enabled) continue
       const { scope } = definition
       const paths = changes.get(scope) ?? new Map<string, boolean>()
-      paths.set(mcpResourcePath(definition.id), enabled)
+      paths.set(definition.id, enabled)
       changes.set(scope, paths)
       updated.push([definition, enabled])
     }

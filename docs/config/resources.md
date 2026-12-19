@@ -46,14 +46,43 @@ Local project resources are off until selected. Once a project pack is enabled,
 its resources are selected by default unless you narrow the selection.
 
 User resources are enabled by default. Resource and pack selections are saved in
-your user configuration. Editing selections in the UI takes over the relevant
-`include` and `exclude` rules; filtered views preserve unrelated resource selections.
+your user configuration. Editing selections in the UI updates only the relevant
+category's rules; filtered views preserve unrelated resource selections.
 Use `/reload` to rediscover resources after files change.
 
 For diagnostics, `zaly --print-config` includes resolved resource locations. To
 start without a category, use `--no-skills`, `--no-commands`, `--no-themes`,
 `--no-plugins`, or `--no-packs` as appropriate. Disabling plugins and disabling
 resource packs are distinct controls.
+
+## Resource rules
+
+Each resource entry has separate `plugins`, `skills`, `commands`, and `themes`
+rule arrays. Patterns are relative to that category's directory:
+
+```json
+{
+  "resources": {
+    ".": {
+      "plugins": ["!hello.ts"],
+      "skills": ["**", "!experimental/**", "experimental/review/**"],
+      "commands": ["review.md"]
+    }
+  }
+}
+```
+
+Rules are applied in order: `!pattern` deselects matches, and the last matching
+rule wins. An omitted category uses its normal default: on for user resources
+and enabled declared packs, off for loose project resources. An empty array
+selects nothing. A list beginning with a positive rule starts with nothing
+selected; one beginning with `!` starts with everything selected. The UI omits
+rules when the normal default already gives the selection. In particular, empty
+lists are unnecessary for loose project resources; they are retained when needed
+to disable a default-on category.
+
+The entry's `enabled` flag remains independent of category selections. MCP has
+separate `mcp.servers` and `mcp.tools` rules; see [MCP configuration](./mcp.md).
 
 ## Themes
 

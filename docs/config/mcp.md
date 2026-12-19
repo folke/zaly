@@ -22,7 +22,9 @@ Add an `mcp` entry to your [user `config.json` or project `.zaly/config.json`](.
   },
   "resources": {
     ".": {
-      "exclude": ["mcp/local-docs/tools/private_*"]
+      "mcp": {
+        "tools": ["!local_docs.private_*"]
+      }
     }
   }
 }
@@ -51,7 +53,32 @@ that scope, not project trust. Empty scopes stay visible as **No MCP servers**,
 without a toggle. An untrusted project shows **Not trusted**; enable trust in
 `/resources` before choosing its servers.
 
-Selections live alongside other resources in user config: `resources["."]` for user resources and `resources["<project .zaly path>"]` for project resources. Patterns in `include` and `exclude` match `mcp/<server>` or `mcp/<server>/tools/<original-tool-name>`; exclusions win over includes. A pattern like `mcp/*` selects servers, not tools. Special characters in names are percent-encoded as path segments. The picker takes over `include` and `exclude` for the resources being edited; `/mcp` preserves unrelated resource selections. [MCP action permissions](permissions.md#mcp-actions) still control whether a selected tool can be called and whether it requires approval.
+Selections live alongside other resources in user config: `resources["."]` for user resources and `resources["<project .zaly path>"]` for project resources. Each entry's `mcp` object has separate `servers` and `tools` rule arrays:
+
+```json
+{
+  "resources": {
+    ".": {
+      "mcp": {
+        "servers": ["home-assistant", "linear"],
+        "tools": ["home_assistant.get_*", "linear.*", "!linear.delete_*"]
+      }
+    }
+  }
+}
+```
+
+Server rules match configured IDs. Tool rules match normalized callable names
+(`namespace.functionName`), exactly as [MCP action permissions](permissions.md#mcp-actions)
+do. For example, server `home-assistant` and tool `get-state` produce
+`home_assistant.get_state`. Selecting tools never activates a server, and
+server toggles preserve tool rules.
+
+Rules are ordered, with `!` excluding matches and the last matching rule winning.
+Omitted lists default on for user servers/tools and off for project servers/tools;
+`[]` selects nothing. A positive-first list starts with nothing selected, while a
+negative-first list starts with everything selected. `/mcp` edits only MCP rules,
+leaving other resource categories unchanged. Selection does not grant call permission.
 
 Project definitions are available only when the [project is trusted](./index.md#project-trust). Plugin registrations appear under their plugin's scope, labeled with the plugin name. Project config overrides user config, which overrides plugin registrations; among plugins, the last registration wins. A disabled winner still shadows other definitions. Overridden entries remain visible but read-only, and selections never copy or merge server definitions.
 

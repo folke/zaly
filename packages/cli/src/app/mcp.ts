@@ -4,12 +4,11 @@ import type { RenderCtx } from "@zaly/tui"
 import type { McpDefinition } from "../core/mcp.ts"
 import type { App } from "./app.ts"
 
-import { RESOURCE_TYPES } from "@zaly/config"
 import { fitAnsi } from "@zaly/shared/ansi"
 import { cleanText } from "@zaly/shared/text"
 import { isDeepStrictEqual } from "node:util"
-import { mcpCatalog, mcpResourceKey, mcpResourcePath } from "../core/mcp.ts"
-import { mcpSelectionFilter } from "./resources/selection.ts"
+import { mcpCatalog, mcpResourceKey } from "../core/mcp.ts"
+import { compactRules, toolRules } from "./resources/selection.ts"
 
 const toolHints = [
   ["readOnlyHint", "Read-only"],
@@ -21,6 +20,7 @@ const toolHints = [
 type ToolState = {
   annotations?: ReturnType<Client["tools"]>[number]["def"]["annotations"]
   before: boolean
+  action: string
   enabled: boolean
   desc?: string
 }
@@ -54,46 +54,32 @@ export function mcpStatus(ctx: RenderCtx, status: McpStatus) {
 
 export async function saveMcpSelection(
   app: App,
-  changes: ReadonlyMap<ConfigScope, ReadonlyMap<string, boolean>>
+  changes: ReadonlyMap<ConfigScope, ReadonlyMap<string, boolean>>,
+  opts: { tools?: boolean } = {}
 ) {
   if (![...changes.values()].some((paths) => paths.size)) return
-  const catalog = mcpCatalog(app.ctx)
-  const manager = await app.ctx.mcp()
-  const inventories = new Map<ConfigScope, Set<string>>()
-  await Promise.all(
-    [...changes.keys()].map(async (scope) => {
-      const paths = new Set<string>()
-      const packs = app.ctx.config.resources.list({ plugin: false, scope })
-      for (const pack of packs) {
-        if (pack.id !== mcpResourceKey(app.ctx, scope)) continue
-        for (const type of RESOURCE_TYPES) {
-          // oxlint-disable-next-line no-await-in-loop
-          const all = await pack.all(type)
-          for (const path of all.keys()) paths.add(path.slice(pack.dir.length + 1))
-        }
-      }
-      for (const def of catalog.effective.values()) {
-        if (def.scope !== scope) continue
-        paths.add(mcpResourcePath(def.id))
-        const client = manager.clients({ id: def.id }).find((entry) => entry.id === def.id)
-        for (const tool of client?.tools() ?? []) paths.add(mcpResourcePath(def.id, tool.def.name))
-      }
-      for (const path of changes.get(scope)?.keys() ?? []) paths.add(path)
-      inventories.set(scope, paths)
-    })
-  )
+  const servers = opts.tools ? [] : [...mcpCatalog(app.ctx).effective.values()]
   await app.ctx.config.update((raw) => {
     const resources = { ...raw?.resources }
-    for (const [scope, changesForScope] of changes) {
+    for (const [scope, values] of changes) {
       const key = mcpResourceKey(app.ctx, scope)
-      const filter = raw?.resources?.[key] ?? {}
-      const servers = [...catalog.effective.values()]
-        .filter((def) => def.scope === scope)
-        .map((def) => mcpResourcePath(def.id))
-      resources[key] = mcpSelectionFilter(filter, inventories.get(scope)!, changesForScope, {
-        servers,
-        user: scope === "user",
-      })
+      const filter = resources[key] ?? {}
+      const field = opts.tools ? "tools" : "servers"
+      const mcp = { ...filter.mcp }
+      const selection = new Map(
+        servers
+          .filter((server) => server.scope === scope)
+          .map((server) => [server.id, server.enabled])
+      )
+      for (const [name, enabled] of values) selection.set(name, enabled)
+      const rules = opts.tools
+        ? toolRules(mcp.tools, values, scope === "user")
+        : compactRules(selection, scope === "user")
+      if (rules === undefined) delete mcp[field]
+      else mcp[field] = rules
+      resources[key] = { ...filter }
+      if (Object.keys(mcp).length) resources[key].mcp = mcp
+      else delete resources[key].mcp
     }
     return { ...raw, resources }
   })
@@ -235,9 +221,10 @@ export async function editMcpServer(app: App, definition: McpDefinition) {
     if (!current().enabled || app.isExiting()) return
     const client = manager.clients({ id }).at(0)
     const tools = new Map(
-      client?.tools().map(({ def: tool, enabled }) => [
+      client?.tools().map(({ def: tool, enabled, name }) => [
         tool.name,
         {
+          action: name,
           annotations: tool.annotations,
           before: enabled,
           desc: tool.title ?? tool.description,
@@ -249,10 +236,10 @@ export async function editMcpServer(app: App, definition: McpDefinition) {
     if (app.isExiting() || !current().enabled) return
     const paths = new Map(
       [...tools.values()].some((tool) => tool.before !== tool.enabled)
-        ? [...tools].map(([name, tool]) => [mcpResourcePath(id, name), tool.enabled])
+        ? [...tools.values()].map((tool) => [tool.action, tool.enabled])
         : []
     )
-    await saveMcpSelection(app, new Map([[scope, paths]]))
+    await saveMcpSelection(app, new Map([[scope, paths]]), { tools: true })
     if (!choice?.action) return
     try {
       if (choice.action === "sign-in") {

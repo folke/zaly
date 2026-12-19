@@ -1,89 +1,82 @@
-import type { ResourceFilter } from "@zaly/config"
+import type { ResourceFilter, ResourceType } from "@zaly/config"
 
-import { RESOURCE_TYPES, ResourceMatcher } from "@zaly/config"
+import { ResourceMatcher } from "@zaly/config"
 
-export function isMcpPath(path: string) {
-  return path === "mcp" || path.startsWith("mcp/")
+/** Choose one side of a complete selection, omitting a list when defaults suffice. */
+export function compactRules(
+  selection: ReadonlyMap<string, boolean>,
+  defaultOn: boolean
+): string[] | undefined {
+  const selected: string[] = []
+  const excluded: string[] = []
+  for (const [name, enabled] of selection) (enabled ? selected : excluded).push(name)
+  if (!defaultOn) return selected.length ? selected.toSorted() : undefined
+  if (!selected.length) return []
+  if (!excluded.length) return undefined
+  return selected.length <= excluded.length
+    ? selected.toSorted()
+    : excluded.toSorted().map((name) => `!${name}`)
 }
 
-/** Replace the edited selection while retaining rules owned by another view. */
+/** Save only edited categories; unrelated resource rules remain unchanged. */
 export function selectionFilter(
   filter: ResourceFilter,
   selection: ReadonlyMap<string, boolean>,
-  opts: { compact?: boolean; forceInclude?: boolean; include?: string[]; exclude?: string[] } = {}
+  changed: ReadonlySet<ResourceType>,
+  defaultOn = true
 ): ResourceFilter {
-  const include: string[] = []
-  const exclude: string[] = []
-  for (const [path, enabled] of selection) (enabled ? include : exclude).push(path)
   const next = { ...filter }
-  delete next.include
-  delete next.exclude
-  if (!opts.compact || filter.default === false || include.length <= exclude.length)
-    next.include = include
-  else if (exclude.length) next.exclude = exclude
-  if (opts.include?.length && (next.include || !opts.compact || opts.forceInclude))
-    next.include = [...(next.include ?? include), ...opts.include]
-  if (opts.exclude?.length) next.exclude = [...(next.exclude ?? []), ...opts.exclude]
-  return next
-}
-
-export function looseSelectionFilter(
-  filter: ResourceFilter,
-  selection: ReadonlyMap<string, boolean>,
-  current: ResourceFilter | undefined,
-  user: boolean
-) {
-  const include = current?.include?.filter(isMcpPath) ?? (user ? ["mcp/**"] : [])
-  const exclude = current?.exclude?.filter(isMcpPath) ?? []
-  const next = selectionFilter(filter, selection, {
-    compact: true,
-    exclude,
-    forceInclude: current?.include !== undefined,
-    include,
-  })
-  if (!next.include && current?.include)
-    next.include = [...selection].filter(([, enabled]) => enabled).map(([path]) => path)
-  return next
-}
-
-function nonMcp(pattern: string) {
-  return !isMcpPath(pattern) && !/[*!?[\]{}()|]/.test(pattern.split("/")[0] ?? "")
-}
-
-function toolServer(path: string) {
-  return path.includes("/tools/") ? path.split("/tools/")[0] : undefined
-}
-
-export function mcpSelectionFilter(
-  filter: ResourceFilter,
-  paths: ReadonlySet<string>,
-  changes: ReadonlyMap<string, boolean>,
-  opts: { servers: readonly string[]; user: boolean }
-) {
-  const { servers, user } = opts
-  const matcher = new ResourceMatcher("", { ...filter, default: user })
-  const selection = new Map(
-    [...paths].map((path) => [path, changes.get(path) ?? matcher.selected(`/${path}`)])
-  )
-  const edited = new Set([...changes.keys()].map(toolServer).filter(Boolean))
-  const discovered = new Set([...paths].map(toolServer).filter(Boolean))
-  const untouchedTools = (pattern: string) => {
-    const server = toolServer(pattern)
-    return isMcpPath(pattern) && !!server && !edited.has(server) && !discovered.has(server)
+  for (const type of changed) {
+    const values = new Map(
+      [...selection]
+        .filter(([path]) => path.startsWith(`${type}/`))
+        .map(([path, enabled]) => [path.slice(type.length + 1), enabled])
+    )
+    const rules = compactRules(values, defaultOn)
+    if (rules === undefined) delete next[type]
+    else next[type] = rules
   }
-  const include = filter.include ?? (user ? RESOURCE_TYPES.map((type) => `${type}/**`) : [])
-  const unavailable =
-    user && !filter.include
-      ? servers.filter((server) => !discovered.has(server)).map((server) => `${server}/tools/**`)
-      : []
-  const next = selectionFilter(filter, selection, {
-    exclude: (filter.exclude ?? []).filter((pattern) => nonMcp(pattern) || untouchedTools(pattern)),
-    include: [
-      ...include.filter((pattern) => nonMcp(pattern) || untouchedTools(pattern)),
-      ...unavailable,
-    ],
-  })
-  next.include = [...new Set(next.include)].toSorted()
-  next.exclude ??= []
+  return next
+}
+
+/** Replace one server's complete tool selection, preserving other namespaces. */
+export function toolRules(
+  rules: readonly string[] | undefined,
+  selection: ReadonlyMap<string, boolean>,
+  defaultOn: boolean
+): string[] | undefined {
+  const first = selection.keys().next().value
+  if (!first) return rules ? [...rules] : undefined
+  const prefix = `${first.split(".")[0]}.`
+  const previous = rules ?? (defaultOn ? ["**"] : [])
+  const selected = [...selection]
+    .filter(([, enabled]) => enabled)
+    .map(([name]) => name)
+    .toSorted()
+  const excluded = [...selection]
+    .filter(([, enabled]) => !enabled)
+    .map(([name]) => `!${name}`)
+    .toSorted()
+  if (rules === undefined && (defaultOn ? !excluded.length : !selected.length)) return
+  const inherited = previous.filter(
+    (rule) => !(rule.startsWith("!") ? rule.slice(1) : rule).startsWith(prefix)
+  )
+  const initial = previous[0]?.startsWith("!") ?? false
+  if (initial !== (inherited[0]?.startsWith("!") ?? false))
+    inherited.unshift(initial ? "**" : "!**")
+  const baseline = new ResourceMatcher(inherited)
+  const whitelist = [`!${prefix}*`, ...selected]
+  const blacklist = [
+    ...(selected.some((name) => !baseline.match(name)) ? [`${prefix}*`] : []),
+    ...excluded,
+  ]
+  const compact = whitelist.length <= blacklist.length ? whitelist : blacklist
+  if (!inherited.length) {
+    if (!selected.length) return defaultOn ? [] : undefined
+    if (selected.length <= excluded.length) return selected
+  }
+  const next = [...inherited, ...compact]
+  if (next[0] === "**" && next[1]?.startsWith("!")) next.shift()
+  if (defaultOn && next.length === 1 && next[0] === "**") return
   return next
 }

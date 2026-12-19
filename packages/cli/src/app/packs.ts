@@ -112,9 +112,8 @@ export async function installPacks(
     for (const pack of declaredPacks(app.ctx, scope).filter(
       (p) => uris.includes(p.plugin.uri) && !p.enabled
     )) {
-      const { default: _default, ...filter } = pack.filter
       // oxlint-disable-next-line no-await-in-loop
-      await pack.updateFilter({ ...filter, enabled: true })
+      await pack.updateFilter({ ...pack.filter, enabled: true })
     }
 
     // Reload will install missing packs and load them

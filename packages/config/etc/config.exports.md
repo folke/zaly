@@ -1,4 +1,4 @@
-# @zaly/config (29)
+# @zaly/config (30)
 
 ## Classes (3)
 
@@ -26,7 +26,7 @@
 - ResourcePack
 - ResourceProvider
 
-## Types (15)
+## Types (16)
 
 - Config
 - ConfigEvents
@@ -39,6 +39,7 @@
 - ResourceFilter
 - ResourcePackFilter
 - ResourcePackOpts
+- ResourceRules
 - ResourceType
 - ReviverIssue
 - ReviverType

@@ -22,7 +22,7 @@ test("config reads legacy plugins and resource hashes without granting project t
   expect(validateConfig({ plugins: ["npm:example"], resources })).toEqual({
     keymap: {},
     packs: ["npm:example"],
-    resources: { project: { include: ["commands"] } },
+    resources: { project: { commands: ["**"], plugins: [], skills: [], themes: [] } },
   })
   expect(validateConfig({ packs: [], plugins: ["npm:example"] }).packs).toEqual([])
   expect(() => validateConfig({ plugins: [false] })).toThrow(/Invalid config/)
@@ -43,8 +43,7 @@ test("config validates MCP server definitions without making transport settings 
   }
   const resources = {
     ".": {
-      include: ["mcp/local", "mcp/local/tools/get_*"],
-      exclude: ["mcp/local/tools/get_private"],
+      mcp: { servers: ["local"], tools: ["local.get_*", "!local.get_private"] },
     },
   }
   expect(validateConfig({ mcp, resources })).toMatchObject({ mcp, resources })
@@ -167,4 +166,69 @@ test("config validates permission path lists and rejects the legacy grammar", ()
   expect(() => validateConfig({ permissions: { read: { deny: [42] } } })).toThrow(
     /permissions\/read\/deny\/0/
   )
+})
+
+test("migrates only category-prefixed resource rules, with exclusions last", () => {
+  const resources = {
+    ".": {
+      enabled: true,
+      include: ["skills/**", "commands/*.md", "plugins", "**", "{skills,themes}/**"],
+      exclude: ["skills/private/**", "commands/delete.md", "themes"],
+    },
+  }
+  expect(validateConfig({ resources }).resources).toEqual({
+    ".": {
+      enabled: true,
+      skills: ["**", "!private/**"],
+      commands: ["*.md", "!delete.md"],
+      plugins: ["**"],
+      themes: [],
+    },
+  })
+})
+
+test("migrates exclusion-only rules and empty lists without changing default-off selections", () => {
+  expect(
+    validateConfig({
+      resources: {
+        ".": { exclude: ["plugins/hello.ts", "skills/private/**"] },
+        "/repo/.zaly": { enabled: true, exclude: ["skills/private/**"] },
+        "npm:pack": { include: [] },
+      },
+    }).resources
+  ).toEqual({
+    ".": { plugins: ["!hello.ts"], skills: ["!private/**"] },
+    "/repo/.zaly": { enabled: true },
+    "npm:pack": { plugins: [], skills: [], commands: [], themes: [] },
+  })
+})
+
+test("resource migration is idempotent and leaves new categories intact", () => {
+  const first = validateConfig({
+    resources: {
+      ".": {
+        include: ["commands/**"],
+        commands: ["review.md"],
+        mcp: { servers: ["ha"], tools: ["ha.get_*", "!ha.get_private"] },
+      },
+    },
+  })
+  expect(first.resources?.["."]?.commands).toEqual(["review.md"])
+  expect(validateConfig(structuredClone(first))).toEqual(first)
+})
+
+test("omits redundant empty categories from loose project resource entries", () => {
+  expect(
+    validateConfig({
+      resources: {
+        "/repo/.zaly": { enabled: true, commands: [], plugins: [], skills: [], themes: [] },
+        ".": { plugins: [] },
+        "npm:pack": { plugins: [] },
+      },
+    }).resources
+  ).toEqual({
+    "/repo/.zaly": { enabled: true },
+    ".": { plugins: [] },
+    "npm:pack": { plugins: [] },
+  })
 })

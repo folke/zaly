@@ -48,32 +48,19 @@ function config(dir: string, scope: ConfigScope, settings: Config = {}) {
 }
 
 describe("ResourceMatcher", () => {
-  test("matches enabled resources under the pack dir with include/exclude filters", () => {
-    const dir = join(tmp(), "pack")
-    const matcher = new ResourceMatcher(dir, {
-      exclude: ["skills/disabled/**", "themes"],
-      include: ["skills", "commands/*.md"],
-    })
-
-    expect(matcher.enabled).toBe(true)
-    expect(matcher.use("skills")).toBe(true)
-    expect(matcher.use("themes")).toBe(false)
-    expect(matcher.match(join(dir, "skills/demo/SKILL.md"))).toBe(true)
-    expect(matcher.match(join(dir, "skills/disabled/SKILL.md"))).toBe(false)
-    expect(matcher.match(join(dir, "commands/run.md"))).toBe(true)
-    expect(matcher.match(join(dir, "plugins/index.ts"))).toBe(false)
-    expect(matcher.match(join(tmp(), "other/skills/SKILL.md"))).toBe(false)
-    expect(matcher.match(`${dir}-other/skills/demo/SKILL.md`)).toBe(false)
-    expect(new ResourceMatcher(dir, { include: [] }).match(join(dir, "commands/run.md"))).toBe(
-      false
-    )
+  test("ordered rules support exclusion and later re-inclusion", () => {
+    const matcher = new ResourceMatcher(["**", "!disabled/**", "disabled/review/**"])
+    expect(matcher.match("demo/SKILL.md")).toBe(true)
+    expect(matcher.match("disabled/other/SKILL.md")).toBe(false)
+    expect(matcher.match("disabled/review/SKILL.md")).toBe(true)
   })
-
-  test("disabled matcher rejects every type and path", () => {
-    const matcher = new ResourceMatcher(tmp(), { enabled: false })
-    expect(matcher.enabled).toBe(false)
-    expect(matcher.use("skills")).toBe(false)
-    expect(matcher.match(join(tmp(), "skills/SKILL.md"))).toBe(false)
+  test("omitted, empty, positive-first and negative-first lists have explicit defaults", () => {
+    expect(new ResourceMatcher().match("anything")).toBe(true)
+    expect(new ResourceMatcher(undefined, { default: false }).match("anything")).toBe(false)
+    expect(new ResourceMatcher([]).match("anything")).toBe(false)
+    expect(new ResourceMatcher(["allowed/**"]).match("other")).toBe(false)
+    expect(new ResourceMatcher(["!private/**"]).match("other")).toBe(true)
+    expect(new ResourceMatcher(["!private/**"]).match("private/key")).toBe(false)
   })
 })
 
@@ -125,7 +112,12 @@ describe("ResourcePack", () => {
     touch(join(dir, "commands/run.md"))
     const cfg = config(root, "user", {
       resources: {
-        "npm:@scope/demo": { exclude: ["skills/disabled/**"], include: ["skills"] },
+        "npm:@scope/demo": {
+          skills: ["**", "!disabled/**"],
+          commands: [],
+          plugins: [],
+          themes: [],
+        },
       },
     })
     const pack = new ResourcePack(
@@ -316,7 +308,7 @@ describe("Project config resource", () => {
     expect(project.$).toEqual({})
     expect(manager().list({ plugin: true })).toEqual([])
 
-    await pack.updateFilter({ include: ["config.json", "commands/review.md"] })
+    await pack.updateFilter({ commands: ["review.md"] })
     await project.refresh()
     expect(trusted()).toBe(false)
     expect(project.$).toEqual({})
@@ -325,7 +317,7 @@ describe("Project config resource", () => {
       new Map([[join(dir, "commands/review.md"), true]])
     )
 
-    await pack.updateFilter({ enabled: true, include: [] })
+    await pack.updateFilter({ enabled: true, commands: [], plugins: [], skills: [], themes: [] })
     await project.refresh()
     expect(trusted()).toBe(true)
     expect(project.$.reasoning).toBe("high")
@@ -340,7 +332,13 @@ describe("Project config resource", () => {
     expect(user.$.resources?.[homePath(declared.dir)]).toEqual({ enabled: true })
     expect(declared.enabled).toBe(true)
     await expect(declared.plugins()).resolves.toEqual([plugin])
-    await declared.updateFilter({ enabled: false, include: [] })
+    await declared.updateFilter({
+      enabled: false,
+      commands: [],
+      plugins: [],
+      skills: [],
+      themes: [],
+    })
     await declared.updateFilter({ ...declared.filter, enabled: true })
     await expect(declared.plugins()).resolves.toEqual([])
     await expect(pack.commands()).resolves.toEqual([])
@@ -369,7 +367,7 @@ describe("ResourceManager", () => {
     touch(join(userDir, "commands/user.md"))
     touch(join(dotAgents, "skills/agent/SKILL.md"))
 
-    const project = config(projectDir, "project", { resources: { ".": { include: ["skills"] } } })
+    const project = config(projectDir, "project", { resources: { ".": { skills: ["**"] } } })
     const user = config(userDir, "user")
     const manager = new ResourceManager(
       {
@@ -390,15 +388,15 @@ describe("ResourceManager", () => {
     await expect(projectPack.all("skills")).resolves.toEqual(
       new Map([[join(projectDir, skill), false]])
     )
-    await projectPack.updateFilter({ include: [skill] })
+    await projectPack.updateFilter({ skills: ["project/SKILL.md"] })
     await expect(projectPack.skills()).resolves.toEqual([])
-    await projectPack.updateFilter({ enabled: true, include: [skill] })
+    await projectPack.updateFilter({ enabled: true, skills: ["project/SKILL.md"] })
     expect(user.$set).toHaveBeenLastCalledWith(["resources", projectPack.id], {
       enabled: true,
-      include: [skill],
+      skills: ["project/SKILL.md"],
     })
     expect(project.$set).not.toHaveBeenCalled()
-    await agentsPack.updateFilter({ enabled: true, include: ["skills/agent/SKILL.md"] })
+    await agentsPack.updateFilter({ enabled: true, skills: ["agent/SKILL.md"] })
 
     touch(join(projectDir, "skills/new/SKILL.md"))
     manager.refresh()
