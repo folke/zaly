@@ -130,12 +130,12 @@ export const bashRenderer: ToolRenderer<BashTool> = {
               const content = props.result?.content
               if (!content) return "…"
               return formatLines(justText(content), {
-                limit: -PREVIEW_LINE_LIMIT,
-                maxLineLength: ctx.width,
+                limit: props.mode === "full" ? undefined : -PREVIEW_LINE_LIMIT,
                 style: ctx.style.muted,
               }).join("\n")
             }),
           style: "muted",
+          wrap: "word",
         })
       ),
       show({

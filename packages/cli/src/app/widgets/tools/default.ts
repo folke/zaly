@@ -9,6 +9,7 @@ import type { ToolRenderer } from "./registry.ts"
 import { stringifyContent } from "@zaly/ai"
 import { formatSize, prettyPath } from "@zaly/shared"
 import { memo } from "@zaly/tui"
+import { formatLines } from "@zaly/tui/text"
 import { box } from "@zaly/tui/widgets/box"
 import { code } from "@zaly/tui/widgets/code"
 import { log } from "@zaly/tui/widgets/log"
@@ -54,27 +55,29 @@ export function genericRenderer<T extends Tool = Tool>(
   } = {}
 ) {
   return {
-    call: (ctx: ToolProps<T>) =>
+    call: (props: ToolProps<T>) =>
       toolPreview(
-        ctx.name,
-        memo(() => ctx.params)
+        props.name,
+        memo(() => props.params)
       ),
-    result: (ctx: ToolProps<T>) => {
-      const limit = opts.limit ?? PREVIEW_LINE_LIMIT
+    result: (props: ToolProps<T>) => {
+      const limit = memo(() =>
+        props.mode === "full" ? undefined : (opts.limit ?? PREVIEW_LINE_LIMIT)
+      )
       const wrap = opts.wrap ?? "word"
 
-      const header = memo(() => opts.header?.(ctx))
+      const header = memo(() => opts.header?.(props))
 
       const lang = memo<ShikiLanguage | undefined>(() => {
         if (opts.lang) return opts.lang
         if (opts.content) return
-        if (ctx.result?.result) return "json"
+        if (props.result?.result) return "json"
       })
 
       const content = memo(() => {
-        const r = ctx.result
+        const r = props.result
         if (r === undefined) return ""
-        let ret = opts.content?.(ctx)
+        let ret = opts.content?.(props)
         ret ??= r.result ? JSON.stringify(r.result, undefined, 2) : undefined
         ret ??= stringifyContent(r.content, { markdown: opts.lang === "markdown" })
         return ret
@@ -89,7 +92,7 @@ export function genericRenderer<T extends Tool = Tool>(
             {
               children: () =>
                 show({
-                  children: () => markdown(content, { cwd: ctx.cwd, limit, wrap }),
+                  children: () => markdown(content, { cwd: props.cwd, limit, wrap }),
                   fallback: () =>
                     code({
                       code: content,
@@ -102,7 +105,15 @@ export function genericRenderer<T extends Tool = Tool>(
                     }),
                   when: memo(() => lang() === "markdown"),
                 }),
-              fallback: () => text(content, { dim: true }),
+              fallback: () =>
+                text({
+                  content: memo(() =>
+                    formatLines(content(), {
+                      limit: limit(),
+                    }).join("\n")
+                  ),
+                  dim: true,
+                }),
               when: lang,
             }
           )

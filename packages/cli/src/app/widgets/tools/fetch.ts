@@ -65,7 +65,7 @@ export const fetchRenderer: ToolRenderer<FetchTool> = {
                 const format = meta()?.format
                 return format === "plain" ? undefined : format
               }),
-              limit: PREVIEW_LINE_LIMIT,
+              limit: memo(() => (props.mode === "full" ? undefined : PREVIEW_LINE_LIMIT)),
               more: (_more, msg) => `${msg} fetched`,
               wrap: "word",
             }),

@@ -36,7 +36,7 @@ export interface MarkdownState {
    */
   syntax?: boolean
   /** Maximum rendered rows after wrapping, followed by a count of omitted rows. */
-  limit?: number
+  limit?: Reactive<number | undefined>
   wrap?: WrapMode
   style?: AnyStyle
 }
@@ -163,7 +163,7 @@ export class Markdown extends Node<MarkdownState> {
       wrap: this.state.wrap,
       wrapBg: true,
     })
-    const limit = this.state.limit
+    const limit = unwrap(this.state.limit)
     return limit === undefined ? rows : formatLines(rows, { limit, style: ctx.style.muted })
   }
 

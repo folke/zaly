@@ -64,7 +64,12 @@ export const mcpRunRenderer: ToolRenderer<McpRunTool> = {
           text("❯ ", { style: "primary", width: 2 }),
           code({ code: command, lang: "javascript", style: false, wrap: "word" })
         ),
-        markdown({ content, limit: PREVIEW_LINE_LIMIT, style: "muted", wrap: "word" }),
+        markdown({
+          content,
+          limit: memo(() => (props.mode === "full" ? undefined : PREVIEW_LINE_LIMIT)),
+          style: "muted",
+          wrap: "word",
+        }),
         toolImages(() => props.result?.content)
       )
     )

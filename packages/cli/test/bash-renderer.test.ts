@@ -6,6 +6,7 @@ import { widget } from "@zaly/tui/widgets/widget"
 import { expect, test } from "vitest"
 import { ToolView } from "../src/app/widgets/tool.ts"
 import { toolRenderer } from "../src/app/widgets/tools/registry.ts"
+import { toolApp } from "./helpers/tool-app.ts"
 
 test.each([false, true])(
   "Bash renders distinct sandbox violations after the command output (possible: %s)",
@@ -25,5 +26,28 @@ test.each([false, true])(
     const warning = possibleViolations ? "Possible sandbox violation:" : "Sandbox violation:"
     expect(output.split("Read-only file system")[1]).toContain(`${warning} deny openat`)
     expect(output.match(/deny openat/g)).toHaveLength(1)
+  }
+)
+
+test.each(["preview", "full"] as const)(
+  "Bash %s wraps long output without losing its end",
+  async (mode) => {
+    const view = new ToolView<BashTool>({
+      call: { id: "bash", name: "bash", params: { command: "printf output" }, type: "tool-call" },
+      cwd: "/workspace",
+      result: { content: `${"long output ".repeat(12)}TAIL_MARKER` },
+    })
+    const node = createNode(() =>
+      widget(toolRenderer<BashTool>("bash").result)(view.attach(toolApp({ mode })))
+    )
+    try {
+      const ctx = await createCtx({ width: 40 })
+      const rows = await node.render(ctx)
+      const output = stripAnsi(rows.join("\n"))
+      expect(output).toContain("TAIL_MARKER")
+      expect(output).not.toContain("…")
+    } finally {
+      node.unmount()
+    }
   }
 )

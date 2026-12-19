@@ -19,7 +19,7 @@ markdown("## Tasks\n\n- [x] Build\n- [ ] Review")
 | `cwd?` | `Reactive<string>` | Base directory for relative file links. Defaults to process.cwd(). |
 | `options?` | `MdOptions` | Options forwarded to `renderMarkdown`. |
 | `syntax?` | `boolean` | Enable shiki-backed syntax highlighting for fenced code blocks. Defaults to `true` — code blocks get per-token colors from the shiki theme, with `mdCodeBlock`'s bg applied as a backdrop. Unknown languages fall through as plain text. |
-| `limit?` | `number` | Maximum rendered rows after wrapping, followed by a count of omitted rows. |
+| `limit?` | `Reactive<number \| undefined>` | Maximum rendered rows after wrapping, followed by a count of omitted rows. |
 | `wrap?` | `WrapMode` |  |
 | `style?` | `AnyStyle` |  |
 <!-- widget-reference:end -->

@@ -74,7 +74,7 @@ export const readRenderer: ToolRenderer<ReadTool> = {
         children: () =>
           code({
             code: content,
-            limit: PREVIEW_LINE_LIMIT,
+            limit: memo(() => (props.mode === "full" ? undefined : PREVIEW_LINE_LIMIT)),
             more: (_more, msg) => `${msg} read`,
             numberOffset,
             numbered: true,

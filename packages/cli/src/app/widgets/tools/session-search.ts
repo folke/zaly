@@ -46,15 +46,19 @@ export const sessionSearchRenderer: ToolRenderer<SessionSearchTool> = {
     )
   },
 
-  result(view) {
-    const result = memo(() => resultMarkdown(justText(view.result?.content ?? "")))
+  result(props) {
+    const result = memo(() => resultMarkdown(justText(props.result?.content ?? "")))
+
+    const limit = memo(() => (props.mode === "full" ? undefined : PREVIEW_LINE_LIMIT))
+
     const noResults = memo(() => {
-      const m = view.result?.meta
+      const m = props.result?.meta
       if (m?.total === 0) return "No results found."
       if (m?.shown === 0 && m.skipped > 0) return "All results are already visible in the context."
     })
+
     const summary = memo(() => {
-      const m = view.result?.meta
+      const m = props.result?.meta
       if (!m || m.shown === 0) return ""
       const more = m.total - m.shown - m.skipped
       if (more <= 0 && m.skipped === 0) return ""
@@ -66,6 +70,7 @@ export const sessionSearchRenderer: ToolRenderer<SessionSearchTool> = {
         .filter(Boolean)
         .join(" · ")
     })
+
     return show({
       children: () =>
         log({
@@ -80,16 +85,16 @@ export const sessionSearchRenderer: ToolRenderer<SessionSearchTool> = {
               children: () =>
                 markdown(
                   memo(() => result() ?? ""),
-                  { cwd: view.cwd, limit: PREVIEW_LINE_LIMIT }
+                  { cwd: props.cwd, limit }
                 ),
               fallback: () =>
                 text({
                   content: (ctx) =>
                     memo(() => {
-                      const content = view.result?.content
+                      const content = props.result?.content
                       if (!content) return "…"
                       return formatLines(justText(content), {
-                        limit: PREVIEW_LINE_LIMIT,
+                        limit: limit(),
                         style: ctx.style.muted,
                       }).join("\n")
                     }),
