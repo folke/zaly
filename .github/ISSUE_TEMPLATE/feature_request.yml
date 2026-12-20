@@ -1,0 +1,31 @@
+name: Feature request
+description: Suggest an improvement to Zaly.
+title: "feature: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please search [existing issues](https://github.com/folke/zaly/issues) before submitting.
+        For questions or open-ended discussion, use [Discussions](https://github.com/folke/zaly/discussions).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: Describe your workflow and what is missing or difficult today.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: What would you like Zaly to do?
+      description: If you have a solution in mind, describe it here.
+    validations:
+      required: false
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context or alternatives
+      description: Include examples, screenshots, workarounds, or other approaches you've considered.
+    validations:
+      required: false

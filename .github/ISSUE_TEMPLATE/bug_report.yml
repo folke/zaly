@@ -1,0 +1,83 @@
+name: Bug report
+description: Report something that isn't working as expected.
+title: "bug: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! If possible, try the latest release first.
+        For usage questions, please use [Discussions](https://github.com/folke/zaly/discussions).
+
+        **Before sharing:** remove API keys, tokens, private prompts, and other sensitive information.
+        Don't upload `auth.json`, `mcp-auth.json`, or `.env`. Review logs and session files before sharing them.
+  - type: checkboxes
+    id: existing-issues
+    attributes:
+      label: Existing issues
+      options:
+        - label: I searched the existing issues and didn't find a report for this problem.
+          required: true
+  - type: input
+    id: version
+    attributes:
+      label: Zaly version
+      description: Run `zaly --version`.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include your OS, terminal, and installation method. Add Node.js or Bun versions if relevant.
+      placeholder: |
+        OS and version:
+        Terminal and version:
+        Installed using:
+        Node.js / Bun version (if relevant):
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Doctor output
+      description: Run `zaly doctor` and paste the output. Review it for sensitive information before sharing. If the command fails, include the error instead.
+      render: text
+    validations:
+      required: false
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What happened?
+      description: Describe the problem, including what you expected to happen and any errors you saw.
+      placeholder: |
+        What happened:
+
+        What I expected:
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Describe how to trigger the issue. A minimal example is helpful when possible, but isn't required.
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Provider and model
+      description: For model or API issues, include the provider and model IDs. Don't include credentials.
+    validations:
+      required: false
+  - type: textarea
+    id: context
+    attributes:
+      label: Logs, configuration, or screenshots
+      description: Share relevant excerpts or screenshots. Redact sensitive information and omit unrelated configuration.
+    validations:
+      required: false
