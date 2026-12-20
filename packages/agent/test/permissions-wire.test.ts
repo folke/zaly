@@ -18,7 +18,7 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs"
-import { tmpdir } from "node:os"
+import { homedir, tmpdir } from "node:os"
 import { join } from "pathe"
 import { Type } from "typebox"
 import { describe, expect, test, vi } from "vitest"
@@ -266,21 +266,21 @@ describe("real tools do not leave the agent stuck in running-tools", () => {
   })
 
   test.skipIf(process.env.ZALY_TEST_SRT !== "1")(
-    "Bash uses the SRT API for workspace isolation",
+    "Bash uses SRT for workspace/temp writes and read isolation",
     async () => {
       const root = realpathSync(mkdtempSync(join(tmpdir(), "zaly-bash-sandbox-")))
       const cwd = join(root, "workspace")
       const outside = join(root, "outside.txt")
-      const blocked = join(root, "not-created.txt")
+      const tempFile = join(root, "temp-output.txt")
       try {
         mkdirSync(cwd)
         writeFileSync(outside, "outside-marker")
         writeFileSync(join(cwd, "private.txt"), "private-marker")
         const protectedFile = join(cwd, "protected file.txt")
         writeFileSync(protectedFile, "protected")
-        const blockedPaths = [blocked, blocked, ...[1, 2, 3].map((i) => `${blocked}.${i}`)]
+        const tempPaths = [tempFile, tempFile, ...[1, 2, 3].map((i) => `${tempFile}.${i}`)]
         const writes = await Promise.all(
-          blockedPaths.map(async (path) => `: > ${await shellQuote([path])}`)
+          tempPaths.map(async (path) => `: > ${await shellQuote([path])}`)
         )
         const command = [
           'printf "%s" "$ZALY_TEST_SHELL_ENV" > local.txt && cat local.txt',
@@ -306,7 +306,7 @@ describe("real tools do not leave the agent stuck in running-tools", () => {
         expect(text).toContain("workspace-ok\n$literal")
         expect(text).not.toContain("outside-marker")
         expect(text).not.toContain("private-marker")
-        expect(existsSync(blocked)).toBe(false)
+        expect(existsSync(tempFile)).toBe(true)
       } finally {
         rmSync(root, { force: true, recursive: true })
       }
@@ -582,7 +582,7 @@ test.skipIf(process.env.ZALY_TEST_SRT !== "1")(
 )
 
 describe("missing file grant confirmation", () => {
-  const outside = join(realpathSync(tmpdir()), "zaly-outside-workspace", ".env")
+  const outside = join(homedir(), "zaly-outside-workspace", ".env")
   test.each([
     { preset: "permissive", approve: undefined, runs: false },
     { preset: "permissive", approve: false, runs: false },
@@ -790,6 +790,7 @@ test.skipIf(process.platform === "win32" || process.env.ZALY_TEST_SRT !== "1")(
       mkdirSync(cache, { recursive: true })
       mkdirSync(join(state, "zaly"), { recursive: true })
       writeFileSync(denied, "protected")
+      writeFileSync(outside, "protected settings")
       writeFileSync(credential, "{}")
       const probe = [
         `mkdir -p '${cache}/pkg'; printf cache > '${write}'`,
@@ -801,7 +802,7 @@ test.skipIf(process.platform === "win32" || process.env.ZALY_TEST_SRT !== "1")(
       ].join("\n")
       agent = await loadAgent({
         cwd,
-        permissions: { preset: "permissive", write: { deny: [denied] } },
+        permissions: { preset: "permissive", write: { deny: [denied, outside] } },
         tools: [bashTool],
         model: mockModel(callThenStop("bash", { command: probe })),
       })
@@ -810,7 +811,7 @@ test.skipIf(process.platform === "win32" || process.env.ZALY_TEST_SRT !== "1")(
       expect(readFileSync(write, "utf8")).toBe("cache")
       expect(readFileSync(join(state, "tool/state.json"), "utf8")).toBe("state")
       expect(readFileSync(denied, "utf8")).toBe("protected")
-      expect(existsSync(outside)).toBe(false)
+      expect(readFileSync(outside, "utf8")).toBe("protected settings")
       expect(readFileSync(credential, "utf8")).toBe("{}")
     } finally {
       await agent?.dispose()
@@ -923,6 +924,55 @@ const net = require('node:net');
       expect(existsSync(join(denied, "blocked.sock"))).toBe(false)
     } finally {
       await agent?.dispose()
+      rmSync(root, { force: true, recursive: true })
+    }
+  }
+)
+
+test.skipIf(process.platform === "win32" || process.env.ZALY_TEST_SRT !== "1")(
+  "permissive Bash reuses host temporary files across runs and preserves explicit denies",
+  async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "zaly-bash-shared-temp-")))
+    const cwd = join(root, "workspace")
+    const temp = join(root, "temp")
+    const denied = join(temp, "private.txt")
+    const direct = join("/tmp", `${root.split("/").at(-1)}.txt`)
+    let agent: Agent | undefined
+    try {
+      mkdirSync(cwd)
+      mkdirSync(temp)
+      writeFileSync(denied, "protected")
+      const first = `printf kept > "$TMPDIR/kept.txt"; printf direct > ${await shellQuote([direct])}; printf '%s' "$TMPDIR"`
+      const second = [
+        'cat "$TMPDIR/kept.txt"',
+        `cat ${await shellQuote([direct])}`,
+        `if printf forbidden > ${await shellQuote([denied])}; then exit 90; fi`,
+      ].join("\n")
+      agent = await loadAgent({
+        cwd,
+        env: { ...process.env, TMPDIR: temp },
+        permissions: { preset: "permissive", write: { deny: [denied] } },
+        tools: [bashTool],
+        model: mockModel([
+          ...callThenStop("bash", { command: first }, "temp-first"),
+          ...callThenStop("bash", { command: second }, "temp-second"),
+        ]),
+      })
+      await runWithTimeout(agent, 5000)
+      expect(lastToolPart(agent)).toMatchObject({ meta: { code: 0 } })
+      expect(justText(lastToolPart(agent)?.content ?? "")).toContain(temp)
+      expect(readFileSync(join(temp, "kept.txt"), "utf8")).toBe("kept")
+      expect(readFileSync(direct, "utf8")).toBe("direct")
+      await runWithTimeout(agent, 5000)
+      expect(lastToolPart(agent)).toMatchObject({ meta: { code: 0 } })
+      expect(justText(lastToolPart(agent)?.content ?? "")).toContain("keptdirect")
+      expect(readFileSync(denied, "utf8")).toBe("protected")
+      await agent.dispose()
+      agent = undefined
+      expect(readFileSync(join(temp, "kept.txt"), "utf8")).toBe("kept")
+    } finally {
+      await agent?.dispose()
+      rmSync(direct, { force: true })
       rmSync(root, { force: true, recursive: true })
     }
   }

@@ -37,7 +37,7 @@ test.each([
 test.each(["readonly", "permissive"] as const)(
   "%s allows reads but not writes outside the project by default",
   (preset) => {
-    const outside = join(cwd, "..", "external.txt")
+    const outside = normPath("~/zaly-outside-workspace/external.txt")
     const m = manager(preset, { read: { deny: ["secret"] } })
     expect(m.check({ kind: "read", path: outside }).verdict).toBe("allow")
     expect(m.check({ kind: "write", path: outside }).verdict).toBe("ask")
@@ -434,7 +434,7 @@ test("changing a config symlink while approval is pending requires another appro
   expect(m.check({ kind: "write", path: join(config, "config.json") }).verdict).toBe("ask")
 })
 
-test("permissive defines named, narrow cache/state write groups", () => {
+test("permissive defines named temp/cache/state write groups", () => {
   expect(permissiveWritePaths({ env: {}, platform: "linux" })).toEqual({
     bun: ["~/.bun/install/cache"],
     cache: ["~/.cache"],
@@ -448,6 +448,7 @@ test("permissive defines named, narrow cache/state write groups", () => {
     pnpm: ["~/.local/share/pnpm/store"],
     ruby: ["~/.bundle/cache", "~/.gem/specs"],
     state: ["~/.local/state"],
+    tmp: ["/tmp"],
     yarn: ["~/.yarn/berry/cache"],
   })
 })
@@ -571,4 +572,42 @@ test("credential stores remain write-denied even if located in an allowed state 
       else process.env[key] = saved[key]
     }
   }
+})
+
+test.each([
+  { env: {}, platform: "linux", expected: ["/tmp"] },
+  { env: { TMPDIR: "/custom/tmp" }, platform: "linux", expected: ["/tmp", "/custom/tmp"] },
+  { env: { TMPDIR: "", TMP: "/custom/tmp" }, platform: "linux", expected: ["/tmp", "/custom/tmp"] },
+  { env: { TEMP: "/custom/temp" }, platform: "linux", expected: ["/tmp", "/custom/temp"] },
+  { env: { TMPDIR: "/tmp" }, platform: "linux", expected: ["/tmp"] },
+  {
+    env: { TMPDIR: "/var/folders/session/T" },
+    platform: "darwin",
+    expected: ["/tmp", "/var/folders/session/T"],
+  },
+  {
+    env: { TEMP: "C:/Temp", TMP: "D:/Temp", TMPDIR: "E:/Temp" },
+    platform: "win32",
+    expected: ["C:/Temp"],
+  },
+  { env: { TMP: "D:/Temp" }, platform: "win32", expected: ["D:/Temp"] },
+  { env: { SystemRoot: "D:/Windows" }, platform: "win32", expected: ["D:/Windows/temp"] },
+] satisfies { env: NodeJS.ProcessEnv; platform: NodeJS.Platform; expected: string[] }[])(
+  "temporary write roots honor OS environment precedence: $platform $env",
+  ({ env, platform, expected }) => {
+    expect(permissiveWritePaths({ env, platform }).tmp).toEqual(expected)
+  }
+)
+
+test.each([
+  ["strict", "ask"],
+  ["readonly", "ask"],
+  ["permissive", "allow"],
+  ["yolo", "allow"],
+] as const)("%s temporary directory writes are %s", (preset, verdict) => {
+  const target = join(realpathSync(tmpdir()), "zaly-shared-temp-output.txt")
+  expect(manager(preset).check({ kind: "write", path: target }).verdict).toBe(verdict)
+  expect(
+    manager(preset, { write: { deny: [target] } }).check({ kind: "write", path: target }).verdict
+  ).toBe("deny")
 })

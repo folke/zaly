@@ -22,7 +22,7 @@ const protectedPaths = [
   ".claude/agents",
 ]
 
-/** Writable cache/state roots used by permissive; never whole tool installations. */
+/** Writable temp/cache/state roots used by permissive; never whole tool installations. */
 export function permissiveWritePaths({
   env = process.env,
   platform = process.platform,
@@ -41,6 +41,10 @@ export function permissiveWritePaths({
     path("GOPATH", "~/go")
       .split(platform === "win32" ? ";" : ":")
       .find(Boolean) ?? "~/go"
+  const temp =
+    platform === "win32"
+      ? path("TEMP", path("TMP", join(path("SystemRoot", path("windir", "C:/Windows")), "temp")))
+      : path("TMPDIR", path("TMP", path("TEMP", "/tmp")))
   return {
     bun: [path("BUN_INSTALL_CACHE_DIR", join(path("BUN_INSTALL", "~/.bun"), "install/cache"))],
     cache: [
@@ -65,6 +69,7 @@ export function permissiveWritePaths({
     pnpm: [join(pnpm, "store")],
     ruby: [path("BUNDLE_USER_CACHE", "~/.bundle/cache"), path("GEM_SPEC_CACHE", "~/.gem/specs")],
     state: [path("XDG_STATE_HOME", "~/.local/state")],
+    tmp: [...new Set([...(platform === "win32" ? [] : ["/tmp"]), temp])],
     yarn: ["~/.yarn/berry/cache"],
   }
 }
@@ -89,7 +94,7 @@ export const permissionPresets = {
   },
   permissive: {
     description:
-      "Allow reads except protected credentials and allow writes to the workspace and common cache/state directories. Ask before other writes and unapproved network access.",
+      "Allow reads except protected credentials and allow writes to the workspace, temporary directories, and common cache/state directories. Ask before other writes and unapproved network access.",
     rules: {
       read: { allow: ["*"] },
       write: {

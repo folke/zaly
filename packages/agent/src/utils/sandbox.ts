@@ -115,7 +115,7 @@ export async function sandboxHealth(logger: Logger): Promise<void> {
   }
 }
 
-/** One invocation, including its runtime lease and scratch directory. */
+/** One invocation, including its runtime lease and optional scratch directory. */
 export class Sandbox {
   static get unavailable(): string | undefined {
     if (process.platform === "linux" || process.platform === "darwin") return undefined
@@ -128,6 +128,7 @@ export class Sandbox {
   #started = false
   #manager?: Manager
   #scratch?: string
+  #temp?: string
   #paths?: ShellPolicy
   #done?: Promise<void>
   #violations: SandboxViolationEvent[] = []
@@ -168,14 +169,14 @@ export class Sandbox {
 
     try {
       opts.signal?.throwIfAborted()
-      await this.#prepare()
+      await this.#prepare(opts.env ?? process.env)
       opts.signal?.throwIfAborted()
       const { argv } = await this.#wrap(opts)
       const env = {
         ...(opts.env ?? process.env),
         // Status can read a readonly checkout without refreshing its index on disk.
         GIT_OPTIONAL_LOCKS: "0",
-        TMPDIR: this.#scratch,
+        TMPDIR: this.#temp,
       }
       const proc = new Spawn(argv[0]!, argv.slice(1), { ...opts, bash: undefined, env })
       const finish = () => this.#finish(proc.exitCode === 0 && !proc.killReason)
@@ -191,11 +192,11 @@ export class Sandbox {
     }
   }
 
-  async #prepare() {
+  async #prepare(env: NodeJS.ProcessEnv) {
     const policy = this.opts.policy!
     // SRT cannot mount missing write roots beneath otherwise read-only parents.
     await Promise.all(
-      Object.values(permissiveWritePaths())
+      Object.values(permissiveWritePaths({ env }))
         .flat()
         .map(async (entry) => {
           const path = canonicalPath(normPath(entry))
@@ -209,9 +210,16 @@ export class Sandbox {
           })
         })
     )
-    this.#scratch = await mkdtemp(join(tmpdir(), "zaly-shell-"))
-    this.#scratch = await realpath(this.#scratch)
-    const scratch = this.#scratch
+    const temp = canonicalPath(normPath(permissiveWritePaths({ env }).tmp.at(-1)!))
+    const tempAllowed =
+      policy.allowWrite.some((root) => containsPath(root, temp)) &&
+      ![...policy.denyRead, ...policy.denyWrite].some((root) => containsPath(root, temp))
+    if (!tempAllowed) {
+      this.#scratch = await mkdtemp(join(tmpdir(), "zaly-shell-"))
+      this.#scratch = await realpath(this.#scratch)
+    }
+    this.#temp = this.#scratch ?? temp
+    const scratch = this.#scratch ? [this.#scratch] : []
     const runtime = fileURLToPath(import.meta.resolve("@anthropic-ai/sandbox-runtime"))
     const packageRoot = normalize(dirname(dirname(await realpath(runtime))))
     const executables = await Promise.all(
@@ -222,14 +230,14 @@ export class Sandbox {
     const allowRead = [
       ...new Set([
         packageRoot,
-        scratch,
+        ...scratch,
         ...executables.filter((p): p is string => !!p),
         ...policy.allowRead,
       ]),
     ].filter((p) => !policy.denyRead.some((d) => containsPath(d, p)))
     this.#paths = {
       allowRead: policy.readAll ? [] : allowRead,
-      allowWrite: [...policy.allowWrite, scratch],
+      allowWrite: [...policy.allowWrite, ...scratch],
       denyRead: policy.readAll
         ? policy.denyRead
         : [
@@ -262,8 +270,10 @@ export class Sandbox {
     const { args = [], cmd } = this.opts
     const argv = bash ? [...bash, "-c", cmd, ...args] : [cmd, ...args]
     const paths = this.#paths!
+    const command = `exec -- ${await shellQuote(argv)}`
     return this.#manager!.wrapWithSandboxArgv(
-      `export TMPDIR=${await shellQuote([this.#scratch!])}; exec -- ${await shellQuote(argv)}`,
+      // SRT supplies its own TMPDIR; restore the directory selected by policy.
+      `export TMPDIR=${await shellQuote([this.#temp!])}; ${command}`,
       "/bin/bash",
       {
         filesystem: {
@@ -302,6 +312,7 @@ export class Sandbox {
     const scratch = this.#scratch
     this.#manager = undefined
     this.#scratch = undefined
+    this.#temp = undefined
     try {
       if (manager) {
         try {

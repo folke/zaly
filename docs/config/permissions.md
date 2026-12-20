@@ -13,18 +13,26 @@ Select a preset in configuration or for one invocation:
 zaly --permission readonly
 ```
 
-| Preset       | File policy                                                                         |
-| ------------ | ----------------------------------------------------------------------------------- |
-| `strict`     | Ask before file access.                                                             |
-| `readonly`   | Read except protected credentials; ask before writes.                               |
-| `permissive` | Default: read except protected credentials; allow workspace and cache/state writes. |
-| `yolo`       | Allow file access unless an explicit rule overrides it.                             |
+| Preset       | File policy                                                                                |
+| ------------ | ------------------------------------------------------------------------------------------ |
+| `strict`     | Ask before file access.                                                                    |
+| `readonly`   | Read except protected credentials; ask before writes.                                      |
+| `permissive` | Default: read except protected credentials; allow workspace, temp, and cache/state writes. |
+| `yolo`       | Allow file access unless an explicit rule overrides it.                                    |
 
 Permissive also allows writes to common cache/state locations, including
 `~/.cache`, `~/.local/state`, and package caches for Bun, npm, Cargo, Go,
 Gradle, Maven, pnpm, Yarn, NuGet, Ivy, and Ruby. Standard XDG and tool-specific
 environment overrides are respected. This does not grant writes to whole tool
 installations or their configuration files; explicit denies still win.
+
+Permissive also allows writes to `/tmp` on Unix and the platform's normal temp
+directory, respecting `TMPDIR`/`TMP`/`TEMP` as appropriate. Bash preserves the
+normal temporary directory when policy permits it, so files there can be reused
+by later Bash commands. These are shared host directories, not session-isolated
+mounts, and Zaly does not remove their contents after each command. Restricted
+policies retain a disposable per-command scratch directory when the normal temp
+directory is not writable under their rules.
 
 Restricted presets deny reads and writes of the local auth files for Zaly, Claude Code,
 Codex, and OpenCode. Other credentials, such as SSH keys, GitHub CLI tokens,
