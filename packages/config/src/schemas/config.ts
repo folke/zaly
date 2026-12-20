@@ -26,6 +26,13 @@ function validRules(value: unknown): value is string[] | undefined {
 
 export function migrateConfig(input: unknown): void {
   if (!isObj(input)) return
+  if (isObj(input.permissions) && input.permissions.preset === "strict") {
+    input.permissions.preset = "readonly"
+    // oxlint-disable-next-line no-console -- show this migration in the startup sticky log
+    console.warn(
+      'The "strict" permissions preset has been removed and migrated to "readonly". Reads are now allowed except for protected credentials and explicit read denies; writes still require approval.'
+    )
+  }
   if (Object.hasOwn(input, "plugins")) {
     if (!Object.hasOwn(input, "packs")) input.packs = input.plugins
     delete input.plugins

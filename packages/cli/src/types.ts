@@ -71,11 +71,6 @@ export const REASONING_EFFORTS: ReasoningEffort[] = [
   "max",
 ]
 
-export const PERMISSION_PRESETS: PermissionPresetName[] = [
-  "strict",
-  "readonly",
-  "permissive",
-  "yolo",
-]
+export const PERMISSION_PRESETS: PermissionPresetName[] = ["readonly", "permissive", "yolo"]
 
 export const VERSION = typeof __VERSION__ === "string" ? __VERSION__ : "dev"

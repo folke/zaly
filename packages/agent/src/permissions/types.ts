@@ -24,12 +24,9 @@ export type PermissionOptions = FilePolicy & {
 }
 
 export type ShellPolicy = {
-  allowRead: readonly string[]
   allowWrite: readonly string[]
   denyRead: readonly string[]
   denyWrite: readonly string[]
-  /** Keep SRT's default reads, subject to explicit read denies. */
-  readAll?: boolean
   network?: PathRules
   /** Temporary destinations registered for this command only. */
   networkGrants?: readonly string[]

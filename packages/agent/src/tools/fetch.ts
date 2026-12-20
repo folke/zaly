@@ -261,7 +261,7 @@ export const fetchTool = defineTool({
       let extension = "txt"
       if (outputFormat === "markdown") extension = "md"
       else if (outputFormat === "json") extension = "json"
-      const dir = ctx.sessionDir ?? join(tmpdir(), "zaly-fetch")
+      const dir = join(ctx.sessionDir ?? join(tmpdir(), "zaly"), "fetch")
       const fullOutputPath = join(dir, `fetch-${randomHash()}.${extension}`)
       await mkdir(dir, { recursive: true })
       await writeFile(fullOutputPath, bodyText, "utf8")

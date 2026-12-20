@@ -74,7 +74,7 @@ export function permissiveWritePaths({
   }
 }
 
-export type PermissionPresetName = "strict" | "readonly" | "permissive" | "yolo"
+export type PermissionPresetName = "readonly" | "permissive" | "yolo"
 
 export interface PermissionPreset {
   description: string
@@ -83,20 +83,15 @@ export interface PermissionPreset {
 
 // oxlint-disable-next-line sort-keys -- ordered from most to least restrictive
 export const permissionPresets = {
-  strict: {
-    description: "Ask before reading or writing files.",
-    rules: {},
-  },
   readonly: {
     description:
       "Allow reads except protected credentials. Ask before writes and unapproved network access.",
-    rules: { read: { allow: ["*"] } },
+    rules: {},
   },
   permissive: {
     description:
       "Allow reads except protected credentials and allow writes to the workspace, temporary directories, and common cache/state directories. Ask before other writes and unapproved network access.",
     rules: {
-      read: { allow: ["*"] },
       write: {
         get allow() {
           return [".", ...Object.values(permissiveWritePaths()).flat()]
@@ -109,7 +104,6 @@ export const permissionPresets = {
     rules: {
       mcp: { tools: { allow: ["*"] } },
       network: { allow: ["*"] },
-      read: { allow: ["*"] },
       write: { allow: ["*"] },
     },
   },

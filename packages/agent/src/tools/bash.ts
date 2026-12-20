@@ -123,7 +123,7 @@ export const bashTool = defineTool({
     const logPath = (): string => {
       if (!logState.path) {
         logState.path = join(
-          ctx.sessionDir ?? join(tmpdir(), "zaly-bash"),
+          join(ctx.sessionDir ?? join(tmpdir(), "zaly"), "bash"),
           `bash-${randomHash()}.log`
         )
         startTailing(logState.path)

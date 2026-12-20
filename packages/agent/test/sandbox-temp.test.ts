@@ -37,11 +37,9 @@ async function run(command: string, rules: Partial<ShellPolicy> = {}) {
     cmd: "/bin/bash",
     args: ["-c", command],
     policy: {
-      allowRead: [],
       allowWrite: [temp],
       denyRead: [],
       denyWrite: [],
-      readAll: true,
       ...rules,
     },
   })

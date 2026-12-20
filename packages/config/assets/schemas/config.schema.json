@@ -449,7 +449,6 @@
     "PermissionPresetName": {
       "type": "string",
       "enum": [
-        "strict",
         "readonly",
         "permissive",
         "yolo"

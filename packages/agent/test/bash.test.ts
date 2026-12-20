@@ -3,7 +3,7 @@ import type { ToolReturn } from "@zaly/ai"
 import { justText, toToolResult } from "@zaly/ai"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "pathe"
+import { dirname, join } from "pathe"
 import { afterAll, expect, test } from "vitest"
 import { bashTool } from "../src/tools/bash.ts"
 
@@ -126,6 +126,7 @@ test.each([1, 5])("bash accepts limit %i and saves complete output", async (limi
   const meta = result.content.find((part) => part.type === "meta")?.data as {
     truncated: { fullOutputPath: string; totalLines: number }
   }
+  expect(dirname(meta.truncated.fullOutputPath)).toBe(join(dir, "bash"))
   expect(meta.truncated.totalLines).toBe(10)
   expect(result.meta.truncated).toEqual(meta.truncated)
   expect(result.meta.status).toBe("exited")

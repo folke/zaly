@@ -506,7 +506,7 @@ export async function editConfig(app: App, opts: { scope?: "user" | "project" } 
     option({
       desc: "Permissions preset to use",
       name: "Permissions Preset",
-      options: ["strict", "readonly", "permissive", "yolo"],
+      options: ["readonly", "permissive", "yolo"],
       prop: ["permissions", "preset"],
     }),
     toggle({

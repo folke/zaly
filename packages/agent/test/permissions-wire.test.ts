@@ -27,7 +27,9 @@ import { editTool } from "../src/tools/edit.ts"
 import { fetchTool } from "../src/tools/fetch.ts"
 import { findTool } from "../src/tools/find.ts"
 import { grepTool } from "../src/tools/grep.ts"
+import { readTool } from "../src/tools/read.ts"
 import { writeTool } from "../src/tools/write.ts"
+import { Sandbox } from "../src/utils/sandbox.ts"
 import { loadAgent, mockModel } from "./helpers.ts"
 
 const testWithRg = test.skipIf(!which("rg"))
@@ -150,7 +152,7 @@ test("network approvals reach fetch and new Bash policies for one turn", async (
   const agent = await loadAgent({
     allow,
     model: mockModel([request!, first!, stop!, second!, stop!]),
-    permissions: { preset: "strict", read: { allow: ["*"] } },
+    permissions: { preset: "readonly", read: { allow: ["*"] } },
     tools: [inspect],
   })
   await runWithTimeout(agent)
@@ -178,7 +180,7 @@ test.each([
     model: mockModel(
       callThenStop("request_permission", { desc: "Download docs", kind: "network", path })
     ),
-    permissions: { network: { deny: ["example.invalid"] }, preset: "strict" },
+    permissions: { network: { deny: ["example.invalid"] }, preset: "readonly" },
     tools: [],
   })
   await runWithTimeout(agent)
@@ -243,7 +245,7 @@ describe("real tools do not leave the agent stuck in running-tools", () => {
     const agent = await loadAgent({
       env: { ...process.env, ZALY_TEST_SHELL_ENV: "manual-shell-ok" },
       model: mockModel(callThenStop("bash", params)),
-      permissions: { preset: "strict" },
+      permissions: { preset: "readonly", read: { deny: ["."] } },
       tools: [bashTool],
     })
     const { result } = await agent.useTool<typeof bashTool>("bash", params, "User shell command", {
@@ -255,14 +257,23 @@ describe("real tools do not leave the agent stuck in running-tools", () => {
     expect(lastToolPart(agent)?.error?.code).toBe("PERMISSION_DENIED")
   })
 
-  test("strict Bash does not fall back to an unrestricted shell", async () => {
-    const agent = await loadAgent({
-      model: mockModel(callThenStop("bash", { command: "echo must-not-run" })),
-      permissions: { preset: "strict" },
-      tools: [bashTool],
+  test("readonly Bash does not fall back to an unrestricted shell when sandboxing is unavailable", async () => {
+    const unavailable = Object.getOwnPropertyDescriptor(Sandbox, "unavailable")!
+    Object.defineProperty(Sandbox, "unavailable", {
+      configurable: true,
+      get: () => "Test sandbox unavailable",
     })
-    await runWithTimeout(agent)
-    expect(lastToolPart(agent)?.error?.code).toBe("PERMISSION_DENIED")
+    try {
+      const agent = await loadAgent({
+        model: mockModel(callThenStop("bash", { command: "echo must-not-run" })),
+        permissions: { preset: "readonly" },
+        tools: [bashTool],
+      })
+      await runWithTimeout(agent)
+      expect(lastToolPart(agent)?.error?.code).toBe("PERMISSION_DENIED")
+    } finally {
+      Object.defineProperty(Sandbox, "unavailable", unavailable)
+    }
   })
 
   test.skipIf(process.env.ZALY_TEST_SRT !== "1")(
@@ -519,7 +530,7 @@ test("fetch asks about the initial HTTPS destination under strict", async () => 
   const agent = await loadAgent({
     allow,
     model: mockModel(callThenStop("fetch", { url: "https://example.invalid/path" })),
-    permissions: { preset: "strict" },
+    permissions: { preset: "readonly" },
     tools: [fetchTool],
   })
   await runWithTimeout(agent)
@@ -540,7 +551,7 @@ test.skipIf(process.env.ZALY_TEST_SRT !== "1")(
       model: mockModel(
         callThenStop("bash", { command: "curl -sS --max-time 2 http://example.invalid/" })
       ),
-      permissions: { preset: "strict", read: { allow: ["*"] } },
+      permissions: { preset: "readonly", read: { allow: ["*"] } },
       tools: [bashTool],
     })
     await runWithTimeout(agent, 5000)
@@ -568,7 +579,7 @@ test.skipIf(process.env.ZALY_TEST_SRT !== "1")(
     const agent = await loadAgent({
       allow,
       model: mockModel([request!, first!, stop!, second!, stop!]),
-      permissions: { preset: "strict", read: { allow: ["*"] } },
+      permissions: { preset: "readonly", read: { allow: ["*"] } },
       tools: [bashTool],
     })
     await runWithTimeout(agent, 5000)
@@ -974,6 +985,47 @@ test.skipIf(process.platform === "win32" || process.env.ZALY_TEST_SRT !== "1")(
       await agent?.dispose()
       rmSync(direct, { force: true })
       rmSync(root, { force: true, recursive: true })
+    }
+  }
+)
+
+test.skipIf(process.platform === "win32" || process.env.ZALY_TEST_SRT !== "1")(
+  "readonly tools can read session artifacts without special grants or Bash writes",
+  async () => {
+    // Put the session under home, outside cwd and the public temp mounts, so
+    // this verifies home/session reads need no allow-back masks or special grants.
+    const sessionDir = realpathSync(mkdtempSync(join(homedir(), ".zaly-session-access-")))
+    const cwd = realpathSync(mkdtempSync(join(tmpdir(), "zaly-session-workspace-")))
+    const artifact = join(sessionDir, "bash/output.log")
+    let agent: Agent | undefined
+    try {
+      mkdirSync(join(sessionDir, "bash"))
+      writeFileSync(artifact, "session-output-marker")
+      const command = [
+        `cat ${await shellQuote([artifact])}`,
+        `if printf forbidden > ${await shellQuote([artifact])}; then exit 90; fi`,
+      ].join("\n")
+      agent = await loadAgent({
+        cwd,
+        session: { dir: sessionDir },
+        permissions: { preset: "readonly", read: { allow: ["."] } },
+        tools: [readTool, bashTool],
+        model: mockModel([
+          ...callThenStop("read", { path: artifact }, "read-artifact"),
+          ...callThenStop("bash", { command }, "cat-artifact"),
+        ]),
+      })
+      await runWithTimeout(agent, 5000)
+      expect(lastToolPart(agent)?.isError).not.toBe(true)
+      expect(justText(lastToolPart(agent)?.content ?? "")).toContain("session-output-marker")
+      await runWithTimeout(agent, 5000)
+      expect(lastToolPart(agent)).toMatchObject({ meta: { code: 0 } })
+      expect(justText(lastToolPart(agent)?.content ?? "")).toContain("session-output-marker")
+      expect(readFileSync(artifact, "utf8")).toBe("session-output-marker")
+    } finally {
+      await agent?.dispose()
+      rmSync(sessionDir, { force: true, recursive: true })
+      rmSync(cwd, { force: true, recursive: true })
     }
   }
 )

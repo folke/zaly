@@ -4,7 +4,7 @@ import { runTool, zalyUserAgent } from "@zaly/ai"
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
 import { createServer } from "node:http"
 import { tmpdir } from "node:os"
-import { join } from "pathe"
+import { dirname, join } from "pathe"
 import { afterAll, beforeAll, expect, test } from "vitest"
 import { fetchTool } from "../src/tools/fetch.ts"
 
@@ -250,7 +250,7 @@ test("truncation saves all text and returns a head/tail summary", async () => {
   const { meta, text } = await call("/long", { limit: 4 })
   expect(text?.text).toBe("line 1\nline 2\n [ … truncated 21 lines]\nline 24\nline 25")
   expect(meta.truncated?.totalLines).toBe(25)
-  expect(meta.truncated?.fullOutputPath.startsWith(dir)).toBe(true)
+  expect(dirname(meta.truncated!.fullOutputPath)).toBe(join(dir, "fetch"))
   expect(readFileSync(meta.truncated!.fullOutputPath, "utf8")).toBe(large)
 })
 

@@ -25,7 +25,7 @@ Run `zaly --help` or `zaly models --help` for installed-version help. See [insta
 | `--theme` | `string` | Theme name (bundled) or path to a theme file |
 | `--trust` | `boolean` | Trust the project config, or --no-trust to ignore it |
 | `--yolo`, `-y` | `boolean` | Use the yolo permissions preset (allow everything) |
-| `--permission` | `strict, readonly, permissive, yolo` | Permission preset (strict=ask for file access, readonly=allow reads anywhere, permissive=allow reads anywhere and workspace writes, yolo=allow all file access). Overrides `yolo` if both are present. |
+| `--permission` | `readonly, permissive, yolo` | Permission preset (readonly=allow reads except protected credentials, permissive=also allow workspace/temp/cache writes, yolo=allow all file access). Overrides `yolo` if both are present. |
 | `--print-config` | `boolean` | Print the resolved config and exit |
 | `--mode` | `scrollback, fullscreen` | Terminal mode |
 

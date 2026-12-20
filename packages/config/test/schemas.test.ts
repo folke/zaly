@@ -1,8 +1,8 @@
 import { shikiThemes } from "@zaly/tui"
-import { expect, test } from "vitest"
+import { expect, test, vi } from "vitest"
 import configSchema from "../assets/schemas/config.schema.json" with { type: "json" }
 import { resolvePermissions } from "../src/permissions.ts"
-import { validateConfig } from "../src/schemas/config.ts"
+import { migrateConfig, validateConfig } from "../src/schemas/config.ts"
 import { validateModels } from "../src/schemas/models.ts"
 import { validateState } from "../src/schemas/state.ts"
 
@@ -231,4 +231,34 @@ test("omits redundant empty categories from loose project resource entries", () 
     ".": { plugins: [] },
     "npm:pack": { plugins: [] },
   })
+})
+
+test("strict migrates to readonly once without losing explicit permission rules", () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+  const input = {
+    permissions: {
+      preset: "strict",
+      read: { deny: ["~/.ssh"] },
+      write: { deny: ["private"] },
+      network: { deny: ["example.com"] },
+    },
+  }
+  try {
+    const result = validateConfig(input)
+    expect(result.permissions).toEqual({
+      preset: "readonly",
+      read: { deny: ["~/.ssh"] },
+      write: { deny: ["private"] },
+      network: { deny: ["example.com"] },
+    })
+    expect(input.permissions.preset).toBe("readonly")
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('migrated to "readonly"'))
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("Reads are now allowed"))
+    migrateConfig(input)
+    validateConfig(input)
+    expect(warn).toHaveBeenCalledTimes(1)
+  } finally {
+    warn.mockRestore()
+  }
 })

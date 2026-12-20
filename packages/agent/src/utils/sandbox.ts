@@ -13,9 +13,8 @@ import { Spawn, which } from "@zaly/shared/process"
 import { shellQuote } from "@zaly/shared/shell"
 import { randomBytes } from "node:crypto"
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises"
-import { homedir, tmpdir } from "node:os"
-import { fileURLToPath } from "node:url"
-import { dirname, join, normalize } from "pathe"
+import { tmpdir } from "node:os"
+import { join } from "pathe"
 import { canonicalPath, containsPath } from "../permissions/policy.ts"
 import { permissiveWritePaths } from "../permissions/presets.ts"
 import { groupSandboxViolations } from "./sandbox-violations.ts"
@@ -220,31 +219,9 @@ export class Sandbox {
     }
     this.#temp = this.#scratch ?? temp
     const scratch = this.#scratch ? [this.#scratch] : []
-    const runtime = fileURLToPath(import.meta.resolve("@anthropic-ai/sandbox-runtime"))
-    const packageRoot = normalize(dirname(dirname(await realpath(runtime))))
-    const executables = await Promise.all(
-      [process.execPath, which("bun"), which("node")].map(async (path) =>
-        path ? await realpath(path).catch(() => undefined) : undefined
-      )
-    )
-    const allowRead = [
-      ...new Set([
-        packageRoot,
-        ...scratch,
-        ...executables.filter((p): p is string => !!p),
-        ...policy.allowRead,
-      ]),
-    ].filter((p) => !policy.denyRead.some((d) => containsPath(d, p)))
     this.#paths = {
-      allowRead: policy.readAll ? [] : allowRead,
       allowWrite: [...policy.allowWrite, ...scratch],
-      denyRead: policy.readAll
-        ? policy.denyRead
-        : [
-            process.platform === "darwin" ? "/Users" : "/home",
-            canonicalPath(homedir()),
-            ...policy.denyRead,
-          ],
+      denyRead: policy.denyRead,
       denyWrite: [
         ...policy.denyWrite,
         ...policy.allowWrite
@@ -277,7 +254,6 @@ export class Sandbox {
       "/bin/bash",
       {
         filesystem: {
-          allowRead: paths.allowRead.map(literal),
           allowWrite: paths.allowWrite.map(literal),
           denyRead: paths.denyRead.map(literal),
           denyWrite: paths.denyWrite.map(literal),

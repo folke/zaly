@@ -663,7 +663,7 @@ type ShikiTheme = "andromeeda" | "aurora-x" | "ayu-dark" | "ayu-light" | "ayu-mi
 ### `PermissionPresetName` {#type-permissionpresetname}
 
 ```ts
-type PermissionPresetName = "strict" | "readonly" | "permissive" | "yolo";
+type PermissionPresetName = "readonly" | "permissive" | "yolo";
 ```
 
 ### `PathRules` {#type-pathrules}
@@ -745,26 +745,12 @@ type McpServerConfig = {
 
 ## Permission presets
 
-### strict
-
-Ask before reading or writing files.
-
-```json
-{}
-```
-
 ### readonly
 
 Allow reads except protected credentials. Ask before writes and unapproved network access.
 
 ```json
-{
-  "read": {
-    "allow": [
-      "*"
-    ]
-  }
-}
+{}
 ```
 
 ### permissive
@@ -773,11 +759,6 @@ Allow reads except protected credentials and allow writes to the workspace, temp
 
 ```json
 {
-  "read": {
-    "allow": [
-      "*"
-    ]
-  },
   "write": {
     "allow": [
       ".",
@@ -817,11 +798,6 @@ Allow any file access unless overridden by an explicit rule.
     }
   },
   "network": {
-    "allow": [
-      "*"
-    ]
-  },
-  "read": {
     "allow": [
       "*"
     ]

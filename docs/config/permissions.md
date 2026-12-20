@@ -15,10 +15,13 @@ zaly --permission readonly
 
 | Preset       | File policy                                                                                |
 | ------------ | ------------------------------------------------------------------------------------------ |
-| `strict`     | Ask before file access.                                                                    |
 | `readonly`   | Read except protected credentials; ask before writes.                                      |
 | `permissive` | Default: read except protected credentials; allow workspace, temp, and cache/state writes. |
 | `yolo`       | Allow file access unless an explicit rule overrides it.                                    |
+
+All presets allow reads except for explicit read denies; `readonly` and
+`permissive` also protect known credential stores. Customize read restrictions
+with `permissions.read.deny`—a narrower `read.allow` list does not restrict reads.
 
 Permissive also allows writes to common cache/state locations, including
 `~/.cache`, `~/.local/state`, and package caches for Bun, npm, Cargo, Go,
@@ -70,10 +73,9 @@ such as `read.deny: [".env"]` protects `.env` at that base in each project.
 Without a `.zaly` directory, the base is the Git worktree root or the starting
 directory outside Git. `~/docs` is home-relative, and `/docs` is absolute.
 User and project allow and deny lists are combined, so a project grant cannot
-override a user deny. Parent `.zaly` configs are not inherited. In user rules,
-`read.allow: ["*"]` is the exception to literal paths: it allows reads anywhere
-unless an explicit read deny applies. The built-in `yolo` preset uses `*` for
-both reads and writes.
+override a user deny. Parent `.zaly` configs are not inherited. Reads are allowed
+by default, so `read.allow` lists are unnecessary and cannot override read denies.
+The built-in `yolo` preset uses `*` to allow writes anywhere.
 
 On Linux, Bash write-deny rules protect paths that exist when the sandbox is
 prepared. Missing denied paths are not created as mount-point placeholders and
@@ -83,13 +85,20 @@ not gain that protection retroactively. This applies to automatic protections
 and explicit write denies, not to the file tools' permission checks. Existing
 read-denied paths remain masked.
 
-Legacy `permissions.allow`, `permissions.deny`, and `permissions.ask` lists,
-including rules like `write(/docs/**)`, are rejected. For example, migrate that
-rule to `permissions.write.allow: ["docs"]`. Globs and `//` paths are not supported.
+Use `permissions.read.deny` for read restrictions and
+`permissions.write.allow`/`permissions.write.deny` for write rules. Paths are
+literal; globs and `//` paths are not supported.
 
 Use the [generated settings reference](../reference/settings.md#permission-presets)
 for exact preset descriptions and current rule lists. Start with a preset rather
 than copying a large allow list that will become stale.
+
+## Session output
+
+Saved Bash output lives under `bash/` and fetched content under `fetch/` in the
+session directory. These files follow the normal read policy: all presets can
+read them unless an explicit read deny applies. There is no session-specific
+exception that overrides a user deny.
 
 ## Project configuration
 
@@ -150,7 +159,7 @@ apply and denied operations return normal command errors.
 }
 ```
 
-Rules match callable action names (`namespace.functionName`) and support globs such as `home_assistant.ha_get_*`. Denies win over allows, including under `yolo`. Denied actions are hidden from the agent and cannot run. Unmatched actions require approval under `strict`, `readonly`, and `permissive`; `yolo` allows them. These rules do not override the server's tool filters or enablement.
+Rules match callable action names (`namespace.functionName`) and support globs such as `home_assistant.ha_get_*`. Denies win over allows, including under `yolo`. Denied actions are hidden from the agent and cannot run. Unmatched actions require approval under `readonly` and `permissive`; `yolo` allows them. These rules do not override the server's tool filters or enablement.
 
 ## Approvals
 
@@ -198,22 +207,20 @@ Headless runs require an existing grant or the unrestricted preset.
 File and network rules cannot be enforced inside an unsandboxed Bash process;
 permissions for other tools are unchanged.
 
-With `read.allow: ["*"]`, Bash can read anywhere except explicitly denied
-paths. Without that rule, Bash masks `/home` on Linux or `/Users` on macOS and
-the actual home directory, then reopens granted paths and selected runtime
-files. System paths outside those masks remain readable unless explicitly denied. On Linux, SRT applies read masks to paths
-that exist at launch; a denied path created afterward may not be masked in
-that invocation.
+Sandboxed Bash can read anywhere except protected credential paths and explicit
+read denies. A read deny on the working directory prevents Bash from starting.
+On Linux, SRT applies read masks to paths that exist at launch; a denied path
+created afterward may not be masked in that invocation.
 
 Writes need a grant or must target the command's scratch space. `readonly`
-doesn't grant workspace writes; `permissive` does. `strict` needs an explicit
-read grant for the working directory to start Bash.
+doesn't grant workspace writes; `permissive` does.
 
 Bash starts with the environment inherited when Zaly launched, then applies
 `bash.env` from user and trusted project settings. Variables loaded from
 Zaly’s user configuration `.env` are not passed to Bash unless explicitly
 forwarded through `bash.env` (see [API key configuration](models.md#api-key)). The sandbox
-sets `TMPDIR` to its scratch directory and `GIT_OPTIONAL_LOCKS` to `0`.
+preserves the normal temp directory when the write policy allows it, otherwise
+sets `TMPDIR` to disposable command scratch space. `GIT_OPTIONAL_LOCKS` is set to `0`.
 File read rules do not hide secrets already present in the environment.
 
 When Bash can write to the project root, its `.git` directory is also an

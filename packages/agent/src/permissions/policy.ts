@@ -31,7 +31,7 @@ export function validatePermissionPaths(input: unknown): void {
   }
   for (const [scope, rules] of Object.entries(input)) {
     if (scope === "preset") {
-      if (!["strict", "readonly", "permissive", "yolo"].includes(rules)) {
+      if (!["readonly", "permissive", "yolo"].includes(rules)) {
         throw new Error(`Unknown permission preset: ${String(rules)}`)
       }
       continue

@@ -22,7 +22,6 @@ function manager(preset: keyof typeof permissionPresets, overrides?: Partial<Per
 }
 
 test.each([
-  ["strict", "ask", "ask"],
   ["readonly", "allow", "ask"],
   ["permissive", "allow", "allow"],
   ["yolo", "allow", "allow"],
@@ -44,14 +43,12 @@ test.each(["readonly", "permissive"] as const)(
     expect(m.check({ kind: "read", path: join(cwd, "secret") }).verdict).toBe("deny")
     expect(m.search(cwd)).toEqual({ denyRead: [join(cwd, "secret")], kind: "exclude" })
     expect(m.shell(cwd)).toMatchObject({
-      allowRead: [],
       denyRead: expect.arrayContaining([join(cwd, "secret")]),
-      readAll: true,
     })
   }
 )
 
-test.each(["strict", "readonly", "permissive", "yolo"] as const)(
+test.each(["readonly", "permissive", "yolo"] as const)(
   "%s credential and network defaults",
   (preset) => {
     const m = manager(preset, { read: { allow: ["*"] } })
@@ -87,12 +84,12 @@ test.each(["strict", "readonly", "permissive", "yolo"] as const)(
   }
 )
 
-test("a strict policy can opt into read-all without granting writes", () => {
+test("readonly allows all reads without requiring read allow rules or granting writes", () => {
   const path = join(cwd, "..", "external.txt")
-  const m = manager("strict", { read: { allow: ["*"] } })
+  const m = manager("readonly")
   expect(m.check({ kind: "read", path }).verdict).toBe("allow")
   expect(m.check({ kind: "write", path }).verdict).toBe("ask")
-  expect(m.shell(cwd)).toMatchObject({ allowRead: [], allowWrite: [], readAll: true })
+  expect(m.shell(cwd)).toMatchObject({ allowWrite: [] })
 })
 
 test("explicit denies win over presets and session grants", () => {
@@ -100,11 +97,9 @@ test("explicit denies win over presets and session grants", () => {
   const access = { kind: "read", path: `${cwd}/.env` } as const
   expect(m.check(access, [access]).verdict).toBe("deny")
   expect(m.shell(cwd, [access])).toMatchObject({
-    allowRead: [],
     // The '/' write root is a POSIX sandbox policy.
     ...(process.platform !== "win32" ? { allowWrite: expect.arrayContaining(["/"]) } : {}),
     denyRead: [access.path],
-    readAll: true,
   })
 })
 
@@ -147,7 +142,7 @@ test("a nested config stays protected without narrowing repo-wide preset writes"
 test("configured paths resolve relative to the project config directory", () => {
   const projectConfigDir = join(cwd, "app", ".zaly")
   mkdirSync(projectConfigDir, { recursive: true })
-  const m = manager("strict", {
+  const m = manager("readonly", {
     projectConfigDir,
     write: { allow: ["docs"], deny: ["docs/private"] },
   })
@@ -191,14 +186,14 @@ test("specific write grants and deny carve-outs reach Bash", () => {
 
 test("unsandboxed Bash rules are project-scoped and independent of file rules", () => {
   const access = { kind: "bash", path: join(cwd, "src") } as const
-  expect(manager("strict").check(access)).toMatchObject({
+  expect(manager("readonly").check(access)).toMatchObject({
     suggestions: [{ access: { kind: "bash", path: normPath(cwd) } }],
     verdict: "ask",
   })
-  const m = manager("strict", { bash: { allow: ["."], deny: ["private"] } })
+  const m = manager("readonly", { bash: { allow: ["."], deny: ["private"] } })
   expect(m.check(access).verdict).toBe("allow")
   expect(m.check({ ...access, path: join(cwd, "private") }).verdict).toBe("deny")
-  expect(m.check({ ...access, kind: "read" }).verdict).toBe("ask")
+  expect(m.check({ ...access, kind: "read" }).verdict).toBe("allow")
   expect(manager("yolo").requiresShellSandbox).toBe(false)
   const restricted = manager("yolo", { network: { deny: ["example.com"] } })
   expect(restricted.requiresShellSandbox).toBe(true)
@@ -209,7 +204,7 @@ test("shell fallback reuses the turn grant and rejects a late approval", async (
   const pending = Promise.withResolvers<boolean>()
   const prompted = Promise.withResolvers<void>()
   let prompts = 0
-  const m = manager("strict", {
+  const m = manager("readonly", {
     allow: async () => {
       if (++prompts === 1) return true
       prompted.resolve()
@@ -232,7 +227,6 @@ test("shell fallback reuses the turn grant and rejects a late approval", async (
 })
 
 test.each([
-  ["strict", "ask"],
   ["readonly", "ask"],
   ["permissive", "ask"],
   ["yolo", "allow"],
@@ -323,7 +317,7 @@ test("a turn grant cannot survive closure during authorization", async () => {
   )
 })
 
-test.each(["strict", "readonly", "permissive"] as const)(
+test.each(["readonly", "permissive"] as const)(
   "%s asks for the config directory and shares approval with plugins and Bash",
   async (preset) => {
     const config = join(cwd, ".zaly")
@@ -519,7 +513,7 @@ test("only permissive allows the configured cache roots and explicit denies stil
   try {
     const cache = join(process.env.XDG_CACHE_HOME, "pkg", "data")
     const state = join(process.env.XDG_STATE_HOME, "tool", "state.json")
-    for (const preset of ["strict", "readonly", "permissive"] as const) {
+    for (const preset of ["readonly", "permissive"] as const) {
       const p = manager(preset)
       expect(p.check({ kind: "write", path: cache }).verdict).toBe(
         preset === "permissive" ? "allow" : "ask"
@@ -600,7 +594,6 @@ test.each([
 )
 
 test.each([
-  ["strict", "ask"],
   ["readonly", "ask"],
   ["permissive", "allow"],
   ["yolo", "allow"],

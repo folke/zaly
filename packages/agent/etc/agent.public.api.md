@@ -626,7 +626,7 @@ export interface PermissionPreset {
 }
 
 // @public (undocumented)
-export type PermissionPresetName = "strict" | "readonly" | "permissive" | "yolo";
+export type PermissionPresetName = "readonly" | "permissive" | "yolo";
 
 // @public
 export interface PermissionRequest {
@@ -814,11 +814,9 @@ export type SessionSearchTool = typeof sessionSearchTool;
 
 // @public (undocumented)
 export type ShellPolicy = {
-    allowRead: readonly string[];
     allowWrite: readonly string[];
     denyRead: readonly string[];
     denyWrite: readonly string[];
-    readAll?: boolean;
     network?: PathRules;
     networkGrants?: readonly string[];
     askNetwork?: (destination: string) => Promise<boolean>;

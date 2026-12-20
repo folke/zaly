@@ -61,7 +61,7 @@ test.each([
       allow: ["*.example.com:443", "example.org", "[::1]:3000"],
       deny: ["blocked.example.com"],
     },
-    preset: "strict",
+    preset: "readonly",
   })
   expect(m.check({ kind: "network", path: fetchDestination(new URL(url)) }).verdict).toBe(verdict)
 })

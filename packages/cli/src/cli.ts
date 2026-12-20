@@ -172,7 +172,7 @@ export function mainCommand(cli = new Cli()) {
         type: "enum",
         options: [...PERMISSION_PRESETS],
         description:
-          "Permission preset (strict=ask for file access, readonly=allow reads anywhere, permissive=allow reads anywhere and workspace writes, yolo=allow all file access). Overrides `yolo` if both are present.",
+          "Permission preset (readonly=allow reads except protected credentials, permissive=also allow workspace/temp/cache writes, yolo=allow all file access). Overrides `yolo` if both are present.",
       },
       "print-config": {
         type: "boolean",

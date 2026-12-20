@@ -28,13 +28,13 @@ import {
   protectedWritePaths,
 } from "./presets.ts"
 
-type ResolvedPolicy = Record<FileAccess | "bash", { allow: string[]; deny: string[] }> & {
-  readAll: boolean
+type ResolvedPolicy = Record<"write" | "bash", { allow: string[]; deny: string[] }> & {
+  read: { deny: string[] }
   configWrite: string[]
   configWriteAllow: string[]
 }
 
-function allowedRoots({ allow, deny }: ResolvedPolicy[FileAccess]): string[] {
+function allowedRoots({ allow, deny }: ResolvedPolicy["write"]): string[] {
   return allow.filter((path) => !deny.some((root) => containsPath(root, path)))
 }
 
@@ -275,16 +275,9 @@ export class PermissionManager {
       ...(defaults[kind]?.allow ?? []),
       ...configured(kind, "allow"),
     ]
-    const readAllow = grants("read")
-    const scope = (kind: FileAccess | "bash", allow: readonly string[]) => ({
+    const scope = (kind: "write" | "bash", allow: readonly string[]) => ({
       allow: resolve(allow, false),
-      deny: resolve(
-        [
-          ...configured(kind, "deny"),
-          ...(kind === "read" && !this.unrestricted ? protectedReadPaths() : []),
-        ],
-        true
-      ),
+      deny: resolve(configured(kind, "deny"), true),
     })
     // Yolo still uses a sandbox when explicit denies need enforcement.
     const write = scope(
@@ -303,11 +296,12 @@ export class PermissionManager {
             true
           ),
       configWriteAllow: resolve(configured("write", "allow"), false),
-      read: scope(
-        "read",
-        readAllow.filter((path) => path !== "*")
-      ),
-      readAll: readAllow.includes("*"),
+      read: {
+        deny: resolve(
+          [...configured("read", "deny"), ...(!this.unrestricted ? protectedReadPaths() : [])],
+          true
+        ),
+      },
       write,
     }
   }
@@ -330,7 +324,7 @@ export class PermissionManager {
   }
 
   shell(cwd: string, grants: readonly ResourceAccess[] = []): ShellPolicy | undefined {
-    const { read, readAll, write } = this.#paths
+    const { read, write } = this.#paths
     if (!this.requiresShellSandbox) return undefined
     if (this.check({ kind: "read", path: cwd }, grants).verdict !== "allow") {
       throw new AiError({
@@ -338,16 +332,10 @@ export class PermissionManager {
         message: "Sandboxed Bash requires read access to its working directory.",
       })
     }
-    // SRT's read carve-outs must never reopen a user-denied subtree.
-    const allow = (kind: FileAccess) =>
-      allowedRoots({
-        allow: [
-          ...this.#paths[kind].allow,
-          ...grants.flatMap((g) => (g.kind === kind ? [g.path] : [])),
-        ],
-        deny: this.#paths[kind].deny,
-      })
-    const allowWrite = allow("write")
+    const allowWrite = allowedRoots({
+      allow: [...write.allow, ...grants.flatMap((g) => (g.kind === "write" ? [g.path] : []))],
+      deny: write.deny,
+    })
     const denyWrite = [
       ...write.deny,
       ...this.#paths.configWrite.filter((root) => !this.#configWriteAllowed(root, grants)),
@@ -364,13 +352,11 @@ export class PermissionManager {
       denyWrite.push(...gitDenies)
     }
     return {
-      allowRead: readAll ? [] : allow("read"),
       allowWrite,
       denyRead: read.deny,
       denyWrite: [...new Set(denyWrite)],
       network: this.#network,
       networkGrants: grants.flatMap((grant) => (grant.kind === "network" ? [grant.path] : [])),
-      readAll,
     }
   }
 
@@ -433,10 +419,12 @@ export class PermissionManager {
     }
     const name = normPath(this.cwd, path)
     const target = canonicalPath(name)
-    const { allow, deny } = this.#paths[kind]
+    const { deny } = this.#paths[kind]
     if (deny.some((root) => containsPath(root, name) || containsPath(root, target))) {
       return { reason: `${name}: denied by ${kind} policy`, verdict: "deny" }
     }
+    if (kind === "read") return { verdict: "allow" }
+    const { allow } = this.#paths[kind]
     if (kind === "write") {
       const config = this.#paths.configWrite.find(
         (root) => containsPath(root, name) || containsPath(root, target)
@@ -460,7 +448,6 @@ export class PermissionManager {
     }
     if (
       (kind !== "bash" && this.unrestricted) ||
-      (kind === "read" && this.#paths.readAll) ||
       allow.some((root) => containsPath(root, target)) ||
       grants.some((g) => g.kind === kind && containsPath(g.path, target))
     ) {
