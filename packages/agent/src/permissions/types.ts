@@ -18,7 +18,7 @@ export type PermissionOptions = FilePolicy & {
   mcp?: McpRules
   cwd?: string
   preset?: PermissionPresetName
-  /** Protect this config directory from writes under restricted presets. */
+  /** Require explicit approval for writes to this config directory under restricted presets. */
   projectConfigDir?: string
   root?: string
 }

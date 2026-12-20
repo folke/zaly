@@ -5,7 +5,7 @@ import { zalyPaths } from "@zaly/shared/paths"
 import { lstatSync } from "node:fs"
 import { join } from "pathe"
 
-// Match SRT's project-root write protections, plus Zaly's own config.
+// Match SRT's project-root write protections. Zaly config uses approval instead.
 const protectedPaths = [
   ".gitconfig",
   ".gitmodules",
@@ -20,7 +20,6 @@ const protectedPaths = [
   ".idea",
   ".claude/commands",
   ".claude/agents",
-  ".zaly",
 ]
 
 export type PermissionPresetName = "strict" | "readonly" | "permissive" | "yolo"

@@ -69,13 +69,25 @@ Use the [generated settings reference](../reference/settings.md#permission-prese
 for exact preset descriptions and current rule lists. Start with a preset rather
 than copying a large allow list that will become stale.
 
+## Project configuration
+
+Restricted presets ask before writing to the project's `.zaly` directory, even
+when the surrounding workspace is writable. Approval covers the whole directory
+for the current turn, so Zaly can update configuration and project plugins without
+asking for each file. The same approval applies to Bash.
+
+To allow this persistently, explicitly add `.zaly` to `permissions.write.allow`.
+A broader workspace grant does not bypass this protection, and explicit write
+denies still win. Ordinary config reads follow the preset's normal read rules.
+
 ## Sensitive files
 
-The `readonly` and `permissive` presets can read home directory files, including
-credentials, unless you explicitly deny them. Put paths such as `~/.ssh` or
-`.env` in `permissions.read.deny` to block reads of those paths. A missing grant can prompt for
-approval; a deny cannot. `edit` and overwriting a file with `write` require
-read access too, because those tools inspect the original contents.
+Known credential stores, including Zaly's `auth.json` and `mcp-auth.json`, are
+read-protected under restricted presets. Other home directory files can be read
+under `readonly` and `permissive` unless you explicitly deny them. Put paths such
+as `~/.ssh` or `.env` in `permissions.read.deny` to block those reads. A missing
+grant can prompt for approval; a deny cannot. `edit` and overwriting a file with
+`write` require read access too, because those tools inspect the original contents.
 
 ## Network rules
 

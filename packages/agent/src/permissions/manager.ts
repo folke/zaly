@@ -18,7 +18,7 @@ import { AiError } from "@zaly/ai"
 import { gitRoot, normPath } from "@zaly/shared"
 import { globber } from "@zaly/shared/glob"
 import { statSync } from "node:fs"
-import { dirname } from "pathe"
+import { dirname, join } from "pathe"
 import { fetchDestination, matchesHost, validNetworkDestination } from "./hosts.ts"
 import { canonicalPath, containsPath, validatePermissionPaths } from "./policy.ts"
 import {
@@ -30,6 +30,8 @@ import {
 
 type ResolvedPolicy = Record<FileAccess | "bash", { allow: string[]; deny: string[] }> & {
   readAll: boolean
+  configWrite: string[]
+  configWriteAllow: string[]
 }
 
 function allowedRoots({ allow, deny }: ResolvedPolicy[FileAccess]): string[] {
@@ -151,7 +153,11 @@ export class PermissionManager {
     ) => {
       const result = manager.check(access, turn?.grants)
       if (result.verdict === "ask") assertOpen()
-      await manager.#authorize(access, result, { allow, desc, signal, turn: Boolean(turn) })
+      const requested =
+        access.kind === "write" && result.verdict === "ask"
+          ? { kind: "write" as const, path: result.target }
+          : access
+      await manager.#authorize(requested, result, { allow, desc, signal, turn: Boolean(turn) })
       if (result.verdict === "ask") {
         assertOpen()
         const latest = await current()
@@ -159,6 +165,11 @@ export class PermissionManager {
         signal?.throwIfAborted()
         const check = latest.check(access, turn?.grants)
         if (check.verdict === "deny") await latest.#authorize(access, check)
+        if (check.verdict === "ask" && check.target !== result.target)
+          throw new AiError({
+            code: "PERMISSION_DENIED",
+            message: "The requested path changed while awaiting approval.",
+          })
         turn?.grants.push(
           access.kind === "mcp" ? access : { kind: access.kind, path: result.target }
         )
@@ -281,16 +292,17 @@ export class PermissionManager {
       grants("write").map((path) => (path === "*" ? "/" : path))
     )
     if (!this.unrestricted) {
-      write.deny = [
-        ...new Set([
-          ...write.deny,
-          ...protectedWritePaths(this.root),
-          ...(projectConfigDir ? resolve([projectConfigDir], true) : []),
-        ]),
-      ]
+      write.deny = [...new Set([...write.deny, ...protectedWritePaths(this.root)])]
     }
     return {
       bash: scope("bash", configured("bash", "allow")),
+      configWrite: this.unrestricted
+        ? []
+        : resolve(
+            [join(this.root, ".zaly"), ...(projectConfigDir ? [projectConfigDir] : [])],
+            true
+          ),
+      configWriteAllow: resolve(configured("write", "allow"), false),
       read: scope(
         "read",
         readAllow.filter((path) => path !== "*")
@@ -298,6 +310,16 @@ export class PermissionManager {
       readAll: readAllow.includes("*"),
       write,
     }
+  }
+
+  #configWriteAllowed(root: string, grants: readonly ResourceAccess[], target = root): boolean {
+    const path = canonicalPath(root)
+    const same = (allowed: string) =>
+      containsPath(path, allowed) && containsPath(allowed, canonicalPath(target))
+    return (
+      this.#paths.configWriteAllow.some(same) ||
+      grants.some((grant) => grant.kind === "write" && same(grant.path))
+    )
   }
 
   get requiresShellSandbox(): boolean {
@@ -326,7 +348,10 @@ export class PermissionManager {
         deny: this.#paths[kind].deny,
       })
     const allowWrite = allow("write")
-    const denyWrite = [...write.deny]
+    const denyWrite = [
+      ...write.deny,
+      ...this.#paths.configWrite.filter((root) => !this.#configWriteAllowed(root, grants)),
+    ]
     const { allow: git, deny: gitDenies } = gitWritePaths(this.root)
     if (
       git &&
@@ -411,6 +436,27 @@ export class PermissionManager {
     const { allow, deny } = this.#paths[kind]
     if (deny.some((root) => containsPath(root, name) || containsPath(root, target))) {
       return { reason: `${name}: denied by ${kind} policy`, verdict: "deny" }
+    }
+    if (kind === "write") {
+      const config = this.#paths.configWrite.find(
+        (root) => containsPath(root, name) || containsPath(root, target)
+      )
+      if (config) {
+        const directory = canonicalPath(config)
+        if (!containsPath(directory, target))
+          return {
+            reason: `${name}: configuration symlink points outside ${directory}; request access to the target directly`,
+            verdict: "deny",
+          }
+        if (this.#configWriteAllowed(config, grants, target)) return { verdict: "allow" }
+        return {
+          ask: `Allow write access to the Zaly project configuration directory ${directory}?`,
+          reason: `${directory}: project configuration requires approval`,
+          suggestions: [{ access: { kind: "write", path: directory } }],
+          target: directory,
+          verdict: "ask",
+        }
+      }
     }
     if (
       (kind !== "bash" && this.unrestricted) ||

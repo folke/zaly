@@ -3,10 +3,10 @@ import type { permissionPresets } from "../src/permissions/presets.ts"
 
 import { normPath } from "@zaly/shared"
 import { zalyPaths } from "@zaly/shared/paths"
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "pathe"
-import { afterEach, beforeEach, expect, test } from "vitest"
+import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { PermissionManager } from "../src/permissions/manager.ts"
 
 let cwd: string
@@ -117,7 +117,6 @@ test("restricted file tools and Bash share project write protections", () => {
     ".claude/agents/demo.md",
     ".git/hooks/probe",
     ".git/config",
-    ".zaly/config.json",
   ]) {
     const path = `${cwd}/${relative}`
     expect(m.check({ kind: "read", path }).verdict).toBe("allow")
@@ -137,7 +136,7 @@ test("a nested config stays protected without narrowing repo-wide preset writes"
   mkdirSync(projectConfigDir, { recursive: true })
   const path = join(projectConfigDir, "config.json")
   const m = manager("permissive", { projectConfigDir })
-  expect(m.check({ kind: "write", path }).verdict).toBe("deny")
+  expect(m.check({ kind: "write", path }).verdict).toBe("ask")
   expect(m.check({ kind: "write", path: join(cwd, "other", "file") }).verdict).toBe("allow")
   expect(m.shell(cwd)?.denyWrite).toContain(projectConfigDir)
   expect(m.shell(cwd)?.allowWrite).toContain(cwd)
@@ -320,4 +319,115 @@ test("a turn grant cannot survive closure during authorization", async () => {
   await expect(scope.permissions.mcp("camera.snapshot")).rejects.toThrow(
     "The requesting turn has ended."
   )
+})
+
+test.each(["strict", "readonly", "permissive"] as const)(
+  "%s asks for the config directory and shares approval with plugins and Bash",
+  async (preset) => {
+    const config = join(cwd, ".zaly")
+    mkdirSync(config)
+    const file = join(config, "config.json")
+    const plugin = join(config, "plugins", "example.ts")
+    const allow = vi.fn(async () => true)
+    const m = manager(preset)
+    const scope = m.scope(undefined, allow)
+    const access = { kind: "write", path: file } as const
+    expect(m.check(access)).toMatchObject({ verdict: "ask", target: config })
+    expect(m.shell(cwd, [{ kind: "read", path: cwd }])?.denyWrite).toContain(config)
+    await scope.permissions.write(file)
+    expect(allow).toHaveBeenCalledWith(
+      expect.objectContaining({ access: { kind: "write", path: config }, turn: true })
+    )
+    await scope.permissions.write(plugin)
+    expect(allow).toHaveBeenCalledTimes(1)
+    const policy = m.shell(cwd, [
+      { kind: "read", path: cwd },
+      { kind: "write", path: config },
+    ])
+    expect(policy?.allowWrite).toContain(config)
+    expect(policy?.denyWrite).not.toContain(config)
+    scope.close()
+    await expect(scope.permissions.write(file)).rejects.toThrow("The requesting turn has ended.")
+    expect(m.check(access).verdict).toBe("ask")
+  }
+)
+
+test("broad grants do not silently unlock config, but explicit config allows do", () => {
+  const config = join(cwd, ".zaly")
+  const file = join(config, "config.json")
+  const broad = [{ kind: "write", path: cwd }] as const
+  const m = manager("permissive", { write: { allow: [cwd] } })
+  expect(m.check({ kind: "write", path: file }, broad).verdict).toBe("ask")
+  expect(m.shell(cwd, broad)?.denyWrite).toContain(config)
+  const explicit = manager("permissive", { write: { allow: [config] } })
+  expect(explicit.check({ kind: "write", path: file }).verdict).toBe("allow")
+  expect(explicit.shell(cwd)?.denyWrite).not.toContain(config)
+  const onlyFile = manager("permissive", { write: { allow: [file] } })
+  expect(onlyFile.check({ kind: "write", path: file }).verdict).toBe("allow")
+  expect(onlyFile.check({ kind: "write", path: join(config, "other.json") }).verdict).toBe("ask")
+  expect(onlyFile.shell(cwd)?.denyWrite).toContain(config)
+})
+
+test("explicit config write denies cannot be overridden by directory approval", async () => {
+  const config = join(cwd, ".zaly")
+  const file = join(config, "config.json")
+  const m = manager("permissive", { write: { deny: [file] } })
+  const allow = vi.fn(async () => true)
+  const scope = m.scope(undefined, allow)
+  await scope.permissions.write(join(config, "plugins", "example.ts"))
+  await expect(scope.permissions.write(file)).rejects.toMatchObject({
+    code: "PERMISSION_DENIED",
+    data: { verdict: "deny" },
+  })
+  expect(allow).toHaveBeenCalledTimes(1)
+  const policy = await scope.permissions.shell(cwd)
+  expect(policy?.denyWrite).toContain(file)
+  expect(policy?.denyWrite).not.toContain(config)
+})
+
+test("rejecting config approval leaves the directory protected", async () => {
+  const config = join(cwd, ".zaly")
+  const m = manager("permissive")
+  const scope = m.scope(undefined, async () => false)
+  await expect(scope.permissions.write(join(config, "config.json"))).rejects.toMatchObject({
+    code: "PERMISSION_DENIED",
+  })
+  const policy = await scope.permissions.shell(cwd)
+  expect(policy?.denyWrite).toContain(config)
+})
+
+test("config approval cannot follow a child symlink outside the directory", () => {
+  const config = join(cwd, ".zaly")
+  const outside = join(cwd, "outside")
+  mkdirSync(config)
+  mkdirSync(outside)
+  symlinkSync(outside, join(config, "linked"), "junction")
+  const m = manager("permissive")
+  const access = { kind: "write", path: join(config, "linked", "new.json") } as const
+  expect(m.check(access, [{ kind: "write", path: config }]).verdict).toBe("deny")
+  // The target follows its own policy when explicitly addressed.
+  expect(m.check({ kind: "write", path: join(outside, "new.json") }).verdict).toBe("allow")
+})
+
+test("changing a config symlink while approval is pending requires another approval", async () => {
+  const first = join(cwd, "first-config")
+  const second = join(cwd, "second-config")
+  const config = join(cwd, ".zaly")
+  mkdirSync(first)
+  mkdirSync(second)
+  symlinkSync(first, config, "junction")
+  const pending = Promise.withResolvers<boolean>()
+  const requested = Promise.withResolvers<void>()
+  const m = manager("permissive")
+  const scope = m.scope(undefined, async () => {
+    requested.resolve()
+    return pending.promise
+  })
+  const write = scope.permissions.write(join(config, "config.json"))
+  await requested.promise
+  rmSync(config)
+  symlinkSync(second, config, "junction")
+  pending.resolve(true)
+  await expect(write).rejects.toThrow("The requested path changed while awaiting approval.")
+  expect(m.check({ kind: "write", path: join(config, "config.json") }).verdict).toBe("ask")
 })

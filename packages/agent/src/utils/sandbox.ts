@@ -225,7 +225,15 @@ export class Sandbox {
       denyWrite: [
         ...policy.denyWrite,
         packageModules,
-        ...policy.allowWrite.map((root) => join(root, ".zaly")),
+        ...policy.allowWrite
+          .map((root) => join(root, ".zaly"))
+          .filter(
+            (path) =>
+              !policy.allowWrite.some((allowed) => {
+                const target = canonicalPath(path)
+                return containsPath(target, allowed) && containsPath(allowed, target)
+              })
+          ),
       ],
     }
     this.#manager = await acquire(policy)
