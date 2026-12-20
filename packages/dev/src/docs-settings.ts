@@ -1,4 +1,4 @@
-import { permissionPresets } from "../../agent/src/permissions/presets.ts"
+import { permissionPresets, permissiveWritePaths } from "../../agent/src/permissions/presets.ts"
 import ConfigSchema from "../../config/assets/schemas/config.schema.json" with { type: "json" }
 import { defaultSettings } from "../../config/src/defaults.ts"
 
@@ -160,14 +160,28 @@ export function settingsReference(): string {
     lines.push(...propertyTable(schema))
   }
   lines.push("## Permission presets", "")
-  for (const [name, preset] of Object.entries(permissionPresets))
+  for (const [name, preset] of Object.entries(permissionPresets)) {
+    // Publish portable defaults, not paths from the machine generating the docs.
+    const rules =
+      name === "permissive"
+        ? {
+            ...preset.rules,
+            write: {
+              allow: [
+                ".",
+                ...Object.values(permissiveWritePaths({ env: {}, platform: "linux" })).flat(),
+              ],
+            },
+          }
+        : preset.rules
     lines.push(
       `### ${name}`,
       "",
       preset.description,
       "",
-      `\`\`\`json\n${JSON.stringify(preset.rules, undefined, 2)}\n\`\`\``,
+      `\`\`\`json\n${JSON.stringify(rules, undefined, 2)}\n\`\`\``,
       ""
     )
+  }
   return lines.join("\n")
 }

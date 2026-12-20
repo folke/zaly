@@ -8,6 +8,7 @@ import { tmpdir } from "node:os"
 import { join } from "pathe"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { PermissionManager } from "../src/permissions/manager.ts"
+import { permissiveWritePaths } from "../src/permissions/presets.ts"
 
 let cwd: string
 beforeEach(() => {
@@ -173,7 +174,8 @@ test("a linked worktree's Git pointer is protected but not a write root", () => 
   writeFileSync(path, "gitdir: ../other/.git/worktrees/test\n")
   const m = manager("permissive")
   expect(m.check({ kind: "write", path }).verdict).toBe("deny")
-  expect(m.shell(cwd)?.allowWrite).toEqual([cwd])
+  expect(m.shell(cwd)?.allowWrite).toContain(cwd)
+  expect(m.shell(cwd)?.allowWrite).not.toContain(path)
   expect(m.shell(cwd)?.denyWrite).toContain(path)
 })
 
@@ -430,4 +432,143 @@ test("changing a config symlink while approval is pending requires another appro
   pending.resolve(true)
   await expect(write).rejects.toThrow("The requested path changed while awaiting approval.")
   expect(m.check({ kind: "write", path: join(config, "config.json") }).verdict).toBe("ask")
+})
+
+test("permissive defines named, narrow cache/state write groups", () => {
+  expect(permissiveWritePaths({ env: {}, platform: "linux" })).toEqual({
+    bun: ["~/.bun/install/cache"],
+    cache: ["~/.cache"],
+    cargo: ["~/.cargo/registry", "~/.cargo/git"],
+    go: ["~/go/pkg/mod"],
+    gradle: ["~/.gradle/caches", "~/.gradle/wrapper/dists"],
+    ivy: ["~/.ivy2/cache"],
+    maven: ["~/.m2/repository"],
+    npm: ["~/.npm"],
+    nuget: ["~/.nuget/packages"],
+    pnpm: ["~/.local/share/pnpm/store"],
+    ruby: ["~/.bundle/cache", "~/.gem/specs"],
+    state: ["~/.local/state"],
+    yarn: ["~/.yarn/berry/cache"],
+  })
+})
+
+test("cache groups honor XDG and package-manager environment overrides", () => {
+  const paths = permissiveWritePaths({
+    env: {
+      BUN_INSTALL: "/tools/bun",
+      CARGO_HOME: "/tools/cargo",
+      GOPATH: "/tools/go:/other/go",
+      GRADLE_USER_HOME: "/tools/gradle",
+      MAVEN_USER_HOME: "/tools/maven",
+      NPM_CONFIG_CACHE: "/cache/npm",
+      NUGET_PACKAGES: "/cache/nuget",
+      XDG_CACHE_HOME: "/cache",
+      XDG_STATE_HOME: "/state",
+      XDG_DATA_HOME: "/data",
+    },
+    platform: "linux",
+  })
+  expect(paths).toMatchObject({
+    bun: ["/tools/bun/install/cache"],
+    cache: ["/cache"],
+    cargo: ["/tools/cargo/registry", "/tools/cargo/git"],
+    go: ["/tools/go/pkg/mod"],
+    gradle: ["/tools/gradle/caches", "/tools/gradle/wrapper/dists"],
+    maven: ["/tools/maven/repository"],
+    npm: ["/cache/npm"],
+    nuget: ["/cache/nuget"],
+    pnpm: ["/data/pnpm/store"],
+    state: ["/state"],
+  })
+  expect(
+    permissiveWritePaths({
+      env: { BUN_INSTALL_CACHE_DIR: "/bun-cache", GOMODCACHE: "/go-cache", PNPM_HOME: "/pnpm" },
+      platform: "linux",
+    })
+  ).toMatchObject({ bun: ["/bun-cache"], go: ["/go-cache"], pnpm: ["/pnpm/store"] })
+  expect(
+    permissiveWritePaths({
+      env: { BUN_INSTALL: "", XDG_CACHE_HOME: "", XDG_STATE_HOME: "" },
+      platform: "linux",
+    })
+  ).toMatchObject({ bun: ["~/.bun/install/cache"], cache: ["~/.cache"], state: ["~/.local/state"] })
+})
+
+test("platform-specific cache paths remain narrow", () => {
+  expect(permissiveWritePaths({ env: {}, platform: "darwin" }).cache).toEqual([
+    "~/.cache",
+    "~/Library/Caches",
+  ])
+  expect(
+    permissiveWritePaths({
+      env: { LOCALAPPDATA: "C:/Users/test/AppData/Local", GOPATH: "C:/Go;D:/Go" },
+      platform: "win32",
+    })
+  ).toMatchObject({
+    go: ["C:/Go/pkg/mod"],
+    npm: ["C:/Users/test/AppData/Local/npm-cache"],
+    pnpm: ["C:/Users/test/AppData/Local/pnpm/store"],
+  })
+})
+
+test("only permissive allows the configured cache roots and explicit denies still win", () => {
+  const saved = { ...process.env }
+  process.env.XDG_CACHE_HOME = join(cwd, "..", "tool-cache")
+  process.env.XDG_STATE_HOME = join(cwd, "..", "tool-state")
+  try {
+    const cache = join(process.env.XDG_CACHE_HOME, "pkg", "data")
+    const state = join(process.env.XDG_STATE_HOME, "tool", "state.json")
+    for (const preset of ["strict", "readonly", "permissive"] as const) {
+      const p = manager(preset)
+      expect(p.check({ kind: "write", path: cache }).verdict).toBe(
+        preset === "permissive" ? "allow" : "ask"
+      )
+      expect(p.check({ kind: "write", path: state }).verdict).toBe(
+        preset === "permissive" ? "allow" : "ask"
+      )
+    }
+    const denied = manager("permissive", { write: { deny: [process.env.XDG_CACHE_HOME] } })
+    expect(denied.check({ kind: "write", path: cache }).verdict).toBe("deny")
+    expect(denied.shell(cwd)?.denyWrite).toContain(normPath(process.env.XDG_CACHE_HOME))
+  } finally {
+    for (const key of ["XDG_CACHE_HOME", "XDG_STATE_HOME"]) {
+      if (saved[key] === undefined) delete process.env[key]
+      else process.env[key] = saved[key]
+    }
+  }
+})
+
+test("permissive does not allow package binaries, configuration, or neighboring home directories", () => {
+  const p = manager("permissive")
+  for (const path of [
+    "~/.bun/bin/bun",
+    "~/.cargo/bin/tool",
+    "~/.cargo/config.toml",
+    "~/.gradle/gradle.properties",
+    "~/.m2/settings.xml",
+    "~/.npmrc",
+    "~/.config/tool/config.json",
+  ]) {
+    expect(p.check({ kind: "write", path: normPath(path) }).verdict).toBe("ask")
+  }
+})
+
+test("credential stores remain write-denied even if located in an allowed state directory", () => {
+  const saved = { ...process.env }
+  process.env.XDG_STATE_HOME = join(cwd, "..", "tool-state")
+  process.env.ZALY_STATE = join(process.env.XDG_STATE_HOME, "zaly")
+  try {
+    const p = manager("permissive")
+    for (const name of ["auth.json", "mcp-auth.json"]) {
+      const path = join(process.env.ZALY_STATE, name)
+      expect(p.check({ kind: "read", path }).verdict).toBe("deny")
+      expect(p.check({ kind: "write", path }).verdict).toBe("deny")
+      expect(p.shell(cwd)?.denyWrite).toContain(normPath(path))
+    }
+  } finally {
+    for (const key of ["XDG_STATE_HOME", "ZALY_STATE"]) {
+      if (saved[key] === undefined) delete process.env[key]
+      else process.env[key] = saved[key]
+    }
+  }
 })

@@ -769,7 +769,7 @@ Allow reads except protected credentials. Ask before writes and unapproved netwo
 
 ### permissive
 
-Allow reads except protected credentials and allow workspace writes. Ask before other writes and unapproved network access.
+Allow reads except protected credentials and allow writes to the workspace and common cache/state directories. Ask before other writes and unapproved network access.
 
 ```json
 {
@@ -780,7 +780,23 @@ Allow reads except protected credentials and allow workspace writes. Ask before 
   },
   "write": {
     "allow": [
-      "."
+      ".",
+      "~/.bun/install/cache",
+      "~/.cache",
+      "~/.cargo/registry",
+      "~/.cargo/git",
+      "~/go/pkg/mod",
+      "~/.gradle/caches",
+      "~/.gradle/wrapper/dists",
+      "~/.ivy2/cache",
+      "~/.m2/repository",
+      "~/.npm",
+      "~/.nuget/packages",
+      "~/.local/share/pnpm/store",
+      "~/.bundle/cache",
+      "~/.gem/specs",
+      "~/.local/state",
+      "~/.yarn/berry/cache"
     ]
   }
 }

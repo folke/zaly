@@ -13,14 +13,20 @@ Select a preset in configuration or for one invocation:
 zaly --permission readonly
 ```
 
-| Preset       | File policy                                                         |
-| ------------ | ------------------------------------------------------------------- |
-| `strict`     | Ask before file access.                                             |
-| `readonly`   | Read except protected credentials; ask before writes.               |
-| `permissive` | Default: read except protected credentials; allow workspace writes. |
-| `yolo`       | Allow file access unless an explicit rule overrides it.             |
+| Preset       | File policy                                                                         |
+| ------------ | ----------------------------------------------------------------------------------- |
+| `strict`     | Ask before file access.                                                             |
+| `readonly`   | Read except protected credentials; ask before writes.                               |
+| `permissive` | Default: read except protected credentials; allow workspace and cache/state writes. |
+| `yolo`       | Allow file access unless an explicit rule overrides it.                             |
 
-Restricted presets deny reads of the local auth files for Zaly, Claude Code,
+Permissive also allows writes to common cache/state locations, including
+`~/.cache`, `~/.local/state`, and package caches for Bun, npm, Cargo, Go,
+Gradle, Maven, pnpm, Yarn, NuGet, Ivy, and Ruby. Standard XDG and tool-specific
+environment overrides are respected. This does not grant writes to whole tool
+installations or their configuration files; explicit denies still win.
+
+Restricted presets deny reads and writes of the local auth files for Zaly, Claude Code,
 Codex, and OpenCode. Other credentials, such as SSH keys, GitHub CLI tokens,
 AWS credentials, and `~/.netrc`, are not denied by default. Add explicit read
 denies for any other credential paths you want to protect.
@@ -83,7 +89,7 @@ denies still win. Ordinary config reads follow the preset's normal read rules.
 ## Sensitive files
 
 Known credential stores, including Zaly's `auth.json` and `mcp-auth.json`, are
-read-protected under restricted presets. Other home directory files can be read
+read- and write-protected under restricted presets. Other home directory files can be read
 under `readonly` and `permissive` unless you explicitly deny them. Put paths such
 as `~/.ssh` or `.env` in `permissions.read.deny` to block those reads. A missing
 grant can prompt for approval; a deny cannot. `edit` and overwriting a file with

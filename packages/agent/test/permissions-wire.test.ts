@@ -783,3 +783,57 @@ test.skipIf(process.env.ZALY_TEST_SRT !== "1")(
     }
   }
 )
+
+test.skipIf(process.platform === "win32" || process.env.ZALY_TEST_SRT !== "1")(
+  "permissive Bash allows cache/state writes but preserves credentials and explicit denies",
+  async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "zaly-cache-policy-")))
+    const cwd = join(root, "workspace")
+    const cache = join(root, "cache")
+    const state = join(root, "state")
+    const previous = {
+      XDG_CACHE_HOME: process.env.XDG_CACHE_HOME,
+      XDG_STATE_HOME: process.env.XDG_STATE_HOME,
+      ZALY_STATE: process.env.ZALY_STATE,
+    }
+    process.env.XDG_CACHE_HOME = cache
+    process.env.XDG_STATE_HOME = state
+    process.env.ZALY_STATE = join(state, "zaly")
+    const write = join(cache, "pkg/data")
+    const denied = join(cache, "private")
+    const outside = join(root, "settings.json")
+    const credential = join(state, "zaly/auth.json")
+    let agent: Agent | undefined
+    try {
+      mkdirSync(cwd)
+      const probe = [
+        `mkdir -p '${cache}/pkg'; printf cache > '${write}'`,
+        `mkdir -p '${state}/tool' '${state}/zaly'; printf state > '${state}/tool/state.json'`,
+        `if printf forbidden > '${denied}'; then exit 90; fi`,
+        `if printf forbidden > '${outside}'; then exit 91; fi`,
+        `if printf forbidden > '${credential}'; then exit 92; fi`,
+        "printf cache-check-ok",
+      ].join("\n")
+      agent = await loadAgent({
+        cwd,
+        permissions: { preset: "permissive", write: { deny: [denied] } },
+        tools: [bashTool],
+        model: mockModel(callThenStop("bash", { command: probe })),
+      })
+      await runWithTimeout(agent, 5000)
+      expect(lastToolPart(agent)).toMatchObject({ meta: { code: 0 } })
+      expect(readFileSync(write, "utf8")).toBe("cache")
+      expect(readFileSync(join(state, "tool/state.json"), "utf8")).toBe("state")
+      expect(existsSync(denied)).toBe(false)
+      expect(existsSync(outside)).toBe(false)
+      expect(existsSync(credential)).toBe(false)
+    } finally {
+      await agent?.dispose()
+      for (const key of ["XDG_CACHE_HOME", "XDG_STATE_HOME", "ZALY_STATE"] as const) {
+        if (previous[key] === undefined) delete process.env[key]
+        else process.env[key] = previous[key]
+      }
+      rmSync(root, { force: true, recursive: true })
+    }
+  }
+)
