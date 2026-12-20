@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.14.0](https://github.com/folke/zaly/compare/v0.13.0...v0.14.0) (2026-12-20)
+
+
+### 🚀 Enhancements
+
+* **agent:** limit and sort task listings ([debaa73](https://github.com/folke/zaly/commit/debaa734419fd076041b4c35a052d7d62aa1a953))
+* **cli:** cache automatic Zaly and pack update checks ([1cb35d8](https://github.com/folke/zaly/commit/1cb35d813981fac6493d0d155550099780e43a5d))
+* **cli:** suspend to the shell with Ctrl-Z ([e8fd73f](https://github.com/folke/zaly/commit/e8fd73f96b82e622414f47ed74b4a7a7282cf950))
+* **tui:** add input undo and redo ([c29267d](https://github.com/folke/zaly/commit/c29267d0de1020356ee2746bc2210e088b0df1af))
+
+
+### 🩹 Fixes
+
+* **agent:** allow approved project configuration writes ([5882b88](https://github.com/folke/zaly/commit/5882b880473b7e6638171d6472567c68d8f38cbe))
+* **agent:** allow tool caches in permissive sandboxes ([4fc1f80](https://github.com/folke/zaly/commit/4fc1f80994d7a025d9c80bd06d10ce8ad7312490))
+* **agent:** allow Unix sockets in sandboxed commands ([702df70](https://github.com/folke/zaly/commit/702df7087ff86df9df2da7de6b641c129baf24a9))
+* **agent:** group sandbox violations by operation and directory ([db4e2a0](https://github.com/folke/zaly/commit/db4e2a0529d3155c6a5f05022764f38b2685497e))
+* **agent:** notify swarm parents when children stop ([756b29d](https://github.com/folke/zaly/commit/756b29d01695cacd0220ab043fbdef44cb9a3a73))
+
+
+### 🤖 CI
+
+* added issue/pr templates ([49a7001](https://github.com/folke/zaly/commit/49a70013f1a2a4834587e5396d728db2db95e014))
+
 ## [0.13.0](https://github.com/folke/zaly/compare/v0.12.0...v0.13.0) (2026-12-20)
 
 
