@@ -400,10 +400,10 @@ export class App {
 
   async loadResources(): Promise<void> {
     if (this.isExiting()) return
-    const { packUpdates, installMissingPacks } = await import("./packs.ts")
-    const installed = await installMissingPacks(this)
+    const { installMissingPacks } = await import("./packs.ts")
+    await installMissingPacks(this)
     if (this.isExiting()) return
-    if (!installed) void packUpdates(this)
+    void import("./updates.ts").then(({ checkUpdates }) => checkUpdates(this))
     if (this.isExiting()) return
     await Promise.all([
       import("./commands.ts").then(({ loadCommands }) => loadCommands(this)),

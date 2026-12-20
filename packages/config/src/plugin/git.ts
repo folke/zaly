@@ -26,11 +26,12 @@ export class Git {
 
   constructor(
     public dir: string,
-    public cmd = ["git"]
+    public cmd = ["git"],
+    public opts: GitOpts = {}
   ) {}
 
   async run(...cmd: GitArgs): Promise<string | undefined> {
-    return spawnCmd(...this.cmd, { cwd: this.dir }, ...cmd)
+    return spawnCmd(...this.cmd, { cwd: this.dir, ...this.opts }, ...cmd)
   }
 
   get sentinel() {
@@ -103,7 +104,7 @@ export class GitPlugin extends Plugin<"git"> {
 
   constructor(source: PluginRef<"git">, opts: PluginManagerOpts) {
     super(source, opts)
-    this.#git = new Git(source.dir, opts.git)
+    this.#git = new Git(source.dir, opts.git, { signal: opts.signal })
   }
 
   /** Get target commit for this uri.
@@ -139,6 +140,7 @@ export class GitPlugin extends Plugin<"git"> {
     const head = await this.#git.head()
     if (!head) return true
     const target = await this.#target()
+    if (!target) throw new Error(`Could not check the remote revision of ${this.source.uri}`)
     return head !== target
   }
 

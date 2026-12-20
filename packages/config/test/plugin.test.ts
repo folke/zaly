@@ -305,3 +305,37 @@ describe("Npm", () => {
     await expect(npm.latest("pkg")).resolves.toBeUndefined()
   })
 })
+
+test("failed npm update lookups are unknown rather than available", async () => {
+  const { NpmPlugin } = await import("../src/plugin/npm.ts")
+  const ref = pluginRef("npm:example", {
+    cwd: "/repo",
+    data: tmp(),
+    scope: "user",
+  }) as PluginRef<"npm">
+  vi.spyOn(Npm.prototype, "version").mockResolvedValue("1.0.0")
+  vi.spyOn(Npm.prototype, "latest").mockResolvedValue(undefined)
+  const pack = new NpmPlugin(ref, { git: ["git"], npm: ["npm"] })
+  await expect(pack.hasUpdate()).rejects.toThrow("Could not check the latest version")
+})
+
+test("failed Git update lookups are unknown rather than available", async () => {
+  const ref = pluginRef("git:https://example.com/repo", {
+    cwd: "/repo",
+    data: tmp(),
+    scope: "user",
+  }) as PluginRef<"git">
+  vi.spyOn(Git.prototype, "head").mockResolvedValue("a".repeat(40))
+  vi.spyOn(Git.prototype, "remote").mockResolvedValue(undefined)
+  const pack = new GitPlugin(ref, { git: ["git"], npm: ["npm"] })
+  await expect(pack.hasUpdate()).rejects.toThrow("Could not check the remote revision")
+})
+
+test("package checks forward cancellation to subprocesses", async () => {
+  const signal = AbortSignal.abort(new Error("cancelled update check"))
+  const cmd = [process.execPath, "-e", "setInterval(() => {}, 1000)"]
+  const npm = new Npm(tmp(), cmd, { signal })
+  const git = new Git(tmp(), cmd, { signal })
+  await expect(npm.run()).rejects.toThrow()
+  await expect(git.run()).rejects.toThrow()
+})

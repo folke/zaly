@@ -17,10 +17,21 @@ type NpmArgs = (string | undefined)[] | [...(string | undefined)[], NpmOpts]
 export type PackageManager = "npm" | "yarn" | "pnpm" | "bun"
 const pms = new Set(["npm", "yarn", "pnpm", "bun"])
 
+async function versionOrder() {
+  if (process.versions.bun) return Bun.semver.order
+  const semver = await import("semver")
+  return semver.compare
+}
+
+export async function compareVersions(a: string, b: string): Promise<number> {
+  return (await versionOrder())(a, b)
+}
+
 export class Npm {
   constructor(
     public dir: string,
-    public cmd = ["npm"]
+    public cmd = ["npm"],
+    public opts: NpmOpts = {}
   ) {}
 
   get pm(): PackageManager {
@@ -39,11 +50,17 @@ export class Npm {
         // without routing package specs or local paths through cmd.exe.
         const cli = join(dirname(launcher), "node_modules/npm/bin/npm-cli.js")
         if (existsSync(cli)) {
-          return spawnCmd(process.execPath, cli, ...this.cmd.slice(1), { cwd: this.dir }, ...cmd)
+          return spawnCmd(
+            process.execPath,
+            cli,
+            ...this.cmd.slice(1),
+            { cwd: this.dir, ...this.opts },
+            ...cmd
+          )
         }
       }
     }
-    return spawnCmd(...this.cmd, { cwd: this.dir }, ...cmd)
+    return spawnCmd(...this.cmd, { cwd: this.dir, ...this.opts }, ...cmd)
   }
 
   async install(pkg: string | string[]) {
@@ -84,12 +101,7 @@ export class Npm {
       const versions = (Array.isArray(json) ? json : [json]).filter((x) => typeof x === "string")
       if (versions.length === 0) return undefined
       if (versions.length === 1) return versions[0]
-      let cmp: (a: string, b: string) => number
-      if (process.versions.bun) cmp = Bun.semver.order
-      else {
-        const { compare } = await import("semver")
-        cmp = compare
-      }
+      const cmp = await versionOrder()
       versions.sort(cmp)
       return versions.at(-1)
     } catch {
@@ -103,7 +115,7 @@ export class NpmPlugin extends Plugin<"npm"> {
 
   constructor(source: PluginRef<"npm">, opts: PluginManagerOpts) {
     super(source, opts)
-    this.#npm = new Npm(source.store, opts.npm)
+    this.#npm = new Npm(source.store, opts.npm, { signal: opts.signal })
   }
 
   get spec(): string {
@@ -131,6 +143,7 @@ export class NpmPlugin extends Plugin<"npm"> {
     const v = await this.#version()
     if (!v) return true
     const latest = await this.#latest()
+    if (!latest) throw new Error(`Could not check the latest version of ${this.spec}`)
     return latest !== v
   }
 

@@ -255,7 +255,7 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
   let errors = 0;
   if (data && typeof data == "object" && !Array.isArray(data)) {
     for (const key0 in data) {
-      if (!(key0 === "lastModel" || key0 === "inputHistory" || key0 === "custom" || key0 === "$schema")) {
+      if (!(key0 === "updates" || key0 === "lastModel" || key0 === "inputHistory" || key0 === "custom" || key0 === "$schema")) {
         const err0 = { instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" };
         if (vErrors === null) {
           vErrors = [err0];
@@ -265,78 +265,158 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
         errors++;
       }
     }
-    if (data.lastModel !== undefined) {
-      if (typeof data.lastModel !== "string") {
-        const err1 = { instancePath: instancePath + "/lastModel", schemaPath: "#/properties/lastModel/type", keyword: "type", params: { type: "string" }, message: "must be string" };
-        if (vErrors === null) {
-          vErrors = [err1];
-        } else {
-          vErrors.push(err1);
-        }
-        errors++;
-      }
-    }
-    if (data.inputHistory !== undefined) {
-      let data1 = data.inputHistory;
-      if (Array.isArray(data1)) {
-        const len0 = data1.length;
-        for (let i0 = 0;i0 < len0; i0++) {
-          if (typeof data1[i0] !== "string") {
-            const err2 = { instancePath: instancePath + "/inputHistory/" + i0, schemaPath: "#/properties/inputHistory/items/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+    if (data.updates !== undefined) {
+      let data0 = data.updates;
+      if (data0 && typeof data0 == "object" && !Array.isArray(data0)) {
+        for (const key1 in data0) {
+          let data1 = data0[key1];
+          if (data1 && typeof data1 == "object" && !Array.isArray(data1)) {
+            if (data1.since === undefined) {
+              const err1 = { instancePath: instancePath + "/updates/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/properties/updates/additionalProperties/required", keyword: "required", params: { missingProperty: "since" }, message: "must have required property '" + "since" + "'" };
+              if (vErrors === null) {
+                vErrors = [err1];
+              } else {
+                vErrors.push(err1);
+              }
+              errors++;
+            }
+            for (const key2 in data1) {
+              if (!(key2 === "since" || key2 === "available" || key2 === "version")) {
+                const err2 = { instancePath: instancePath + "/updates/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/properties/updates/additionalProperties/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key2 }, message: "must NOT have additional properties" };
+                if (vErrors === null) {
+                  vErrors = [err2];
+                } else {
+                  vErrors.push(err2);
+                }
+                errors++;
+              }
+            }
+            if (data1.since !== undefined) {
+              let data2 = data1.since;
+              if (!(typeof data2 == "number" && isFinite(data2))) {
+                const err3 = { instancePath: instancePath + "/updates/" + key1.replace(/~/g, "~0").replace(/\//g, "~1") + "/since", schemaPath: "#/properties/updates/additionalProperties/properties/since/type", keyword: "type", params: { type: "number" }, message: "must be number" };
+                if (vErrors === null) {
+                  vErrors = [err3];
+                } else {
+                  vErrors.push(err3);
+                }
+                errors++;
+              }
+            }
+            if (data1.available !== undefined) {
+              if (typeof data1.available !== "boolean") {
+                const err4 = { instancePath: instancePath + "/updates/" + key1.replace(/~/g, "~0").replace(/\//g, "~1") + "/available", schemaPath: "#/properties/updates/additionalProperties/properties/available/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
+                if (vErrors === null) {
+                  vErrors = [err4];
+                } else {
+                  vErrors.push(err4);
+                }
+                errors++;
+              }
+            }
+            if (data1.version !== undefined) {
+              if (typeof data1.version !== "string") {
+                const err5 = { instancePath: instancePath + "/updates/" + key1.replace(/~/g, "~0").replace(/\//g, "~1") + "/version", schemaPath: "#/properties/updates/additionalProperties/properties/version/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+                if (vErrors === null) {
+                  vErrors = [err5];
+                } else {
+                  vErrors.push(err5);
+                }
+                errors++;
+              }
+            }
+          } else {
+            const err6 = { instancePath: instancePath + "/updates/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/properties/updates/additionalProperties/type", keyword: "type", params: { type: "object" }, message: "must be object" };
             if (vErrors === null) {
-              vErrors = [err2];
+              vErrors = [err6];
             } else {
-              vErrors.push(err2);
+              vErrors.push(err6);
             }
             errors++;
           }
         }
       } else {
-        const err3 = { instancePath: instancePath + "/inputHistory", schemaPath: "#/properties/inputHistory/type", keyword: "type", params: { type: "array" }, message: "must be array" };
+        const err7 = { instancePath: instancePath + "/updates", schemaPath: "#/properties/updates/type", keyword: "type", params: { type: "object" }, message: "must be object" };
         if (vErrors === null) {
-          vErrors = [err3];
+          vErrors = [err7];
         } else {
-          vErrors.push(err3);
+          vErrors.push(err7);
+        }
+        errors++;
+      }
+    }
+    if (data.lastModel !== undefined) {
+      if (typeof data.lastModel !== "string") {
+        const err8 = { instancePath: instancePath + "/lastModel", schemaPath: "#/properties/lastModel/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+        if (vErrors === null) {
+          vErrors = [err8];
+        } else {
+          vErrors.push(err8);
+        }
+        errors++;
+      }
+    }
+    if (data.inputHistory !== undefined) {
+      let data6 = data.inputHistory;
+      if (Array.isArray(data6)) {
+        const len0 = data6.length;
+        for (let i0 = 0;i0 < len0; i0++) {
+          if (typeof data6[i0] !== "string") {
+            const err9 = { instancePath: instancePath + "/inputHistory/" + i0, schemaPath: "#/properties/inputHistory/items/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+            if (vErrors === null) {
+              vErrors = [err9];
+            } else {
+              vErrors.push(err9);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err10 = { instancePath: instancePath + "/inputHistory", schemaPath: "#/properties/inputHistory/type", keyword: "type", params: { type: "array" }, message: "must be array" };
+        if (vErrors === null) {
+          vErrors = [err10];
+        } else {
+          vErrors.push(err10);
         }
         errors++;
       }
     }
     if (data.custom !== undefined) {
-      let data3 = data.custom;
-      if (data3 && typeof data3 == "object" && !Array.isArray(data3)) {
-        for (const key1 in data3) {
-          if (!validate22(data3[key1], { instancePath: instancePath + "/custom/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), parentData: data3, parentDataProperty: key1, rootData })) {
+      let data8 = data.custom;
+      if (data8 && typeof data8 == "object" && !Array.isArray(data8)) {
+        for (const key3 in data8) {
+          if (!validate22(data8[key3], { instancePath: instancePath + "/custom/" + key3.replace(/~/g, "~0").replace(/\//g, "~1"), parentData: data8, parentDataProperty: key3, rootData })) {
             vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
             errors = vErrors.length;
           }
         }
       } else {
-        const err4 = { instancePath: instancePath + "/custom", schemaPath: "#/properties/custom/type", keyword: "type", params: { type: "object" }, message: "must be object" };
+        const err11 = { instancePath: instancePath + "/custom", schemaPath: "#/properties/custom/type", keyword: "type", params: { type: "object" }, message: "must be object" };
         if (vErrors === null) {
-          vErrors = [err4];
+          vErrors = [err11];
         } else {
-          vErrors.push(err4);
+          vErrors.push(err11);
         }
         errors++;
       }
     }
     if (data.$schema !== undefined) {
       if (typeof data.$schema !== "string") {
-        const err5 = { instancePath: instancePath + "/$schema", schemaPath: "#/properties/%24schema/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+        const err12 = { instancePath: instancePath + "/$schema", schemaPath: "#/properties/%24schema/type", keyword: "type", params: { type: "string" }, message: "must be string" };
         if (vErrors === null) {
-          vErrors = [err5];
+          vErrors = [err12];
         } else {
-          vErrors.push(err5);
+          vErrors.push(err12);
         }
         errors++;
       }
     }
   } else {
-    const err6 = { instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" };
+    const err13 = { instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" };
     if (vErrors === null) {
-      vErrors = [err6];
+      vErrors = [err13];
     } else {
-      vErrors.push(err6);
+      vErrors.push(err13);
     }
     errors++;
   }

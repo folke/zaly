@@ -45,6 +45,8 @@ export class PluginStore<T extends PluginType = PluginType> {
 }
 
 export type PluginManagerOpts = {
+  /** Cancel package-manager and Git commands. */
+  signal?: AbortSignal
   /** Git command. Defaults to `git` */
   git: string[]
   /** Npm command. Defaults to `npm` */
@@ -61,6 +63,7 @@ export class PluginManager {
     this.#opts = {
       git: opts.git ?? ["git"],
       npm: opts.npm ?? ["npm"],
+      signal: opts.signal,
     }
     this.#refs = packs
     if (packs.length === 0) this.#stores = new Map()

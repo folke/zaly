@@ -8,9 +8,10 @@ function declaredPacks(ctx: CliContext, scope?: ConfigScope) {
   return ctx.config.resources.list(filter)
 }
 
-async function packManager(
+export async function packManager(
   ctx: CliContext,
-  packs = declaredPacks(ctx).filter((p) => p.enabled)
+  packs = declaredPacks(ctx).filter((p) => p.enabled),
+  opts: { signal?: AbortSignal } = {}
 ): Promise<PluginManager> {
   const { defaultSettings } = await import("@zaly/config")
   const { PluginManager } = await import("@zaly/config/plugin")
@@ -19,11 +20,25 @@ async function packManager(
   return new PluginManager(refs, {
     git: system?.git ?? defaultSettings.system.git,
     npm: system?.npm ?? defaultSettings.system.npm,
+    signal: opts.signal,
   })
 }
 
 function packList(packs: Plugin[]): string {
   return packs.map((p) => `- \`${p.source.uri}\``).join("\n")
+}
+
+async function clearUpdateCache(app: App, packs: Plugin[]) {
+  await app.ctx.config.state.update((prev) => {
+    const updates = { ...prev?.updates }
+    let changed = false
+    for (const pack of packs) {
+      if (!Object.hasOwn(updates, pack.source.dir)) continue
+      updates[pack.source.dir] = { available: false, since: Date.now() }
+      changed = true
+    }
+    return changed ? { ...prev, updates } : undefined
+  })
 }
 
 export async function updatePacks(app: App, opts: { packs?: Plugin[] } = {}): Promise<boolean> {
@@ -48,6 +63,7 @@ export async function updatePacks(app: App, opts: { packs?: Plugin[] } = {}): Pr
     })
     const ok = await app.ctx.logger.try(async () => {
       await packs.update(updates)
+      await clearUpdateCache(app, updates)
       app.notify(`Updated:\n${packList(updates)}`, { level: "success" })
       return true
     }, "packs")
@@ -69,6 +85,7 @@ export async function installPackFiles(app: App, requested?: PluginPack[]): Prom
   app.notify(`Installing packs:\n${packList(missing)}`, { keep: () => installing })
   try {
     await packs.install(missing)
+    await clearUpdateCache(app, missing)
     app.notify(`Installed:\n${packList(missing)}`, { level: "success" })
     return true
   } finally {
@@ -133,16 +150,6 @@ export async function removePack(app: App, pack: Plugin): Promise<boolean> {
 
   await app.reload()
   return true
-}
-
-export async function packUpdates(app: App, opts: { notify?: boolean } = {}): Promise<void> {
-  const packs = await packManager(app.ctx)
-  const updates = await packs.updates()
-  if (updates.length === 0) {
-    if (opts.notify) app.notify("All packs are up to date.", { level: "success" })
-    return
-  }
-  app.notify(`Pack updates available:\n${packList(updates)}`, { level: "warn" })
 }
 
 export async function findPack(app: App, pack: ResourcePack) {

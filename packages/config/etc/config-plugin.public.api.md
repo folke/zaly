@@ -5,6 +5,30 @@
 ```ts
 
 // @public (undocumented)
+export function compareVersions(a: string, b: string): Promise<number>;
+
+// @public (undocumented)
+export class Npm {
+    constructor(dir: string, cmd?: string[], opts?: NpmOpts);
+    // (undocumented)
+    cmd: string[];
+    // (undocumented)
+    dir: string;
+    // (undocumented)
+    install(pkg: string | string[]): Promise<void>;
+    // (undocumented)
+    latest(spec: string): Promise<string | undefined>;
+    // (undocumented)
+    opts: NpmOpts;
+    // (undocumented)
+    get pm(): PackageManager;
+    // (undocumented)
+    run(...cmd: NpmArgs): Promise<string | undefined>;
+    // (undocumented)
+    version(name: string): Promise<string | undefined>;
+}
+
+// @public (undocumented)
 export abstract class Plugin<T extends PluginType = PluginType> {
     constructor(source: PluginRef<T>, opts: PluginManagerOpts);
     // (undocumented)
@@ -47,6 +71,7 @@ export class PluginManager {
 
 // @public (undocumented)
 export type PluginManagerOpts = {
+    signal?: AbortSignal;
     git: string[];
     npm: string[];
 };

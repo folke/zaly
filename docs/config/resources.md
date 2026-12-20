@@ -89,6 +89,11 @@ to disable a default-on category.
 The entry's `enabled` flag remains independent of category selections. MCP has
 separate `mcp.servers` and `mcp.tools` rules; see [MCP configuration](./mcp.md).
 
+## Update checks
+
+Zaly automatically checks for updates to itself and enabled packs at most once
+every 24 hours and notifies you when updates are available.
+
 ## Themes
 
 Run `/theme` for the interactive picker or `zaly --list-themes` to list bundled

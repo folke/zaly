@@ -100,6 +100,7 @@ function setup(
       logger: { try: async (fn: () => Promise<boolean>) => fn().catch(() => undefined) },
       plugins: { load: loadPlugins },
       config: {
+        state: { update: vi.fn(async () => {}) },
         project: { dir, path },
         trusted,
         resources: {
@@ -326,7 +327,7 @@ test("only active packs reach the automatic installer", async () => {
   const pack = { enabled: false, plugin: source }
   const install = vi.spyOn(PluginManager.prototype, "install").mockResolvedValue(undefined)
   const resources = { list: () => [pack], refresh: vi.fn() }
-  const config = { resources, user: { $: {} } }
+  const config = { resources, state: { update: vi.fn(async () => {}) }, user: { $: {} } }
   const app = {
     config,
     ctx: {

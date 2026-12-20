@@ -387,6 +387,11 @@ export function settingsReviverIssues(settings: Config): ReviverIssue[];
 
 // @public (undocumented)
 export type State = {
+    updates?: Record<string, {
+        since: number;
+        available?: boolean;
+        version?: string;
+    }>;
     lastModel?: string;
     inputHistory?: string[];
     custom?: Record<string, JsonObject>;

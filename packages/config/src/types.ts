@@ -161,6 +161,8 @@ export type ConfigInput = Omit<Config, "keymap"> & {
 export type ConfigScope = "user" | "project"
 
 export type State = {
+  /** Cached update checks, keyed by "zaly" or an installed pack directory. */
+  updates?: Record<string, { since: number; available?: boolean; version?: string }>
   lastModel?: string
   inputHistory?: string[]
   custom?: Record<string, JsonObject>
