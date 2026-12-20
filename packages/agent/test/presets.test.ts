@@ -238,3 +238,86 @@ test.each([
 ] as const)("%s defaults to %s for unmatched MCP actions", (preset, verdict) => {
   expect(manager(preset).check({ action: "docs.lookup", kind: "mcp" }).verdict).toBe(verdict)
 })
+
+test("closed scopes allow background MCP calls permitted by current policy without prompting", async () => {
+  let prompts = 0
+  let current = manager("readonly", { mcp: { tools: { allow: ["camera.snapshot"] } } })
+  const scope = current.scope(
+    async () => current,
+    async () => {
+      prompts++
+      return true
+    }
+  )
+  scope.close()
+  await expect(scope.permissions.mcp("camera.snapshot")).resolves.toBeUndefined()
+  expect(prompts).toBe(0)
+  current = manager("readonly", { mcp: { tools: { deny: ["camera.snapshot"] } } })
+  await expect(scope.permissions.mcp("camera.snapshot")).rejects.toMatchObject({
+    code: "PERMISSION_DENIED",
+    data: { verdict: "deny" },
+  })
+  expect(prompts).toBe(0)
+})
+
+test("closed scopes revoke turn grants and never start another approval", async () => {
+  let prompts = 0
+  let current = manager("readonly")
+  const scope = current.scope(
+    async () => current,
+    async () => {
+      prompts++
+      return true
+    }
+  )
+  await scope.permissions.mcp("camera.snapshot")
+  await scope.permissions.mcp("camera.snapshot")
+  expect(prompts).toBe(1)
+  scope.close()
+  await expect(scope.permissions.mcp("camera.snapshot")).rejects.toThrow(
+    "The requesting turn has ended."
+  )
+  expect(prompts).toBe(1)
+  current = manager("readonly", { mcp: { tools: { allow: ["camera.snapshot"] } } })
+  await expect(scope.permissions.mcp("camera.snapshot")).resolves.toBeUndefined()
+  expect(prompts).toBe(1)
+})
+
+test("MCP approvals pending at turn end cannot authorize background calls", async () => {
+  const pending = Promise.withResolvers<boolean>()
+  const prompted = Promise.withResolvers<void>()
+  const scope = manager("readonly").scope(undefined, async () => {
+    prompted.resolve()
+    return pending.promise
+  })
+  const result = scope.permissions.mcp("camera.snapshot")
+  await prompted.promise
+  scope.close()
+  pending.resolve(true)
+  await expect(result).rejects.toThrow("The requesting turn has ended.")
+})
+
+test("background MCP authorization still respects cancellation", async () => {
+  const scope = manager("yolo").scope()
+  scope.close()
+  const ac = new AbortController()
+  ac.abort(new Error("cancelled background call"))
+  await expect(scope.permissions.mcp("camera.snapshot", ac.signal)).rejects.toThrow(
+    "cancelled background call"
+  )
+})
+
+test("a turn grant cannot survive closure during authorization", async () => {
+  const first = manager("readonly")
+  const scope = first.scope(undefined, async () => true)
+  await scope.permissions.mcp("camera.snapshot")
+  const check = first.check.bind(first)
+  first.check = (access, grants) => {
+    const result = check(access, grants)
+    scope.close()
+    return result
+  }
+  await expect(scope.permissions.mcp("camera.snapshot")).rejects.toThrow(
+    "The requesting turn has ended."
+  )
+})

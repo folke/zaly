@@ -1,4 +1,4 @@
-import type { StreamEvent } from "@zaly/ai"
+import type { StreamEvent, ToolResult } from "@zaly/ai"
 import type { Agent } from "../src/agent.ts"
 
 import { defineTool, justText } from "@zaly/ai"
@@ -653,3 +653,50 @@ describe("missing file grant confirmation", () => {
     }
   )
 })
+
+test.each([true, false])(
+  "background MCP permission checks after turn end (configured allow: %s)",
+  async (allowed) => {
+    const release = Promise.withResolvers<void>()
+    const completed = Promise.withResolvers<ToolResult>()
+    const allow = vi.fn(async () => true)
+    const tool = defineTool({
+      name: "delayed_camera",
+      params: () => Type.Object({}),
+      call: async (_, ctx) => {
+        await release.promise
+        if (!ctx.permissions) throw new Error("Missing permissions")
+        await ctx.permissions.mcp("camera.snapshot")
+        return "snapshot allowed"
+      },
+    })
+    const agent = await loadAgent({
+      allow,
+      heartbeatMs: undefined,
+      model: mockModel(callThenStop(tool.name)),
+      permissions: {
+        preset: "readonly",
+        mcp: { tools: { allow: allowed ? ["camera.snapshot"] : [] } },
+      },
+      tools: [tool],
+    })
+    agent.tasks.graceMs = 1
+    agent.tasks.on("task-done", ({ result }) => completed.resolve(result))
+    try {
+      await runWithTimeout(agent)
+      expect(agent.tasks.running()).toHaveLength(1)
+      release.resolve()
+      const result = await completed.promise
+      if (allowed) {
+        expect(result.isError).not.toBe(true)
+        expect(justText(result.content)).toBe("snapshot allowed")
+      } else {
+        expect(result.error?.message).toBe("The requesting turn has ended.")
+      }
+      expect(allow).not.toHaveBeenCalled()
+    } finally {
+      release.resolve()
+      await agent.dispose()
+    }
+  }
+)

@@ -149,11 +149,11 @@ export class PermissionManager {
       desc?: string,
       signal?: AbortSignal
     ) => {
-      assertOpen()
       const result = manager.check(access, turn?.grants)
+      if (result.verdict === "ask") assertOpen()
       await manager.#authorize(access, result, { allow, desc, signal, turn: Boolean(turn) })
-      assertOpen()
       if (result.verdict === "ask") {
+        assertOpen()
         const latest = await current()
         assertOpen()
         signal?.throwIfAborted()
@@ -162,6 +162,12 @@ export class PermissionManager {
         turn?.grants.push(
           access.kind === "mcp" ? access : { kind: access.kind, path: result.target }
         )
+      } else if (turn && !turn.open()) {
+        // Background work may use current policy, never expired turn grants.
+        const latest = await current()
+        const check = latest.check(access)
+        if (check.verdict === "ask") assertOpen()
+        await latest.#authorize(access, check, { signal })
       }
     }
     const requireAccess = async (access: ResourceAccess) => authorize(await current(), access)
