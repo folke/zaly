@@ -1,7 +1,8 @@
 import type { StreamEvent, ToolResult } from "@zaly/ai"
 import type { Agent } from "../src/agent.ts"
+import type { BashToolMeta } from "../src/tools/bash.ts"
 
-import { defineTool, justText } from "@zaly/ai"
+import { defineTool, justText, toParts } from "@zaly/ai"
 import { stripAnsi } from "@zaly/shared/ansi"
 import { which } from "@zaly/shared/process"
 import { shellQuote } from "@zaly/shared/shell"
@@ -303,23 +304,26 @@ describe("real tools do not leave the agent stuck in running-tools", () => {
         const part = lastToolPart(agent)
         if (process.platform === "linux") {
           expect(part?.meta).toMatchObject({
-            possibleViolations: true,
             violations: expect.arrayContaining([
-              expect.objectContaining({ line: `deny openat ${blocked}` }),
+              expect.objectContaining({ line: `deny openat ${root}/ — 4 files` }),
               expect.objectContaining({ line: `deny openat ${protectedFile}` }),
             ]),
           })
           expect(JSON.stringify(part?.meta)).not.toContain(`deny openat ${join(cwd, "local.txt")}`)
           const report = Array.isArray(part?.content)
-            ? part.content.find((p) => p.type === "meta" && p.tag === "possible-sandbox-violations")
+            ? part.content.find((p) => p.type === "meta" && p.tag === "sandbox-violations")
             : undefined
           if (report?.type !== "meta" || typeof report.data !== "string") {
             throw new Error("Expected a sandbox violation summary")
           }
           const lines = report.data.split("\n")
-          expect(lines).toHaveLength(4)
-          expect(new Set(lines.slice(0, 3)).size).toBe(3)
-          expect(lines[3]).toMatch(/^\+\d+ more$/)
+          expect(lines).toHaveLength(2)
+          expect(lines).toEqual(
+            expect.arrayContaining([
+              `deny openat ${protectedFile}`,
+              `deny openat ${root}/ — 4 files`,
+            ])
+          )
         }
         const text = stripAnsi(justText(part?.content ?? ""))
         expect(text).toContain("workspace-ok\n$literal")
@@ -833,6 +837,47 @@ test.skipIf(process.platform === "win32" || process.env.ZALY_TEST_SRT !== "1")(
         if (previous[key] === undefined) delete process.env[key]
         else process.env[key] = previous[key]
       }
+      rmSync(root, { force: true, recursive: true })
+    }
+  }
+)
+
+test.skipIf(process.platform === "win32" || process.env.ZALY_TEST_SRT !== "1")(
+  "Bash receives grouped sandbox violations without changing enforcement",
+  async () => {
+    const root = mkdtempSync(join(tmpdir(), "zaly-violation-groups-"))
+    const cwd = join(root, "workspace")
+    const denied = join(root, "denied")
+    let agent: Agent | undefined
+    try {
+      mkdirSync(cwd)
+      mkdirSync(denied)
+      const paths = ["cache-one", "cache-two", "cache-three"].map((name) => join(denied, name))
+      const command = paths.map((path) => `printf blocked > ${JSON.stringify(path)}`).join("\n")
+      agent = await loadAgent({
+        cwd,
+        permissions: { preset: "readonly" },
+        tools: [bashTool],
+        model: mockModel(callThenStop("bash", { command })),
+      })
+      await runWithTimeout(agent, 5000)
+      const result = lastToolPart(agent)
+      const meta = result?.meta as BashToolMeta | undefined
+      expect(meta?.code).not.toBe(0)
+      const grouped = meta?.violations?.find(({ line }) => line.endsWith(`${denied}/ — 3 files`))
+      expect(grouped).toBeDefined()
+      expect(
+        toParts(result?.content ?? "").some(
+          (part) =>
+            part.type === "meta" &&
+            part.tag === "sandbox-violations" &&
+            typeof part.data === "string" &&
+            part.data.includes(grouped!.line)
+        )
+      ).toBe(true)
+      for (const path of paths) expect(existsSync(path)).toBe(false)
+    } finally {
+      await agent?.dispose()
       rmSync(root, { force: true, recursive: true })
     }
   }

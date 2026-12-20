@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url"
 import { dirname, join, normalize } from "pathe"
 import { canonicalPath, containsPath } from "../permissions/policy.ts"
 import { permissiveWritePaths } from "../permissions/presets.ts"
+import { groupSandboxViolations } from "./sandbox-violations.ts"
 
 const baseline: SandboxRuntimeConfig = {
   filesystem: { allowWrite: [], denyRead: [], denyWrite: [] },
@@ -280,12 +281,14 @@ export class Sandbox {
   async #finish(successful: boolean): Promise<void> {
     try {
       const events = this.#manager!.getSandboxViolationStore().getViolationsForCommand(this.#id)
-      this.#violations = filterSandboxViolations(events, {
+      const violations = filterSandboxViolations(events, {
         logger: this.opts.logger,
         platform: process.platform,
         policy: this.#paths!,
         successful,
       })
+      for (const event of violations) this.opts.logger?.debug("Sandbox violation", event.line)
+      this.#violations = groupSandboxViolations(violations)
     } catch (error) {
       this.opts.logger?.error("Could not collect sandbox violations", error)
     } finally {

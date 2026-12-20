@@ -19,7 +19,6 @@ export type BashToolMeta = {
   code?: number
   killReason?: string
   truncated?: { fullOutputPath: string; totalLines: number }
-  possibleViolations?: boolean
   violations?: SandboxViolationEvent[]
 }
 
@@ -265,13 +264,12 @@ function snapshot({
   const parts: (MetaPart | TextPart)[] = [{ data: meta, tag: "bash", type: "meta" }]
   if (summary.text !== "") parts.push({ text: summary.text, type: "text" })
   if (violations.length) {
-    meta.possibleViolations = process.platform === "linux"
     meta.violations = [...violations]
     const lines = violations.slice(0, 3).map(({ line }) => cleanTextTui(line))
     if (violations.length > 3) lines.push(`+${violations.length - 3} more`)
     parts.push({
       data: lines.join("\n"),
-      tag: meta.possibleViolations ? "possible-sandbox-violations" : "sandbox-violations",
+      tag: "sandbox-violations",
       type: "meta",
     })
   }

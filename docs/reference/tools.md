@@ -435,7 +435,7 @@ Read a file. Text files return plain text with line-range metadata. Image & PDF 
 
 ## request_permission
 
-Ask the user for read or write access to a path, or network access to a host and port, for example after a Bash sandbox denial. This does not retry the command. Request only the access you need.
+If sandbox violations or permissions block an operation, use this tool to request the needed read/write/network access.
 
 ### Parameters
 
@@ -472,7 +472,7 @@ Ask the user for read or write access to a path, or network access to a host and
     },
     "path": {
       "type": "string",
-      "description": "Literal file path (absolute or relative to cwd), or a concrete host:port for network access (no URL or wildcard).",
+      "description": "Literal file or directory path (absolute or relative to cwd; directory grants cover descendants), or a concrete host:port for network access (no URL or wildcard).",
       "minLength": 1
     }
   }

@@ -111,7 +111,7 @@ export const bashRenderer: ToolRenderer<BashTool> = {
     const violations = memo(() => {
       const vv = new Set((props.result?.meta?.violations ?? []).map((v) => v.line))
       if (props.name !== "bash" || !vv.size) return ""
-      const label = props.result?.meta?.possibleViolations ? "Possible sandbox" : "Sandbox"
+      const label = "Sandbox"
       if (vv.size === 1) return `${label} violation: ${[...vv][0]}`
       return [`${label} violations:`, ...[...vv].map((v) => `- ${v}`)].join("\n")
     })
