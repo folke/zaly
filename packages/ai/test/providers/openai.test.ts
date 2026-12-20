@@ -1,4 +1,4 @@
-import type { Message, Tool } from "../../src/types.ts"
+import type { Content, Message, Tool } from "../../src/types.ts"
 
 import { describe, expect, test } from "vitest"
 import { Model } from "../../src/model.ts"
@@ -1104,3 +1104,88 @@ function toolArgs(index: number, args: string) {
     tool_calls: [{ function: { arguments: args }, index }],
   })
 }
+
+test.each([false, true])(
+  "system images survive multimodal conversion (task header: %s)",
+  async (withTaskHeader) => {
+    const { fetch, recorded } = recordFetch(sseResponse([]))
+    const content: Content = [
+      { type: "text", text: "Screenshot ready" },
+      {
+        type: "image",
+        mime: "image/png",
+        source: { type: "base64", data: "iVBORw0K" },
+        detail: "high",
+      },
+      { type: "text", text: "Second view" },
+      {
+        type: "image",
+        mime: "image/jpeg",
+        source: { type: "url", url: "https://example.com/view.jpg" },
+      },
+    ]
+    const provider = createOpenAI({ apiKey: "test", fetch })
+    await collect(
+      provider.stream(
+        streamReq({
+          model: "test",
+          prompt: ["Durable instructions"],
+          messages: [
+            { role: "user", content: "Check the screenshot" },
+            {
+              role: "system",
+              content: withTaskHeader
+                ? [{ type: "meta", tag: "task", data: { id: "screenshot" } }, ...content]
+                : content,
+            },
+          ],
+        })
+      )
+    )
+    const messages = (recorded[0].body as Record<string, unknown>).messages as {
+      role: string
+      content: string | { type: string; text?: string }[]
+    }[]
+    expect(messages).toHaveLength(3)
+    expect(messages[0]).toEqual({ role: "system", content: "Durable instructions" })
+    expect(messages[2].role).toBe("system")
+    expect(Array.isArray(messages[2].content)).toBe(true)
+    const blocks = messages[2].content as { type: string; text?: string }[]
+    expect(blocks.filter((part) => part.type === "image_url")).toEqual([
+      { type: "image_url", image_url: { detail: "high", url: "data:image/png;base64,iVBORw0K" } },
+      { type: "image_url", image_url: { url: "https://example.com/view.jpg" } },
+    ])
+    const text = blocks
+      .filter((part) => part.type === "text")
+      .map((part) => part.text)
+      .join("\n")
+    expect(text).toContain("Screenshot ready")
+    expect(text).toContain("Second view")
+    if (withTaskHeader) expect(text).toContain("<task>")
+  }
+)
+
+test("text-only system parts remain a string for compatible endpoints", async () => {
+  const { fetch, recorded } = recordFetch(sseResponse([]))
+  await collect(
+    createOpenAI({ apiKey: "test", fetch }).stream(
+      streamReq({
+        model: "test",
+        messages: [
+          {
+            role: "system",
+            content: [
+              { type: "meta", tag: "task", data: { id: "text" } },
+              { type: "text", text: "Finished" },
+            ],
+          },
+        ],
+      })
+    )
+  )
+  const { messages } = recorded[0].body as { messages: { role: string; content: string }[] }
+  expect(messages[0].role).toBe("system")
+  expect(typeof messages[0].content).toBe("string")
+  expect(messages[0].content).toContain("<task>")
+  expect(messages[0].content).toContain("Finished")
+})

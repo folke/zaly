@@ -1066,6 +1066,37 @@ describe("taskCompletionMessage", () => {
     expect(text?.type === "text" ? text.text : "").toBe("the body")
   })
 
+  test("preserves image and PDF parts after the task header", () => {
+    const result = {
+      content: [
+        { type: "text" as const, text: "Camera snapshot" },
+        {
+          type: "image" as const,
+          mime: "image/jpeg" as const,
+          source: { type: "base64" as const, data: "image-bytes" },
+        },
+        {
+          type: "pdf" as const,
+          mime: "application/pdf" as const,
+          source: { type: "base64" as const, data: "pdf-bytes" },
+        },
+      ],
+    }
+    const done: DoneTaskInfo = {
+      desc: "Attachments",
+      elapsedMs: 1,
+      id: "attachments",
+      result,
+      status: "done",
+      type: "sync",
+    }
+    const msg = taskCompletionMessage(done)
+    expect(msg.role).toBe("system")
+    if (typeof msg.content === "string") throw new Error("expected parts")
+    expect(msg.content[0]).toMatchObject({ type: "meta", tag: "task" })
+    expect(msg.content.slice(1)).toEqual(result.content)
+  })
+
   test("omits the body part when result content is empty", () => {
     const done: DoneTaskInfo = {
       desc: "empty",

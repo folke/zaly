@@ -717,7 +717,7 @@ export type OpenAIContentPart = {
 // @public (undocumented)
 export type OpenAIMessage = {
     role: "system" | "developer";
-    content: string;
+    content: string | OpenAIContentPart[];
 } | {
     role: "user";
     content: string | OpenAIContentPart[];

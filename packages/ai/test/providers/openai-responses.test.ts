@@ -314,3 +314,60 @@ test("Responses attachment-bearing errors keep their error label", async () => {
     },
   ])
 })
+
+test.each([false, true])(
+  "Responses preserves system images and PDFs (task header: %s)",
+  async (withTaskHeader) => {
+    const { fetch, recorded } = recordFetch(sseResponse([]))
+    const content: Content = [
+      { type: "text", text: "Screenshot ready" },
+      {
+        type: "image",
+        mime: "image/png",
+        source: { type: "base64", data: "iVBORw0K" },
+        detail: "high",
+      },
+      { type: "text", text: "Related document" },
+      { type: "pdf", mime: "application/pdf", source: { type: "base64", data: "JVBERi0=" } },
+    ]
+    await collect(
+      createOpenAIResponses({ apiKey: "test", fetch }).stream(
+        streamReq({
+          model: "test",
+          messages: [
+            { role: "user", content: "Check the result" },
+            {
+              role: "system",
+              content: withTaskHeader
+                ? [{ type: "meta", tag: "task", data: { id: "screenshot" } }, ...content]
+                : content,
+            },
+          ],
+        })
+      )
+    )
+    const input = (recorded[0].body as Record<string, unknown>).input as {
+      type: string
+      role: string
+      content: { type: string; text?: string }[]
+    }[]
+    expect(input).toHaveLength(2)
+    expect(input[1].role).toBe("developer")
+    const blocks = input[1].content
+    expect(blocks.filter((part) => part.type !== "input_text")).toEqual([
+      { type: "input_image", detail: "high", image_url: "data:image/png;base64,iVBORw0K" },
+      {
+        type: "input_file",
+        filename: "document.pdf",
+        file_data: "data:application/pdf;base64,JVBERi0=",
+      },
+    ])
+    const text = blocks
+      .filter((part) => part.type === "input_text")
+      .map((part) => part.text)
+      .join("\n")
+    expect(text).toContain("Screenshot ready")
+    expect(text).toContain("Related document")
+    if (withTaskHeader) expect(text).toContain("<task>")
+  }
+)

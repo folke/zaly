@@ -228,11 +228,11 @@ type MessageBase = {
        *  `ErrorPart` flows the same way once the format pipeline
        *  transforms it (see `errorToMeta()`) — until that's wired up
        *  end-to-end, provider adapters throw on a raw `ErrorPart`. */
-      content: string | (TextPart | MetaPart | ErrorPart)[]
+      content: string | ContentPart[]
     }
   | {
       role: "user"
-      content: string | (TextPart | MetaPart | Attachment | ErrorPart)[]
+      content: string | ContentPart[]
     }
   | {
       role: "assistant"

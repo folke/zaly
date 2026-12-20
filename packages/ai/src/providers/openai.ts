@@ -22,7 +22,6 @@ import {
   sanitizeText,
   truncateText,
 } from "../content/compose.ts"
-import { stringifyContent } from "../content/format.ts"
 import { ContentTransform } from "../content/transform.ts"
 import { resolveReasoning } from "../models/reasoning.ts"
 import { requestHeaders } from "../utils/headers.ts"
@@ -150,7 +149,7 @@ interface OpenAITool {
 }
 
 export type OpenAIMessage =
-  | { role: "system" | "developer"; content: string }
+  | { role: "system" | "developer"; content: string | OpenAIContentPart[] }
   | { role: "user"; content: string | OpenAIContentPart[] }
   | {
       role: "assistant"
@@ -412,19 +411,17 @@ async function toOpenAIMessages(msg: Message): Promise<OpenAIMessage[]> {
 
 async function toOpenAIMessage(msg: Message): Promise<OpenAIMessage> {
   switch (msg.role) {
-    case "system": {
-      // OpenAI accepts mid-conversation `role: "system"` natively, so we
-      // pass it straight through. `stringifyContent` flattens any
-      // ErrorPart / MetaPart through its internal pipeline.
-      return { content: stringifyContent(msg.content), role: "system" }
-    }
+    case "system":
     case "user": {
-      // String shorthand stays a string; arrays stay arrays through
-      // the transform — matches the wire-shape callers already use.
       const transformed = await openaiTransform.run(msg.content)
+      // Preserve text-only system strings for OpenAI-compatible endpoints;
+      // only multimodal system messages need a content array.
+      if (msg.role === "system" && transformed.every((part) => part.type === "text"))
+        return { content: transformed.map((part) => part.text).join("\n"), role: "system" }
+      // User string shorthand stays a string; user arrays stay arrays.
       if (typeof msg.content === "string") {
         const part = transformed.at(0)
-        return { content: part?.type === "text" ? part.text : "", role: "user" }
+        return { content: part?.type === "text" ? part.text : "", role: msg.role }
       }
       const parts: OpenAIContentPart[] = []
       for (const p of transformed) {
@@ -435,7 +432,7 @@ async function toOpenAIMessage(msg: Message): Promise<OpenAIMessage> {
         // | Inlined<AudioPart>)[]`. pdf/video/error/meta were folded
         // into text by the transform.
       }
-      return { content: parts, role: "user" }
+      return { content: parts, role: msg.role }
     }
     case "assistant": {
       if (typeof msg.content === "string") return { content: msg.content, role: "assistant" }

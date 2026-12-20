@@ -30,7 +30,6 @@ import {
   sanitizeText,
   truncateText,
 } from "../content/compose.ts"
-import { stringifyContent } from "../content/format.ts"
 import { ContentTransform } from "../content/transform.ts"
 import { resolveReasoning } from "../models/reasoning.ts"
 import { requestHeaders } from "../utils/headers.ts"
@@ -336,7 +335,7 @@ function toResponsesPdfBlock(part: Inlined<PdfPart>): ResponsesContentBlock {
   }
 }
 
-async function toUserContent(content: Content): Promise<ResponsesContentBlock[]> {
+async function toInputContent(content: Content): Promise<ResponsesContentBlock[]> {
   const transformed = await responsesTransform.run(content)
   const parts: ResponsesContentBlock[] = []
   for (const p of transformed) {
@@ -356,14 +355,14 @@ async function toResponsesInputItems(msg: Message): Promise<ResponsesInputItem[]
       // `instructions` or the leading system message in `input`.
       return [
         {
-          content: [{ text: stringifyContent(msg.content), type: "input_text" }],
+          content: await toInputContent(msg.content),
           role: "developer",
           type: "message",
         },
       ]
     }
     case "user": {
-      return [{ content: await toUserContent(msg.content), role: "user", type: "message" }]
+      return [{ content: await toInputContent(msg.content), role: "user", type: "message" }]
     }
     case "assistant": {
       return await toAssistantItems(msg)
@@ -393,7 +392,7 @@ async function toToolOutput(
   content: Content,
   isError: boolean
 ): Promise<string | ResponsesContentBlock[]> {
-  const blocks = await toUserContent(content)
+  const blocks = await toInputContent(content)
   if (blocks.every((block) => block.type === "input_text")) {
     const text = blocks.map((block) => block.text).join("\n")
     return isError ? `ERROR: ${text}` : text
