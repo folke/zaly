@@ -13,7 +13,8 @@ test.skipIf(process.platform !== "linux")(
     const bun = (globalThis as { Bun?: { which: (command: string) => string | undefined } }).Bun
     let xclip: string | undefined = undefined
     const lookup =
-      bun && vi.spyOn(bun, "which").mockImplementation((cmd) => (cmd === "xclip" ? xclip : undefined))
+      bun &&
+      vi.spyOn(bun, "which").mockImplementation((cmd) => (cmd === "xclip" ? xclip : undefined))
     const findings: string[] = []
     const logger = new Logger().attach("test", (entry) => {
       findings.push(`${entry.level}: ${entry.msg.join(" ")}`)

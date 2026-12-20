@@ -67,7 +67,10 @@ const main = defineCommand({
       },
     }),
     "sync-runtime": defineCommand({
-      meta: { name: "sync-runtime", description: "Sync workspace runtime requirements from mise.toml" },
+      meta: {
+        name: "sync-runtime",
+        description: "Sync workspace runtime requirements from mise.toml",
+      },
       run: async () => {
         const { syncRuntime } = await import("./sync-runtime.ts")
         await syncRuntime()

@@ -3,10 +3,13 @@ import type { Player } from "asciinema-player"
 
 import { onBeforeUnmount, onMounted, ref } from "vue"
 
-const props = withDefaults(defineProps<{ src?: string; label?: string; title?: string; lazy?: boolean }>(), {
-  src: "/demos/quickstart.cast",
-  label: "zaly quickstart: fix a calculation bug and run its tests",
-})
+const props = withDefaults(
+  defineProps<{ src?: string; label?: string; title?: string; lazy?: boolean }>(),
+  {
+    src: "/demos/quickstart.cast",
+    label: "zaly quickstart: fix a calculation bug and run its tests",
+  }
+)
 
 const container = ref<HTMLElement>()
 const failed = ref(false)
