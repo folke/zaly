@@ -233,6 +233,14 @@ export function appActions({ app }: { app: App }) {
       fn: () => app.agent.stop(),
       keys: ["esc"],
     },
+    "app.suspend": {
+      desc: "Suspend zaly to the shell; run fg to resume (Unix only).",
+      fn: async () => {
+        if (process.platform === "win32") return
+        await app.renderer.withTerminal(() => app.renderer.terminal.suspend())
+      },
+      keys: process.platform === "win32" ? [] : ["ctrl-z"],
+    },
     "app.theme": {
       cmd: "theme",
       desc: "Choose a color theme for the current TUI session.",

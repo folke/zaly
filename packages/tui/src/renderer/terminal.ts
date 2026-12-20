@@ -200,6 +200,22 @@ export class Terminal {
     }
   }
 
+  /** Suspend the process until SIGCONT (Unix only).
+   * Release the terminal first, for example with `Renderer.withTerminal()`. */
+  suspend(): Promise<void> {
+    if (process.platform === "win32") return Promise.resolve()
+    return new Promise<void>((resolve, reject) => {
+      const resume = () => resolve()
+      process.once("SIGCONT", resume)
+      try {
+        process.kill(process.pid, "SIGTSTP")
+      } catch (error) {
+        process.off("SIGCONT", resume)
+        reject(error)
+      }
+    })
+  }
+
   enableKittyKeyboard(): void {
     if (!this.#started || this.#keyboardMode) return
     this.write(`${CSI}>1u`)
