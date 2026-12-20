@@ -9,7 +9,9 @@ import type {
   ToolChoice,
 } from "../provider.ts"
 import type {
+  Attachment,
   Content,
+  ContentPart,
   ImagePart,
   Message,
   ModelSpec,
@@ -128,7 +130,7 @@ export function createAnthropic(config: ProviderOptions = {}): Provider<"anthrop
 interface AnthropicRequest {
   model: string
   max_tokens: number
-  messages: AnthropicMessage[]
+  messages: (AnthropicMessage | AnthropicSystemMessage)[]
   system?: string | AnthropicTextBlock[]
   tools?: AnthropicTool[]
   tool_choice?: { type: "auto" | "any" | "none" } | { type: "tool"; name: string }
@@ -200,6 +202,13 @@ interface AnthropicMessage {
   content: AnthropicContentBlock[]
 }
 
+/** Mid-conversation operator message. Text-only, and only accepted by
+ *  newer models (see `supportsSystemMessages`). */
+interface AnthropicSystemMessage {
+  role: "system"
+  content: string
+}
+
 interface AnthropicTool {
   name: string
   description?: string
@@ -216,24 +225,23 @@ async function buildRequest(req: ProviderRequest): Promise<AnthropicRequest> {
 
   // The durable `prompt[]` is the only thing that lands in Anthropic's
   // top-level `system` slot. Mid-conversation `role: "system"` messages
-  // (heartbeats, task completions, wakeups, ad-hoc injects) are
-  // converted to user messages with their content wrapped in a
-  // `<system>` MetaPart — Anthropic disallows mid-conversation system
-  // role outright, and reframing them this way preserves the "system
-  // note" signal while staying inside user/assistant alternation.
+  // (heartbeats, task completions, wakeups, ad-hoc injects) stay in the
+  // conversation: as native `role: "system"` messages where the model
+  // and placement allow it, otherwise as `<system-reminder>` user notes
+  // (see `toAnthropicMessages`).
   const systemBlocks: AnthropicTextBlock[] = []
   if (ctx.prompt && ctx.prompt.length > 0) {
     systemBlocks.push(
       ...ctx.prompt.filter((text) => text !== "").map((text) => ({ text, type: "text" as const }))
     )
   }
-  const conversational: Message[] = ctx.messages.map((msg) =>
-    msg.role === "system" ? systemToUser(msg) : msg
-  )
 
   const out: AnthropicRequest = {
     max_tokens: maxTokens,
-    messages: await toAnthropicMessages(conversational, caching),
+    messages: await toAnthropicMessages(ctx.messages, {
+      caching,
+      systemMessages: supportsSystemMessages(model.model),
+    }),
     model: model.model,
     stream: true,
   }
@@ -351,39 +359,127 @@ function parseClaudeVersion(
   return { family: match[1], major: Number(match[2]), minor: Number(match[3] || "0") }
 }
 
+/** Whether the model accepts mid-conversation `role: "system"` messages:
+ *  Opus 4.8+, Sonnet/Haiku 5.5+, and Fable/Mythos 5+. Sonnet 5 and older
+ *  models return a 400. Unknown ids (proxies, Bedrock-style prefixes)
+ *  stay on the `<system-reminder>` fallback. */
+export function supportsSystemMessages(model: string): boolean {
+  const parsed = parseClaudeVersion(model)
+  if (!parsed) return false
+  // Date-suffixed ids without a minor version (`claude-opus-4-20250514`)
+  // parse the date as the minor.
+  const minor = parsed.minor >= 100 ? 0 : parsed.minor
+  const version = parsed.major * 100 + minor
+  switch (parsed.family) {
+    case "fable":
+    case "mythos": {
+      return parsed.major >= 5
+    }
+    case "opus": {
+      return version >= 408
+    }
+    case "sonnet":
+    case "haiku": {
+      return version >= 505
+    }
+    default: {
+      return false
+    }
+  }
+}
+
+/** Media that native system messages can't carry (text-only). Audio and
+ *  video are demoted to text references by the transform anyway. */
+function isMedia(part: ContentPart): part is Attachment {
+  return (
+    part.type === "image" || part.type === "pdf" || part.type === "audio" || part.type === "video"
+  )
+}
+
+function hasMedia(content: Content): boolean {
+  return (
+    typeof content !== "string" &&
+    content.some((part) => part.type === "image" || part.type === "pdf")
+  )
+}
+
+/** Render text, meta, and error parts the same way user content is
+ *  rendered, joined into the plain string a native system message takes. */
+async function toSystemText(content: Content): Promise<string> {
+  const parts = await anthropicTransform.run(content)
+  return parts
+    .map((part) => (part.type === "text" ? part.text : ""))
+    .filter((text) => text !== "")
+    .join("\n")
+}
+
+/** A run of system messages can be sent natively only when it directly
+ *  follows a user turn (tool results count) and is either last or
+ *  followed by an assistant turn. Anything else — including runs that
+ *  carry images or PDFs — falls back to `<system-reminder>` user notes. */
+function canSendSystemNatively(
+  run: Message<"system">[],
+  previous: AnthropicMessage | AnthropicSystemMessage | undefined,
+  next: Message | undefined
+): boolean {
+  return (
+    previous?.role === "user" &&
+    (next === undefined || next.role === "assistant") &&
+    !run.some((msg) => hasMedia(msg.content))
+  )
+}
+
 async function toAnthropicMessages(
   messages: Message[],
-  caching: boolean
-): Promise<AnthropicMessage[]> {
-  const out: AnthropicMessage[] = []
-  for (const msg of messages) {
-    if (msg.role === "system") {
-      // Filtered upstream — keep the guard so future refactors fail fast.
-      throw new Error("system messages must be hoisted to top-level system field")
-    }
-    // Sequential — coalescing logic below depends on `out.at(-1)` so
-    // we can't parallelise per-message.
-    // eslint-disable-next-line no-await-in-loop
-    const block = await toAnthropicMessage(msg)
+  opts: { caching: boolean; systemMessages: boolean }
+): Promise<(AnthropicMessage | AnthropicSystemMessage)[]> {
+  const out: (AnthropicMessage | AnthropicSystemMessage)[] = []
+  const push = (block: AnthropicMessage) => {
     // Coalesce consecutive same-role messages. Anthropic enforces strict
     // user/assistant alternation; back-to-back tool-result user messages
     // (which our `tool` role becomes) get merged.
     const last = out.at(-1)
-    if (last !== undefined && last.role === block.role) {
+    if (last !== undefined && last.role !== "system" && last.role === block.role) {
       last.content.push(...block.content)
     } else {
       out.push(block)
     }
   }
-  // Rolling cache breakpoint: mark the last content block of the
-  // trailing message. This caches the `system + tools + messages-up-to-last`
-  // prefix; every turn the marker rolls forward, so each request hits
-  // the previous turn's cache.
-  if (caching && out.length > 0) {
-    const target = out[out.length - 1].content.at(-1)
-    if (target !== undefined && supportsCacheControl(target)) {
-      target.cache_control = { type: "ephemeral" }
+  // Sequential — coalescing and system placement depend on `out.at(-1)`,
+  // so we can't parallelise per-message.
+  for (let i = 0; i < messages.length; i++) {
+    const msg = messages[i]
+    if (msg.role !== "system") {
+      // eslint-disable-next-line no-await-in-loop
+      push(await toAnthropicMessage(msg))
+      continue
     }
+    let end = i
+    while (messages[end + 1]?.role === "system") end++
+    const run = messages.slice(i, end + 1) as Message<"system">[]
+    i = end
+    if (opts.systemMessages && canSendSystemNatively(run, out.at(-1), messages[end + 1])) {
+      // eslint-disable-next-line no-await-in-loop
+      const texts = await Promise.all(run.map((m) => toSystemText(m.content)))
+      const content = texts.filter((text) => text !== "").join("\n\n")
+      if (content !== "") out.push({ content, role: "system" })
+      continue
+    }
+    // eslint-disable-next-line no-await-in-loop
+    for (const m of run) push(await toAnthropicMessage(systemToUser(m)))
+  }
+  // Rolling cache breakpoint: mark the last content block of the
+  // trailing user/assistant message. This caches the
+  // `system + tools + messages-up-to-last` prefix; every turn the marker
+  // rolls forward, so each request hits the previous turn's cache.
+  // System messages can't carry `cache_control`, so a trailing one
+  // leaves the marker on the turn before it.
+  const last = opts.caching
+    ? out.findLast((m): m is AnthropicMessage => m.role !== "system")
+    : undefined
+  const target = last?.content.at(-1)
+  if (target !== undefined && supportsCacheControl(target)) {
+    target.cache_control = { type: "ephemeral" }
   }
   return out
 }
@@ -785,23 +881,27 @@ function* handleEvent(
 }
 
 /** Convert a mid-conversation `role: "system"` message into a user
- *  message whose content is wrapped in a `<system>` MetaPart.
+ *  message whose content is wrapped in a `<system-reminder>` MetaPart.
  *
- *  The durable system prompt (`AgentOptions.prompt`) is the only thing
- *  that rides in the wire-level system slot. Mid-conversation system
- *  notes (heartbeats, task completions, wakeups, ad-hoc injects) are
- *  not durable context — they're events the model needs to react to in
- *  the conversation flow.
- *
- *  Anthropic refuses mid-conversation system messages outright; OpenAI
- *  accepts them but mixes them with the durable prompt in confusing
- *  ways for long conversations. Reframing them as user messages with a
- *  `<system>` MetaPart wrapper preserves the "this is a system note"
- *  signal while staying within the providers' user/assistant alternation
- *  model. */
+ *  Fallback for models (or placements) that don't accept native
+ *  mid-conversation system messages. Text, meta, and error parts go
+ *  inside the wrapper; media parts follow it as sibling parts, since a
+ *  MetaPart's nested content renders to text and would drop them. */
 export function systemToUser(msg: Message<"system">): Message<"user"> {
+  if (typeof msg.content === "string")
+    return {
+      content: [{ content: msg.content, tag: "system-reminder", type: "meta" }],
+      role: "user",
+    }
+  const media = msg.content.filter(isMedia)
+  const rest = msg.content.filter((part) => !isMedia(part))
   return {
-    content: [{ content: msg.content, tag: "system-reminder", type: "meta" }],
+    content: [
+      ...(rest.length > 0 || media.length === 0
+        ? [{ content: rest, tag: "system-reminder", type: "meta" } as const]
+        : []),
+      ...media,
+    ],
     role: "user",
   }
 }

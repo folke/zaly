@@ -123,6 +123,133 @@ describe("anthropic: request translation", () => {
     ])
   })
 
+  describe("native mid-conversation system messages", () => {
+    const image = {
+      mime: "image/png" as const,
+      source: { data: "iVBORw0K", type: "base64" as const },
+      type: "image" as const,
+    }
+    const toolRound: Message[] = [
+      { content: "hi", role: "user" },
+      {
+        content: [{ id: "call-1", name: "read", params: {}, type: "tool-call" }],
+        role: "assistant",
+      },
+      {
+        content: [{ content: "done", id: "call-1", name: "read", type: "tool-result" }],
+        role: "tool",
+      },
+    ]
+
+    async function send(model: string, messages: Message[]) {
+      const { fetch, recorded } = recordFetch(sseResponse(basicStream()))
+      const provider = createAnthropic({ apiKey: "test", fetch })
+      await drain(provider.stream(streamReq({ caching: true, messages, model })))
+      return recorded[0].body as { messages: { role: string; content: unknown }[] }
+    }
+
+    test.each([
+      ["claude-opus-5-5", true],
+      ["claude-opus-4-8", true],
+      ["claude-fable-5-2", true],
+      ["claude-sonnet-5-5", true],
+      ["claude-haiku-5-5", true],
+      ["claude-sonnet-5", false],
+      ["claude-opus-4-7", false],
+      ["claude-opus-4-20250514", false],
+      ["claude-haiku-4-5-20251001", false],
+      ["anthropic.claude-opus-5-5", false],
+    ])("%s supports system messages: %s", async (model, expected) => {
+      const { supportsSystemMessages } = await import("../../src/providers/anthropic.ts")
+      expect(supportsSystemMessages(model)).toBe(expected)
+    })
+
+    test("a trailing system message after tool results is sent natively", async () => {
+      const body = await send("claude-opus-5-5", [
+        ...toolRound,
+        { content: [{ data: { id: "t1" }, tag: "task", type: "meta" }], role: "system" },
+        { content: "keep going", role: "system" },
+      ])
+      expect(body.messages.at(-1)).toEqual({
+        content: '<task>{"id":"t1"}</task>\n\nkeep going',
+        role: "system",
+      })
+      // The cache marker stays on the turn before the system message.
+      const results = body.messages.at(-2)?.content as Record<string, unknown>[]
+      expect(results.at(-1)?.cache_control).toEqual({ type: "ephemeral" })
+    })
+
+    test("a system message followed by an assistant turn is sent natively", async () => {
+      const body = await send("claude-opus-5-5", [
+        { content: "hi", role: "user" },
+        { content: "be concise", role: "system" },
+        { content: "ok", role: "assistant" },
+      ])
+      expect(body.messages.map((m) => m.role)).toEqual(["user", "system", "assistant"])
+    })
+
+    test.each<[string, Message[]]>([
+      [
+        "first",
+        [
+          { content: "note", role: "system" },
+          { content: "hi", role: "user" },
+        ],
+      ],
+      [
+        "after an assistant turn",
+        [
+          { content: "hi", role: "user" },
+          { content: "hello", role: "assistant" },
+          { content: "note", role: "system" },
+        ],
+      ],
+      [
+        "before a user turn",
+        [
+          { content: "hi", role: "user" },
+          { content: "note", role: "system" },
+          { content: "more", role: "user" },
+        ],
+      ],
+    ])("falls back to a reminder when placed %s", async (_name, messages) => {
+      const body = await send("claude-opus-5-5", messages)
+      expect(body.messages.some((m) => m.role === "system")).toBe(false)
+      expect(JSON.stringify(body)).toContain("<system-reminder>note</system-reminder>")
+    })
+
+    test("older models keep the reminder fallback", async () => {
+      const body = await send("claude-sonnet-4-5", [
+        ...toolRound,
+        { content: "note", role: "system" },
+      ])
+      expect(body.messages.some((m) => m.role === "system")).toBe(false)
+      expect(JSON.stringify(body)).toContain("<system-reminder>note</system-reminder>")
+    })
+
+    test("images in system messages survive as image blocks", async () => {
+      for (const model of ["claude-opus-5-5", "claude-sonnet-4-5"]) {
+        const body = await send(model, [
+          ...toolRound,
+          {
+            content: [{ data: { id: "t1" }, tag: "task", type: "meta" }, image],
+            role: "system",
+          },
+        ])
+        expect(body.messages.some((m) => m.role === "system")).toBe(false)
+        const content = body.messages.at(-1)?.content as Record<string, unknown>[]
+        expect(content.slice(-2)).toEqual([
+          { text: '<system-reminder><task>{"id":"t1"}</task></system-reminder>', type: "text" },
+          {
+            cache_control: { type: "ephemeral" },
+            source: { data: "iVBORw0K", media_type: "image/png", type: "base64" },
+            type: "image",
+          },
+        ])
+      }
+    })
+  })
+
   test("max_tokens defaults when caller omits it", async () => {
     const { fetch, recorded } = recordFetch(sseResponse(basicStream()))
     const provider = createAnthropic({ apiKey: "test", fetch })
