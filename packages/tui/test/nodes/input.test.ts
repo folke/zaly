@@ -1,9 +1,13 @@
 import type { RoutedKey, RoutedPaste } from "../../src/input/router.ts"
 
 import { stripAnsi } from "@zaly/shared/ansi"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { describe, expect, test, vi } from "vitest"
 import { createCtx } from "../../src/core/ctx.ts"
 import { Actions } from "../../src/input/actions.ts"
+import { clipboard } from "../../src/input/clipboard.ts"
 import { Decoder } from "../../src/input/decoder.ts"
 import { defaultActions } from "../../src/input/defaults.ts"
 import { InputRouter } from "../../src/input/router.ts"
@@ -858,4 +862,262 @@ describe("Input — render", () => {
     const rows = await n.render(ctx(10))
     expect(rows[0]).toMatch(/^x/)
   })
+})
+
+describe("Input — undo and redo", () => {
+  function type(n: ReturnType<typeof input>, text: string) {
+    for (const char of text) void n.emit("key", { key: key(char, { text: char }) })
+  }
+
+  test("groups typing and restores cursor positions across navigation", () => {
+    const n = input()
+    type(n, "abc")
+    n.actions["input.cursorLeft"]()
+    type(n, "X")
+    n.undo()
+    expect(n.state).toMatchObject({ cursor: 2, value: "abc" })
+    n.undo()
+    expect(n.state).toMatchObject({ cursor: 0, value: "" })
+    n.redo()
+    expect(n.state).toMatchObject({ cursor: 2, value: "abc" })
+    n.redo()
+    expect(n.state).toMatchObject({ cursor: 3, value: "abXc" })
+  })
+
+  test("typing groups end after a pause or one second of continuous input", () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1000)
+    try {
+      const n = input()
+      type(n, "a")
+      now.mockReturnValue(1500)
+      type(n, "b")
+      now.mockReturnValue(2000)
+      type(n, "c")
+      now.mockReturnValue(3000)
+      type(n, "d")
+      n.undo()
+      expect(n.state.value).toBe("abc")
+      n.undo()
+      expect(n.state.value).toBe("ab")
+      n.undo()
+      expect(n.state.value).toBe("")
+    } finally {
+      now.mockRestore()
+    }
+  })
+
+  test("groups backspaces separately from typing without splitting graphemes", () => {
+    const n = input({ value: "a👩‍💻e\u0301" })
+    n.actions["input.deleteCharBack"]()
+    n.actions["input.deleteCharBack"]()
+    expect(n.state.value).toBe("a")
+    n.undo()
+    expect(n.state.value).toBe("a👩‍💻e\u0301")
+    n.redo()
+    type(n, "z")
+    n.undo()
+    expect(n.state.value).toBe("a")
+    n.undo()
+    expect(n.state.value).toBe("a👩‍💻e\u0301")
+  })
+
+  test("a new edit after undo clears redo; cursor movement alone does not", () => {
+    const n = input()
+    n.insert("first")
+    n.insert("second")
+    n.undo()
+    n.actions["input.cursorLineStart"]()
+    n.redo()
+    expect(n.state.value).toBe("firstsecond")
+    n.undo()
+    n.insert("new")
+    n.redo()
+    expect(n.state.value).toBe("newfirst")
+  })
+
+  test("programmatic replacements preserve their original draft and cursor", () => {
+    const n = input({ cursor: 2, value: "hello" })
+    n.replace("completed text", 9)
+    n.undo()
+    expect(n.state).toMatchObject({ cursor: 2, value: "hello" })
+    n.redo()
+    expect(n.state).toMatchObject({ cursor: 9, value: "completed text" })
+  })
+
+  test("paste and smart newline are separate from typed text", () => {
+    const n = input()
+    type(n, "  hello")
+    n.paste(" world")
+    n.actions["input.insertNewline"]()
+    expect(n.state.value).toBe("  hello world\n  ")
+    n.undo()
+    expect(n.state.value).toBe("  hello world")
+    n.undo()
+    expect(n.state.value).toBe("  hello")
+    n.undo()
+    expect(n.state.value).toBe("")
+  })
+
+  test("undo restores a deleted paste marker and its expanded content without emitting attach again", () => {
+    const n = input({ pasteMaxChars: 4 })
+    const attached = vi.fn()
+    n.on("attach", attached)
+    n.paste("large pasted content")
+    const marker = n.state.value
+    n.actions["input.deleteCharBack"]()
+    expect(n.state.value).toBe("")
+    n.undo()
+    expect(n.state.value).toBe(marker)
+    expect(attached).toHaveBeenCalledTimes(1)
+    expect(n.consume().value).toBe("large pasted content")
+    n.undo()
+    expect(n.state.value).toBe("")
+  })
+
+  test("expanding a repeated paste is undoable with its metadata", () => {
+    const n = input({ pasteMaxChars: 4 })
+    n.paste("large paste")
+    n.paste("large paste")
+    expect(n.state.value).toBe("large paste")
+    n.undo()
+    expect(n.state.value).toBe("[Pasted text #1 +1 lines]")
+    n.redo()
+    expect(n.consume().value).toBe("large paste")
+  })
+
+  test("clearing and restoring attachments also restores marker numbering", () => {
+    const n = input()
+    const first = {
+      data: new Uint8Array(),
+      format: "png" as const,
+      path: "/tmp/a.png",
+      type: "image" as const,
+    }
+    const second = { ...first, path: "/tmp/b.png" }
+    n.attach(first)
+    n.replace("")
+    n.undo()
+    expect(n.state.value).toBe("[Image #1]")
+    n.attach(second)
+    expect(n.state.value).toBe("[Image #1][Image #2]")
+    n.undo()
+    n.redo()
+    expect(n.consume().attachments).toEqual([
+      expect.objectContaining(first),
+      expect.objectContaining(second),
+    ])
+  })
+
+  test("external editor changes are one step and retain staged data when undone", async () => {
+    const n = input({ pasteMaxChars: 4 })
+    const image = {
+      data: new Uint8Array(),
+      format: "png" as const,
+      path: "/tmp/a.png",
+      type: "image" as const,
+    }
+    n.paste("large paste")
+    n.attach(image)
+    const before = n.state.value
+    await n.edit(() => "edited")
+    n.undo()
+    expect(n.state.value).toBe(before)
+    expect(n.consume()).toMatchObject({ attachments: [image], value: "large paste[Image #2]" })
+  })
+
+  test("history browsing preserves the current draft's attachments and undo stacks", () => {
+    const n = input({ history: ["previous"] })
+    type(n, "draft")
+    n.attach({ data: new Uint8Array(), format: "png" as const, path: "/tmp/a.png", type: "image" })
+    n.actions["input.cursorUp"]()
+    expect(n.state.value).toBe("previous")
+    n.actions["input.cursorDown"]()
+    expect(n.state.value).toBe("draft[Image #1]")
+    n.undo()
+    expect(n.state.value).toBe("draft")
+    n.undo()
+    expect(n.state.value).toBe("")
+    n.redo()
+    n.redo()
+    expect(n.consume().attachments).toHaveLength(1)
+  })
+
+  test("submission and raw state changes establish a fresh undo baseline", () => {
+    const n = input()
+    n.insert("sent")
+    n.actions["input.submit"]()
+    n.undo()
+    expect(n.state.value).toBe("")
+    n.insert("next")
+    n.state.value = "externally replaced"
+    n.undo()
+    expect(n.state.value).toBe("externally replaced")
+    n.insert("!")
+    n.undo()
+    expect(n.state.value).toBe("externally replaced")
+  })
+
+  test("the undo stack keeps the most recent 100 edits", () => {
+    const n = input()
+    for (let i = 0; i < 101; i++) n.insert("x")
+    for (let i = 0; i < 101; i++) n.undo()
+    expect(n.state.value).toBe("x")
+    for (let i = 0; i < 100; i++) n.redo()
+    expect(n.state.value).toBe("x".repeat(101))
+  })
+
+  test.each(["\x1f", "\x1b[45;5u"])("legacy and extended undo bindings work: %j", (sequence) => {
+    const { n, router } = mount()
+    n.insert("hello")
+    for (const event of new Decoder().feed(sequence)) router.dispatch(event)
+    expect(n.state.value).toBe("")
+    for (const event of new Decoder().feed("\x1b[46;5u")) router.dispatch(event)
+    expect(n.state.value).toBe("hello")
+  })
+
+  test("Ctrl-Z stays available for suspend on Unix, and is undo on Windows", () => {
+    const { n, router } = mount()
+    n.insert("hello")
+    for (const event of new Decoder().feed("\x1a")) router.dispatch(event)
+    expect(n.state.value).toBe(process.platform === "win32" ? "" : "hello")
+    expect(defaultActions["input.redo"].keys).toContain("ctrl-.")
+  })
+})
+
+test("clipboard file batches are restored as a single undo step", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "zaly-input-undo-"))
+  const paths = [join(dir, "a.txt"), join(dir, "b.txt")]
+  for (const path of paths) writeFileSync(path, "hello")
+  const read = vi.spyOn(clipboard, "read").mockResolvedValue({ kind: "files", paths })
+  try {
+    const n = input()
+    const attached = Promise.withResolvers<void>()
+    let count = 0
+    n.on("attach", () => {
+      if (++count === 2) attached.resolve()
+    })
+    n.actions["input.paste"]()
+    await attached.promise
+    const markers = n.state.value
+    n.undo()
+    expect(n.state.value).toBe("")
+    n.redo()
+    expect(n.state.value).toBe(markers)
+    expect(n.consume().attachments.map((part) => part.path)).toEqual(paths)
+    expect(count).toBe(2)
+  } finally {
+    read.mockRestore()
+    rmSync(dir, { force: true, recursive: true })
+  }
+})
+
+test("word deletion treats collapsed paste markers atomically and is undoable", () => {
+  const n = input({ pasteMaxChars: 4 })
+  n.paste("long pasted content")
+  const marker = n.state.value
+  n.actions["input.deleteWordBack"]()
+  expect(n.state.value).toBe("")
+  n.undo()
+  expect(n.state.value).toBe(marker)
+  expect(n.consume().value).toBe("long pasted content")
 })

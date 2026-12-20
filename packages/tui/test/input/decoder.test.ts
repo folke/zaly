@@ -410,3 +410,13 @@ describe("Decoder — paste + focus", () => {
     expect(d.feed("\x1b[O")).toEqual([{ gained: false, type: "focus" }])
   })
 })
+
+test("legacy Ctrl punctuation is decoded as keys, not inserted control text", () => {
+  expect(keys(new Decoder(), "\x1c\x1d\x1e\x1f")).toEqual([
+    { mods: "c", name: "\\" },
+    { mods: "c", name: "]" },
+    { mods: "c", name: "^" },
+    { mods: "c", name: "_" },
+  ])
+  expect(keys(new Decoder(), "\x1b\x1f")).toEqual([{ mods: "ca", name: "_" }])
+})

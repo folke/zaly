@@ -87,8 +87,7 @@ export class Composer {
 
   set value(v: string) {
     if (!this.#input) throw new Error("Composer input is not initialized yet.")
-    this.#input.state.value = ""
-    this.#input.insert(v)
+    this.#input.replace(v)
   }
 
   add(plugin: ComposerPlugin): void {

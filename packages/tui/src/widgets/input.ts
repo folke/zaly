@@ -64,6 +64,13 @@ export type InputEvents = BaseEvents & {
   attach: { attachment: InputAttachment | Paste }
 }
 
+type Staged = (InputAttachment | Paste) & { id: number; marker: string }
+type EditSnapshot = { value: string; cursor: number; staged: Staged[]; nextStageId: number }
+type EditKind = "typing" | "backspace" | "delete"
+type DraftHistory = { snapshot: EditSnapshot; undo: EditSnapshot[]; redo: EditSnapshot[] }
+
+const UNDO_LIMIT = 100
+
 type FormatEntry = { promise?: Promise<void>; result?: string; input: string }
 
 /**
@@ -99,14 +106,19 @@ export class Input extends Node<InputState, InputEvents> {
   override readonly type = Input.type
   #focused = false
   #history: string[] = []
-  #historyDraft = ""
+  #historyDraft?: DraftHistory
   #historyIndex: number | undefined
   #preferredCol: number | undefined
   #viewportTop = 0
   #visual?: { value: string; width: number; rows: VisualRow[] }
-  #staged: ((InputAttachment | Paste) & { id: number; marker: string })[] = []
+  #staged: Staged[] = []
   #nextStageId = 1
   #editing = false
+  #changeDepth = 0
+  #undo: EditSnapshot[] = []
+  #redo: EditSnapshot[] = []
+  #undoHead?: EditSnapshot
+  #undoGroup?: { kind: EditKind; start: number; at: number; cursor: number }
   #formatCache: Map<string, FormatEntry> & { version?: number } = new Map<string, FormatEntry>()
   #formatGen = 0
 
@@ -119,21 +131,25 @@ export class Input extends Node<InputState, InputEvents> {
   override actions = {
     "input.cursorDown": (): void => this.#moveVertical(1),
     "input.cursorLeft": (): void => {
+      this.#undoGroup = undefined
       const c = this.#cursor()
       this.#preferredCol = undefined
       this.state.cursor = previousGrapheme(this.state.value ?? "", c)
     },
     "input.cursorLineEnd": (): void => {
+      this.#undoGroup = undefined
       const v = this.state.value ?? ""
       this.#preferredCol = undefined
       this.state.cursor = lineEndPos(v, this.#cursor())
     },
     "input.cursorLineStart": (): void => {
+      this.#undoGroup = undefined
       const v = this.state.value ?? ""
       this.#preferredCol = undefined
       this.state.cursor = v.slice(0, this.#cursor()).lastIndexOf("\n") + 1
     },
     "input.cursorRight": (): void => {
+      this.#undoGroup = undefined
       const v = this.state.value ?? ""
       const c = this.#cursor()
       this.#preferredCol = undefined
@@ -147,8 +163,8 @@ export class Input extends Node<InputState, InputEvents> {
       if (c === 0) return
       this.#historyEdit()
       const marker = this.#markerRange(c, "back")
-      if (marker) return this.#deleteRange(marker.start, marker.end)
-      this.#deleteRange(previousGrapheme(v, c), c)
+      if (marker) return this.#deleteRange(marker.start, marker.end, "backspace")
+      this.#deleteRange(previousGrapheme(v, c), c, "backspace")
     },
     "input.deleteCharForward": (): void => {
       const v = this.state.value ?? ""
@@ -157,8 +173,8 @@ export class Input extends Node<InputState, InputEvents> {
       if (c >= v.length) return
       this.#historyEdit()
       const marker = this.#markerRange(c, "forward")
-      if (marker) return this.#deleteRange(marker.start, marker.end)
-      this.#deleteRange(c, nextGrapheme(v, c))
+      if (marker) return this.#deleteRange(marker.start, marker.end, "delete")
+      this.#deleteRange(c, nextGrapheme(v, c), "delete")
     },
     "input.deleteWordBack": (): void => {
       const v = this.state.value ?? ""
@@ -196,23 +212,17 @@ export class Input extends Node<InputState, InputEvents> {
         else break
       }
       const insert = `\n${indent}`
-      this.#historyEdit()
-      this.state.set({
-        cursor: c + insert.length,
-        value: v.slice(0, c) + insert + v.slice(c),
-      })
+      this.#replaceRange(c, c, insert)
     },
     "input.insertTab": (): void => {
       // Two spaces rather than `\t` — terminal tab stops are
       // unpredictable (often 8 cells) and play badly with our per-row
       // layout. Soft tabs are the safer default; users wanting real
       // tabs can override the action.
-      const v = this.state.value ?? ""
       const c = this.#cursor()
       this.#preferredCol = undefined
       const tab = "  "
-      this.#historyEdit()
-      this.state.set({ cursor: c + tab.length, value: v.slice(0, c) + tab + v.slice(c) })
+      this.#replaceRange(c, c, tab)
     },
     // `ctrl-v` queries the OS clipboard (via xclip / wl-paste / pbpaste /
     // PowerShell depending on platform). The richest content wins:
@@ -242,14 +252,17 @@ export class Input extends Node<InputState, InputEvents> {
 
         const paths: string[] = content.kind === "image" ? [content.path] : content.paths
         const files = await Promise.all(paths.map((path) => fileDetect({ path })))
-        for (let i = 0; i < paths.length; i++) {
-          const path = paths[i]
-          const file = files[i]
-          if (!file) continue
-          this.attach({ ...file, path })
-        }
+        this.#change(() => {
+          for (let i = 0; i < paths.length; i++) {
+            const path = paths[i]
+            const file = files[i]
+            if (!file) continue
+            this.attach({ ...file, path })
+          }
+        })
       })()
     },
+    "input.redo": (): void => this.redo(),
     "input.submit": (): void => {
       const value = this.state.value ?? ""
       if (this.state.validate?.(value) === false) return
@@ -257,12 +270,14 @@ export class Input extends Node<InputState, InputEvents> {
       this.#historyAdd(ret.value)
       void this.emit("submit", ret)
     },
+    "input.undo": (): void => this.undo(),
   } satisfies NodeActionMap
 
   constructor(initial: InputState = {}) {
     const value = initial.value ?? ""
     super({ cursor: value.length, value, ...initial })
     this.#history = [...(initial.history ?? [])]
+    this.#undoHead = this.#snapshot()
     this.on("key", ({ key }) => {
       this.#handleKey(key)
     })
@@ -292,7 +307,9 @@ export class Input extends Node<InputState, InputEvents> {
 
   set history(v: readonly string[]) {
     this.#history = [...v]
+    this.#historyDraft = undefined
     this.#historyIndex = undefined
+    this.#undoGroup = undefined
   }
 
   attach(att: InputAttachment | Paste): void {
@@ -302,16 +319,19 @@ export class Input extends Node<InputState, InputEvents> {
       return this.insert(att.path)
     }
 
-    const id = this.#nextStageId++
-    let prefix = att.type[0].toUpperCase() + att.type.slice(1)
-    let suffix = ""
-    if (att.type === "paste") {
-      prefix = "Pasted text"
-      suffix = ` +${countNewlines(att.text) + 1} lines`
-    } else if (!["image", "pdf"].includes(att.type)) suffix = ` ${basename(att.path)}`
-    const marker = `[${prefix} #${id}${suffix}]`
-    this.#staged.push({ ...att, id, marker })
-    this.insert(marker)
+    this.#change(() => {
+      const id = this.#nextStageId++
+      let prefix = att.type[0].toUpperCase() + att.type.slice(1)
+      let suffix = ""
+      if (att.type === "paste") {
+        prefix = "Pasted text"
+        suffix = ` +${countNewlines(att.text) + 1} lines`
+      } else if (!["image", "pdf"].includes(att.type)) suffix = ` ${basename(att.path)}`
+      const marker = `[${prefix} #${id}${suffix}]`
+      this.#staged.push({ ...att, id, marker })
+      const cursor = this.#cursor()
+      this.#setRange(cursor, cursor, marker)
+    })
 
     void this.emit("attach", { attachment: att })
   }
@@ -325,8 +345,10 @@ export class Input extends Node<InputState, InputEvents> {
       if (att.type !== "paste" || att.text !== normalized) continue
       const start = cursor - att.marker.length
       if (start < 0 || !value.startsWith(att.marker, start)) continue
-      this.#staged.splice(index, 1)
-      this.#replaceRange(start, cursor, normalized)
+      this.#change(() => {
+        this.#staged.splice(index, 1)
+        this.#setRange(start, cursor, normalized)
+      })
       return
     }
 
@@ -343,7 +365,11 @@ export class Input extends Node<InputState, InputEvents> {
     this.#replaceRange(cursor, cursor, text)
   }
 
-  #replaceRange(start: number, end: number, text: string): void {
+  #replaceRange(start: number, end: number, text: string, kind?: EditKind): void {
+    this.#change(() => this.#setRange(start, end, text), kind)
+  }
+
+  #setRange(start: number, end: number, text: string): void {
     const value = this.state.value ?? ""
     this.#historyEdit()
     this.#preferredCol = undefined
@@ -356,23 +382,30 @@ export class Input extends Node<InputState, InputEvents> {
     })
   }
 
-  replace(text: string): void {
-    this.state.value = ""
-    this.insert(text)
+  /** Replace the draft as one undoable edit. Cursor defaults to the end. */
+  replace(text: string, cursor = text.length): void {
+    this.#change(() => {
+      this.#setRange(0, (this.state.value ?? "").length, text)
+      this.state.cursor = cursor
+      this.state.cursor = this.#cursor()
+    })
   }
 
   /** Edit the draft with expanded pastes and attachment markers, without submitting.
    * Return undefined to leave it untouched, or an empty string to clear it. */
   async edit(editor: (draft: string) => MaybePromise<string | undefined>): Promise<void> {
     if (this.#editing) return
+    this.#undoGroup = undefined
     this.#editing = true
     try {
       const edited = await editor(this.#expandedValue())
       if (edited === undefined) return
-      this.#staged = this.#staged.filter(
-        (att) => att.type !== "paste" && edited.includes(att.marker)
-      )
-      this.#replaceRange(0, (this.state.value ?? "").length, edited)
+      this.#change(() => {
+        this.#staged = this.#staged.filter(
+          (att) => att.type !== "paste" && edited.includes(att.marker)
+        )
+        this.#setRange(0, (this.state.value ?? "").length, edited)
+      })
     } finally {
       this.#editing = false
     }
@@ -399,7 +432,107 @@ export class Input extends Node<InputState, InputEvents> {
     this.#nextStageId = 1
     this.#preferredCol = undefined
     this.state.set({ cursor: 0, value: "" })
+    this.#historyEdit()
+    this.#resetUndo()
     return { attachments: atts, value }
+  }
+
+  #snapshot(): EditSnapshot {
+    return {
+      cursor: this.#cursor(),
+      nextStageId: this.#nextStageId,
+      staged: [...this.#staged],
+      value: this.state.value ?? "",
+    }
+  }
+
+  #sameContent(a: EditSnapshot, b: EditSnapshot): boolean {
+    return (
+      a.value === b.value &&
+      a.nextStageId === b.nextStageId &&
+      a.staged.length === b.staged.length &&
+      a.staged.every((part, i) => part === b.staged[i])
+    )
+  }
+
+  #resetUndo(): void {
+    this.#undo = []
+    this.#redo = []
+    this.#undoGroup = undefined
+    this.#undoHead = this.#snapshot()
+  }
+
+  #syncUndo(): void {
+    // Raw state writes establish a new baseline. Use insert/replace/edit to record edits.
+    if (this.#undoHead && !this.#sameContent(this.#undoHead, this.#snapshot())) this.#resetUndo()
+  }
+
+  #change(fn: () => void, kind?: EditKind): void {
+    if (this.#changeDepth) return fn()
+    this.#syncUndo()
+    const before = this.#snapshot()
+    this.#changeDepth++
+    try {
+      fn()
+    } finally {
+      this.#changeDepth--
+    }
+    this.#staged = this.#staged.filter((part) => (this.state.value ?? "").includes(part.marker))
+    const after = this.#snapshot()
+    if (this.#sameContent(before, after)) {
+      this.#undoGroup = undefined
+      this.#undoHead = after
+      return
+    }
+    const now = Date.now()
+    const group = this.#undoGroup
+    const merge =
+      kind &&
+      group?.kind === kind &&
+      before.cursor === group.cursor &&
+      now - group.at < 750 &&
+      now - group.start < 1000
+    if (!merge) {
+      this.#undo.push(before)
+      if (this.#undo.length > UNDO_LIMIT) this.#undo.shift()
+    }
+    this.#redo = []
+    this.#undoGroup = kind
+      ? { at: now, cursor: after.cursor, kind, start: merge ? group.start : now }
+      : undefined
+    this.#undoHead = after
+  }
+
+  #restore(snapshot: EditSnapshot): void {
+    this.#staged = [...snapshot.staged]
+    this.#nextStageId = snapshot.nextStageId
+    this.#preferredCol = undefined
+    this.state.set({ cursor: snapshot.cursor, value: snapshot.value })
+    this.#undoHead = this.#snapshot()
+    this.#undoGroup = undefined
+    this.invalidate()
+  }
+
+  /** Restore the previous edit, including cursor and staged attachments. */
+  undo(): void {
+    this.#syncUndo()
+    this.#undoGroup = undefined
+    const previous = this.#undo.pop()
+    if (!previous) return
+    this.#redo.push(this.#snapshot())
+    this.#historyEdit()
+    this.#restore(previous)
+  }
+
+  /** Restore the last undone edit. A new edit clears the redo history. */
+  redo(): void {
+    this.#syncUndo()
+    this.#undoGroup = undefined
+    const next = this.#redo.pop()
+    if (!next) return
+    this.#undo.push(this.#snapshot())
+    this.#historyEdit()
+    this.#restore(next)
   }
 
   #visualRows(value: string, width: number): VisualRow[] {
@@ -410,6 +543,7 @@ export class Input extends Node<InputState, InputEvents> {
   }
 
   #moveVertical(delta: -1 | 1): void {
+    this.#undoGroup = undefined
     const value = this.state.value ?? ""
     const rows = this.#visualRows(value, this.#visual?.width ?? Infinity)
     const { col, index } = visualCursor(rows, this.#cursor())
@@ -431,8 +565,17 @@ export class Input extends Node<InputState, InputEvents> {
     return graphemes.segment(v).containing(offset)?.index ?? offset
   }
 
-  #deleteRange(start: number, end: number): void {
-    this.#replaceRange(start, end, "")
+  #deleteRange(start: number, end: number, kind?: EditKind): void {
+    const value = this.state.value ?? ""
+    for (const part of this.#staged) {
+      const from = value.indexOf(part.marker)
+      const to = from + part.marker.length
+      if (from !== -1 && start < to && end > from) {
+        start = Math.min(start, from)
+        end = Math.max(end, to)
+      }
+    }
+    this.#replaceRange(start, end, "", kind)
   }
 
   historyAdd(value: string): void {
@@ -445,12 +588,12 @@ export class Input extends Node<InputState, InputEvents> {
       this.#history.push(value)
       void this.emit("history", { added: value, history: [...this.#history] })
     }
-    this.#historyDraft = ""
+    this.#historyDraft = undefined
     this.#historyIndex = undefined
   }
 
   #historyEdit(): void {
-    this.#historyDraft = ""
+    this.#historyDraft = undefined
     this.#historyIndex = undefined
   }
 
@@ -458,8 +601,13 @@ export class Input extends Node<InputState, InputEvents> {
     if (this.#historyIndex === undefined) return
     const next = this.#historyIndex + 1
     if (next >= this.#history.length) {
-      this.#historySet(this.#historyDraft)
-      this.#historyDraft = ""
+      const draft = this.#historyDraft
+      if (draft) {
+        this.#restore(draft.snapshot)
+        this.#undo = draft.undo
+        this.#redo = draft.redo
+      }
+      this.#historyDraft = undefined
       this.#historyIndex = undefined
       return
     }
@@ -470,7 +618,8 @@ export class Input extends Node<InputState, InputEvents> {
   #historyPrev(): void {
     if (this.#history.length === 0) return
     if (this.#historyIndex === undefined) {
-      this.#historyDraft = this.state.value ?? ""
+      this.#syncUndo()
+      this.#historyDraft = { redo: this.#redo, snapshot: this.#snapshot(), undo: this.#undo }
       this.#historyIndex = this.#history.length - 1
     } else if (this.#historyIndex > 0) this.#historyIndex--
     this.#historySet(this.#history[this.#historyIndex])
@@ -478,7 +627,10 @@ export class Input extends Node<InputState, InputEvents> {
 
   #historySet(value: string): void {
     this.#preferredCol = undefined
+    this.#staged = []
+    this.#nextStageId = 1
     this.state.set({ cursor: value.length, value })
+    this.#resetUndo()
   }
 
   #markerRange(pos: number, dir: "back" | "forward"): { start: number; end: number } | undefined {
@@ -497,7 +649,8 @@ export class Input extends Node<InputState, InputEvents> {
   // unbound key (f7, unclaimed ctrl-combos, etc.) bubbles untouched.
   #handleKey(ev: RoutedKey): void {
     if (ev.text === undefined || ev.ctrl || ev.alt || ev.meta) return
-    this.insert(ev.text)
+    const cursor = this.#cursor()
+    this.#replaceRange(cursor, cursor, ev.text, "typing")
     ev.stop()
   }
 

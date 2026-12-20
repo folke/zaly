@@ -66,6 +66,10 @@ describe("autocomplete", () => {
     ac.select.actions["select.accept"]()
     expect(i.state.value).toBe("/help ")
     expect(i.state.cursor).toBe("/help ".length)
+    i.undo()
+    expect(i.state).toMatchObject({ cursor: 3, value: "/he" })
+    i.redo()
+    expect(i.state).toMatchObject({ cursor: 6, value: "/help " })
   })
 
   test("complete event fires with source name + item", async () => {

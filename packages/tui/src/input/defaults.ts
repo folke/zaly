@@ -91,10 +91,20 @@ export const defaultActions: Record<BuiltinAction, ActionDef> = {
     // A terminal can consume Ctrl+V for its own text paste.
     keys: ["ctrl-v", "alt-v"],
   },
+  "input.redo": {
+    desc: "redo the last undone input edit",
+    hidden: true,
+    keys: process.platform === "win32" ? ["ctrl-.", "ctrl-shift-z"] : ["ctrl-."],
+  },
   "input.submit": {
     desc: "submit the current value",
     hidden: true,
     keys: ["enter"],
+  },
+  "input.undo": {
+    desc: "undo the last input edit",
+    hidden: true,
+    keys: process.platform === "win32" ? ["ctrl--", "ctrl-_", "ctrl-z"] : ["ctrl--", "ctrl-_"],
   },
   "picker.next": {
     desc: "move to the next item that matches the query",

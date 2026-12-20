@@ -245,10 +245,7 @@ export class Autocomplete extends Node<AutocompleteState, AutocompleteEvents> {
       if (completed.trim() !== "") this.#input.historyAdd(completed)
     }
 
-    this.#input.state.set({
-      cursor: start + accepted.length,
-      value: newValue,
-    })
+    this.#input.replace(newValue, start + accepted.length)
     void this.emit("complete", { item, source: match.source })
     this.hide()
   }

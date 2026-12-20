@@ -462,6 +462,11 @@ function decodeChar(buf: string, out: InputEvent[], opts: { alt: boolean }): num
     return 1
   }
 
+  if (code >= 0x1c && code <= 0x1f) {
+    out.push(key({ alt, ctrl: true, name: String.fromCharCode(code + 0x40) }))
+    return 1
+  }
+
   // Printable: take a full code point (handles surrogate pairs). On stdin
   // in raw mode with utf8 encoding, Node gives us already-decoded strings
   // so surrogate pairs only appear for astral planes — still handle them.

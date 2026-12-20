@@ -23,7 +23,9 @@ export class Input extends Node<InputState, InputEvents> {
         "input.insertNewline": () => void;
         "input.insertTab": () => void;
         "input.paste": () => void;
+        "input.redo": () => void;
         "input.submit": () => void;
+        "input.undo": () => void;
     };
     // (undocumented)
     attach(att: InputAttachment | Paste): void;
@@ -38,13 +40,14 @@ export class Input extends Node<InputState, InputEvents> {
     insert(text: string): void;
     // (undocumented)
     paste(text: string): void;
+    redo(): void;
     // (undocumented)
     protected _render(ctx: RenderCtx): Promise<string[]>;
-    // (undocumented)
-    replace(text: string): void;
+    replace(text: string, cursor?: number): void;
     static readonly type = "input";
     // (undocumented)
     readonly type = "input";
+    undo(): void;
 }
 
 // @public

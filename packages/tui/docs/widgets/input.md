@@ -12,6 +12,24 @@ input({ placeholder: "Type a message…" }).on("submit", ({ value }) => {
 })
 ```
 
+## Undo and redo
+
+Use `Ctrl+-` or `Ctrl+_` to undo, and `Ctrl+.` to redo. On Windows,
+`Ctrl+Z` and `Ctrl+Shift+Z` are additional bindings; on Unix, `Ctrl+Z`
+remains available for suspending the application. Bindings are configurable
+through `input.undo` and `input.redo`.
+
+Undo restores the text, cursor, attachments, and collapsed pastes together.
+Contiguous typing and character deletion are grouped into short edits; pastes,
+completions, and external-editor changes are separate steps. History is limited
+to 100 steps and starts fresh after submission. Browsing submitted history and
+returning to the current draft preserves that draft's undo history.
+
+For programmatic changes, use `insert()`, `replace()`, or `edit()` so the edit
+can be undone. `replace(text, cursor?)` replaces the draft in one step and
+optionally sets its cursor. Direct assignments to `state.value` establish a
+new undo baseline instead.
+
 <!-- widget-reference:start -->
 ## Props
 
@@ -67,5 +85,7 @@ export type InputEvents = BaseEvents & {
 | `input.insertNewline` | insert a newline at the cursor (copies leading indent) | — | `shift-enter`, `alt-enter`, `ctrl-j` |
 | `input.insertTab` | insert an indent (two spaces) at the cursor | — | `tab` |
 | `input.paste` | paste text from the system clipboard, or attach a pasted image | — | `ctrl-v`, `alt-v` |
+| `input.redo` | redo the last undone input edit | — | `ctrl-.` |
 | `input.submit` | submit the current value | — | `enter` |
+| `input.undo` | undo the last input edit | — | `ctrl--`, `ctrl-_` |
 <!-- widget-reference:end -->
