@@ -40,6 +40,16 @@ async function profile(dir: string, command = "true", execute = false) {
       const wrapped = await wrapCommandWithSandboxLinux({
         command: ${JSON.stringify(command)},
         needsNetworkRestriction: false,
+        // Profile-only tests cover cwd-level and explicit denies, not recursive
+        // discovery. Use an empty scan instead of requiring a system rg binary.
+        ripgrepConfig: ${
+          execute
+            ? "undefined"
+            : JSON.stringify({
+                command: process.execPath,
+                args: ["--input-type=module", "-e", "process.exit(1)", "--"],
+              })
+        },
         writeConfig: {
           allowOnly: [${JSON.stringify(dir)}],
           denyWithinAllow: ${JSON.stringify(
