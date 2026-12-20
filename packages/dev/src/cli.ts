@@ -57,6 +57,8 @@ const main = defineCommand({
         },
       },
       run: async ({ args }) => {
+        const { checkPatches } = await import("./patches.ts")
+        checkPatches()
         if (args.schemas) {
           const { generateSchemas } = await import("./schemas.ts")
           for (const pkg of await resolvePkgs()) await generateSchemas(pkg.dir)

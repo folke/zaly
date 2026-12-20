@@ -16,7 +16,7 @@
   },
   "type": "module",
   "dependencies": {
-    "@microsoft/api-extractor": "^7.61.0",
+    "@microsoft/api-extractor": "^7.61.1",
     "@zaly/tui": "workspace:*",
     "citty": "^0.2.2",
     "mitata": "^1.0.34",
@@ -27,6 +27,6 @@
     "ajv": "^8.20.0",
     "pkg-types": "^2.4.0",
     "std-env": "^4.3.0",
-    "ts-json-schema-generator": "^3.0.0-next.3"
+    "ts-json-schema-generator": "^3.0.0"
   }
 }

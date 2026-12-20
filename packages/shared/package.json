@@ -197,14 +197,14 @@
     "@types/picomatch": "^4.0.3",
     "@types/proper-lockfile": "^4.1.4",
     "@types/shell-quote": "^1.7.5",
-    "ignore": "^7.0.17",
+    "ignore": "^7.0.18",
     "image-meta": "^0.3.1",
-    "js-yaml": "^5.6.0",
+    "js-yaml": "^5.6.1",
     "picomatch": "^4.0.7",
     "shell-quote": "^1.12.0",
     "slice-ansi": "^10.0.1",
     "string-width": "^9.0.0",
-    "wrap-ansi": "^10.0.2"
+    "wrap-ansi": "^11.0.0"
   },
   "optionalDependencies": {
     "sharp": "^0.35.6"
@@ -215,14 +215,11 @@
   },
   "inlinedDependencies": {
     "ansi-regex": "6.6.0",
-    "ansi-styles": [
-      "6.2.3",
-      "7.0.0"
-    ],
+    "ansi-styles": "7.0.0",
     "get-east-asian-width": "1.7.0",
-    "ignore": "7.0.17",
+    "ignore": "7.0.18",
     "image-meta": "0.3.1",
-    "js-yaml": "5.6.0",
+    "js-yaml": "5.6.1",
     "picomatch": "4.0.7",
     "shell-quote": "1.12.0",
     "slice-ansi": "10.0.1",
@@ -231,6 +228,6 @@
       "9.0.0"
     ],
     "strip-ansi": "7.2.0",
-    "wrap-ansi": "10.0.2"
+    "wrap-ansi": "11.0.0"
   }
 }

@@ -32,12 +32,22 @@ function entryTarget(t: PkgExport): string | undefined {
   return t.types ?? t.default ?? t.import
 }
 
-function configFor(pkgDir: string, pkgName: string, subpath: string, dts: string): IConfigFile {
+export function configFor(
+  pkgDir: string,
+  pkgName: string,
+  subpath: string,
+  dts: string
+): IConfigFile {
   return {
     projectFolder: pkgDir,
     mainEntryPointFilePath: dts,
     compiler: {
-      tsconfigFilePath: join(pkgDir, "tsconfig.json"),
+      overrideTsconfig: {
+        extends: join(pkgDir, "tsconfig.json"),
+        // Development's `bun` condition resolves workspace exports to src/*.ts.
+        // API Extractor must analyze the built declarations instead.
+        compilerOptions: { customConditions: [] },
+      },
     },
     apiReport: {
       enabled: true,
