@@ -119,6 +119,8 @@ export type StreamEvent =
       delta: string
       signature?: string
       redacted?: string
+      /** See `ReasoningPart.binding`. Set on the event that opens the part. */
+      binding?: string
       newPart?: boolean
     }
   | {
@@ -272,6 +274,7 @@ export async function collect(
               text: ev.delta,
               type: "reasoning",
               ...(ev.redacted !== undefined ? { redacted: ev.redacted } : {}),
+              ...(ev.binding !== undefined ? { binding: ev.binding } : {}),
             }
             parts.push(openText)
           }

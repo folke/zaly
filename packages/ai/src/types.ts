@@ -195,6 +195,10 @@ export interface ReasoningPart {
   signature?: string
   /** Opaque Anthropic redacted thinking data. Never display or modify it. */
   redacted?: string
+  /** Opaque provider fingerprint of the context this reasoning was
+   *  produced in. Anthropic uses it to drop thinking blocks whose
+   *  conversation prefix has since changed (compaction, masking). */
+  binding?: string
 }
 
 export type MessageSource =

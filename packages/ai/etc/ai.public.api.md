@@ -848,6 +848,7 @@ export type ReasoningOption = {
 
 // @public
 export interface ReasoningPart {
+    binding?: string;
     redacted?: string;
     signature?: string;
     // (undocumented)
@@ -936,6 +937,7 @@ export type StreamEvent = {
     delta: string;
     signature?: string;
     redacted?: string;
+    binding?: string;
     newPart?: boolean;
 } | {
     type: "tool-call-delta";

@@ -22,6 +22,7 @@ import type {
 } from "../types.ts"
 
 import { safeStringify } from "@zaly/shared"
+import { createHash } from "node:crypto"
 import { resolveApiKey } from "../auth/manager.ts"
 import {
   attachmentToMeta,
@@ -105,14 +106,17 @@ export function createAnthropic(config: ProviderOptions = {}): Provider<"anthrop
       const body = await buildRequest(req)
       const apiKey = await resolveApiKey(config.apiKey)
       const auth = (): Record<string, string> => (apiKey?.key ? { "x-api-key": apiKey.key } : {})
+      const headers = requestHeaders(
+        req,
+        { "anthropic-version": "2023-06-01", ...auth() },
+        apiKey?.headers,
+        config.headers
+      )
+      if (body.thinking?.type === "adaptive" && body.thinking.block_binding)
+        addBeta(headers, THINKING_BINDING_BETA)
       const response = await doFetch(`${baseUrl}/messages`, {
         body: safeStringify(body),
-        headers: requestHeaders(
-          req,
-          { "anthropic-version": "2023-06-01", ...auth() },
-          apiKey?.headers,
-          config.headers
-        ),
+        headers,
         method: "POST",
         signal: req.opts.signal,
       })
@@ -120,7 +124,12 @@ export function createAnthropic(config: ProviderOptions = {}): Provider<"anthrop
         const text = await response.text().catch(() => "")
         throw new Error(`Anthropic ${response.status}: ${text || response.statusText}`)
       }
-      yield* parseStream(response.body, req.opts.signal)
+      const binding = body[BINDING]
+      for await (const ev of parseStream(response.body, req.opts.signal)) {
+        yield ev.type === "reasoning-delta" && ev.newPart && binding !== undefined
+          ? { ...ev, binding }
+          : ev
+      }
     },
   }
 }
@@ -138,10 +147,104 @@ interface AnthropicRequest {
   stop_sequences?: string[]
   thinking?:
     | { type: "enabled"; budget_tokens: number }
-    | { type: "adaptive" }
+    | {
+        type: "adaptive"
+        block_binding?: { prefix_mismatch_behavior: "drop_block" | "error" }
+      }
     | { type: "disabled" }
   output_config?: { effort: "low" | "medium" | "high" | "xhigh" | "max" }
   stream: true
+  /** Prefix fingerprint for thinking blocks produced by this request.
+   *  Symbol-keyed, so it never reaches the wire. */
+  [BINDING]?: string
+}
+
+// ── Thinking block binding ───────────────────────────────────────────────
+//
+// Newer models bind each thinking block to the exact prefix it was
+// produced under (`system`, `tools`, and every message before it,
+// excluding thinking blocks and cache markers). Replaying a block after
+// that prefix changed (keep-tail compaction, masking, a rebuilt prompt
+// or tool list) is a 400. We fingerprint the prefix of every request,
+// store it on the reasoning parts it produces, and drop exactly the
+// blocks whose stored fingerprint no longer matches. Blocks produced
+// after a drop were bound to the history without the stale ones, so they
+// stay valid and keep their reasoning.
+
+const BINDING = Symbol("binding")
+const THINKING_BINDING_BETA = "thinking-binding-controls-2026-08-01"
+
+type BoundBlock = { [BINDING]?: string }
+
+function isThinkingBlock(block: AnthropicContentBlock) {
+  return block.type === "thinking" || block.type === "redacted_thinking"
+}
+
+/** Cache markers can move between requests without changing the prefix. */
+function withoutCacheControl(key: string, value: unknown) {
+  return key === "cache_control" ? undefined : value
+}
+
+function chain(hash: string, value: unknown): string {
+  return createHash("sha256")
+    .update(hash)
+    .update("\0")
+    .update(JSON.stringify(value, withoutCacheControl))
+    .digest("hex")
+}
+
+/** Drop thinking blocks bound to a different prefix, and record the
+ *  prefix fingerprint for blocks this request produces. Runs on the
+ *  final wire messages, after coalescing. Blocks without a binding
+ *  (older sessions) are left for the API's `drop_block` fallback. */
+function bindThinking(out: AnthropicRequest): void {
+  let hash = chain("", { system: out.system, tools: out.tools })
+  for (const msg of out.messages) {
+    if (msg.role === "assistant") {
+      const kept = msg.content.filter((block) => {
+        const binding = (block as BoundBlock)[BINDING]
+        return binding === undefined || binding === hash
+      })
+      // Never send an empty assistant turn; the API fallback handles it.
+      if (kept.some((block) => !isThinkingBlock(block))) msg.content = kept
+    }
+    hash = chain(
+      hash,
+      msg.role === "system"
+        ? msg
+        : { ...msg, content: msg.content.filter((block) => !isThinkingBlock(block)) }
+    )
+  }
+  out[BINDING] = hash
+}
+
+/** Models that check thinking block bindings and accept `block_binding`. */
+function checksThinkingBinding(model: string): boolean {
+  const parsed = parseClaudeVersion(model)
+  if (!parsed) return false
+  const version = parsed.major * 100 + (parsed.minor >= 100 ? 0 : parsed.minor)
+  switch (parsed.family) {
+    case "fable":
+    case "mythos": {
+      return version >= 501
+    }
+    case "opus":
+    case "sonnet":
+    case "haiku": {
+      return version >= 505
+    }
+    default: {
+      return false
+    }
+  }
+}
+
+function addBeta(headers: Headers, beta: string): void {
+  const betas = (headers.get("anthropic-beta") ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter((value) => value !== "")
+  if (!betas.includes(beta)) headers.set("anthropic-beta", [...betas, beta].join(","))
 }
 
 interface AnthropicTextBlock {
@@ -270,6 +373,12 @@ async function buildRequest(req: ProviderRequest): Promise<AnthropicRequest> {
 
   applyThinking(out, model, opts.reasoning, maxTokens)
   if (out.thinking?.type === "enabled" || out.thinking?.type === "adaptive") delete out.temperature
+  bindThinking(out)
+  // Safety net for anything `bindThinking` can't see (sessions from
+  // before bindings, edits we didn't anticipate): drop stale blocks
+  // instead of failing the turn.
+  if (out.thinking?.type === "adaptive" && checksThinkingBinding(model.model))
+    out.thinking.block_binding = { prefix_mismatch_behavior: "drop_block" }
 
   return out
 }
@@ -591,13 +700,17 @@ async function toAnthropicMessage(
             // verbatim. Drop signature-less reasoning — Anthropic 400s
             // on it, and the Model layer's transform has already
             // ensured anything reaching here came from the same model.
+            // `binding` rides along under a symbol key: `bindThinking`
+            // reads it, serialization never sees it.
+            const bound = part.binding !== undefined ? { [BINDING]: part.binding } : {}
             if (part.redacted !== undefined) {
-              content.push({ data: part.redacted, type: "redacted_thinking" })
+              content.push({ data: part.redacted, type: "redacted_thinking", ...bound })
             } else if (part.signature !== undefined) {
               content.push({
                 signature: part.signature,
                 thinking: part.text,
                 type: "thinking",
+                ...bound,
               })
             }
           } else {
