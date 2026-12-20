@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.13.0](https://github.com/folke/zaly/compare/v0.12.0...v0.13.0) (2026-12-20)
+
+
+### 🚀 Enhancements
+
+* **ai:** send native mid-conversation system messages to Anthropic ([06da1c7](https://github.com/folke/zaly/commit/06da1c7a5dbc122bb61a1a11630c4cb529745dac))
+
+
+### 🩹 Fixes
+
+* **agent:** authorize background calls with current permission policy ([eba0cb8](https://github.com/folke/zaly/commit/eba0cb8d9313d308659864ba1aef224a26155d23))
+* **ai:** drop Anthropic thinking blocks bound to a changed prefix ([f6e9a40](https://github.com/folke/zaly/commit/f6e9a404a10afafc371cefb9fa3dcb2e4ebd3fdb))
+* **ai:** preserve attachments in system and background messages ([d0854ab](https://github.com/folke/zaly/commit/d0854abc56f49c2a2fb938e0624046bbfe1a384f))
+
+
+### 🎨 Styles
+
+* bun z fmt ([53a4b08](https://github.com/folke/zaly/commit/53a4b08b0f35c2945491a40d0aa95343ca4dbd37))
+
 ## [0.12.0](https://github.com/folke/zaly/compare/v0.11.0...v0.12.0) (2026-12-19)
 
 
