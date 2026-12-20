@@ -1,0 +1,42 @@
+diff --git a/dist/sandbox/linux-sandbox-utils.js b/dist/sandbox/linux-sandbox-utils.js
+index 4de26fc6e03f98e629ed6945d24a004b70fdce4e..d35d539f07b45a14aad3cf82a0655bf13a7577d1 100644
+--- a/dist/sandbox/linux-sandbox-utils.js
++++ b/dist/sandbox/linux-sandbox-utils.js
+@@ -2409,26 +2409,18 @@ async function generateFilesystemArgs(readConfig, writeConfig, maskedFileBinds,
+                 logForDebugging(`[Sandbox Linux] Mounted /dev/null at symlink ${symlinkInPath} to prevent symlink replacement attack`);
+                 continue;
+             }
+-            // Handle non-existent paths by mounting /dev/null to block creation.
+-            // Without this, a sandboxed process could mkdir+write a denied path that
+-            // doesn't exist yet, bypassing the deny rule entirely.
+-            if (decidedMountPointOver(normalizedPath) !== undefined ||
+-                !fs.existsSync(normalizedPath)) {
+-                const placeholder = mountPointFor(normalizedPath);
+-                if (placeholder !== undefined) {
+-                    const { dest, kind } = placeholder;
+-                    const source = mountSourceFor(placeholder);
+-                    denyWriteArgs.push('--ro-bind', source, dest);
+-                    // The first of the denies that share the destination. The record is
+-                    // purely additive: it only gives the tmpfs and mask comparisons
+-                    // below a second spelling to test, and `dest` itself is always
+-                    // tested.
+-                    denyWriteRawDests.set(dest, rawPath);
+-                    logForDebugging(kind === MountPointKind.Unmakeable
+-                        ? `[Sandbox Linux] No mount point at ${dest}, which neither bubblewrap nor the command can create, for ${normalizedPath}`
+-                        : `[Sandbox Linux] Mounted ${source} at ${dest} to block creation of ${normalizedPath}`);
++            // Protect existing paths without creating mount-point stubs in the
++            // host filesystem. Missing paths may be created during this invocation;
++            // a later invocation will protect them once they exist.
++            try {
++                fs.statSync(normalizedPath);
++            }
++            catch (error) {
++                if (error.code === 'ENOENT' || error.code === 'ENOTDIR') {
++                    continue;
+                 }
+-                continue;
++                // An inaccessible path is not necessarily absent. Fail closed.
++                throw error;
+             }
+             // Only add deny binding if this path is within an allowed write path or
+             // holds one. Otherwise all of it is already read-only from the initial

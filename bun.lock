@@ -203,6 +203,9 @@
       },
     },
   },
+  "patchedDependencies": {
+    "@anthropic-ai/sandbox-runtime@0.0.84": "patches/@anthropic-ai%2Fsandbox-runtime@0.0.84.patch",
+  },
   "overrides": {
     "@types/markdown-it": "14.1.2",
   },

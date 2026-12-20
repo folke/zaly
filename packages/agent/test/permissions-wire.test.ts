@@ -787,6 +787,10 @@ test.skipIf(process.platform === "win32" || process.env.ZALY_TEST_SRT !== "1")(
     let agent: Agent | undefined
     try {
       mkdirSync(cwd)
+      mkdirSync(cache, { recursive: true })
+      mkdirSync(join(state, "zaly"), { recursive: true })
+      writeFileSync(denied, "protected")
+      writeFileSync(credential, "{}")
       const probe = [
         `mkdir -p '${cache}/pkg'; printf cache > '${write}'`,
         `mkdir -p '${state}/tool' '${state}/zaly'; printf state > '${state}/tool/state.json'`,
@@ -805,9 +809,9 @@ test.skipIf(process.platform === "win32" || process.env.ZALY_TEST_SRT !== "1")(
       expect(lastToolPart(agent)).toMatchObject({ meta: { code: 0 } })
       expect(readFileSync(write, "utf8")).toBe("cache")
       expect(readFileSync(join(state, "tool/state.json"), "utf8")).toBe("state")
-      expect(existsSync(denied)).toBe(false)
+      expect(readFileSync(denied, "utf8")).toBe("protected")
       expect(existsSync(outside)).toBe(false)
-      expect(existsSync(credential)).toBe(false)
+      expect(readFileSync(credential, "utf8")).toBe("{}")
     } finally {
       await agent?.dispose()
       for (const key of ["XDG_CACHE_HOME", "XDG_STATE_HOME", "ZALY_STATE"] as const) {

@@ -61,5 +61,8 @@
     "bun": ">=1.4.5",
     "node": ">=22.18.0"
   },
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.4.5",
+  "patchedDependencies": {
+    "@anthropic-ai/sandbox-runtime@0.0.84": "patches/@anthropic-ai%2Fsandbox-runtime@0.0.84.patch"
+  }
 }

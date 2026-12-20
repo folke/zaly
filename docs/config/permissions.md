@@ -67,6 +67,14 @@ override a user deny. Parent `.zaly` configs are not inherited. In user rules,
 unless an explicit read deny applies. The built-in `yolo` preset uses `*` for
 both reads and writes.
 
+On Linux, Bash write-deny rules protect paths that exist when the sandbox is
+prepared. Missing denied paths are not created as mount-point placeholders and
+can be created and modified during that invocation if their parent is writable.
+A later invocation protects them once they exist; already-running sandboxes do
+not gain that protection retroactively. This applies to automatic protections
+and explicit write denies, not to the file tools' permission checks. Existing
+read-denied paths remain masked.
+
 Legacy `permissions.allow`, `permissions.deny`, and `permissions.ask` lists,
 including rules like `write(/docs/**)`, are rejected. For example, migrate that
 rule to `permissions.write.allow: ["docs"]`. Globs and `//` paths are not supported.
@@ -84,7 +92,9 @@ asking for each file. The same approval applies to Bash.
 
 To allow this persistently, explicitly add `.zaly` to `permissions.write.allow`.
 A broader workspace grant does not bypass this protection, and explicit write
-denies still win. Ordinary config reads follow the preset's normal read rules.
+denies still win. The Linux Bash exception for nonexistent paths described above
+also applies to a missing `.zaly` directory. Ordinary config reads follow the
+preset's normal read rules.
 
 ## Sensitive files
 
