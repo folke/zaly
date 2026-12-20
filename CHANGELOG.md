@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.15.0](https://github.com/folke/zaly/compare/v0.14.0...v0.15.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* **agent:** The strict preset is removed. Saved strict configurations migrate to readonly with a warning, allowing reads except protected credentials and explicit denies while writes still require approval. The CLI no longer accepts --permission strict, and ShellPolicy no longer exposes allowRead or readAll.
+* **agent:** Linux Bash write-deny rules only protect paths that exist when the sandbox is prepared. Missing denied paths can be created and modified during that invocation when their parent is writable; later invocations protect them once they exist.
+
+### 🚀 Enhancements
+
+* **agent:** allow shared temporary files in permissive mode ([f28c305](https://github.com/folke/zaly/commit/f28c305cbb471ef67e97771429393b4b339d60ea))
+* **agent:** simplify read permissions and remove strict preset ([6e7cdcd](https://github.com/folke/zaly/commit/6e7cdcd3073b35ebdbfd22f2cd26e80387912fbe))
+
+
+### 🩹 Fixes
+
+* **agent:** avoid sandbox stubs for missing write-denied paths ([95ad8c9](https://github.com/folke/zaly/commit/95ad8c9f421203b0fb358fda84e18220066f43b7))
+* **cli:** preserve defaults for partial tool widget overrides ([e448eba](https://github.com/folke/zaly/commit/e448eba4a424c98e95939a2b1a9205f884b6d550))
+
+
+### ✅ Tests
+
+* **agent:** avoid system ripgrep dependency in sandbox profiles ([e6d045b](https://github.com/folke/zaly/commit/e6d045b4e7a9b6f36f8cb36f5120be0431b508a6))
+
 ## [0.14.0](https://github.com/folke/zaly/compare/v0.13.0...v0.14.0) (2026-12-20)
 
 
