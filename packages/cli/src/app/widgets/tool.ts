@@ -255,7 +255,12 @@ export const toolCall = widget((view: Readonly<ToolView>, app: App) => {
   const props = view.attach(app)
   const base = toolRenderer(view.name)
   const custom = app.ctx.widgets.get("tool", { kind: view.name })
-  const r = { ...base, ...custom }
+  const r = {
+    bubble: custom?.bubble ?? base.bubble,
+    call: custom?.call ?? base.call,
+    result: custom?.result ?? base.result,
+    showDescription: custom?.showDescription ?? base.showDescription,
+  }
 
   const backgrounded = memo(() => view.toolResult?.partial === true && view.task?.status !== "done")
   const status = memo((): BubbleProps["style"] => {
