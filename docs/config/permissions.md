@@ -109,6 +109,14 @@ default. Set `network.deny: ["*"]` to block all destinations without prompting.
 Bash uses SRT's proxy, which also applies its own restrictions on resolved
 addresses. Configured web search providers are not subject to these rules.
 
+Unix-domain sockets are allowed without extra configuration. Creating a filesystem
+socket still requires write access to its directory; connecting to an existing
+socket does not necessarily require directory-write permission. Unix sockets are
+not filtered by host/port rules and can expose local services such as SSH/GPG
+agents or Docker. With the current Linux backend, allowing Unix sockets also
+disables structured sandbox-violation reports; filesystem restrictions still
+apply and denied operations return normal command errors.
+
 ## MCP actions
 
 ```json
@@ -152,6 +160,18 @@ On Linux and macOS, the Bash tool uses the bundled Sandbox Runtime library.
 Linux requires `bubblewrap`, `socat`, and `rg`; the kernel must also permit the
 namespaces the sandbox uses. macOS uses the system sandbox. If sandbox setup
 fails on either platform, the command does not run.
+
+::: info Sandbox placeholder files
+On Linux, commands such as `ls` or `git status` may show unexpected entries like
+`.bashrc`, `.gitconfig`, `.vscode`, or `.mcp.json` inside the sandbox. These are
+mounts/placeholders used by the upstream Sandbox Runtime to protect those paths,
+not project files created by the agent. A directory name can even appear as a file.
+
+Don't commit these entries or manually delete their mount points while sandboxed
+commands are running. Temporary backing files are cleaned up after the relevant
+sandboxes stop. If unsure, check from your normal terminal once those commands
+have finished. This behavior is shared with other Sandbox Runtime clients.
+:::
 
 On Windows, zaly asks before running Bash without isolation under a restricted
 preset. You can allow Bash for the current turn or always allow it in the project.

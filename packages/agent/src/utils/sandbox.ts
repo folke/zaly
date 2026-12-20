@@ -36,6 +36,7 @@ let approval: ShellPolicy["askNetwork"]
 async function acquire(policy: ShellPolicy) {
   const allow = policy.network?.allow ?? []
   const network = {
+    allowAllUnixSockets: true,
     allowedDomains: allow.filter((rule) => rule !== "*").toSorted(),
     deniedDomains: (policy.network?.deny ?? []).toSorted(),
   }
