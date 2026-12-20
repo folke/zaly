@@ -663,6 +663,13 @@ List active and recently-finished tasks (running shells, subagents, any other lo
       "type": "boolean",
       "default": false,
       "description": "When true, also include tasks that have already completed in this session."
+    },
+    "limit": {
+      "type": "integer",
+      "default": 20,
+      "description": "Maximum tasks to return. Unfinished tasks come first, then newest first.",
+      "maximum": 200,
+      "minimum": 1
     }
   }
 }

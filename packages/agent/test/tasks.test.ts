@@ -426,8 +426,8 @@ describe("task_list", () => {
       if (part.type !== "meta" || typeof part.data !== "string")
         throw new Error("Expected task inventory")
       expect(part.data.split("\n").map((line) => JSON.parse(line).id)).toEqual([
-        previous.id,
         active.id,
+        previous.id,
       ])
     } finally {
       ctrl.finish()
@@ -1132,5 +1132,108 @@ describe("descOfCall (via task desc)", () => {
     tasks.$tools = [syncTool]
     await tasks.run([callOf("sync", { value: "x" })], {})
     expect(tasks.finished()[0].desc).toBe("sync")
+  })
+})
+
+describe("task_list limits and sorting", () => {
+  test("defaults to 20 results and reports the total without leaking completed output", async () => {
+    const tasks = new Tasks()
+    tasks.$tools = [syncTool, taskListTool]
+    await tasks.run(
+      Array.from({ length: 25 }, () => callOf("sync", { value: "private output" })),
+      {}
+    )
+    const [listed] = await tasks.run([callOf("task_list", { includeFinished: true })], {})
+    expect(listed.meta).toMatchObject({ total: 25 })
+    const content = justText(listed.content)
+    expect(content).toContain("Showing 20 of 25 tasks")
+    expect(content).not.toContain("private output")
+    const part = typeof listed.content === "string" ? undefined : listed.content[0]
+    if (part?.type !== "meta" || typeof part.data !== "string")
+      throw new Error("Expected task inventory")
+    expect(part.data.split("\n")).toHaveLength(20)
+  })
+
+  test("keeps unfinished tasks ahead of newer completed tasks before applying the limit", async () => {
+    const tasks = new Tasks()
+    tasks.graceMs = GRACE
+    const ctrl = makeCall()
+    tasks.$tools = [syncTool, taskListTool, updatingTool({ produce: () => ctrl.call })]
+    await tasks.run([callOf("stream"), callOf("sync", { value: "pending" })], {})
+    const active = tasks.running().map((task) => task.id)
+    expect(tasks.running().map((task) => task.status)).toEqual(["running", "pending"])
+    try {
+      await tasks.run(
+        Array.from({ length: 25 }, () => callOf("sync", { value: "done" })),
+        {}
+      )
+      const [listed] = await tasks.run(
+        [callOf("task_list", { includeFinished: true, limit: 2 })],
+        {}
+      )
+      const meta = listed.meta as { tasks: { id: string; status: string }[]; total: number }
+      expect(meta.tasks.map((task) => task.id).toSorted()).toEqual(active.toSorted())
+      expect(meta.tasks.every((task) => task.status !== "done")).toBe(true)
+      expect(meta.total).toBe(27)
+    } finally {
+      ctrl.finish()
+      await flush()
+    }
+  })
+
+  test("sorts finished tasks by completion time without changing default registry order", async () => {
+    const tasks = new Tasks()
+    tasks.graceMs = GRACE
+    const controls = [makeCall(), makeCall(), makeCall()]
+    let next = 0
+    tasks.$tools = [updatingTool({ parallel: true, produce: () => controls[next++].call })]
+    await tasks.run([callOf("stream"), callOf("stream"), callOf("stream")], {})
+    const [first, second, third] = tasks.running()
+    const now = Date.now()
+    const clock = vi.spyOn(Date, "now")
+    try {
+      clock.mockReturnValue(now + 100)
+      tasks.done(second.id, { content: "second done first" })
+      clock.mockReturnValue(now + 150)
+      tasks.done(third.id, { content: "third done second" })
+      clock.mockReturnValue(now + 200)
+      tasks.done(first.id, { content: "first done last" })
+      expect(tasks.info().map((task) => task.id)).toEqual([first.id, second.id, third.id])
+      expect(tasks.info({ sort: true }).map((task) => task.id)).toEqual([
+        first.id,
+        third.id,
+        second.id,
+      ])
+    } finally {
+      clock.mockRestore()
+      for (const ctrl of controls) ctrl.finish()
+      await flush()
+    }
+  })
+
+  test("an explicit larger limit can return the complete inventory", async () => {
+    const tasks = new Tasks()
+    tasks.$tools = [syncTool, taskListTool]
+    await tasks.run(
+      Array.from({ length: 25 }, () => callOf("sync", { value: "done" })),
+      {}
+    )
+    const [listed] = await tasks.run(
+      [callOf("task_list", { includeFinished: true, limit: 200 })],
+      {}
+    )
+    const meta = listed.meta as { tasks: unknown[]; total: number }
+    expect(meta.tasks).toHaveLength(25)
+    expect(meta.total).toBe(25)
+    expect(justText(listed.content)).not.toContain("Showing")
+    const [active] = await tasks.run([callOf("task_list")], {})
+    expect(active.meta).toMatchObject({ tasks: [], total: 0 })
+  })
+
+  test.each([0, -1, 201])("rejects an invalid limit: %s", async (limit) => {
+    const tasks = new Tasks()
+    tasks.$tools = [taskListTool]
+    const [listed] = await tasks.run([callOf("task_list", { limit })], {})
+    expect(listed.isError).toBe(true)
   })
 })

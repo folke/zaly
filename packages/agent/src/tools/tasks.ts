@@ -6,6 +6,7 @@ import { taskInfoPart } from "../tasks.ts"
 
 export type TaskListToolMeta = {
   tasks?: TaskInfo[]
+  total?: number
 }
 
 export type TaskListTool = typeof taskListTool
@@ -44,6 +45,14 @@ export const taskListTool = defineTool({
           description: "When true, also include tasks that have already completed in this session.",
         })
       ),
+      limit: Type.Optional(
+        Type.Integer({
+          default: 20,
+          description: "Maximum tasks to return. Unfinished tasks come first, then newest first.",
+          maximum: 200,
+          minimum: 1,
+        })
+      ),
     }),
 
   call(args, ctx: ToolContext) {
@@ -52,13 +61,26 @@ export const taskListTool = defineTool({
     // JSON format stays consistent with heartbeat output. Done tasks
     // surface only their identity / timing, not their (potentially huge)
     // captured body.
-    const info = tasks
-      .info()
+    const all = tasks
+      .info({ sort: true })
       .filter(
         (task) =>
           task.id !== ctx.taskId && ((args.includeFinished ?? false) || task.status !== "done")
       )
-    return { content: [taskInfoPart(info)], meta: { tasks: info } }
+    const info = all.slice(0, args.limit ?? 20)
+    const content = [taskInfoPart(info)]
+    if (info.length < all.length)
+      return {
+        content: [
+          ...content,
+          {
+            text: `Showing ${info.length} of ${all.length} tasks.`,
+            type: "text",
+          },
+        ],
+        meta: { tasks: info, total: all.length },
+      }
+    return { content, meta: { tasks: info, total: all.length } }
   },
 })
 

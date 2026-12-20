@@ -978,6 +978,7 @@ export type TaskListTool = typeof taskListTool;
 // @public (undocumented)
 export type TaskListToolMeta = {
     tasks?: TaskInfo[];
+    total?: number;
 };
 
 // @public
@@ -1015,7 +1016,9 @@ export class Tasks extends Emitter<TasksEvents> {
     // (undocumented)
     get heartbeatMs(): number | undefined;
     set heartbeatMs(value: number | undefined);
-    info(): readonly TaskInfo[];
+    info(opts?: {
+        sort?: boolean;
+    }): readonly TaskInfo[];
     killAll(): Promise<void>;
     pollOutput(id: string, opts?: {
         requester?: string;

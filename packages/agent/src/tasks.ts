@@ -203,9 +203,16 @@ export class Tasks extends Emitter<TasksEvents> {
     return t ? toTaskInfo(t) : undefined
   }
 
-  /** Snapshot of every task in the registry — running, pending, and done. */
-  info(): readonly TaskInfo[] {
-    return [...this.#map.values()].map((task) => toTaskInfo(task))
+  /** Snapshot of every task. Optional sorting puts unfinished tasks first, newest first. */
+  info(opts: { sort?: boolean } = {}): readonly TaskInfo[] {
+    const tasks = [...this.#map.values()]
+    if (opts.sort)
+      tasks.sort(
+        (a, b) =>
+          Number(a.status === "done") - Number(b.status === "done") ||
+          (b.finishedAt ?? b.startedAt ?? b.queuedAt) - (a.finishedAt ?? a.startedAt ?? a.queuedAt)
+      )
+    return tasks.map((task) => toTaskInfo(task))
   }
 
   async tools(): Promise<readonly Tool[]> {
