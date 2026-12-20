@@ -77,6 +77,7 @@ export type AgentEvents = {
     /** Live queue-based continuation decision; passive notifications do not count. */
     readonly continue: boolean
   }
+  /** Emitted once after a run releases its in-flight state. Listeners may send new work. */
   stop: AgentStop & {
     usage: TokenCount
     status: AgentStatus

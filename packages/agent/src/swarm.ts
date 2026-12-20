@@ -57,8 +57,8 @@ export interface SpawnOptions {
  *     the sender's identity).
  *   - Tear-down (`stop(id)` aborts the agent and removes the entry).
  *
- * Not yet wired into `Tasks` or the tool catalog — that lands as a
- * follow-up. This module is the data structure + lifecycle.
+ * Reports each child's settled stop to its parent, including empty
+ * answers and paused/error outcomes.
  */
 export class Swarm {
   readonly #entries = new Map<string, SwarmEntry>()
@@ -197,29 +197,33 @@ export class Swarm {
 
   // ── Internals ────────────────────────────────────────────────────────
 
-  /** Wire an entry's agent so its outward assistant messages — text
-   *  parts only, after a natural step-end — auto-forward to the
-   *  parent via `send(child, parent, …)`. No-op for entries without
-   *  a parent (the root has nowhere to report).
-   *
-   *  Hooked on `step-end` rather than `stop` so each natural
-   *  checkpoint reports — important once interactive subagents land
-   *  (a child can have many natural step-ends across its lifetime). */
+  /** Report once when a child stops, even without visible assistant text.
+   * Intermediate steps/turns do not report while queued work is continuing. */
   #wireForwarding(entry: SwarmEntry): void {
     const { agent } = entry
     const parent = agent.parent
     if (!parent) return
-    agent.on("step-end", ({ outcome }) => {
-      if (outcome !== "natural") return
+    let before: Message | undefined
+    agent.on("start", () => {
+      before = agent.messages.at(-1)
+    })
+    agent.on("stop", ({ kind, reason, status }) => {
+      if (this.get(entry.id) !== entry || agent.disposed || parent.disposed) return
       const last = agent.messages.at(-1)
-      if (last?.role !== "assistant") return
-      const text = assistantText(last.content)
-      if (text === "") return
-      this.send(agent, parent, text)
+      const text = last?.role === "assistant" && last !== before ? assistantText(last.content) : ""
+      const summary =
+        status === "idle"
+          ? text || "Agent is now idle; no text response."
+          : [`Agent paused (${kind})${reason ? `: ${reason}` : "."}`, text]
+              .filter(Boolean)
+              .join("\n\n")
+      const meta = this.#senderMeta(agent)
+      meta.data = { ...meta.data, outcome: kind, reason, status }
+      parent.send({ content: [meta, { text: summary, type: "text" }], role: "system" })
     })
   }
 
-  #senderMeta(from: Agent | "user"): MetaPart {
+  #senderMeta(from: Agent | "user"): MetaPart<"agent", Record<string, unknown>> {
     if (from === "user") {
       return { data: { from: "user" }, tag: "agent", type: "meta" }
     }

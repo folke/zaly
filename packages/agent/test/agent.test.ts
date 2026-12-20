@@ -373,3 +373,48 @@ describe("Agent — loop detection", () => {
     expect(result.stopReason).toBe("loop-detected")
   })
 })
+
+test.each(["stop", "status"])("%s listeners can immediately start the next run", async (event) => {
+  const finish = {
+    finishReason: "stop" as const,
+    type: "finish" as const,
+    usage: { input: 1, output: 1 },
+  }
+  const agent = await loadAgent({
+    messages: [{ content: "first", role: "user" }],
+    model: mockModel([
+      [{ delta: "first answer", type: "text-delta" }, finish],
+      [{ delta: "second answer", type: "text-delta" }, finish],
+    ]),
+  })
+  let replied = false
+  const reply = () => {
+    if (replied) return
+    replied = true
+    agent.send({ content: "second", role: "user" })
+  }
+  if (event === "stop") agent.on("stop", reply)
+  else
+    agent.on("status", ({ status }) => {
+      if (status === "idle") reply()
+    })
+  try {
+    await agent.run()
+    await agent.waitIdle()
+    expect(agent.queued).toBe(0)
+    expect(
+      agent.messages
+        .filter((m) => m.role === "assistant")
+        .map((m) =>
+          typeof m.content === "string"
+            ? m.content
+            : m.content
+                .filter((part) => part.type === "text")
+                .map((part) => part.text)
+                .join("\n")
+        )
+    ).toEqual(["first answer", "second answer"])
+  } finally {
+    await agent.dispose()
+  }
+})

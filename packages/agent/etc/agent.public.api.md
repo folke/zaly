@@ -59,6 +59,7 @@ export class Agent extends Emitter<AgentEvents> {
     get cwd(): string;
     readonly depth: number;
     dispose(): Promise<void>;
+    get disposed(): boolean;
     // (undocumented)
     init(): Promise<void>;
     get initialized(): boolean;

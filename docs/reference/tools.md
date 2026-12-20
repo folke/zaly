@@ -46,7 +46,7 @@ Send a message to an agent in your swarm, including peers or the root. The recip
 
 ## agent_spawn
 
-Spawn a subagent under your supervision. The new agent inherits your model, permissions, and tools (cwd, skill catalog, etc.). It runs in the background; its outward messages arrive in your queue as system messages tagged `&lt;agent&gt;` whenever it reaches a natural stop. Use `agent_send` to follow up.
+Spawn a subagent under your supervision. The new agent inherits your model, permissions, and tools (cwd, skill catalog, etc.). It runs in the background. When it stops, your queue receives its final response or an idle/paused status as a system message tagged `&lt;agent&gt;`, even if it produced no text. Use `agent_send` to follow up.
 
 ### Parameters
 

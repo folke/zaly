@@ -2,7 +2,7 @@ import type { Agent } from "../src/agent.ts"
 
 import { describe, expect, test } from "vitest"
 import { Swarm } from "../src/swarm.ts"
-import { loadAgent, mockModel } from "./helpers.ts"
+import { loadAgent, mockModel, throwingModel } from "./helpers.ts"
 
 const buildRoot = async (): Promise<Agent> => loadAgent({ model: mockModel([]), skills: undefined })
 
@@ -20,20 +20,22 @@ function readAgentInject(a: Agent): {
   id?: string
   text: string
   role: "user" | "system"
+  status?: string
+  outcome?: string
 } {
   const msg = lastInjectedMsg(a)
   if (msg?.role !== "system" && msg?.role !== "user") {
     throw new Error("expected user or system message")
   }
   if (typeof msg.content === "string") throw new Error("expected structured content")
-  let metaData: { from: string; id?: string } | undefined
+  let metaData: { from: string; id?: string; status?: string; outcome?: string } | undefined
   let bodyText = ""
   for (const p of msg.content) {
     if (p.type === "meta") metaData = p.data as { from: string; id?: string }
     else if (p.type === "text") bodyText = p.text
   }
   if (!metaData) throw new Error("expected <agent> meta part")
-  return { from: metaData.from, id: metaData.id, role: msg.role, text: bodyText }
+  return { ...metaData, role: msg.role, text: bodyText }
 }
 
 describe("Swarm — registry", () => {
@@ -212,7 +214,7 @@ describe("Swarm — send", () => {
   })
 })
 
-describe("Swarm — auto-forward on natural step-end", () => {
+describe("Swarm — report settled stops", () => {
   test("child's outward text reaches parent as a system message", async () => {
     const root = await buildRoot()
     const swarm = new Swarm()
@@ -281,7 +283,7 @@ describe("Swarm — auto-forward on natural step-end", () => {
     const root = await buildRoot()
     swarm.attach(root, { desc: "x", name: "root" })
     // Root has no `agent.parent`, so the forwarder is a no-op. The
-    // entry is registered, just without a step-end listener.
+    // entry is registered, just without a stop listener.
     expect(swarm.find(root)).toBeDefined()
     expect(root.parent).toBeUndefined()
   })
@@ -330,4 +332,164 @@ describe("Swarm — stop", () => {
     swarm.stopAll()
     expect(swarm.entries).toHaveLength(0)
   })
+})
+
+describe("Swarm — child stop notifications", () => {
+  const finish = {
+    finishReason: "stop" as const,
+    type: "finish" as const,
+    usage: { input: 1, output: 1 },
+  }
+
+  test.each(["empty", "reasoning-only"])(
+    "notifies the parent after an %s response",
+    async (kind) => {
+      const root = await buildRoot()
+      const swarm = new Swarm()
+      swarm.attach(root, { desc: "root", name: "root" })
+      const child = await root.child({
+        model: mockModel([
+          kind === "empty"
+            ? [finish]
+            : [{ delta: "private working", type: "reasoning-delta" }, finish],
+        ]),
+      })
+      swarm.attach(child, { desc: "review", name: "reviewer" })
+      let stops = 0
+      root.on("start", () => {
+        stops++
+      })
+      try {
+        child.send({ content: "review", role: "user" })
+        await child.waitIdle()
+        await root.waitIdle()
+        expect(readAgentInject(root)).toMatchObject({
+          from: "reviewer",
+          outcome: "natural",
+          status: "idle",
+          text: "Agent is now idle; no text response.",
+        })
+        expect(stops).toBe(1)
+        expect(JSON.stringify(root.messages)).not.toContain("private working")
+      } finally {
+        await root.dispose()
+      }
+    }
+  )
+
+  test("notifies on errors even when no assistant message was committed", async () => {
+    const root = await buildRoot()
+    const swarm = new Swarm()
+    const child = await root.child({ model: throwingModel("model unavailable") })
+    swarm.attach(child, { desc: "review", name: "reviewer" })
+    try {
+      child.send({ content: "review", role: "user" })
+      await child.waitIdle()
+      await root.waitIdle()
+      const report = readAgentInject(root)
+      expect(report).toMatchObject({ from: "reviewer", outcome: "error", status: "paused" })
+      expect(report.text).toContain("model unavailable")
+    } finally {
+      await root.dispose()
+    }
+  })
+
+  test("reports once after queued turns finish, not at each natural step", async () => {
+    const root = await buildRoot()
+    const swarm = new Swarm()
+    const child = await root.child({
+      model: mockModel([
+        [{ delta: "first checkpoint", type: "text-delta" }, finish],
+        [{ delta: "final answer", type: "text-delta" }, finish],
+      ]),
+    })
+    swarm.attach(child, { desc: "review", name: "reviewer" })
+    let reports = 0
+    root.on("start", () => {
+      reports++
+    })
+    child.on("turn-end", ({ turn }) => {
+      if (turn === 1) child.send({ content: "follow-up", role: "user" })
+    })
+    try {
+      child.send({ content: "review", role: "user" })
+      await child.waitIdle()
+      await root.waitIdle()
+      expect(reports).toBe(1)
+      expect(readAgentInject(root).text).toBe("final answer")
+      expect(JSON.stringify(root.messages)).not.toContain("first checkpoint")
+    } finally {
+      await root.dispose()
+    }
+  })
+
+  test("a parent can immediately reply to an idle child", async () => {
+    const root = await buildRoot()
+    const swarm = new Swarm()
+    const child = await root.child({
+      model: mockModel([[finish], [{ delta: "second answer", type: "text-delta" }, finish]]),
+    })
+    const entry = swarm.attach(child, { desc: "review", name: "reviewer" })
+    let reports = 0
+    root.on("message-start", ({ message }) => {
+      if (message.role === "system" && JSON.stringify(message.content).includes('"tag":"agent"')) {
+        if (++reports === 1) swarm.send(root, entry.agent, "another task")
+      }
+    })
+    try {
+      child.send({ content: "review", role: "user" })
+      await child.waitIdle()
+      await root.waitIdle()
+      await child.waitIdle()
+      await root.waitIdle()
+      expect(reports).toBe(2)
+      expect(child.queued).toBe(0)
+      expect(readAgentInject(root).text).toBe("second answer")
+    } finally {
+      await root.dispose()
+    }
+  })
+
+  test("does not report newly spawned idle agents or disposal", async () => {
+    const root = await buildRoot()
+    const swarm = new Swarm()
+    const child = await swarm.spawn(root, { desc: "waiting", name: "reviewer", prompt: "review" })
+    const before = root.messages.length
+    await flush()
+    expect(root.messages).toHaveLength(before)
+    child.agent.on("step-start", () => {
+      void child.agent.dispose()
+    })
+    child.agent.send({ content: "start", role: "user" })
+    await child.agent.waitIdle()
+    await child.agent.dispose()
+    await root.waitIdle()
+    expect(root.messages).toHaveLength(before)
+    await root.dispose()
+  })
+})
+
+test("a later empty run does not resend an earlier assistant response", async () => {
+  const root = await buildRoot()
+  const swarm = new Swarm()
+  const finish = {
+    finishReason: "stop" as const,
+    type: "finish" as const,
+    usage: { input: 1, output: 1 },
+  }
+  const child = await root.child({
+    model: mockModel([[{ delta: "earlier answer", type: "text-delta" }, finish], [finish]]),
+  })
+  swarm.attach(child, { desc: "review", name: "reviewer" })
+  try {
+    child.send({ content: "review", role: "user" })
+    await child.waitIdle()
+    await root.waitIdle()
+    expect(readAgentInject(root).text).toBe("earlier answer")
+    await child.run()
+    await root.waitIdle()
+    expect(readAgentInject(root).text).toBe("Agent is now idle; no text response.")
+  } finally {
+    await root.dispose()
+  }
 })

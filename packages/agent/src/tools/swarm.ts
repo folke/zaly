@@ -50,9 +50,9 @@ export const agentSpawnTool = defineTool({
   desc:
     "Spawn a subagent under your supervision. The new agent inherits " +
     "your model, permissions, and tools (cwd, skill catalog, etc.). " +
-    "It runs in the background; its outward messages arrive in your " +
-    "queue as system messages tagged `<agent>` whenever it reaches a " +
-    "natural stop. Use `agent_send` to follow up.",
+    "It runs in the background. When it stops, your queue receives its " +
+    "final response or an idle/paused status as a system message tagged " +
+    "`<agent>`, even if it produced no text. Use `agent_send` to follow up.",
   parallel: true,
   params: () =>
     // oxlint-disable-next-line sort-keys -- semantic param order
