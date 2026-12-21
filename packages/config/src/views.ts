@@ -2,14 +2,8 @@ import type { Globber } from "@zaly/shared/glob"
 import type { ResolvedConfig, StreamMode, StreamView } from "./types.ts"
 
 import { globber } from "@zaly/shared/glob"
-import { defaultSettings } from "./defaults.ts"
 
 const matchers = new Map<string, Globber>()
-
-/** Resolve a named view, falling back to the configured default. */
-export function resolveStreamView(ui: ResolvedConfig["ui"], name: string): StreamView {
-  return ui.views[name] ?? ui.views[ui.viewCycle[0]] ?? defaultSettings.ui.views.preview
-}
 
 /** Resolve presentation using the last matching glob, then the view's default mode. */
 export function resolveStreamMode(

@@ -279,9 +279,6 @@ export type ResolvedConfig = {
 // @public
 export function resolveStreamMode(view: StreamView, type?: Exclude<keyof StreamView, "mode">, key?: string): StreamMode;
 
-// @public
-export function resolveStreamView(ui: ResolvedConfig["ui"], name: string): StreamView;
-
 // @public (undocumented)
 export const RESOURCE_TYPES: readonly ["plugins", "skills", "commands", "themes"];
 

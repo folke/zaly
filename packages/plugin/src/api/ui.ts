@@ -13,10 +13,12 @@ import type {
   AppState,
   CustomWidgets,
   SessionNodeWidget,
+  StreamView,
   StreamWidget,
   ToolWidget,
 } from "../types.ts"
 
+import { defaultSettings } from "@zaly/config"
 import { readonly } from "@zaly/shared"
 import { TerminalApi } from "./terminal.ts"
 import { ThemesApi } from "./themes.ts"
@@ -81,6 +83,7 @@ export class UiApi {
         startup: { ready: {} },
         status,
         view: this.#host.config.$.ui.viewCycle[0],
+        views: structuredClone(this.#host.config.$.ui.views),
         working: busy,
       }
     }
@@ -100,6 +103,30 @@ export class UiApi {
   /** Return `true` for yes, `false` for no, or `undefined` if dismissed or unavailable. */
   async confirm(opts: string | ConfirmProps): Promise<boolean | undefined> {
     return this.#host.dialog?.confirm(opts)
+  }
+
+  get view(): StreamView & { name: string } {
+    this.#plugin.assertLoaded()
+    for (const name of [this.state.view, this.#host.config.$.ui.viewCycle[0]]) {
+      const view = this.state.views[name]
+      if (view) return { ...view, name }
+    }
+    return { ...defaultSettings.ui.views.preview, name: "preview" }
+  }
+
+  set view(value: string | (StreamView & { name: string })) {
+    this.#plugin.assertActive()
+    if (!this.interactive) return
+    const state = this.#plugin.host.state
+    if (!state) return
+    const name = typeof value === "string" ? value : value.name
+    if (typeof value !== "string") {
+      const { name: _, ...view } = value
+      state.views = { ...state.views, [name]: view }
+    }
+    if (!Object.hasOwn(state.views, name) || !state.views[name])
+      throw new Error(`View does not exist: \`${name}\``)
+    state.view = name
   }
 
   /**

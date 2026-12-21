@@ -2,7 +2,7 @@ import type { Tasks } from "@zaly/agent"
 import type { StreamMode, StreamView, WidgetMode } from "@zaly/config"
 import type { App } from "../../src/app/app.ts"
 
-import { defaultSettings, resolveStreamMode, resolveStreamView } from "@zaly/config"
+import { defaultSettings, resolveStreamMode } from "@zaly/config"
 import { WidgetCollection } from "@zaly/plugin/widgets"
 import { createStore } from "@zaly/tui"
 
@@ -24,13 +24,17 @@ export function toolAppFixture(
       ...opts.views,
     } as Record<string, StreamView>,
   })
-  const state = createStore({ view: opts.mode ?? "preview" })
+  const state = createStore({ view: opts.mode ?? "preview", views: structuredClone(ui.views) })
   return {
     $: { ui },
     agent,
     ctx: { $agent: agent, widgets: new WidgetCollection() },
     getMode(this: App, type?: Exclude<keyof StreamView, "mode">, key?: string) {
-      return resolveStreamMode(resolveStreamView(this.$.ui, this.state.view), type, key)
+      const view =
+        this.state.views[this.state.view] ??
+        this.state.views[this.$.ui.viewCycle[0]] ??
+        defaultSettings.ui.views.preview
+      return resolveStreamMode(view, type, key)
     },
     state,
   }

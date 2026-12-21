@@ -6,7 +6,7 @@ import { expect, test, vi } from "vitest"
 import { ConfigManager } from "../src/config.ts"
 import { defaultSettings } from "../src/defaults.ts"
 import { validateConfig } from "../src/schemas/config.ts"
-import { resolveStreamMode, resolveStreamView, validateViewCycle } from "../src/views.ts"
+import { resolveStreamMode, validateViewCycle } from "../src/views.ts"
 
 test("stream modes use the last matching glob and fall back to the view mode", () => {
   const view = {
@@ -35,12 +35,6 @@ test("every registered stream category can have independent overrides", () => {
   expect(resolveStreamMode(view, "message", "notice:background")).toBe("hidden")
   expect(resolveStreamMode(view, "session:custom", "todo:list")).toBe("compact")
   expect(resolveStreamMode(view, "session:state", "todo:list")).toBe("full")
-})
-
-test("unknown active views fall back to the first cycle entry, not record insertion order", () => {
-  const ui = { ...defaultSettings.ui, viewCycle: ["compact", "full"] }
-  expect(resolveStreamView(ui, "missing")).toBe(ui.views.compact)
-  expect(resolveStreamView(ui, "full")).toBe(ui.views.full)
 })
 
 test("cycles must be nonempty, unique, and reference defined merged views", () => {

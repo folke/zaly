@@ -240,8 +240,8 @@ test("invisible assistant messages do not render tool calls or results", async (
 })
 
 test("message rules hide registered kinds, not ordinary conversation messages", async () => {
-  const previous = app.$.ui.views
-  app.$.ui.views = { ...previous, focus: { mode: "preview", message: { "*": "hidden" } } }
+  const previous = app.state.views
+  app.state.views = { ...previous, focus: { mode: "preview", message: { "*": "hidden" } } }
   app.state.view = "focus"
   app.ctx.widgets.register({ type: "message", kind: "notice", render: () => "CUSTOM_NOTICE" })
   try {
@@ -255,6 +255,6 @@ test("message rules hide registered kinds, not ordinary conversation messages", 
     expect(output).not.toContain("CUSTOM_NOTICE")
   } finally {
     app.state.view = "preview"
-    app.$.ui.views = previous
+    app.state.views = previous
   }
 })

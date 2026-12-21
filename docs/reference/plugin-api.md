@@ -698,6 +698,13 @@ confirm(opts: string | ConfirmProps): Promise<boolean | undefined>
 
 Return `true` for yes, `false` for no, or `undefined` if dismissed or unavailable.
 
+### api.ui.view
+
+```ts
+view: StreamView & { name: string }
+set view(value: string | (StreamView & { name: string }))
+```
+
 ### api.ui.overlay
 
 ```ts

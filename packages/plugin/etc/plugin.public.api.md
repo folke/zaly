@@ -137,6 +137,7 @@ export type AppStartup = {
 // @public (undocumented)
 export type AppState = AgentState & {
     view: string;
+    views: Partial<Record<string, StreamView>>;
     gitBranch?: string;
     working: boolean;
     scroll: {
@@ -430,6 +431,13 @@ export class UiApi {
     get theme(): Theme;
     set theme(theme: Theme);
     get themes(): ThemesApi;
+    // (undocumented)
+    get view(): StreamView & {
+        name: string;
+    };
+    set view(value: string | (StreamView & {
+        name: string;
+    }));
 }
 
 // @public (undocumented)

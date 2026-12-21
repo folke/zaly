@@ -1,14 +1,16 @@
 import type { AgentContextEvents, AgentEvents, TaskMeta } from "@zaly/agent"
 import type { StreamEvent, ToolContext } from "@zaly/ai"
+import type { ResolvedConfig } from "@zaly/config"
 import type { PluginHost } from "../src/host/types.ts"
-import type { CustomWidget } from "../src/types.ts"
+import type { AppState, CustomWidget } from "../src/types.ts"
 
 import { createAgent, searchRegistry } from "@zaly/agent"
 import { Session } from "@zaly/agent/session"
 import { defineTool, justText, runTool } from "@zaly/ai"
+import { defaultSettings, resolveStreamMode } from "@zaly/config"
 import { Emitter } from "@zaly/shared"
 import { Logger } from "@zaly/shared/logger"
-import { effect, signal } from "@zaly/tui"
+import { createStore, effect, signal } from "@zaly/tui"
 import { Dialog } from "@zaly/tui/services/dialog"
 import { defaultTheme, themeRegistry } from "@zaly/tui/themes"
 import { input } from "@zaly/tui/widgets/input"
@@ -2485,5 +2487,148 @@ describe("PluginApi", () => {
     await (agent as any).emit("status", { status: { phase: "idle" } })
     expect(status).toHaveBeenCalledTimes(1)
     expect(any).toHaveBeenCalledTimes(3)
+  })
+})
+
+describe("ui.view", () => {
+  const cleanups: (() => Promise<void>)[] = []
+  afterEach(async () => {
+    for (const cleanup of cleanups.splice(0).toReversed()) await cleanup()
+  })
+
+  async function setup() {
+    const h = host()
+    const config: ResolvedConfig = structuredClone(defaultSettings)
+    Object.assign(h.config, { $: config })
+    const state = createStore<AppState>({
+      busy: false,
+      cwd: "/repo",
+      scroll: { below: 0, offset: 0, total: 0 },
+      startup: { ready: {} },
+      status: "ready",
+      view: config.ui.viewCycle[0],
+      views: structuredClone(config.ui.views),
+      working: false,
+    })
+    h.state = state
+    const result = await loadPlugin(moduleFile("export default function plugin() {}"), h)
+    if (!result.ok) throw result.error
+    const plugin = result.plugin
+    cleanups.push(() => plugin.dispose())
+    return { api: plugin.api.ui, config, h, plugin, state }
+  }
+
+  test("reads and selects existing views reactively without writing config", async () => {
+    const { api, config, state } = await setup()
+    let mode: string | undefined
+    const off = effect(() => {
+      mode = api.view.mode
+    })
+    try {
+      expect(api.view).toEqual({ ...config.ui.views.preview, name: "preview" })
+      api.view = "compact"
+      expect(state.view).toBe("compact")
+      expect(api.state.view).toBe("compact")
+      expect(mode).toBe("compact")
+      expect(config.ui.viewCycle[0]).toBe("preview")
+    } finally {
+      off()
+    }
+  })
+
+  test("an unknown active view falls back to the configured default, not insertion order", async () => {
+    const { api, config, state } = await setup()
+    config.ui.viewCycle = ["compact", "full"]
+    state.view = "missing"
+    expect(api.view).toEqual({ name: "compact", ...config.ui.views.compact })
+    api.view = "full"
+    expect(api.view).toEqual({ name: "full", ...config.ui.views.full })
+  })
+
+  test("defines and replaces a runtime view, rather than merging its old overrides", async () => {
+    const { api, config, state } = await setup()
+    const before = state.views
+    api.view = { name: "focus", mode: "preview", reasoning: "hidden", tool: { "*": "compact" } }
+    expect(state.views).not.toBe(before)
+    expect(Object.hasOwn(state.views.focus!, "name")).toBe(false)
+    expect(api.view).toMatchObject({ name: "focus", mode: "preview", reasoning: "hidden" })
+    expect(Object.hasOwn(config.ui.views, "focus")).toBe(false)
+    expect(config.ui.viewCycle).not.toContain("focus")
+
+    let mode = ""
+    const off = effect(() => {
+      mode = resolveStreamMode(state.views[state.view]!, "tool", "read")
+    })
+    try {
+      expect(mode).toBe("compact")
+      api.view = { name: "focus", mode: "full" }
+      expect(mode).toBe("full")
+      expect(api.view).toEqual({ name: "focus", mode: "full" })
+      expect(api.view.tool).toBeUndefined()
+      expect(api.view.reasoning).toBeUndefined()
+    } finally {
+      off()
+    }
+  })
+
+  test.each(["missing", "toString", "constructor", "__proto__"])(
+    "rejects absent view %s without changing state",
+    async (name) => {
+      const { api, state } = await setup()
+      const before = state.views
+      expect(() => {
+        api.view = name
+      }).toThrow("View does not exist")
+      expect(state.view).toBe("preview")
+      expect(state.views).toBe(before)
+    }
+  )
+
+  test("rejects an own view entry whose definition is undefined", async () => {
+    const { api, state } = await setup()
+    state.views = { ...state.views, missing: undefined }
+    const before = state.views
+    expect(Object.hasOwn(state.views, "missing")).toBe(true)
+    expect(() => {
+      api.view = "missing"
+    }).toThrow("View does not exist")
+    expect(state.view).toBe("preview")
+    expect(state.views).toBe(before)
+  })
+
+  test("allows view names that also exist on JavaScript objects or stores", async () => {
+    const { api } = await setup()
+    for (const name of ["set", "toString", "constructor", "__proto__"]) {
+      api.view = { name, mode: "full" }
+      api.view = "preview"
+      api.view = name
+      expect(api.view).toEqual({ name, mode: "full" })
+    }
+  })
+
+  test("unloading a plugin does not roll back its shared view selection or definitions", async () => {
+    const { api, plugin, state } = await setup()
+    api.view = { name: "focus", mode: "compact" }
+    await plugin.dispose()
+    expect(state.view).toBe("focus")
+    expect(state.views.focus).toEqual({ mode: "compact" })
+    expect(() => api.view).toThrow("is not loaded")
+    expect(() => {
+      api.view = "full"
+    }).toThrow("is not loaded")
+  })
+
+  test("headless state uses the configured default and view assignment is a no-op", async () => {
+    const { api, config, h } = await setup()
+    config.ui.viewCycle = ["focus"]
+    config.ui.views.focus = { mode: "full", reasoning: "compact" }
+    ;(h as PluginHost).renderer = undefined
+    h.state = undefined
+    expect(api.state.view).toBe("focus")
+    expect(api.view).toEqual({ name: "focus", mode: "full", reasoning: "compact" })
+    api.view = "compact"
+    api.view = { name: "temporary", mode: "compact" }
+    expect(api.view.name).toBe("focus")
+    expect(Object.hasOwn(config.ui.views, "temporary")).toBe(false)
   })
 })

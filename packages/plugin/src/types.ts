@@ -11,7 +11,7 @@ import type {
   Tool,
   ToolResult,
 } from "@zaly/ai"
-import type { StreamMode } from "@zaly/config"
+import type { StreamMode, StreamView } from "@zaly/config"
 import type { AnyStyle } from "@zaly/tui"
 import type { Props, WidgetFactory } from "@zaly/tui/widgets/widget"
 
@@ -127,6 +127,8 @@ export type AgentState = {
 export type AppState = AgentState & {
   /** The active stream view name. */
   view: string
+  /** The available stream views. */
+  views: Partial<Record<string, StreamView>>
   /** The current git branch, if any. */
   gitBranch?: string
   /** True if the agent is busy, or the app is doing something like OAuth login. */

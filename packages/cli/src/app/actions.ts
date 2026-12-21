@@ -256,23 +256,10 @@ export function appActions({ app }: { app: App }) {
       fn: async (action) => {
         let next: string | undefined
         if (action.key) {
-          const views: string[] = []
-          for (const v of app.$.ui.viewCycle) {
-            if (!app.$.ui.views[v]) {
-              app.notify(
-                `View **${v}** from \`config.ui.viewCycle\` is not defined in \`config.ui.views\`.`,
-                {
-                  level: "warn",
-                  title: "Widget View",
-                }
-              )
-              continue
-            }
-            views.push(v)
-          }
+          const views = app.$.ui.viewCycle
           if (views.length) next = views[(views.indexOf(app.state.view) + 1) % views.length]
         } else {
-          const items = Object.entries(app.$.ui.views)
+          const items = Object.entries(app.state.views)
             .filter(([, view]) => !!view)
             .map(([name, view]) => ({
               desc: inspect(view, { colors: true, indent: 0, style: app.renderer.ctx.style }),
