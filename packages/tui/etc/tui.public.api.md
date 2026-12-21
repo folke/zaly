@@ -408,6 +408,7 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
     get ctx(): MountCtx | undefined;
     focus(): this;
     getLayout(ctx: RenderCtx): Promise<Layout | undefined>;
+    get groupIdx(): number;
     // (undocumented)
     hide(): this;
     get id(): number;

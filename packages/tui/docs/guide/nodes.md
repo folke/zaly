@@ -4,21 +4,40 @@ Every widget in `@zaly/tui` is a `Node`. Nodes have reactive state, a parent/chi
 
 ## State
 
-State is a shallow Proxy. Any `state.field = value` write auto-invalidates the node, which triggers a re-render on the next tick.
+State is a shallow reactive Proxy. Changing a field tracked by a node's render or layout invalidates that node, which triggers a re-render on the next tick.
 
 ```ts
 const t = text({ content: "hello" })
 t.state.content = "bye" // re-renders next tick
 ```
 
-Batched writes via `setState({...})`:
+Batched writes via `state.set({...})`:
 
 ```ts
-input.setState({ cursor: 0, value: "" }) // one invalidate, not two
+input.state.set({ cursor: 0, value: "" })
 ```
 
 > [!IMPORTANT]
 > The proxy is _shallow_. Mutating a nested object or array in place (e.g. `state.padding[0] = 1`) does **not** invalidate. Reassign the whole field, or call `this.invalidate()` manually after the mutation.
+
+## Stream groups
+
+Set `state.group` to a string or reactive string accessor to group consecutive
+visible stream blocks. The stream assigns each block a read-only, reactive
+`node.groupIdx`: the first block is `0`, the next matching block is `1`, and so
+on. A custom widget can use `groupIdx > 0` to omit repeated headers or spacing.
+
+Blocks with `visible: false` do not increment or break a run. A visible block
+without a group, or with a different group, starts a new run. Array factories
+group their top-level children across entry boundaries; an empty array adds no
+boundary. Ordinary descendants inside a block do not get independent indexes.
+Nodes outside the stream have index `0`.
+
+Grouping metadata survives suspension without retaining widget instances. An
+unseen lazy entry is an unknown boundary until materialized; the stream does not
+load history merely to discover groups. Suspended metadata reflects its last
+materialized state and is refreshed when revived. Already committed native
+scrollback rows keep their rendered appearance.
 
 ## Lifecycle
 

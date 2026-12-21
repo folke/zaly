@@ -14,6 +14,7 @@ import {
   createSuspenseBoundary,
   provideContext,
   SuspenseContext,
+  unwrap,
   withOwner,
 } from "../core/reactive.ts"
 import {
@@ -67,6 +68,14 @@ interface StreamEntry {
   index: number
   indexedBlocks?: readonly number[]
   measuredHeight?: number
+  groups?: StreamGroup[]
+  groupTail?: { group?: string; index: number }
+}
+
+type StreamGroup = {
+  group?: string
+  visible: boolean
+  index: number
 }
 type HistoryAnchor = {
   entry?: StreamEntry
@@ -164,6 +173,8 @@ const SCROLLBACK_BATCH = 8
 export class Stream extends Surface<StreamEvents> {
   readonly type = "stream"
   #ordered: StreamEntry[] = []
+  #groupDirty = 0
+  #groupDirtyEnd = 0
   #live = new Set<StreamEntry>()
   #rowEnds: number[] = []
   #moved = new Map<number, StreamEntry>()
@@ -249,6 +260,8 @@ export class Stream extends Surface<StreamEvents> {
       freeze: () => {
         if (resolved.mounted) resolved.unmount()
         resolved.off("invalidate", invalidate)
+        resolved.setGroupIdx(0)
+        if (grouped) for (const child of resolved.children) child.setGroupIdx(0)
       },
       node: resolved,
     }
@@ -538,9 +551,71 @@ export class Stream extends Surface<StreamEvents> {
     return this.scroll(lines)
   }
 
-  async #renderState(s: RenderState, ctx: RenderCtx): Promise<void> {
+  #captureGroups(entry: StreamEntry, state: RenderState): void {
+    const live = state.live
+    if (!live) return
+    const nodes = state.grouped ? live.node.children : [live.node]
+    const groups = nodes.map((node) =>
+      node.with(() => ({
+        group: unwrap(node.state.group),
+        index: 0,
+        visible: node.visible,
+      }))
+    )
+    const previous = entry.groups
+    if (
+      previous?.length === groups.length &&
+      groups.every(
+        (group, i) => group.group === previous[i].group && group.visible === previous[i].visible
+      )
+    )
+      return
+    entry.groups = groups
+    this.#groupDirty = Math.min(this.#groupDirty, entry.index)
+    this.#groupDirtyEnd = Math.max(this.#groupDirtyEnd, entry.index)
+  }
+
+  #applyGroups(entry: StreamEntry, state: RenderState): void {
+    const live = state.live
+    if (!live) return
+    const nodes = state.grouped ? live.node.children : [live.node]
+    for (const [i, node] of nodes.entries()) node.setGroupIdx(entry.groups?.[i]?.index ?? 0)
+  }
+
+  #indexGroups(): void {
+    let tail = this.#ordered[this.#groupDirty - 1]?.groupTail
+    for (let i = this.#groupDirty; i < this.#ordered.length; i++) {
+      const entry = this.#ordered[i]
+      const previous = entry.groupTail
+      // Unseen entries are boundaries. Do not materialize history just to find groups.
+      if (!entry.groups) tail = { index: 0 }
+      for (const group of entry.groups ?? []) {
+        group.index = 0
+        if (!group.visible) continue
+        if (group.group !== undefined && group.group === tail?.group) group.index = tail.index + 1
+        tail = { group: group.group, index: group.index }
+      }
+      entry.groupTail = tail
+      if (entry.state) this.#applyGroups(entry, entry.state)
+      // A boundary or unchanged tail stops propagation through the remaining history.
+      if (
+        i >= this.#groupDirtyEnd &&
+        previous &&
+        previous.group === tail?.group &&
+        previous.index === tail?.index
+      )
+        break
+    }
+    this.#groupDirty = this.#ordered.length
+    this.#groupDirtyEnd = 0
+  }
+
+  async #renderState(entry: StreamEntry, s: RenderState, ctx: RenderCtx): Promise<void> {
     const live = s.live
     if (!live) return
+    this.#captureGroups(entry, s)
+    this.#indexGroups()
+    this.#applyGroups(entry, s)
     // Once rows have committed, keep their original layout width so row
     // offsets still apply to the uncommitted part of the node.
     const prev = s.rows ?? []
@@ -590,6 +665,8 @@ export class Stream extends Surface<StreamEvents> {
       this.#ordered[start + i] = ordered[i]
       ordered[i].index = start + i
       this.#indexDirty = Math.min(this.#indexDirty, start + i)
+      this.#groupDirty = Math.min(this.#groupDirty, start + i)
+      this.#groupDirtyEnd = Math.max(this.#groupDirtyEnd, start + i)
     }
   }
 
@@ -685,6 +762,10 @@ export class Stream extends Surface<StreamEvents> {
       if (!current()) return 0
       // Keep the failure in the transcript without retrying the factory on every paint.
       entry.create = undefined
+      entry.groups = [{ index: 0, visible: true }]
+      this.#groupDirty = Math.min(this.#groupDirty, entry.index)
+      this.#groupDirtyEnd = Math.max(this.#groupDirtyEnd, entry.index)
+      this.#indexGroups()
       entry.state = {
         commit: 0,
         committedRows: [],
@@ -699,7 +780,7 @@ export class Stream extends Surface<StreamEvents> {
     }
     try {
       this.#mountLive(state.live)
-      await this.#renderState(state, ctx)
+      await this.#renderState(entry, state, ctx)
     } catch (error) {
       state.live.freeze()
       throw error
@@ -939,9 +1020,12 @@ export class Stream extends Surface<StreamEvents> {
     const catchUp = this.#catchUpReady
     this.#catchUpReady = false
     const live = [...this.#live]
+    this.#sortSticky()
+    for (const entry of live) this.#captureGroups(entry, entry.state!)
+    this.#indexGroups()
     await Promise.all(
       live.map(async (entry) => {
-        await this.#renderState(entry.state!, ctx)
+        await this.#renderState(entry, entry.state!, ctx)
         if (current()) this.#cacheRows(entry, ctx)
       })
     )
@@ -949,6 +1033,7 @@ export class Stream extends Surface<StreamEvents> {
     await Promise.resolve()
     if (!current()) return
     this.#sortSticky()
+    this.#indexGroups()
     const viewport = await this.#prepareHistory(ctx, old, current)
     if (!viewport || !current()) return
     const { animation, rebased, request } = viewport
@@ -1207,6 +1292,8 @@ export class Stream extends Surface<StreamEvents> {
     this.resetPaint()
     const live = this.#live
     this.#ordered = opts.keepNodes ? this.#ordered.slice(this.#commitIndex) : []
+    this.#groupDirty = 0
+    this.#groupDirtyEnd = this.#ordered.length - 1
     this.#live = new Set()
     this.#rowEnds = []
     this.#moved.clear()

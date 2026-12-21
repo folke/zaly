@@ -15,6 +15,8 @@ import type { Reactive } from "./reactive.ts"
 interface BaseState extends FlexState, LayoutState {
   /** Sticky nodes stay at the bottom of the stream and don't scroll up with the rest of the content. */
   sticky?: boolean
+  /** Consecutive visible stream blocks with the same group share a zero-based groupIdx. */
+  group?: Reactive<string | undefined>
 }
 
 export type State<T extends object = object> = T & BaseState

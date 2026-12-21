@@ -4,7 +4,7 @@ import type { ActionCtx, ActionDef, NodeActionMap } from "../input/actions.ts"
 import type { RoutedKey, RoutedPaste } from "../input/router.ts"
 import type { SurfaceType } from "../renderer/renderer.ts"
 import type { MountCtx, RenderCtx } from "./ctx.ts"
-import type { Ref, SignalStore } from "./reactive.ts"
+import type { Ref, Signal, SignalStore } from "./reactive.ts"
 import type { Layout, State } from "./state.ts"
 
 import { Emitter } from "@zaly/shared"
@@ -65,6 +65,7 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
   #state: SignalStore<T>
   #ctx?: MountCtx
   #renderHeight = signal<number | undefined>(undefined)
+  #groupIdx?: Signal<number>
   readonly #id = ++nextNodeId
   #actionTargets = new Set<Node>()
   #mountAc?: AbortController
@@ -320,6 +321,16 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
     return this.#renderHeight.get()
   }
 
+  /** Zero-based index in this node's consecutive visible stream group; zero outside a stream. */
+  get groupIdx(): number {
+    return (this.#groupIdx ??= signal(0)).get()
+  }
+
+  /** @internal Assigned by the stream before rendering. */
+  setGroupIdx(index: number): void {
+    if (index !== 0 || this.#groupIdx) (this.#groupIdx ??= signal(0)).set(index)
+  }
+
   protected abstract _render(ctx: RenderCtx): Promise<string[]> | string[]
 
   add(child: Node): this {
@@ -424,6 +435,7 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
     void this.emit("unmount")
     this.#ctx.input.blur(this)
     this.#ctx = undefined
+    this.#groupIdx?.set(0)
     return this
   }
 
