@@ -1,7 +1,7 @@
 import type { RenderCtx } from "../core/ctx.ts"
 import type { Terminal } from "./terminal.ts"
 
-import { sliceAnsi, stringWidth } from "@zaly/shared/ansi"
+import { sliceAnsi, stringWidth, textAnchors } from "@zaly/shared/ansi"
 import { applyDefaultColors, RESET, stripAnsiBg } from "../style/ansi.ts"
 
 export type FrameOp = (terminal: Terminal) => void
@@ -180,10 +180,21 @@ export class RenderFrame {
     }
   }
 
-  paint(): { rows: number; ops: number } {
-    const ops = this.#ops.length
+  paint(cursorId?: number): { rows: number; ops: number } {
+    let ops = this.#ops.length
     this.flush()
     const rows = this.#ops.length - ops
+    if (cursorId !== undefined) {
+      for (let row = 0; row < this.#next.length; row++) {
+        const anchor = textAnchors(this.#next[row]).find(
+          ({ id, column }) => id === cursorId && column < this.terminal.cols
+        )
+        if (!anchor) continue
+        this.queue((terminal) => terminal.write(terminal.moveTo(row + 1, anchor.column + 1)))
+        ops++
+        break
+      }
+    }
     const defaults = this.defaults.fg + this.defaults.bg
     if (this.#ops.length === 0) return { ops, rows }
     if (defaults) this.terminal.write(RESET + defaults)

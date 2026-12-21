@@ -36,6 +36,18 @@ export function stripAnsi(s: string, opts?: {
     keepStyles?: boolean;
 }): string;
 
+// @public
+export function stripTextAnchors(s: string): string;
+
+// @public
+export function textAnchor(id: number): string;
+
+// @public
+export function textAnchors(s: string): {
+    id: number;
+    column: number;
+}[];
+
 // @public (undocumented)
 export const truncateAnsi: (s: string, width: number, ellipsis?: string) => string;
 

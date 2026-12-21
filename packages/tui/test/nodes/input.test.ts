@@ -1,6 +1,6 @@
 import type { RoutedKey, RoutedPaste } from "../../src/input/router.ts"
 
-import { stripAnsi } from "@zaly/shared/ansi"
+import { stripAnsi, stripTextAnchors } from "@zaly/shared/ansi"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -688,9 +688,15 @@ describe("Input — end-to-end via router + keymap", () => {
 })
 
 describe("Input — render", () => {
+  // Position anchors are layout metadata; assertions here concern visible cursor styling.
+  async function renderInput(n: ReturnType<typeof input>, context: ReturnType<typeof createCtx>) {
+    const rows = await n.render(context)
+    return rows.map(stripTextAnchors)
+  }
+
   test("empty + placeholder renders the placeholder", async () => {
     const n = input({ placeholder: "type here" })
-    const rows = await n.render(ctx(20))
+    const rows = await renderInput(n, ctx(20))
     expect(rows).toHaveLength(1)
     expect(rows[0]).toContain("type here")
   })
@@ -698,20 +704,20 @@ describe("Input — render", () => {
   test("placeholder is shown even when focused (with cursor overlay)", async () => {
     const n = input({ placeholder: "type here" })
     void n.emit("focus")
-    const rows = await n.render(ctx(20))
+    const rows = await renderInput(n, ctx(20))
     expect(rows[0]).toContain("t")
     expect(rows[0]).toContain("ype here")
   })
 
   test("renders value when non-empty", async () => {
     const n = input({ value: "hello" })
-    const rows = await n.render(ctx(20))
+    const rows = await renderInput(n, ctx(20))
     expect(rows[0]).toContain("hello")
   })
 
   test("renders multiple rows for a value with newlines", async () => {
     const n = input({ value: "one\ntwo" })
-    const rows = await n.render(ctx(20))
+    const rows = await renderInput(n, ctx(20))
     expect(rows).toHaveLength(2)
     expect(rows[0]).toMatch(/^one/)
     expect(rows[1]).toMatch(/^two/)
@@ -721,7 +727,7 @@ describe("Input — render", () => {
     const n = input({ cursor: 4, value: "one\ntwo" })
     n.mount(mockMountCtx("ui"))
     void n.emit("focus")
-    const rows = await n.render(cursorCtx(20))
+    const rows = await renderInput(n, cursorCtx(20))
     expect(rows).toEqual(["one", "Two"])
   })
 
@@ -732,7 +738,7 @@ describe("Input — render", () => {
 
     n.mount(mockMountCtx("ui"))
     void n.emit("focus")
-    const rows = await n.render(cursorCtx(40))
+    const rows = await renderInput(n, cursorCtx(40))
     expect(rows).toEqual(["asdasdaddd", "sdss", "█", "sss kkkdddd"])
   })
 
@@ -741,7 +747,7 @@ describe("Input — render", () => {
     n.mount(mockMountCtx("ui"))
     void n.emit("focus")
 
-    const rows = await n.render(markedCursorCtx(20))
+    const rows = await renderInput(n, markedCursorCtx(20))
 
     expect(rows).toEqual(["가<a>"])
   })
@@ -750,7 +756,7 @@ describe("Input — render", () => {
     const n = input({ cursor: text.length, value: `${text}a` })
     n.mount(mockMountCtx("ui"))
     void n.emit("focus")
-    expect(await n.render(markedCursorCtx(20))).toEqual([`${text}<a>`])
+    expect(await renderInput(n, markedCursorCtx(20))).toEqual([`${text}<a>`])
   })
 
   test("cursorLeft from the end of a multiline input visibly moves onto the last char", async () => {
@@ -761,13 +767,13 @@ describe("Input — render", () => {
     n.actions["input.cursorLeft"]()
     expect(n.state.cursor).toBe(value.length - 1)
 
-    const rows = await n.render(cursorCtx(20))
+    const rows = await renderInput(n, cursorCtx(20))
     expect(rows).toEqual(["one", "two", "three", "fouR"])
   })
 
   test("word-wraps a long line across multiple rows", async () => {
     const n = input({ value: "hello world foo bar" })
-    const rows = await n.render(ctx(10))
+    const rows = await renderInput(n, ctx(10))
     expect(rows.length).toBeGreaterThan(1)
     expect(rows.join("")).toContain("hello")
     expect(rows.join("")).toContain("bar")
@@ -775,26 +781,26 @@ describe("Input — render", () => {
 
   test("soft-wrap suppresses one leading continuation space", async () => {
     const n = input({ value: "hello world" })
-    const rows = await n.render(ctx(5))
+    const rows = await renderInput(n, ctx(5))
     expect(rows).toEqual(["hello", "world"])
   })
 
   test("soft-wrap preserves additional intentional continuation spaces", async () => {
     const n = input({ value: "hello  world" })
-    const rows = await n.render(ctx(5))
+    const rows = await renderInput(n, ctx(5))
     expect(rows).toEqual(["hello", " ", "world"])
   })
 
   test("explicit newline preserves leading whitespace", async () => {
     const n = input({ value: "hello\n world" })
-    const rows = await n.render(ctx(5))
+    const rows = await renderInput(n, ctx(5))
     expect(rows).toEqual(["hello", " ", "world"])
   })
 
   test("cursor at end of a wrapped line renders without crashing", async () => {
     const n = input({ value: "hello world" })
     void n.emit("focus")
-    const rows = await n.render(ctx(5))
+    const rows = await renderInput(n, ctx(5))
     expect(rows.length).toBeGreaterThan(1)
     expect(rows.join("")).toContain("hello")
     expect(rows.join("")).toContain("world")
@@ -807,7 +813,7 @@ describe("Input — render", () => {
     void n.emit("focus")
     const renderCtx = cursorCtx(20)
     const visible = async () => {
-      const rows = await n.render(renderCtx)
+      const rows = await renderInput(n, renderCtx)
       return rows.map((row) => stripAnsi(row))
     }
     expect(await visible()).toEqual(["four", "five█", "↑ 3"])
@@ -841,7 +847,7 @@ describe("Input — render", () => {
     })
     n.mount(mockMountCtx("ui"))
     void n.emit("focus")
-    const rows = await n.render(cursorCtx(5))
+    const rows = await renderInput(n, cursorCtx(5))
     expect(rows.map((row) => stripAnsi(row))).toEqual(["hello", "World"])
     n.actions["input.cursorUp"]()
     expect(n.state.cursor).toBe(0)
@@ -852,14 +858,14 @@ describe("Input — render", () => {
     n.mount(mockMountCtx("ui"))
     void n.emit("focus")
     const renderCtx = cursorCtx(20)
-    expect(await n.render(renderCtx)).toEqual(["One"])
+    expect(await renderInput(n, renderCtx)).toEqual(["One"])
     n.actions["input.cursorDown"]()
-    expect(await n.render(renderCtx)).toEqual(["Two"])
+    expect(await renderInput(n, renderCtx)).toEqual(["Two"])
   })
 
   test("row width matches ctx width (padded)", async () => {
     const n = input({ value: "x" })
-    const rows = await n.render(ctx(10))
+    const rows = await renderInput(n, ctx(10))
     expect(rows[0]).toMatch(/^x/)
   })
 })

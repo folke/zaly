@@ -7,6 +7,7 @@
  * escape sequences through the helpers exposed below.
  */
 
+import { stripTextAnchors } from "@zaly/shared/ansi"
 import { inspect } from "node:util"
 
 export interface TerminalWriter {
@@ -344,7 +345,7 @@ export class Terminal {
   /** Low-level write. Use escape helpers + this to emit sequences. */
   write(s: string): void {
     if (!this.#started) return
-    this.#stdout.write(s)
+    this.#stdout.write(stripTextAnchors(s))
   }
 
   #write(s: string): void {

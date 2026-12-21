@@ -12,6 +12,15 @@ input({ placeholder: "Type a message…" }).on("submit", ({ value }) => {
 })
 ```
 
+## Cursor and input methods
+
+The focused input paints its caret as styled text and keeps the hidden terminal
+cursor at the same screen position for input-method candidate windows. This
+works in the UI and in overlays, including wrapped and vertically scrolled
+inputs. Parent clipping and overlay composition determine whether the caret is
+visible; a clipped or covered caret does not supply a terminal cursor position.
+Only the focused input in a focused terminal supplies the cursor anchor.
+
 ## Undo and redo
 
 Use `Ctrl+-` or `Ctrl+_` to undo, and `Ctrl+.` to redo. On Windows,

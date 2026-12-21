@@ -6,6 +6,9 @@ import {
   splitAnsi,
   stringWidth,
   stripAnsi,
+  stripTextAnchors,
+  textAnchor,
+  textAnchors,
   truncateAnsi,
   wrapAnsi,
 } from "../src/ansi.ts"
@@ -82,5 +85,58 @@ describe("splitAnsi", () => {
       "foo",
       "bar",
     ])
+  })
+})
+
+describe("text position anchors", () => {
+  test("are zero-width and can be removed without removing styles", () => {
+    const text = `\x1b[31m中${textAnchor(42)}🙂x\x1b[0m`
+    expect(stringWidth(text)).toBe(5)
+    expect(textAnchors(text)).toEqual([{ column: 2, id: 42 }])
+    expect(stripTextAnchors(text)).toBe("\x1b[31m中🙂x\x1b[0m")
+    expect(stripAnsi(text)).toBe("中🙂x")
+  })
+
+  test("slices retain anchors only when their following cell is included", () => {
+    const text = `ab${textAnchor(7)}cdef`
+    expect(textAnchors(sliceAnsi(text, 0, 2))).toEqual([])
+    expect(textAnchors(sliceAnsi(text, 2, 5))).toEqual([{ column: 0, id: 7 }])
+    expect(textAnchors(sliceAnsi(text, 1, 4))).toEqual([{ column: 1, id: 7 }])
+    expect(textAnchors(sliceAnsi(text, 3))).toEqual([])
+    expect(stripAnsi(sliceAnsi(text, 1, 4))).toBe("bcd")
+  })
+
+  test("slicing styled wide text preserves the actual rendered column", () => {
+    const clean = "\x1b[32ma中🙂z\x1b[0m"
+    const marked = `\x1b[32ma中${textAnchor(3)}🙂z\x1b[0m`
+    for (const start of [0, 1, 2, 3]) {
+      const slice = sliceAnsi(marked, start)
+      expect(stripAnsi(slice)).toBe(stripAnsi(sliceAnsi(clean, start)))
+      expect(textAnchors(slice)).toEqual([
+        { column: stringWidth(sliceAnsi(clean, start, 3)), id: 3 },
+      ])
+    }
+  })
+
+  test("multiple anchors retain their relative positions", () => {
+    const text = `${textAnchor(1)}a${textAnchor(2)}bc${textAnchor(3)}d`
+    expect(textAnchors(sliceAnsi(text, 1, 4))).toEqual([
+      { column: 0, id: 2 },
+      { column: 2, id: 3 },
+    ])
+  })
+
+  test("anchor-aware slicing does not duplicate image payloads", () => {
+    const apc = "\x1b_image-data\x1b\\"
+    const text = sliceAnsi(`${apc}ab${textAnchor(4)}cd`, 1, 4)
+    expect(text.split(apc)).toHaveLength(2)
+    expect(textAnchors(text)).toEqual([{ column: 1, id: 4 }])
+    expect(stripAnsi(text)).toBe("bcd")
+  })
+
+  test("wrapping and splitting keep anchors on their own rows", () => {
+    const rows = splitAnsi(wrapAnsi(`\x1b[31mab${textAnchor(6)}c def\x1b[0m`, 3))
+    expect(textAnchors(rows[0])).toEqual([{ column: 2, id: 6 }])
+    expect(rows.slice(1).flatMap(textAnchors)).toEqual([])
   })
 })

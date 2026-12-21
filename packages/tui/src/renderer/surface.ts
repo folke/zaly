@@ -112,7 +112,10 @@ export abstract class Surface<E extends {} = never> extends Emitter<SurfaceEvent
     return (this.#rendering ??= (async () => {
       this.#dirty = false
       await this._render(ownFrame)
-      if (frame === undefined) this.$r.terminal.sync(() => ownFrame.paint())
+      if (frame === undefined)
+        this.$r.terminal.sync(() =>
+          ownFrame.paint(this.$r.input.terminalFocus ? this.$r.input.focused?.id : undefined)
+        )
     })().finally(() => {
       this.#rendering = undefined
     }))

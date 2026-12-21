@@ -10,7 +10,7 @@ import type { Size } from "../layout/size.ts"
 import type { StyleBuilder } from "../style/builder.ts"
 
 import { hash, isPromiseLike } from "@zaly/shared"
-import { sliceAnsi, stringWidth, stripAnsi } from "@zaly/shared/ansi"
+import { sliceAnsi, stringWidth, stripAnsi, textAnchor } from "@zaly/shared/ansi"
 import { fileDetect } from "@zaly/shared/detect"
 import { countNewlines, normalizeEol } from "@zaly/shared/text"
 import { basename } from "pathe"
@@ -736,9 +736,13 @@ export class Input extends Node<InputState, InputEvents> {
       const end = col + (char ? Math.max(1, stringWidth(char)) : 1)
       const at = char ? sliceAnsi(rest, 0, end - col) : ""
       if (!at && col >= width) {
-        rows.splice(++cursorRow, 0, ctx.style.inverse(" "))
+        rows.splice(++cursorRow, 0, textAnchor(this.id) + ctx.style.inverse(" "))
       } else {
-        rows[index] = sliceAnsi(row, 0, col) + ctx.style.inverse(at || " ") + sliceAnsi(row, end)
+        rows[index] =
+          sliceAnsi(row, 0, col) +
+          textAnchor(this.id) +
+          ctx.style.inverse(at || " ") +
+          sliceAnsi(row, end)
       }
     }
 

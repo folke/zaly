@@ -1,3 +1,4 @@
+import { textAnchor } from "@zaly/shared/ansi"
 import { afterEach, describe, expect, test } from "vitest"
 import { createCtx } from "../../src/core/ctx.ts"
 import { Frame } from "../../src/renderer/frame.ts"
@@ -71,6 +72,44 @@ describe("Frame default colors", () => {
     paint.scrollUp(1, 5, 1, (t) => t.write(t.scrollUp(1)))
     paint.paint()
     expect(writer.all).toBe(`\x1b[0m\x1b[31m\x1b[44m${terminal.scrollUp(1)}\x1b[0m`)
+  })
+
+  test("restores the focused native cursor last, without transmitting anchor markers", () => {
+    const { frame, terminal, writer } = setup()
+    const paint = frame.begin()
+    paint.set(2, `ab${textAnchor(42)}cd`)
+    paint.commitBase()
+    paint.paint(42)
+    expect(writer.all).not.toContain("zaly-anchor")
+    expect(writer.all.endsWith(`${terminal.moveTo(2, 3)}\x1b[0m`)).toBe(true)
+    writer.clear()
+    expect(frame.begin().paint(42)).toEqual({ ops: 1, rows: 0 })
+    expect(writer.all).toContain(terminal.moveTo(2, 3))
+  })
+
+  test("covered, unfocused and offscreen anchors do not move the cursor", () => {
+    const { frame, terminal, writer } = setup()
+    const paint = frame.begin()
+    paint.set(2, `ab${textAnchor(42)}cd`)
+    paint.overlay(2, 3, "X")
+    paint.set(3, `${"a".repeat(20)}${textAnchor(42)}z`)
+    paint.set(4, `ab${textAnchor(99)}cd`)
+    paint.set(6, `${textAnchor(42)}offscreen`)
+    paint.paint(42)
+    expect(writer.all).not.toContain(terminal.moveTo(2, 3))
+    expect(writer.all).not.toContain(terminal.moveTo(3, 21))
+    expect(writer.all).not.toContain(terminal.moveTo(4, 3))
+    expect(writer.all).not.toContain("zaly-anchor")
+  })
+
+  test("selection styling preserves a focused anchor", () => {
+    const { ctx } = testFrame()
+    const { frame, terminal, writer } = setup()
+    const paint = frame.begin()
+    paint.set(2, `ab${textAnchor(42)}cd`)
+    paint.highlight(2, 2, 5, ctx)
+    paint.paint(42)
+    expect(writer.all).toContain(terminal.moveTo(2, 3))
   })
 
   test("restores terminal defaults if a queued operation throws", () => {

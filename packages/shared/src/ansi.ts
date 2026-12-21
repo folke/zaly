@@ -16,6 +16,27 @@ const KITTY_PLACEHOLDER = "\u{10eeee}"
 const KITTY_SENTINEL_START = 0xe0_00
 const KITTY_SENTINEL_RE = /[\ue000-\uf8ff]/g
 const isBun = !!process.versions.bun
+const TEXT_ANCHOR_PREFIX = "\x1b]99999;zaly-anchor;"
+const TEXT_ANCHOR_RE = /\x1b\]99999;zaly-anchor;(\d+)\x07/g
+
+/** Internal zero-width position marker. Strip before sending text to a terminal. */
+export function textAnchor(id: number): string {
+  return `${TEXT_ANCHOR_PREFIX}${id}\x07`
+}
+
+/** Read position markers as zero-based terminal-cell columns. */
+export function textAnchors(s: string): { id: number; column: number }[] {
+  if (!s.includes(TEXT_ANCHOR_PREFIX)) return []
+  return [...s.matchAll(TEXT_ANCHOR_RE)].map((match) => ({
+    column: stringWidth(s.slice(0, match.index)),
+    id: Number(match[1]),
+  }))
+}
+
+/** Remove internal position markers without changing styles or visible text. */
+export function stripTextAnchors(s: string): string {
+  return s.includes(TEXT_ANCHOR_PREFIX) ? s.replace(TEXT_ANCHOR_RE, "") : s
+}
 
 // ---- APC-aware text primitives ----------------------------------------
 //
@@ -67,6 +88,26 @@ export function stripAnsi(s: string, opts: { keepStyles?: boolean } = {}): strin
 /** Cell-aware substring preserving SGR state. APC escapes are re-
  *  prepended to the slice output so they stay attached to the row. */
 export function sliceAnsi(s: string, start: number, end?: number): string {
+  if (s.includes(TEXT_ANCHOR_PREFIX)) {
+    const anchors = textAnchors(s)
+    const clean = stripTextAnchors(s)
+    const sliced = sliceAnsi(clean, start, end)
+    const { apc, rest } = extractApc(sliced)
+    const width = stringWidth(rest)
+    // An anchor belongs to the cell following it, never to the slice ending there.
+    const included = anchors
+      .filter(({ column }) => column >= Math.max(0, start) && (end === undefined || column < end))
+      .map(({ id, column }) => ({ at: stringWidth(sliceAnsi(clean, start, column)), id }))
+      .filter(({ at }) => at < width)
+    if (!included.length) return sliced
+    let ret = apc
+    let offset = 0
+    for (const { id, at } of included) {
+      ret += sliceAnsi(rest, offset, at) + textAnchor(id)
+      offset = at
+    }
+    return ret + sliceAnsi(rest, offset)
+  }
   const { apc, rest } = extractApc(s)
   if (!isBun) return apc + _sliceAnsi(rest, start, end)
 

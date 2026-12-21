@@ -634,7 +634,7 @@ export class Renderer extends Emitter<RenderEvents> {
     // arrived first.
     this.terminal.flushTransmits()
     this.terminal.sync(() => {
-      const s = frame.paint()
+      const s = frame.paint(this.input.terminalFocus ? this.input.focused?.id : undefined)
       this.stats.inc("paint-ops", s.ops)
       this.stats.inc("paint-rows", s.rows)
     })
