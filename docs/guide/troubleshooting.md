@@ -41,7 +41,7 @@ flags can deliberately suppress discovery.
 ## Terminal rendering or shortcuts
 
 Try a directly supported terminal without a multiplexer, and compare fullscreen
-with `zaly --mode scrollback`. Use slash-command alternatives when a modified key
+with `zaly --renderer scrollback`. Use slash-command alternatives when a modified key
 is not delivered correctly. Inline images are currently integrated with Ghostty
 and Kitty; see [terminal support](./index.md#terminal-support).
 

@@ -5,10 +5,10 @@
 The default is fullscreen. To preserve native terminal scrollback instead:
 
 ```sh
-zaly --mode scrollback
+zaly --renderer scrollback
 ```
 
-Or set `ui.mode` in [configuration](../config/index.md). No terminal
+Or set `ui.renderer` in [configuration](../config/index.md). No terminal
 customization is required to get started.
 
 ## Composer

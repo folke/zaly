@@ -119,8 +119,9 @@ export const defaultSettings: {
         header: string[];
         images: true;
         listHeight: number;
-        mode: "fullscreen";
+        mode: "preview";
         reasoning: true;
+        renderer: "fullscreen";
         sessionTree: ("assistant" | "reasoning" | "tools")[];
         shiki: "auto";
         theme: string;
@@ -196,7 +197,8 @@ export type ResolvedConfig = {
     search?: SearchOptions;
     mcp?: Record<string, McpServerConfig>;
     ui: {
-        mode: "scrollback" | "fullscreen";
+        renderer: "scrollback" | "fullscreen";
+        mode: "preview" | "compact" | "full";
         copyOnSelect: boolean;
         collapsedTools: string[];
         images: boolean;

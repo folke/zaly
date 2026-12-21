@@ -91,7 +91,8 @@ apiKey?: string | Record<string, string>;
 
 ```ts
 ui?: {
-  mode?: "scrollback" | "fullscreen";
+  renderer?: "scrollback" | "fullscreen";
+  mode?: "preview" | "compact" | "full";
   copyOnSelect?: boolean;
   collapsedTools?: Array<string>;
   images?: boolean;
@@ -109,10 +110,10 @@ ui?: {
 
 Types: [`ShikiSelection`](#type-shikiselection)
 
-### `ui.mode`
+### `ui.renderer`
 
 ```ts
-mode?: "scrollback" | "fullscreen";
+renderer?: "scrollback" | "fullscreen";
 ```
 
 Terminal display mode. Scrollback preserves terminal history/search; fullscreen uses an alternate screen with a fixed footer.

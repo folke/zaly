@@ -27,7 +27,7 @@ Run `zaly --help` or `zaly models --help` for installed-version help. See [insta
 | `--yolo`, `-y` | `boolean` | Use the yolo permissions preset (allow everything) |
 | `--permission` | `readonly, permissive, yolo` | Permission preset (readonly=allow reads except protected credentials, permissive=also allow workspace/temp/cache writes, yolo=allow all file access). Overrides `yolo` if both are present. |
 | `--print-config` | `boolean` | Print the resolved config and exit |
-| `--mode` | `scrollback, fullscreen` | Terminal mode |
+| `--renderer` | `scrollback, fullscreen` | Terminal mode |
 
 ## zaly models
 

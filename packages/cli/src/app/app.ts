@@ -155,7 +155,7 @@ export class App {
       import("@zaly/tui/widgets/box"),
       import("./composer.ts"),
     ])
-    const mode = this.ctx.flags.mode ?? this.$.ui.mode
+    const mode = this.ctx.flags.renderer ?? this.$.ui.renderer
 
     const themes = await this.#ctx.themes()
 

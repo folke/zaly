@@ -444,11 +444,11 @@ export async function editConfig(app: App, opts: { scope?: "user" | "project" } 
       },
     }),
     option({
-      desc: "Fullscreen mode enables mouse support and a fixed footer, but looses native scrollback and search. (requires restart)",
-      name: "Terminal mode",
-      notify: () => "Restart `zaly` for the new terminal mode to take effect.",
+      desc: "The fullscreen renderer enables mouse support and a fixed footer, but looses native scrollback and search. (requires restart)",
+      name: "Terminal Renderer",
+      notify: () => "Restart `zaly` for the new terminal renderer to take effect.",
       options: ["scrollback", "fullscreen"],
-      prop: ["ui", "mode"],
+      prop: ["ui", "renderer"],
     }),
     toggle({
       desc: "Show agent reasoning traces in the UI",

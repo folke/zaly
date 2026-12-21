@@ -54,13 +54,21 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "mode": {
+        "renderer": {
           "type": "string",
           "enum": [
             "scrollback",
             "fullscreen"
           ],
           "description": "Terminal display mode. Scrollback preserves terminal history/search; fullscreen uses an alternate screen with a fixed footer."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "preview",
+            "compact",
+            "full"
+          ]
         },
         "copyOnSelect": {
           "type": "boolean"

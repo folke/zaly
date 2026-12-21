@@ -24,6 +24,7 @@ export const defaultSettings = {
     listHeight: 10,
     mode: "fullscreen",
     reasoning: true,
+    renderer: "fullscreen",
     sessionTree: ["assistant", "reasoning", "tools"],
     shiki: "auto",
     theme: "tokyonight-moon",

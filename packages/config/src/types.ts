@@ -44,7 +44,8 @@ export type ResolvedConfig = {
   mcp?: Record<string, McpServerConfig>
   ui: {
     /** Terminal display mode. Scrollback preserves terminal history/search; fullscreen uses an alternate screen with a fixed footer. */
-    mode: "scrollback" | "fullscreen"
+    renderer: "scrollback" | "fullscreen"
+    mode: "preview" | "compact" | "full"
     copyOnSelect: boolean
     /** Tools whose result body should be hidden in the UI. */
     collapsedTools: string[]

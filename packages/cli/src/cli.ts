@@ -178,7 +178,7 @@ export function mainCommand(cli = new Cli()) {
         type: "boolean",
         description: "Print the resolved config and exit",
       },
-      mode: {
+      renderer: {
         type: "enum",
         options: ["scrollback", "fullscreen"],
         description: "Terminal mode",

@@ -26,6 +26,7 @@ function validRules(value: unknown): value is string[] | undefined {
 
 export function migrateConfig(input: unknown): void {
   if (!isObj(input)) return
+
   if (isObj(input.permissions) && input.permissions.preset === "strict") {
     input.permissions.preset = "readonly"
     // oxlint-disable-next-line no-console -- show this migration in the startup sticky log
@@ -33,10 +34,21 @@ export function migrateConfig(input: unknown): void {
       'The "strict" permissions preset has been removed and migrated to "readonly". Reads are now allowed except for protected credentials and explicit read denies; writes still require approval.'
     )
   }
+
+  // Migrate `mode` to `renderer`
+  if (isObj(input.ui)) {
+    const m = input.ui.mode
+    if (typeof m === "string" && ["fullscreen", "scrollback"].includes(m)) {
+      input.ui.renderer = m
+      delete input.ui.mode
+    }
+  }
+
   if (Object.hasOwn(input, "plugins")) {
     if (!Object.hasOwn(input, "packs")) input.packs = input.plugins
     delete input.plugins
   }
+
   if (isObj(input.resources)) {
     for (const [id, res] of Object.entries(input.resources)) {
       if (!isObj(res)) continue
