@@ -154,7 +154,7 @@ export const fetchTool = defineTool({
     args,
     ctx: ToolContext
   ): Promise<{ content: (Attachment | MetaPart | TextPart)[]; meta: FetchToolMeta }> {
-    if (args.format === "raw" && args.jsonpath !== undefined)
+    if (args.format === "raw" && args.jsonpath?.length)
       throw new Error("jsonpath cannot be combined with format: raw")
     const t0 = Date.now()
     const url = new URL(args.url)
@@ -241,7 +241,7 @@ export const fetchTool = defineTool({
       } else if (file.format === "markdown") outputFormat = "markdown"
     }
 
-    if (args.jsonpath !== undefined) {
+    if (args.jsonpath) {
       if (outputFormat !== "json") throw new Error("jsonpath requires a valid JSON response")
       // Lazy-import — `jsonpath-plus` is only paid for when actually used,
       // and it bundles to a few hundred KB which we'd rather not load on
