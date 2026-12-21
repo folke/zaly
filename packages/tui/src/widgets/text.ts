@@ -32,7 +32,7 @@ export type TextCtx = {
  * text(({ style }) => style.ok(`✓ ${count}`)) // ctx-aware
  * ```
  */
-export type TextContent = Reactive<string> | ((ctx: TextCtx) => Reactive<string>)
+export type TextContent = Reactive<string> | ((ctx: TextCtx) => string)
 
 export interface TextStyle extends Style<false> {
   content: TextContent

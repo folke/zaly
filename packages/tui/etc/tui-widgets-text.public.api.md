@@ -19,7 +19,7 @@ export function text(content: TextContent, style?: Omit<State<TextStyle>, "conte
 export function text(style: State<TextStyle>): Text;
 
 // @public
-export type TextContent = Reactive<string> | ((ctx: TextCtx) => Reactive<string>);
+export type TextContent = Reactive<string> | ((ctx: TextCtx) => string);
 
 // @public (undocumented)
 export function textContent(content: TextContent, ctx?: TextCtx): string;

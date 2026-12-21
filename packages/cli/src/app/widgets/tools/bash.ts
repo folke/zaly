@@ -125,15 +125,14 @@ export const bashRenderer: ToolRenderer<BashTool> = {
           code({ code: command, lang: "bash", style: false, wrap: "word" })
         ),
         text({
-          content: (ctx) =>
-            memo(() => {
-              const content = props.result?.content
-              if (!content) return "…"
-              return formatLines(justText(content), {
-                limit: props.mode === "full" ? undefined : -PREVIEW_LINE_LIMIT,
-                style: ctx.style.muted,
-              }).join("\n")
-            }),
+          content: (ctx) => {
+            const content = props.result?.content
+            if (!content) return "…"
+            return formatLines(justText(content), {
+              limit: props.mode === "full" ? undefined : -PREVIEW_LINE_LIMIT,
+              style: ctx.style.muted,
+            }).join("\n")
+          },
           style: "muted",
           wrap: "word",
         })

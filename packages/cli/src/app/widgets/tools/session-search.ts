@@ -89,15 +89,14 @@ export const sessionSearchRenderer: ToolRenderer<SessionSearchTool> = {
                 ),
               fallback: () =>
                 text({
-                  content: (ctx) =>
-                    memo(() => {
-                      const content = props.result?.content
-                      if (!content) return "…"
-                      return formatLines(justText(content), {
-                        limit: limit(),
-                        style: ctx.style.muted,
-                      }).join("\n")
-                    }),
+                  content: (ctx) => {
+                    const content = props.result?.content
+                    if (!content) return "…"
+                    return formatLines(justText(content), {
+                      limit: limit(),
+                      style: ctx.style.muted,
+                    }).join("\n")
+                  },
                   style: "muted",
                   wrap: "word",
                 }),
