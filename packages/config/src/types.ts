@@ -23,6 +23,18 @@ export type ResourceFilter = {
   }
 }
 
+export type WidgetMode = "compact" | "preview" | "full"
+export type StreamMode = WidgetMode | "hidden"
+
+export type StreamView = {
+  mode?: WidgetMode
+  reasoning?: StreamMode
+  tool?: Record<string, StreamMode>
+  message?: Record<string, StreamMode>
+  "session:custom"?: Record<string, StreamMode>
+  "session:state"?: Record<string, StreamMode>
+}
+
 export type FooterConfig = {
   left: string[]
   right: string[]
@@ -45,16 +57,15 @@ export type ResolvedConfig = {
   ui: {
     /** Terminal display mode. Scrollback preserves terminal history/search; fullscreen uses an alternate screen with a fixed footer. */
     renderer: "scrollback" | "fullscreen"
-    mode: "preview" | "compact" | "full"
+    /** Stream widget views */
+    views: Partial<Record<string, StreamView>>
+    /** Order of views cycled with Ctrl+o. The first view is the default */
+    viewCycle: string[]
     copyOnSelect: boolean
-    /** Tools whose result body should be hidden in the UI. */
-    collapsedTools: string[]
     /** Render images, if supported by the terminal */
     images: boolean
     /** Maximum number of visible rows in selection lists, like pickers and autocomplete. */
     listHeight: number
-    /** Whether to show the reasoning trace in the UI. */
-    reasoning: boolean
     /** Theme name or path to custom theme file */
     theme: string
     /** Syntax highlighting: auto uses the theme's Shiki counterpart or generates from its syntax slots; a bundled name overrides it. */

@@ -77,10 +77,10 @@ export class UiApi {
       state = {
         busy,
         cwd: this.#plugin.api.agent.cwd,
-        mode: "preview",
         scroll: { below: 0, offset: 0, total: 0 },
         startup: { ready: {} },
         status,
+        view: this.#host.config.$.ui.viewCycle[0],
         working: busy,
       }
     }

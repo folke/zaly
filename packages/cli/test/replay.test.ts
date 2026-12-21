@@ -14,6 +14,7 @@ import { join, resolve } from "pathe"
 import { expect, test, vi } from "vitest"
 import { replay } from "../src/app/replay.ts"
 import { switchSession } from "../src/core/session.ts"
+import { toolAppFixture } from "./helpers/tool-app.ts"
 
 test("a cancelled session switch neither resets nor replays the stream and closes the candidate", async () => {
   const dir = await mkdtemp(join(tmpdir(), "zaly-cancel-session-"))
@@ -153,8 +154,7 @@ test.each([18, 19, 20])("replay preserves edit results with %i later messages", 
   ]
   const nodes: Node[] = []
   const app = {
-    $: { ui: { reasoning: false, collapsedTools: [] } },
-    state: { mode: "preview" },
+    ...toolAppFixture(),
     ctx: { widgets: new WidgetCollection() },
     config: { paths: { cwd: process.cwd() } },
     renderer: {
@@ -188,8 +188,7 @@ test("replay renders user-only Bash commands and output outside model context", 
   const session = await Session.load()
   const nodes: Node[] = []
   const app = {
-    $: { ui: { reasoning: false, collapsedTools: [] } },
-    state: { mode: "preview" },
+    ...toolAppFixture(),
     ctx: { widgets: new WidgetCollection() },
     config: { paths: { cwd: process.cwd() } },
     renderer: {
@@ -268,8 +267,7 @@ test("completed tail tools show their result in the first replay frame", async (
   const frames: { sticky: boolean; output: string }[] = []
   const ctx = await createCtx({ width: 100 })
   const app = {
-    $: { ui: { reasoning: false, collapsedTools: [] } },
-    state: { mode: "preview" },
+    ...toolAppFixture(),
     ctx: { widgets: new WidgetCollection() },
     config: { paths: { cwd: process.cwd() } },
     renderer: {
@@ -315,8 +313,7 @@ test("replay renders retained state records, not state carried by a compaction c
     const nodes: Node[] = []
     const ctx = await createCtx({ width: 100 })
     const app = {
-      $: { ui: { reasoning: false, collapsedTools: [] } },
-      state: { mode: "preview" },
+      ...toolAppFixture(),
       ctx: { widgets },
       config: { paths: { cwd: process.cwd() } },
       renderer: {
@@ -359,8 +356,7 @@ test.each([false, true])(
     await session.add({ role: "assistant", content: "[second](README.md)" })
     const nodes: Node[] = []
     const app = {
-      $: { ui: { reasoning: false, collapsedTools: [] } },
-      state: { mode: "preview" },
+      ...toolAppFixture(),
       ctx: { widgets: new WidgetCollection() },
       config: { paths: { cwd: resolve("unrelated-project") } },
       renderer: {

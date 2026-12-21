@@ -52,6 +52,8 @@ import { SessionNode } from '@zaly/agent/session';
 import { SessionNodesOpts } from '@zaly/agent/session';
 import { Simplify } from '@zaly/shared';
 import { Static } from 'typebox/type';
+import { StreamMode } from '@zaly/config';
+import { StreamView } from '@zaly/config';
 import { TaskInfo } from '@zaly/agent';
 import { TextContent } from '@zaly/tui/widgets/text';
 import { Theme } from '@zaly/tui';
@@ -62,6 +64,7 @@ import { ToolDef } from '@zaly/ai';
 import { ToolResult } from '@zaly/ai';
 import { ToolReturn } from '@zaly/ai';
 import { WidgetFactory } from '@zaly/tui/widgets/widget';
+import { WidgetMode } from '@zaly/config';
 
 // @public (undocumented)
 export type AbortableEventType = { [K in BuiltinEventType]: (typeof events)[K] extends {
@@ -133,6 +136,7 @@ export type AppStartup = {
 
 // @public (undocumented)
 export type AppState = AgentState & {
+    view: string;
     gitBranch?: string;
     working: boolean;
     scroll: {
@@ -141,7 +145,6 @@ export type AppState = AgentState & {
         below: number;
     };
     startup: AppStartup;
-    mode: WidgetMode;
 };
 
 // @public (undocumented)
@@ -201,7 +204,7 @@ export type Listener<T extends ApiEventType> = (event: ApiEvent<T>, ctx: PluginA
 // @public (undocumented)
 export type MessageProps<T extends Role = Role> = {
     readonly message: Message<T>;
-    readonly mode: WidgetMode;
+    readonly mode: StreamMode;
 };
 
 // @public (undocumented)
@@ -305,7 +308,7 @@ export type SessionNodeProps<T extends "state" | "custom", Data extends object =
     readonly node: Omit<SessionNode<T>, "data"> & {
         readonly data: Readonly<Partial<Data>>;
     };
-    readonly mode: WidgetMode;
+    readonly mode: StreamMode;
 };
 
 // @public (undocumented)
@@ -336,6 +339,10 @@ export class StateApi {
         scope?: PluginStateScope;
     }): Promise<void>;
 }
+
+export { StreamMode }
+
+export { StreamView }
 
 // @public (undocumented)
 export type StreamWidget<P extends Props = {}> = WidgetFactory<P> & {
@@ -371,7 +378,7 @@ export type ToolProps<T extends Tool = Tool> = {
     readonly pending: boolean;
     readonly result?: ToolResultSnapshot<T>;
     readonly params: Readonly<Partial<ParamsOf<T>>>;
-    readonly mode: WidgetMode;
+    readonly mode: StreamMode;
 };
 
 // @public (undocumented)
@@ -443,8 +450,7 @@ export type WidgetKindProps<T extends CustomWidgetType> = T extends CustomWidget
     kind: string;
 } & P : never : never;
 
-// @public (undocumented)
-export type WidgetMode = "preview" | "compact" | "full";
+export { WidgetMode }
 
 // (No @packageDocumentation comment for this package)
 

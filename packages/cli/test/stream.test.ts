@@ -11,7 +11,10 @@ import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx } from "@zaly/tui"
 import { Box } from "@zaly/tui/widgets/box"
 import { afterEach, expect, test, vi } from "vitest"
+import { Renderer } from "../../tui/src/renderer/renderer.ts"
+import { MockReader, MockWriter } from "../../tui/test/renderer/mock.ts"
 import { attachStream } from "../src/app/stream.ts"
+import { toolAppFixture } from "./helpers/tool-app.ts"
 
 const ai = await import("@zaly/ai")
 
@@ -30,10 +33,9 @@ async function setup({ lazy = false } = {}) {
     session: new Emitter<SessionEvents>(),
   })
   const app = {
+    ...toolAppFixture(),
     agent,
-    state: { mode: "preview" },
     ctx: { widgets: new WidgetCollection() },
-    $: { ui: { collapsedTools: [], reasoning: true } },
     renderer: {
       stream: {
         append: (create: () => Node | readonly Node[], opts?: StreamAppendOptions) => {
@@ -278,7 +280,7 @@ test("live transcript entries can be recreated with settled content and the curr
     kind: "record",
     render: () => "new record renderer",
   })
-  view.state.mode = "compact"
+  view.state.view = "compact"
   view.nodes.push(...view.entries.flatMap(({ create }) => create()))
   const compact = await view.output()
   expect(compact).toContain("new compact: committed")
@@ -304,22 +306,42 @@ test("streamed compact blocks join across steps and keep their spacing on reviva
   await view.event({ type: "reasoning-delta", delta: "next thought" })
   await view.event({ type: "text-delta", delta: "assistant prose" })
   await view.event(call("call-1"))
-  await view.agent.emit("pending", { messages: [{ role: "user", content: "new turn" }] })
+  const user = { id: "new-turn", role: "user", content: "new turn" } as const
+  await view.agent.emit("pending", { messages: [user] })
   await view.event({ type: "reasoning-delta", delta: "new thought" })
+  view.stream.onMessage(user)
   view.stream.flush()
 
   const render = async () => {
-    view.nodes.push(...view.entries.flatMap(({ create }) => create()))
-    await view.output()
-    return view.nodes.map((node) => {
-      if (!(node instanceof Box)) throw new Error("Expected a transcript bubble")
-      return node.state.padding
+    const renderer = new Renderer({
+      altScreen: true,
+      hookSignals: false,
+      stdin: new MockReader(),
+      stdout: new MockWriter(160, 40),
     })
+    renderer.start()
+    try {
+      const blocks: Node[][] = []
+      for (const [index, { create }] of view.entries.entries())
+        renderer.stream.append(() => {
+          const nodes = [create()].flat()
+          blocks[index] = nodes
+          return nodes
+        })
+      await renderer.render()
+      view.nodes.push(...blocks.flat())
+      return view.nodes.map((node) => {
+        if (!(node instanceof Box)) throw new Error("Expected a transcript bubble")
+        return node.state.padding
+      })
+    } finally {
+      renderer.stop()
+    }
   }
   const gap = [1, 0, 0, 0]
   expect(await render()).toEqual([gap, gap, gap, gap, gap, gap, gap])
   await Promise.all(view.nodes.splice(0).map((node) => node.emit("unmount")))
-  view.state.mode = "compact"
+  view.state.view = "compact"
   const joined = [0, 0, 0, 0]
   expect(await render()).toEqual([gap, joined, joined, gap, gap, gap, gap])
 })

@@ -3,6 +3,7 @@ import type { App } from "../src/app/app.ts"
 
 import { expect, test, vi } from "vitest"
 import { createComposer } from "../src/app/composer.ts"
+import { toolAppFixture } from "./helpers/tool-app.ts"
 
 function setup() {
   const messages: [Message<"system">, Message<"assistant">, Message<"tool">] = [
@@ -31,7 +32,7 @@ function setup() {
   const append = vi.fn()
   const cwd = "/active-workspace"
   const app = {
-    $: { ui: { reasoning: false, collapsedTools: [] } },
+    ...toolAppFixture(),
     agent: { ctx: { cwd }, send, session: { addCustom }, useTool, waitIdle },
     config: { state: { $: { inputHistory: [] } }, paths: { cwd: process.cwd() } },
     renderer: { terminal: { rows: 30 }, stream: { append, scrollBottom: vi.fn(async () => {}) } },

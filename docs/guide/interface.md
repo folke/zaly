@@ -31,14 +31,46 @@ The history shows your messages, model responses, reasoning when enabled, and
 tool calls. A pending tool has not yet completed. Completed calls can show
 previews such as changed lines, file excerpts, or command output.
 
-Set `ui.mode` to `compact`, `preview`, or `full` to choose the initial widget detail
-level. **Ctrl+O** changes the detail level for the current session.
+**Ctrl+O** cycles through the names in `ui.viewCycle`; its first entry selects the
+initial view. `/view` opens a picker containing every defined view, starting at
+the active one. Selecting a view changes the current session, not the saved
+cycle. From a view outside the cycle, Ctrl+O returns to the first cycle entry.
 
-Some tools are collapsed to reduce noise. By default, `read` is collapsed: its
-call header still shows the file and returned line range. Configure
-`ui.collapsedTools` to choose which tool results stay collapsed. Expanded `read`
-and `fetch` results show image attachments inline on supported terminals and a
-text placeholder otherwise.
+Each named entry in `ui.views` has a default `mode`: `compact`, `preview`, or
+`full`. It can override reasoning, individual tools, registered message kinds,
+and custom session records. Overrides also accept `hidden`; ordinary user
+messages and assistant replies remain visible.
+
+```json
+{
+  "ui": {
+    "viewCycle": ["preview", "full", "compact"],
+    "views": {
+      "compact": {
+        "mode": "compact",
+        "reasoning": "hidden",
+        "tool": { "*": "hidden" }
+      },
+      "preview": {
+        "mode": "preview",
+        "tool": { "*": "compact", "bash": "full" }
+      }
+    }
+  }
+}
+```
+
+View definitions merge with the built-ins. Tool, `message`, `session:custom`, and
+`session:state` maps use glob patterns, with the last matching pattern winning.
+Tools match by name; registered messages and session records match by kind.
+Unmatched widgets use the view's `mode`, or `preview` when omitted. The cycle must
+be nonempty, contain no duplicate names, and refer to defined views. A one-view
+cycle is valid; Ctrl+O leaves that view unchanged.
+
+By default, the `preview` view renders `read` in compact mode: its call header
+still shows the file and returned line range. Expanded `read` and `fetch` results
+show image attachments inline on supported terminals and a text placeholder
+otherwise.
 
 ## Pickers and commands
 
@@ -91,7 +123,7 @@ Project settings and the working directory’s `.env` don’t select the editor.
 
 Model choice and reasoning effort affect future requests; changing them does not
 restart an already-running model response. Reasoning display is controlled by
-`ui.reasoning`, separately from the model's reasoning effort.
+the active view's `reasoning` mode, separately from the model's reasoning effort.
 
 Use `/session` for session information and `/context` to inspect what the agent
 currently has available. These are useful when understanding an unfamiliar

@@ -49,6 +49,13 @@ api.ui.registerWidget({
 When registering your own tool, you can pass `{ call, result }` as the second
 argument to `api.tools.register()` to infer renderer props from the tool definition.
 
+Stream widgets receive the resolved view mode in `props.mode`: `compact`,
+`preview`, `full`, or `hidden`. The host hides stream blocks configured as
+`hidden`; widget renderers do not need to implement hiding. Layout widgets
+receive the active view name through `props.view`, also available as
+`api.ui.state.view`. View rules match registered message kinds, not ordinary
+user messages or assistant replies.
+
 Live records and session replay use the same renderers. Replay currently uses
 renderers already registered when it starts; late plugin registration does not
 retroactively replace history.

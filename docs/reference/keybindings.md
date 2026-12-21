@@ -20,7 +20,7 @@ Override bindings with the `keymap` setting using these action IDs.
 | `app.scroll-up` | `pageup`, `ctrl-u` | Scroll up in the message history. |
 | `app.stop` | `esc` | Stop the current agent turn or running tool batch. |
 | `app.suspend` | `ctrl-z` | Suspend zaly to the shell; run fg to resume (Unix only). |
-| `app.widget-mode` | `ctrl-o` | Toggle between compact and preview widget display modes. |
+| `app.view` | `ctrl-o` | Cycle through the stream views |
 | `composer.edit` | `ctrl-g` | Edit the draft in an external editor. |
 | `composer.history` | `ctrl-r` | Browse and pick from recent composer inputs. |
 | `input.cursorDown` | `down` | move cursor down one line |

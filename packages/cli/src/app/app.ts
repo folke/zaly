@@ -1,11 +1,12 @@
 import type { Agent } from "@zaly/agent"
-import type { ConfigManager, ResolvedConfig } from "@zaly/config"
+import type { ConfigManager, ResolvedConfig, StreamMode, StreamView } from "@zaly/config"
 import type { AppStartup, AppState } from "@zaly/plugin"
-import type { ActionDef, Actions, Node, Renderer, SignalStore } from "@zaly/tui"
+import type { ActionDef, Actions, Node, Renderer, Signal, SignalStore } from "@zaly/tui"
 import type { CliContext } from "../core/ctx.ts"
 import type { Span } from "../core/timings.ts"
 import type { Composer } from "./composer.ts"
 
+import { resolveStreamMode, resolveStreamView } from "@zaly/config"
 import { createRenderer, createStore, effect, memo, signal, toAccessor, untrack } from "@zaly/tui"
 import { Dialog } from "@zaly/tui/services/dialog"
 import { Notifier } from "@zaly/tui/services/notifier"
@@ -39,20 +40,22 @@ export class App {
   // so that the user can see them (will be at the bottom of the stream)
   #stickyLogs: Node[] = []
   #state: SignalStore<InternalAppState>
+  #viewConfig: Signal<ResolvedConfig["ui"]>
   #working = signal(0)
 
   private constructor(ctx: CliContext) {
     this.#ctx = ctx
+    this.#viewConfig = signal(ctx.$.ui)
     this.#state = createStore<InternalAppState>(
       {
         busy: true,
         cwd: ctx.config.paths.cwd,
         footer: structuredClone(ctx.config.$.ui.footer),
         header: structuredClone(ctx.config.$.ui.header),
-        mode: ctx.config.$.ui.mode,
         scroll: { below: 0, offset: 0, total: 0 },
         startup: { ready: {} },
         status: "loading",
+        view: ctx.$.ui.viewCycle[0],
         working: true,
       },
       { equals: { usage: false } }
@@ -100,6 +103,10 @@ export class App {
 
   get ctx(): CliContext {
     return this.#ctx
+  }
+
+  getMode(type?: Exclude<keyof StreamView, "mode">, key = ""): StreamMode {
+    return resolveStreamMode(resolveStreamView(this.#viewConfig.get(), this.state.view), type, key)
   }
 
   track(k: Partial<AppStartup> | keyof AppStartup["ready"]): void {
@@ -187,7 +194,14 @@ export class App {
       if (themes.active.id === theme.id) themes.active = theme
     })
 
-    this.ctx.config.on("refresh", () => (this.#renderer.transparent = this.$.ui.transparent))
+    const refresh = () => {
+      const ui = this.$.ui
+      this.#renderer.transparent = ui.transparent
+      if (!ui.views[this.state.view]) this.state.view = ui.viewCycle[0]
+      this.#viewConfig.set(ui)
+    }
+    this.ctx.config.on("refresh", refresh)
+    this.ctx.config.on("update", refresh)
 
     this.#renderer.selection.on("selection", async ({ text }) => {
       if (!this.$.ui.copyOnSelect) return

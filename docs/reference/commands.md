@@ -126,6 +126,13 @@ Choose a color theme for the current TUI session.
 Action: `app.theme`
 
 
+## /view
+
+Cycle through the stream views
+
+Action: `app.view`
+
+
 ## /edit
 
 Edit the draft in an external editor.

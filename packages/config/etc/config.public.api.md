@@ -110,7 +110,6 @@ export const defaultSettings: {
     reasoning: "medium";
     trust: "ask";
     ui: {
-        collapsedTools: string[];
         copyOnSelect: true;
         footer: {
             left: string[];
@@ -119,14 +118,30 @@ export const defaultSettings: {
         header: string[];
         images: true;
         listHeight: number;
-        mode: "preview";
-        reasoning: true;
         renderer: "fullscreen";
         sessionTree: ("assistant" | "reasoning" | "tools")[];
         shiki: "auto";
         theme: string;
         transparent: false;
         treeHeight: number;
+        viewCycle: string[];
+        views: {
+            readonly preview: {
+                readonly mode: "preview";
+                readonly tool: {
+                    readonly read: "compact";
+                };
+            };
+            readonly compact: {
+                readonly mode: "compact";
+            };
+            readonly full: {
+                readonly mode: "full";
+                readonly tool: {
+                    readonly read: "preview";
+                };
+            };
+        };
     };
     compaction: {
         backgroundEnabled: true;
@@ -198,12 +213,11 @@ export type ResolvedConfig = {
     mcp?: Record<string, McpServerConfig>;
     ui: {
         renderer: "scrollback" | "fullscreen";
-        mode: "preview" | "compact" | "full";
+        views: Partial<Record<string, StreamView>>;
+        viewCycle: string[];
         copyOnSelect: boolean;
-        collapsedTools: string[];
         images: boolean;
         listHeight: number;
-        reasoning: boolean;
         theme: string;
         shiki: ShikiSelection;
         sessionTree: ("assistant" | "reasoning" | "tools" | "system")[];
@@ -261,6 +275,12 @@ export type ResolvedConfig = {
         npm: string[];
     };
 };
+
+// @public
+export function resolveStreamMode(view: StreamView, type?: Exclude<keyof StreamView, "mode">, key?: string): StreamMode;
+
+// @public
+export function resolveStreamView(ui: ResolvedConfig["ui"], name: string): StreamView;
 
 // @public (undocumented)
 export const RESOURCE_TYPES: readonly ["plugins", "skills", "commands", "themes"];
@@ -398,6 +418,22 @@ export type State = {
     inputHistory?: string[];
     custom?: Record<string, JsonObject>;
 };
+
+// @public (undocumented)
+export type StreamMode = WidgetMode | "hidden";
+
+// @public (undocumented)
+export type StreamView = {
+    mode?: WidgetMode;
+    reasoning?: StreamMode;
+    tool?: Record<string, StreamMode>;
+    message?: Record<string, StreamMode>;
+    "session:custom"?: Record<string, StreamMode>;
+    "session:state"?: Record<string, StreamMode>;
+};
+
+// @public (undocumented)
+export type WidgetMode = "compact" | "preview" | "full";
 
 // (No @packageDocumentation comment for this package)
 

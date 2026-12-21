@@ -131,6 +131,6 @@ provider quirks taking precedence. Unsupported choices are clamped to an availab
 level. On always-thinking models, `off` becomes the lowest supported effort;
 otherwise it disables thinking. Missing API configuration leaves provider defaults
 untouched. Older catalogs and custom models without this metadata remain supported.
-Showing reasoning in the UI (`ui.reasoning`) is separate from selecting effort.
+Showing reasoning in the UI (the active `ui.views` entry's `reasoning` mode) is separate from selecting effort.
 
 Check [CLI options](../reference/cli.md) for model-list filtering and startup flags.

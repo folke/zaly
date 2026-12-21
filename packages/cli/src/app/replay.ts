@@ -2,8 +2,7 @@ import type { Session, SessionNode } from "@zaly/agent/session"
 import type { Message } from "@zaly/ai"
 import type { App } from "./app.ts"
 
-import { BUILTIN_STATE } from "@zaly/agent/session"
-import { endsCompact, indexToolResults, messageWidgets, sessionNodeWidgets } from "./message.ts"
+import { indexToolResults, messageWidgets, sessionNodeWidgets } from "./message.ts"
 import { header } from "./widgets/header.ts"
 
 const REPLAY_LIMIT = 200
@@ -27,14 +26,14 @@ export async function replay({ app, session, header: showHeader }: ReplayOptions
   const results = indexToolResults(messages)
   const cwd = (message: Message) =>
     session.node(message)?.settings.cwd ?? session.settings.cwd ?? app.config.paths.cwd
-  const timeline = [...replayRecords(records, messages, app.$.ui.reasoning)]
+  const timeline = [...replayRecords(records, messages)]
   const nativeStart = renderer.terminal.altScreen ? timeline.length : timeline.length - REPLAY_LIMIT
   if (showHeader) renderer.stream.append(() => header(app), { scrollback: false })
-  for (const [index, { record, message, joinPrevious }] of timeline.entries()) {
+  for (const [index, { record, message }] of timeline.entries()) {
     renderer.stream.append(
       () =>
         (message
-          ? messageWidgets([message], app, { cwd, joinPrevious, results })
+          ? messageWidgets([message], app, { cwd, results })
           : sessionNodeWidgets(record, app)
         ).flatMap(({ widgets }) => widgets.map((create) => create())),
       { revive: true, scrollback: index >= nativeStart }
@@ -43,24 +42,21 @@ export async function replay({ app, session, header: showHeader }: ReplayOptions
   if (showHeader || timeline.length) await renderer.render()
 }
 
-function* replayRecords(records: SessionNode[], messages: Message[], reasoning: boolean) {
+function* replayRecords(records: SessionNode[], messages: Message[]) {
   const byId = new Map(messages.map((message) => [message.id, message]))
-  let joinPrevious = false
   // Projected summaries precede the retained tail.
   for (const record of records) {
     if (record.type !== "compact") continue
     const message = byId.get(record.uuid)
-    if (message) yield { joinPrevious: false, message, record }
+    if (message) yield { message, record }
   }
   for (const record of records) {
     if (record.type === "message") {
       const message = byId.get(record.uuid)
       if (!message) continue
-      yield { joinPrevious: joinPrevious && !message.kind, message, record }
-      joinPrevious = endsCompact(message, joinPrevious, reasoning)
+      yield { message, record }
     } else if (record.type === "custom" || record.type === "state") {
-      yield { joinPrevious: false, message: undefined, record }
-      if (record.type === "custom" || record.kind !== BUILTIN_STATE.settings) joinPrevious = false
+      yield { message: undefined, record }
     }
   }
 }

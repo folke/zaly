@@ -92,12 +92,11 @@ apiKey?: string | Record<string, string>;
 ```ts
 ui?: {
   renderer?: "scrollback" | "fullscreen";
-  mode?: "preview" | "compact" | "full";
+  views?: object;
+  viewCycle?: Array<string>;
   copyOnSelect?: boolean;
-  collapsedTools?: Array<string>;
   images?: boolean;
   listHeight?: number;
-  reasoning?: boolean;
   theme?: string;
   shiki?: ShikiSelection;
   sessionTree?: Array<"assistant" | "reasoning" | "tools" | "system">;
@@ -108,7 +107,7 @@ ui?: {
 };
 ```
 
-Types: [`ShikiSelection`](#type-shikiselection)
+Types: [`Simplify<DeepPartial<StreamView>>`](#type-simplify-deeppartial-streamview--), [`ShikiSelection`](#type-shikiselection)
 
 ### `ui.renderer`
 
@@ -120,13 +119,23 @@ Terminal display mode. Scrollback preserves terminal history/search; fullscreen 
 
 **Default:** `"fullscreen"`
 
-### `ui.mode`
+### `ui.views`
 
 ```ts
-mode?: "preview" | "compact" | "full";
+views?: Record<string, never>;
 ```
 
-**Default:** `"preview"`
+Types: [`Simplify<DeepPartial<StreamView>>`](#type-simplify-deeppartial-streamview--)
+
+### `ui.viewCycle`
+
+```ts
+viewCycle?: Array<string>;
+```
+
+Order of views cycled with Ctrl+o. The first view is the default
+
+**Default:** `["preview","full","compact"]`
 
 ### `ui.copyOnSelect`
 
@@ -135,16 +144,6 @@ copyOnSelect?: boolean;
 ```
 
 **Default:** `true`
-
-### `ui.collapsedTools`
-
-```ts
-collapsedTools?: Array<string>;
-```
-
-Tools whose result body should be hidden in the UI.
-
-**Default:** `["read"]`
 
 ### `ui.images`
 
@@ -165,16 +164,6 @@ listHeight?: number;
 Maximum number of visible rows in selection lists, like pickers and autocomplete.
 
 **Default:** `10`
-
-### `ui.reasoning`
-
-```ts
-reasoning?: boolean;
-```
-
-Whether to show the reasoning trace in the UI.
-
-**Default:** `true`
 
 ### `ui.theme`
 
@@ -654,6 +643,46 @@ type SearchOptions = {
 | --- | --- | --- | --- |
 | `provider` | `string` | — | Name of a registered search provider. |
 | `apiKey` | `string \| Record<string, string>` | — |  |
+
+### `Simplify<DeepPartial<StreamView>>` {#type-simplify-deeppartial-streamview--}
+
+Simplify a type by flattening its properties.
+
+```ts
+type Simplify<DeepPartial<StreamView>> = {
+  mode?: WidgetMode;
+  reasoning?: StreamMode;
+  tool?: Record<string, StreamMode>;
+  message?: Record<string, StreamMode>;
+  "session:custom"?: Record<string, StreamMode>;
+  "session:state"?: Record<string, StreamMode>;
+};
+```
+
+Types: [`WidgetMode`](#type-widgetmode), [`StreamMode`](#type-streammode)
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `mode` | [`WidgetMode`](#type-widgetmode) | — |  |
+| `reasoning` | [`StreamMode`](#type-streammode) | — |  |
+| `tool` | `Record<string, StreamMode>` | — |  |
+| `message` | `Record<string, StreamMode>` | — |  |
+| `session:custom` | `Record<string, StreamMode>` | — |  |
+| `session:state` | `Record<string, StreamMode>` | — |  |
+
+### `WidgetMode` {#type-widgetmode}
+
+```ts
+type WidgetMode = "compact" | "preview" | "full";
+```
+
+### `StreamMode` {#type-streammode}
+
+```ts
+type StreamMode = WidgetMode | "hidden";
+```
+
+Types: [`WidgetMode`](#type-widgetmode)
 
 ### `ShikiSelection` {#type-shikiselection}
 

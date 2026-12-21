@@ -451,17 +451,6 @@ export async function editConfig(app: App, opts: { scope?: "user" | "project" } 
       prop: ["ui", "renderer"],
     }),
     option({
-      desc: "Default widget mode",
-      name: "Widget Mode",
-      options: ["preview", "compact", "full"],
-      prop: ["ui", "mode"],
-    }),
-    toggle({
-      desc: "Show agent reasoning traces in the UI",
-      name: "Show Reasoning",
-      prop: ["ui", "reasoning"],
-    }),
-    option({
       desc: "Visible sections in the session tree",
       name: "Session Tree",
       prop: ["ui", "sessionTree"],

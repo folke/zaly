@@ -73,7 +73,11 @@ test("config accepts independently configurable background and blocking compacti
 })
 
 test("config preserves nested partials and plugin-defined tool names", () => {
-  const input = { ui: { collapsedTools: ["plugin-tool"] }, skills: {}, resources: { plugin: {} } }
+  const input = {
+    ui: { views: { preview: { tool: { "plugin-tool": "compact" } } } },
+    skills: {},
+    resources: { plugin: {} },
+  }
   expect(validateConfig(input)).toEqual({ ...input, keymap: {} })
 })
 

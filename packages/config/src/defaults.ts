@@ -13,7 +13,6 @@ export const defaultSettings = {
   reasoning: "medium",
   trust: "ask",
   ui: {
-    collapsedTools: ["read"],
     copyOnSelect: true,
     footer: {
       left: ["spinner zaly", "status", "scroll", "tasks", "cwd branch", "context", "usage", "*"],
@@ -22,14 +21,19 @@ export const defaultSettings = {
     header: ["logo welcome", "*"],
     images: true,
     listHeight: 10,
-    mode: "preview",
-    reasoning: true,
     renderer: "fullscreen",
     sessionTree: ["assistant", "reasoning", "tools"],
     shiki: "auto",
     theme: "tokyonight-moon",
     transparent: false,
     treeHeight: 30,
+    viewCycle: ["preview", "full", "compact"],
+    // oxlint-disable-next-line sort-keys
+    views: {
+      preview: { mode: "preview", tool: { read: "compact" } },
+      compact: { mode: "compact" },
+      full: { mode: "full", tool: { read: "preview" } },
+    } as const,
   },
   compaction: {
     backgroundEnabled: true,

@@ -105,8 +105,8 @@ corresponding default styles. When omitted, appearance is inferred from `bg`;
 if no concrete background is available, the fallback is dark. The system theme
 uses the detected terminal background or reported terminal appearance.
 
-Other appearance controls include `ui.renderer`, `ui.mode`, `ui.reasoning`, `ui.images`, and
-`ui.collapsedTools`. Start with the defaults and adjust individual settings rather
+Other appearance controls include `ui.renderer`, `ui.views`, `ui.viewCycle`, and
+`ui.images`. Start with the defaults and adjust individual settings rather
 than copying a full configuration snapshot. Inline graphics require a supported
 [terminal](../guide/index.md#terminal-support).
 

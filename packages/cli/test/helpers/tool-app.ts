@@ -1,18 +1,41 @@
 import type { Tasks } from "@zaly/agent"
-import type { WidgetMode } from "@zaly/plugin"
+import type { StreamMode, StreamView, WidgetMode } from "@zaly/config"
 import type { App } from "../../src/app/app.ts"
 
+import { defaultSettings, resolveStreamMode, resolveStreamView } from "@zaly/config"
 import { WidgetCollection } from "@zaly/plugin/widgets"
 import { createStore } from "@zaly/tui"
 
-export function toolApp(
-  opts: { tasks?: Tasks; mode?: WidgetMode; collapsedTools?: string[] } = {}
-): App {
+export function toolAppFixture(
+  opts: {
+    tasks?: Tasks
+    mode?: WidgetMode
+    tool?: Record<string, StreamMode>
+    views?: Record<string, StreamView>
+  } = {}
+) {
   const agent = opts.tasks ? { tasks: opts.tasks } : undefined
+  const ui = createStore({
+    ...defaultSettings.ui,
+    views: {
+      preview: { mode: "preview", tool: opts.tool },
+      compact: { mode: "compact" },
+      full: { mode: "full" },
+      ...opts.views,
+    } as Record<string, StreamView>,
+  })
+  const state = createStore({ view: opts.mode ?? "preview" })
   return {
-    $: { ui: createStore({ collapsedTools: opts.collapsedTools ?? [] }) },
+    $: { ui },
     agent,
     ctx: { $agent: agent, widgets: new WidgetCollection() },
-    state: createStore({ mode: opts.mode ?? "preview" }),
-  } as unknown as App
+    getMode(this: App, type?: Exclude<keyof StreamView, "mode">, key?: string) {
+      return resolveStreamMode(resolveStreamView(this.$.ui, this.state.view), type, key)
+    },
+    state,
+  }
+}
+
+export function toolApp(opts: Parameters<typeof toolAppFixture>[0] = {}): App {
+  return toolAppFixture(opts) as unknown as App
 }

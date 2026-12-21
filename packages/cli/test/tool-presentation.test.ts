@@ -1,5 +1,3 @@
-import type { WidgetMode } from "@zaly/plugin"
-
 import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx } from "@zaly/tui"
 import { Box } from "@zaly/tui/widgets/box"
@@ -8,56 +6,67 @@ import { expect, test } from "vitest"
 import { toolCall, ToolView } from "../src/app/widgets/tool.ts"
 import { toolApp } from "./helpers/tool-app.ts"
 
-function view(join = true) {
+function view() {
   return new ToolView({
     call: { id: "read", name: "read", params: { path: "test.txt" }, type: "tool-call" },
     cwd: process.cwd(),
-    join,
     result: { content: "Visible read result" },
   })
 }
 
 const cases = (["preview", "compact", "full"] as const).flatMap((mode) =>
-  [false, true].flatMap((collapsed) => [false, true].map((join) => ({ mode, collapsed, join })))
+  ([undefined, "compact", "preview", "full", "hidden"] as const).flatMap((override) =>
+    [0, 1].map((groupIdx) => ({ mode, override, groupIdx }))
+  )
 )
 
 test.each(cases)(
-  "global $mode, collapsed=$collapsed, join=$join separates content and spacing",
-  async ({ mode, collapsed, join }) => {
-    const app = toolApp({ mode, collapsedTools: collapsed ? ["read"] : [] })
-    const node = toolCall(view(join), app)
+  "view $mode, override=$override, groupIdx=$groupIdx",
+  async ({ mode, override, groupIdx }) => {
+    const app = toolApp({
+      mode,
+      views: { [mode]: { mode, tool: override ? { read: override } : undefined } },
+    })
+    const node = toolCall(view(), app)
+    node.setGroupIdx(groupIdx)
     const ctx = await createCtx({ width: 100 })
     try {
       const rows = await node.render(ctx)
-      const content = stripAnsi(rows.join("\n"))
-      const visible = mode === "full" || (mode === "preview" && !collapsed)
-      expect(content.includes("Visible read result")).toBe(visible)
+      const resolved = override ?? mode
+      expect(stripAnsi(rows.join("\n")).includes("Visible read result")).toBe(
+        resolved === "preview" || resolved === "full"
+      )
+      expect(rows.length === 0).toBe(resolved === "hidden")
       if (!(node instanceof Box)) throw new Error("Expected a tool bubble")
-      expect(node.state.padding).toEqual(mode === "compact" && join ? [0, 0, 0, 0] : [1, 0, 0, 0])
+      expect(node.state.padding).toEqual(
+        mode === "compact" && resolved === "compact" && groupIdx > 0 ? [0, 0, 0, 0] : [1, 0, 0, 0]
+      )
     } finally {
       node.unmount()
     }
   }
 )
 
-test("mode and collapsed-tool changes update the same tool widget reactively", async () => {
-  const app = toolApp({ collapsedTools: ["read"] })
+test("view changes update the same tool widget reactively", async () => {
+  const app = toolApp({ views: { focus: { mode: "preview", tool: { read: "hidden" } } } })
   const node = toolCall(view(), app)
+  node.setGroupIdx(1)
   const ctx = await createCtx({ width: 100 })
-  if (!(node instanceof Box)) throw new Error("Expected a tool bubble")
-  const check = async (mode: WidgetMode, collapsed: boolean, visible: boolean, joined: boolean) => {
-    app.state.mode = mode
-    app.$.ui.collapsedTools = collapsed ? ["read"] : []
-    const rows = await node.render(ctx)
-    expect(stripAnsi(rows.join("\n")).includes("Visible read result")).toBe(visible)
-    expect(node.state.padding).toEqual(joined ? [0, 0, 0, 0] : [1, 0, 0, 0])
-  }
   try {
-    await check("preview", true, false, false)
-    await check("compact", true, false, true)
-    await check("preview", true, false, false)
-    await check("preview", false, true, false)
-    await check("full", true, true, false)
+    for (const [name, mode] of [
+      ["preview", "preview"],
+      ["compact", "compact"],
+      ["full", "full"],
+      ["focus", "hidden"],
+      ["preview", "preview"],
+    ] as const) {
+      app.state.view = name
+      const rows = await node.render(ctx)
+      expect(stripAnsi(rows.join("\n")).includes("Visible read result")).toBe(
+        mode === "preview" || mode === "full"
+      )
+      expect(rows.length === 0).toBe(mode === "hidden")
+    }
   } finally {
     node.unmount()
   }

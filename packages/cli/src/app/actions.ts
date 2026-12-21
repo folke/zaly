@@ -6,8 +6,9 @@ import type { BubbleType } from "./widgets/bubble.ts"
 
 import { reasoningLevels } from "@zaly/ai"
 import { prettyPath } from "@zaly/shared"
+import { fitAnsi, stringWidth } from "@zaly/shared/ansi"
 import { maxLogLevel } from "@zaly/shared/logger"
-import { defineAction } from "@zaly/tui"
+import { defineAction, inspect } from "@zaly/tui"
 import { bubble } from "./widgets/bubble.ts"
 
 export type AppAction = keyof ReturnType<typeof appActions>
@@ -249,9 +250,61 @@ export function appActions({ app }: { app: App }) {
         await pickTheme(app)
       },
     },
-    "app.widget-mode": {
-      desc: "Toggle between compact and preview widget display modes.",
-      fn: () => (app.state.mode = app.state.mode === "preview" ? "compact" : "preview"),
+    "app.view": {
+      cmd: "view",
+      desc: "Cycle through the stream views",
+      fn: async (action) => {
+        let next: string | undefined
+        if (action.key) {
+          const views: string[] = []
+          for (const v of app.$.ui.viewCycle) {
+            if (!app.$.ui.views[v]) {
+              app.notify(
+                `View **${v}** from \`config.ui.viewCycle\` is not defined in \`config.ui.views\`.`,
+                {
+                  level: "warn",
+                  title: "Widget View",
+                }
+              )
+              continue
+            }
+            views.push(v)
+          }
+          if (views.length) next = views[(views.indexOf(app.state.view) + 1) % views.length]
+        } else {
+          const items = Object.entries(app.$.ui.views)
+            .filter(([, view]) => !!view)
+            .map(([name, view]) => ({
+              desc: inspect(view, { colors: true, indent: 0, style: app.renderer.ctx.style }),
+              name,
+              text: name,
+              view,
+            }))
+          const labelWidth = Math.max(...items.map((i) => stringWidth(i.name))) + 2
+          const sel = await app.pick({
+            active: items.findIndex((i) => i.name === app.state.view),
+            items,
+            render: (item, ctx) => {
+              const ret: string[] = []
+              ret.push(fitAnsi(ctx.style.optionName(item.name), labelWidth))
+              ret.push(
+                ctx.style.dim(inspect(item.view, { colors: true, indent: 0, style: ctx.style }))
+              )
+              return ret.join(" ")
+            },
+            restoreInput: false,
+          })
+          if (sel) next = sel.name
+        }
+        if (!next || next === app.state.view) return
+
+        app.state.view = next
+        app.notify(() => `- **view:** \`${app.state.view}\``, {
+          id: "widget-mode",
+          level: "info",
+          title: "Widget View",
+        })
+      },
       keys: ["ctrl-o"],
     },
     "composer.edit": {

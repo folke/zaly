@@ -1,12 +1,15 @@
+// oxlint-disable no-console
 import type { KeyPatterns } from "@zaly/tui"
 import type { Config, ConfigInput } from "../types.ts"
 
 import { canonical } from "@zaly/tui/keys"
+import { validateViewCycle } from "../views.ts"
 import { validate } from "./gen/config.ts"
 
 export function validateConfig(input: unknown): Config {
   migrateConfig(input)
   const ret = validate(input) as ConfigInput
+  validateViewCycle(ret.ui?.viewCycle)
   const keymap: Record<string, KeyPatterns> = {}
   for (const [action, pattern] of Object.entries(ret.keymap ?? {})) {
     keymap[action] = typeof pattern === "string" ? canonical(pattern) : pattern.map(canonical)
@@ -29,18 +32,32 @@ export function migrateConfig(input: unknown): void {
 
   if (isObj(input.permissions) && input.permissions.preset === "strict") {
     input.permissions.preset = "readonly"
-    // oxlint-disable-next-line no-console -- show this migration in the startup sticky log
     console.warn(
       'The "strict" permissions preset has been removed and migrated to "readonly". Reads are now allowed except for protected credentials and explicit read denies; writes still require approval.'
     )
   }
 
   // Migrate `mode` to `renderer`
-  if (isObj(input.ui)) {
-    const m = input.ui.mode
+  const ui = input.ui
+  if (isObj(ui)) {
+    const m = ui.mode
     if (typeof m === "string" && ["fullscreen", "scrollback"].includes(m)) {
-      input.ui.renderer = m
-      delete input.ui.mode
+      ui.renderer ??= m
+      delete ui.mode
+    }
+
+    if (typeof ui.reasoning === "boolean") {
+      delete ui.reasoning
+      console.warn(
+        "`config.ui.reasoning` is deprecated. Use `config.ui.views.*.reasoning` instead."
+      )
+    }
+
+    if (Array.isArray(ui.collapsedTools)) {
+      delete ui.collapsedTools
+      console.warn(
+        "`config.ui.collapsedTools` is deprecated. Use `config.ui.views.*.tool.*` instead."
+      )
     }
   }
 

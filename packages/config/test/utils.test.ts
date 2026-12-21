@@ -22,12 +22,12 @@ describe("merge", () => {
     expect(
       merge(
         {},
-        { tools: ["read"], ui: { collapsedTools: ["read"], listHeight: 5 } },
-        { tools: ["bash", "edit"], ui: { collapsedTools: ["bash"] } }
+        { tools: ["read"], ui: { viewCycle: ["read"], listHeight: 5 } },
+        { tools: ["bash", "edit"], ui: { viewCycle: ["bash"] } }
       )
     ).toEqual({
       tools: ["read"],
-      ui: { collapsedTools: ["read"], listHeight: 5 },
+      ui: { viewCycle: ["read"], listHeight: 5 },
     })
   })
 })

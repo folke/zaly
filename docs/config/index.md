@@ -56,7 +56,6 @@ project lets its configuration apply; it does not automatically approve tool cal
   "permissions": { "preset": "readonly" },
   "ui": {
     "theme": "tokyonight-moon",
-    "collapsedTools": ["read"],
     "images": true
   }
 }

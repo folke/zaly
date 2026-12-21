@@ -12,6 +12,7 @@ import { ConfigFile } from "./file.ts"
 import { resolvePermissions } from "./permissions.ts"
 import { ResourceManager } from "./resource/manager.ts"
 import { merge } from "./utils.ts"
+import { validateViewCycle } from "./views.ts"
 
 type ConfigPatch = Config | ((prev?: Config) => Config)
 
@@ -77,6 +78,7 @@ export class ConfigManager extends Emitter<ConfigEvents> {
       this.#user.$,
       defaultSettings
     )
+    validateViewCycle(config.ui.viewCycle, config.ui.views)
     const permissions = resolvePermissions(
       config.permissions,
       this.#opts.settings?.permissions,

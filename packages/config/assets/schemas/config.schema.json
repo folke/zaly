@@ -62,23 +62,22 @@
           ],
           "description": "Terminal display mode. Scrollback preserves terminal history/search; fullscreen uses an alternate screen with a fixed footer."
         },
-        "mode": {
-          "type": "string",
-          "enum": [
-            "preview",
-            "compact",
-            "full"
-          ]
+        "views": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Simplify%3CDeepPartial%3CStreamView%3E%3E"
+          },
+          "properties": {}
         },
-        "copyOnSelect": {
-          "type": "boolean"
-        },
-        "collapsedTools": {
+        "viewCycle": {
           "type": "array",
           "items": {
             "type": "string"
           },
-          "description": "Tools whose result body should be hidden in the UI."
+          "description": "Order of views cycled with Ctrl+o. The first view is the default"
+        },
+        "copyOnSelect": {
+          "type": "boolean"
         },
         "images": {
           "type": "boolean",
@@ -87,10 +86,6 @@
         "listHeight": {
           "type": "number",
           "description": "Maximum number of visible rows in selection lists, like pickers and autocomplete."
-        },
-        "reasoning": {
-          "type": "boolean",
-          "description": "Whether to show the reasoning trace in the UI."
         },
         "theme": {
           "type": "string",
@@ -372,6 +367,62 @@
         "provider"
       ],
       "additionalProperties": false
+    },
+    "Simplify<DeepPartial<StreamView>>": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "$ref": "#/definitions/WidgetMode"
+        },
+        "reasoning": {
+          "$ref": "#/definitions/StreamMode"
+        },
+        "tool": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/StreamMode"
+          }
+        },
+        "message": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/StreamMode"
+          }
+        },
+        "session:custom": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/StreamMode"
+          }
+        },
+        "session:state": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/StreamMode"
+          }
+        }
+      },
+      "description": "Simplify a type by flattening its properties."
+    },
+    "WidgetMode": {
+      "type": "string",
+      "enum": [
+        "compact",
+        "preview",
+        "full"
+      ]
+    },
+    "StreamMode": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/WidgetMode"
+        },
+        {
+          "type": "string",
+          "const": "hidden"
+        }
+      ]
     },
     "ShikiSelection": {
       "anyOf": [

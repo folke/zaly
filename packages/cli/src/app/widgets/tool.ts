@@ -24,8 +24,6 @@ export type ToolViewOpts<T extends Tool = Tool> = {
   liveResult?: ToolResultSnapshot<T>
   /** Keeps the widget live/sticky; replay can hold already-completed calls. */
   pending?: Accessor<boolean>
-  /** When true in compact mode, the bubble won't add extra padding */
-  join?: boolean
 }
 
 export type ToolViewParams<T extends Tool = Tool> = { description?: string } & Partial<ParamsOf<T>>
@@ -88,10 +86,6 @@ export class ToolView<T extends Tool = Tool> {
 
   get pending() {
     return !this.#closed && (unwrap(this.#opts.pending) ?? false)
-  }
-
-  get join() {
-    return unwrap(this.#opts.join) ?? false
   }
 
   get call() {
@@ -217,12 +211,7 @@ export class ToolView<T extends Tool = Tool> {
   }
 
   #props(app?: App): ToolProps<T> {
-    const mode = memo(
-      () =>
-        (app?.state.mode === "preview" && app.$.ui.collapsedTools.includes(this.name)
-          ? "compact"
-          : app?.state.mode) ?? "preview"
-    )
+    const mode = memo(() => app?.getMode("tool", this.name) ?? "preview")
     // oxlint-disable-next-line typescript/no-this-alias
     const view = this
     return {
@@ -279,7 +268,8 @@ export const toolCall = widget((view: Readonly<ToolView>, app: App) => {
     {
       // Only show the bubble in compact mode if the tool call is joined with the previous one,
       // and global widget mode is compact.
-      compact: view.join ? memo(() => app.state.mode === "compact") : undefined,
+      compact: memo(() => app.getMode() === "compact" && props.mode === "compact"),
+      hidden: memo(() => props.mode === "hidden"),
       pending: memo(() => view.pending),
       style: status,
     },

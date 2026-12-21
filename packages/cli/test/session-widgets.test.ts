@@ -8,6 +8,7 @@ import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx } from "@zaly/tui"
 import { expect, test, vi } from "vitest"
 import { replay } from "../src/app/replay.ts"
+import { toolAppFixture } from "./helpers/tool-app.ts"
 
 function widgets() {
   const ret = new WidgetCollection()
@@ -33,9 +34,8 @@ async function renderSession(session: Session, collection = widgets(), fullscree
   const nodes: Node[] = []
   const sticky: number[] = []
   const app = {
+    ...toolAppFixture(),
     ctx: { widgets: collection },
-    $: { ui: { reasoning: false, collapsedTools: [] } },
-    state: { mode: "preview" },
     config: { paths: { cwd: process.cwd() } },
     renderer: {
       running: true,
@@ -136,8 +136,7 @@ test("fullscreen replay registers the whole timeline without creating its widget
   const lookup = vi.spyOn(collection, "get")
   const options: StreamAppendOptions[] = []
   const app = {
-    $: { ui: { collapsedTools: [], reasoning: false } },
-    state: { mode: "preview" },
+    ...toolAppFixture(),
     ctx: { widgets: collection },
     renderer: {
       render: async () => {},

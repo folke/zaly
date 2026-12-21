@@ -27,10 +27,9 @@ export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Co
           return validateConfig(data)
         } catch (error) {
           if (!data || typeof data !== "object" || !("permissions" in data)) throw error
-          this.#permissionError = new Error(
-            `Invalid config with permissions in ${this.path}: ${String(error)}`,
-            { cause: error }
-          )
+          this.#permissionError = new Error(`Invalid config in ${this.path}: ${String(error)}`, {
+            cause: error,
+          })
           throw this.#permissionError
         }
       },

@@ -32,6 +32,7 @@ export type BubbleProps = {
   pending?: Reactive<boolean>
   childrenBox?: Ref<Box>
   compact?: Reactive<boolean>
+  hidden?: Reactive<boolean>
 }
 
 export const bubble = widget((props: BubbleProps, ...children: readonly Node[]) => {
@@ -43,7 +44,14 @@ export const bubble = widget((props: BubbleProps, ...children: readonly Node[]) 
   })
   const inner = createRef<Box>()
   const ret = box(
-    { padding: [1, 0, 0, 0], width: "fill" },
+    {
+      group: props.compact
+        ? memo(() => (unwrap(props.compact) ? "compact" : undefined))
+        : undefined,
+      padding: [1, 0, 0, 0],
+      visible: props.hidden ? memo(() => !unwrap(props.hidden)) : undefined,
+      width: "fill",
+    },
     box(
       {
         flexDirection: "row",
@@ -68,8 +76,9 @@ export const bubble = widget((props: BubbleProps, ...children: readonly Node[]) 
   effect(() => {
     ret.state.sticky = unwrap(props.pending) ?? false
     const highlight = b().highlight
-    const compact = unwrap(props.compact) ?? false
-    ret.state.padding = compact ? [0, 0, 0, 0] : [1, 0, 0, 0]
+    const compact = unwrap(props.compact)
+    const groupIdx = compact ? ret.groupIdx : 0
+    ret.state.padding = groupIdx > 0 ? [0, 0, 0, 0] : [1, 0, 0, 0]
     inner().state.padding = highlight ? [1, 0, 1, 1] : [0, 0, 0, 1]
     inner().state.style = highlight ? "highlight" : undefined
   })
