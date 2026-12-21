@@ -450,6 +450,12 @@ export async function editConfig(app: App, opts: { scope?: "user" | "project" } 
       options: ["scrollback", "fullscreen"],
       prop: ["ui", "renderer"],
     }),
+    option({
+      desc: "Default widget mode",
+      name: "Widget Mode",
+      options: ["preview", "compact", "full"],
+      prop: ["ui", "mode"],
+    }),
     toggle({
       desc: "Show agent reasoning traces in the UI",
       name: "Show Reasoning",

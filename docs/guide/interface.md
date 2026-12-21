@@ -31,6 +31,9 @@ The history shows your messages, model responses, reasoning when enabled, and
 tool calls. A pending tool has not yet completed. Completed calls can show
 previews such as changed lines, file excerpts, or command output.
 
+Set `ui.mode` to `compact`, `preview`, or `full` to choose the initial widget detail
+level. **Ctrl+O** changes the detail level for the current session.
+
 Some tools are collapsed to reduce noise. By default, `read` is collapsed: its
 call header still shows the file and returned line range. Configure
 `ui.collapsedTools` to choose which tool results stay collapsed. Expanded `read`

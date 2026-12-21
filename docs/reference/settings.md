@@ -120,6 +120,14 @@ Terminal display mode. Scrollback preserves terminal history/search; fullscreen 
 
 **Default:** `"fullscreen"`
 
+### `ui.mode`
+
+```ts
+mode?: "preview" | "compact" | "full";
+```
+
+**Default:** `"preview"`
+
 ### `ui.copyOnSelect`
 
 ```ts
