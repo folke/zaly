@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.16.0](https://github.com/folke/zaly/compare/v0.15.0...v0.16.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* **tui:** Context-aware TextContent callbacks must return a string rather than a reactive accessor. Pass an existing accessor directly, or read reactive values inside the callback instead of returning a memo.
+* **cli:** Use ui.views and ui.viewCycle to configure stream presentation instead of ui.mode, ui.reasoning and ui.collapsedTools. Plugin AppState.mode is replaced by AppState.view, and the app.widget-mode action is replaced by app.view.
+* **tui:** better handling of multi notifications + replace functionality of existing notifications
+
+### 🚀 Enhancements
+
+* **cli:** add configurable stream views ([26d7bec](https://github.com/folke/zaly/commit/26d7beccbaebce7cd1f78fa178897222ef4d3bff))
+* **cli:** allow configuring the default widget mode (compact, preview, full) ([4e7ec34](https://github.com/folke/zaly/commit/4e7ec34d0d1571cc030199e130e589cfd236337c))
+* **plugin:** expose runtime stream views ([0f0e20f](https://github.com/folke/zaly/commit/0f0e20f4e6b1af0bfd272b5eb96c16814bcb29de))
+* **tui:** add reactive stream groups ([12eff40](https://github.com/folke/zaly/commit/12eff4088ea41c5b7737ac83ff4c6fa720259dbb))
+* **tui:** better handling of multi notifications + replace functionality of existing notifications ([cfff894](https://github.com/folke/zaly/commit/cfff894c436711d8c8d488dbcafdd4391af5d77a))
+
+
+### 🩹 Fixes
+
+* **agent:** treat `jsonPath:""` as not set for the `fetch` tool. Fixes [#140](https://github.com/folke/zaly/issues/140) ([d7b8e78](https://github.com/folke/zaly/commit/d7b8e78550bd7bf33a86758d7ca813aca91794be))
+* **tui:** anchor IME candidates to the focused input cursor ([6393b28](https://github.com/folke/zaly/commit/6393b2804cd0a782c981165c9d2afc93b11a38f7)), refs [#138](https://github.com/folke/zaly/issues/138)
+
+
+### 💅 Refactors
+
+* **config:** ui.mode -&gt; ui.renderer, --mode -&gt; --renderer (backward compatible) ([21863aa](https://github.com/folke/zaly/commit/21863aa100c1d2685fe9a7ead52d8063c62bc460))
+* **tui:** simplify context-aware text content ([0eb7407](https://github.com/folke/zaly/commit/0eb74076e7f367acaac12bc38a2c2b8e1c17c95b))
+
 ## [0.15.0](https://github.com/folke/zaly/compare/v0.14.0...v0.15.0) (2026-12-20)
 
 
