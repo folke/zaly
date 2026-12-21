@@ -7,14 +7,20 @@
 import { LogLevel } from '@zaly/shared/logger';
 
 // @public (undocumented)
+export type NotifHandle = {
+    close: () => void;
+};
+
+// @public (undocumented)
 export class Notifier {
     constructor(ui: OverlaySurface);
     // (undocumented)
-    notify(msg: TextContent, opts?: NotifProps): Overlay;
+    notify(msg: TextContent, opts?: NotifProps): NotifHandle;
 }
 
 // @public (undocumented)
 export type NotifProps = Omit<LogState, "content" | "level"> & {
+    id?: string;
     level?: LogLevel;
     timeout?: number;
     keep?: () => boolean;

@@ -24,8 +24,8 @@ export interface OverlayState extends State<BoxStyle> {
     removeOnClose?: boolean;
     // (undocumented)
     verticalAnchor?: "top" | "center" | "bottom";
-    x: number;
-    y: number;
+    x: number | (() => number);
+    y: number | (() => number);
     zIndex?: number;
 }
 

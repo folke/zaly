@@ -17,8 +17,8 @@ const panel = () => overlay({ x: 10, y: 4, padding: 1 }, text("Review complete")
 
 | Name | Type | Description |
 | --- | --- | --- |
-| `x` | `number` | Absolute column (1-based) of the overlay's left edge. |
-| `y` | `number` | Absolute row (1-based) of the overlay's top edge. |
+| `x` | `number \| (() => number)` | Absolute column (1-based) of the overlay's left edge. |
+| `y` | `number \| (() => number)` | Absolute row (1-based) of the overlay's top edge. |
 | `zIndex?` | `number` | Higher zIndex paints on top. Default: 0. |
 | `verticalAnchor?` | `"top" \| "center" \| "bottom"` |  |
 | `horizontalAnchor?` | `"left" \| "center" \| "right"` |  |

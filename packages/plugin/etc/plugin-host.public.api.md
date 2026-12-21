@@ -15,8 +15,8 @@ import { LogMeta } from '@zaly/shared/logger';
 import { MaybePromise } from '@zaly/shared';
 import { McpRegistration } from '@zaly/ai/mcp';
 import { ModelCollection } from '@zaly/ai';
+import { NotifHandle } from '@zaly/tui/services/notifier';
 import { NotifProps } from '@zaly/tui/services/notifier';
-import { Overlay } from '@zaly/tui/widgets/overlay';
 import { Picker } from '@zaly/tui/services/picker';
 import { PromptCollection } from '@zaly/agent';
 import { Renderer } from '@zaly/tui';
@@ -82,7 +82,7 @@ export type PluginHost = {
     log: LogApi;
     renderer?: Renderer;
     pick: Picker["pick"];
-    notify: (msg: TextContent, opts?: NotifProps) => Overlay | void;
+    notify: (msg: TextContent, opts?: NotifProps) => NotifHandle | void;
     dialog?: Dialog;
     tools: ToolCollection;
     model: ModelCollection;

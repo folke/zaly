@@ -32,6 +32,7 @@ import { ModelOpts } from '@zaly/ai';
 import { ModelProvider } from '@zaly/ai';
 import { ModelSpec } from '@zaly/ai';
 import { NodeOf } from '@zaly/tui/widgets/widget';
+import { NotifHandle } from '@zaly/tui/services/notifier';
 import { NotifProps } from '@zaly/tui/services/notifier';
 import { Option } from '@zaly/tui/widgets/select';
 import { Overlay } from '@zaly/tui/widgets/overlay';
@@ -407,7 +408,7 @@ export class UiApi {
     confirm(opts: string | ConfirmProps): Promise<boolean | undefined>;
     input(opts: string | InputProps): Promise<string | undefined>;
     get interactive(): boolean;
-    notify(msg: TextContent, opts?: NotifProps): Overlay | void;
+    notify(msg: TextContent, opts?: NotifProps): NotifHandle | void;
     overlay<T extends WidgetFactory>(w: T, opts?: Partial<OverlayState>): Overlay<[NodeOf<T>]> | undefined;
     pick<T extends Option = Option>(opts: PickOpts<T>): Promise<T | undefined>;
     registerAction<T extends ArgsOpts = ArgsOpts>(action: Action<T>): () => void;

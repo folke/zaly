@@ -2,7 +2,7 @@ import type { Tool } from "@zaly/ai"
 import type { ArgsOpts } from "@zaly/shared/args"
 import type { Action, KeyBinding, Theme } from "@zaly/tui"
 import type { ConfirmProps, InputProps } from "@zaly/tui/services/dialog"
-import type { NotifProps } from "@zaly/tui/services/notifier"
+import type { NotifHandle, NotifProps } from "@zaly/tui/services/notifier"
 import type { PickOpts } from "@zaly/tui/services/picker"
 import type { Overlay, OverlayState } from "@zaly/tui/widgets/overlay"
 import type { Option } from "@zaly/tui/widgets/select"
@@ -135,9 +135,9 @@ export class UiApi {
 
   /**
    * Send a notification titled `Plugin <name>` unless a title is supplied.
-   * Returns an overlay when displayed in the UI, or nothing when logged instead.
+   * Returns a closable notification handle in the UI, or nothing when logged instead.
    */
-  notify(msg: TextContent, opts?: NotifProps): Overlay | void {
+  notify(msg: TextContent, opts?: NotifProps): NotifHandle | void {
     return this.#host.notify(msg, { title: `Plugin ${this.#plugin.name}`, ...opts })
   }
 

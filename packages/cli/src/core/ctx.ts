@@ -6,10 +6,9 @@ import type { MaybePromise } from "@zaly/shared"
 import type { LogEntry, LogLevel } from "@zaly/shared/logger"
 import type { Node, Renderer } from "@zaly/tui"
 import type { Dialog } from "@zaly/tui/services/dialog"
-import type { NotifProps } from "@zaly/tui/services/notifier"
+import type { NotifHandle, NotifProps } from "@zaly/tui/services/notifier"
 import type { Picker } from "@zaly/tui/services/picker"
 import type { ThemeCollection } from "@zaly/tui/themes"
-import type { Overlay } from "@zaly/tui/widgets/overlay"
 import type { TextContent } from "@zaly/tui/widgets/text"
 import type { CliEvents, CliSlots, Flags } from "../types.ts"
 
@@ -101,7 +100,7 @@ export class CliContext extends BaseLogger {
     }
   }
 
-  notify = (msg: TextContent, opts: NotifProps = {}): Overlay | void => {
+  notify = (msg: TextContent, opts: NotifProps = {}): NotifHandle | void => {
     const level: LogLevel = opts.level ?? "info"
     const ret: (string | Node)[] = []
     if (opts.title) ret.push(`# ${opts.title}\n`)

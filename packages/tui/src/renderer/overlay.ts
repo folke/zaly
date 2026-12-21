@@ -4,7 +4,7 @@ import type { RenderFrame } from "./frame.ts"
 import type { Point } from "./surface.ts"
 
 import { stringWidth } from "@zaly/shared/ansi"
-import { createNode, withOwner } from "../core/reactive.ts"
+import { createNode, untrack, withOwner } from "../core/reactive.ts"
 import { Surface } from "./surface.ts"
 
 export type OverlayRenderState = {
@@ -17,6 +17,8 @@ export type OverlayRenderState = {
 }
 
 export type OverlaySurfaceEvents = {
+  /** Runs before rendering overlays, so services can measure and place their content. */
+  layout: {}
   "render-node": OverlayRenderState
 }
 
@@ -126,52 +128,57 @@ export class OverlaySurface extends Surface<OverlaySurfaceEvents> {
    * capture all three paints and emit them in one atomic frame.
    */
   async _render(frame: RenderFrame): Promise<void> {
+    await untrack(() => this.emit("layout"))
     const painted: { x: number; y: number; rows: string[] }[] = []
     const ctx = this.$r.ctx
-    this.#state = await Promise.all(
-      this.active.map(async (node) => {
-        // Width and height are honoured by the box layout itself
-        // (`width: "fit" | number` and the `height` + `verticalAlign`
-        // pair on `BoxStyle`). We pass ctx unchanged and trust the
-        // overlay's own state to size correctly.
-        const rows = await node.render(ctx)
-        const height = rows.length
-        const width = Math.max(...rows.map((r) => stringWidth(r)))
-
-        let x = node.state.x
-        let y = node.state.y
-        if (x < 1 && x > 0) x = Math.floor(this.$r.terminal.cols * x)
-        if (x < 0) x = this.$r.terminal.cols + x // Allow negative x to position relative to right edge
-
-        let refY = 1
-        let refHeight = this.$r.terminal.rows
-
-        if (node.state.relative === "ui") {
-          refHeight = this.$r.ui.height
-          refY = this.$r.terminal.footerTop
-        } else if (node.state.relative === "stream") {
-          refHeight = this.$r.stream.liveHeight
-        }
-
-        if (y < 1 && y > 0) y = Math.floor(refHeight * y)
-
-        const anchorY = y < 0 ? refY + refHeight + y : refY + y - 1
-
-        const va = node.state.verticalAnchor ?? "top"
-        if (va === "bottom") y = anchorY - height + 1
-        else if (va === "center") y = anchorY - Math.floor(height / 2)
-        else y = anchorY
-
-        const ha = node.state.horizontalAnchor ?? "left"
-        if (ha === "right") x = x - width + 1
-        else if (ha === "center") x -= Math.floor(width / 2)
-
-        painted.push({ rows, x, y })
-        const s: OverlayRenderState = { height, node, width, x, y, zIndex: node.state.zIndex ?? 0 }
-        void this.emit("render-node", s)
-        return s
-      })
+    // Finish measuring every overlay before coordinates read renderHeight.
+    const rendered = await Promise.all(
+      this.active.map(async (node) => ({ node, rows: await node.render(ctx) }))
     )
+    this.#state = rendered.map(({ node, rows }) => {
+      // Width and height are honoured by the box layout itself.
+      const height = rows.length
+      const width = Math.max(...rows.map((r) => stringWidth(r)))
+
+      let x = untrack(() => {
+        const value = node.state.x
+        return typeof value === "function" ? value() : value
+      })
+      let y = untrack(() => {
+        const value = node.state.y
+        return typeof value === "function" ? value() : value
+      })
+      if (x < 1 && x > 0) x = Math.floor(this.$r.terminal.cols * x)
+      if (x < 0) x = this.$r.terminal.cols + x // Allow negative x to position relative to right edge
+
+      let refY = 1
+      let refHeight = this.$r.terminal.rows
+
+      if (node.state.relative === "ui") {
+        refHeight = this.$r.ui.height
+        refY = this.$r.terminal.footerTop
+      } else if (node.state.relative === "stream") {
+        refHeight = this.$r.stream.liveHeight
+      }
+
+      if (y < 1 && y > 0) y = Math.floor(refHeight * y)
+
+      const anchorY = y < 0 ? refY + refHeight + y : refY + y - 1
+
+      const va = node.state.verticalAnchor ?? "top"
+      if (va === "bottom") y = anchorY - height + 1
+      else if (va === "center") y = anchorY - Math.floor(height / 2)
+      else y = anchorY
+
+      const ha = node.state.horizontalAnchor ?? "left"
+      if (ha === "right") x = x - width + 1
+      else if (ha === "center") x -= Math.floor(width / 2)
+
+      painted.push({ rows, x, y })
+      const s: OverlayRenderState = { height, node, width, x, y, zIndex: node.state.zIndex ?? 0 }
+      void this.emit("render-node", s)
+      return s
+    })
     for (const { rows, x, y } of painted) {
       for (let r = 0; r < rows.length; r++) frame.overlay(y + r, x, rows[r])
     }

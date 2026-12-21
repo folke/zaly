@@ -38,6 +38,7 @@ renderer.overlay.close(panel)
 
 Absolute-positioned floating panels. Painted _after_ stream + UI, at `(y, x)` via direct cursor moves.
 
+- **Computed positions.** `x` and `y` accept a number or a zero-argument function. Position functions run untracked after active overlays are measured, so they can use current `renderHeight` values. They do not subscribe to signals or request frames themselves; invalidate the overlay surface when only positioning data changes.
 - **Not part of scroll geometry.** Overlays never ride in `DECSTBM`; they just paint over whatever the other surfaces drew.
 - **Scrollback safety.** Rows covered by an overlay are marked stale in the stream's mirror — when the stream next grows via `\n`-at-`scrollBottom`, it rewrites those rows first so overlay bytes don't leak into scrollback.
 - **Closing repaints the uncovered cells.** The overlay surface remembers what was underneath and re-emits it, so you don't need a full tree re-render to clear a modal.

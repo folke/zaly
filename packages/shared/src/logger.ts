@@ -53,7 +53,7 @@ export const LOG_LEVELS = [
 ] as const
 
 // oxlint-disable-next-line sort-keys
-const LOG_PRIORITY: Record<LogLevel, number> = {
+export const LOG_PRIORITY: Readonly<Record<LogLevel, number>> = {
   trace: 0,
   debug: 1,
   log: 2,

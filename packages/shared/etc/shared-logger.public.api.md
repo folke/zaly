@@ -42,6 +42,9 @@ export function isLogLevel(level: string): level is LogLevel;
 export const LOG_LEVELS: readonly ["trace", "debug", "log", "info", "success", "cancel", "warn", "error", "fatal"];
 
 // @public (undocumented)
+export const LOG_PRIORITY: Readonly<Record<LogLevel, number>>;
+
+// @public (undocumented)
 export type LogApi = Record<LogLevel, LogFn> & {
     $log: LogLevelFn;
 };

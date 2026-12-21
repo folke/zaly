@@ -103,6 +103,31 @@ should survive replay, write a custom session record and register its renderer.
 await api.ui.append({ render: () => "Build complete.", bubble: "success" })
 ```
 
+## In-app notifications
+
+`api.ui.notify()` accepts text or reactive text and returns a handle with
+`close()` when a terminal UI is available. Notifications are ordered by severity,
+highest first, then by append order within the same severity. Notifications that
+do not fit wait until space is available, and their timeout counts only while
+visible. A single oversized notification is clipped to the available height.
+
+Use an `id` to replace an existing notification, including a queued or closing
+one. Replacement preserves its handle and append order, applies the new options,
+and restarts its timeout. Changing its level updates its severity position.
+
+```ts
+const notice = api.ui.notify("Building…", { id: "build", timeout: 10_000 })
+api.ui.notify("Build complete", { id: "build", level: "success" })
+notice?.close()
+```
+
+Closing a notification removes its content immediately. If notifications below it
+need to move, its reserved space collapses briefly before `onClose` runs. Closing
+is idempotent. `keep` can defer expiry; reactive predicates are observed directly,
+and other predicates are checked periodically after the timeout expires.
+
+## Terminal notifications
+
 Use `api.ui.terminal` to set the terminal's window or tab title or request a
 notification from the terminal emulator. Both methods are no-ops in headless
 mode. Terminal notifications are best-effort; use `api.ui.notify()` for an

@@ -7,9 +7,9 @@ import { box } from "./box.ts"
 
 export interface OverlayState extends State<BoxStyle> {
   /** Absolute column (1-based) of the overlay's left edge. */
-  x: number
+  x: number | (() => number)
   /** Absolute row (1-based) of the overlay's top edge. */
-  y: number
+  y: number | (() => number)
   /** Higher zIndex paints on top. Default: 0. */
   zIndex?: number
   verticalAnchor?: "top" | "center" | "bottom"

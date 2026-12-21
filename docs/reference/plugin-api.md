@@ -723,11 +723,11 @@ Without a terminal renderer, this is a no-op.
 ### api.ui.notify
 
 ```ts
-notify(msg: TextContent, opts?: NotifProps): Overlay | void
+notify(msg: TextContent, opts?: NotifProps): NotifHandle | void
 ```
 
 Send a notification titled `Plugin <name>` unless a title is supplied.
-Returns an overlay when displayed in the UI, or nothing when logged instead.
+Returns a closable notification handle in the UI, or nothing when logged instead.
 
 ### api.ui.bind
 
