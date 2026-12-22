@@ -1,17 +1,34 @@
 import { execFileSync } from "node:child_process"
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { pathToFileURL } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
 import { join } from "pathe"
 import { expect, test } from "vitest"
 import { bunExecutable } from "./helpers/runtimes.ts"
 
 const generator = new URL("../src/schemas.ts", import.meta.url).href
 
+function installSharedValidator(root: string) {
+  const dir = join(root, "node_modules/@zaly/shared")
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(
+    join(dir, "package.json"),
+    JSON.stringify({ type: "module", exports: { "./ajv": "./ajv.mjs" } })
+  )
+  execFileSync(bunExecutable(), [
+    "build",
+    fileURLToPath(new URL("../../shared/src/ajv.ts", import.meta.url)),
+    "--target=node",
+    "--outfile",
+    join(dir, "ajv.mjs"),
+  ])
+}
+
 test("native type sources preserve JSDoc, optional fields, and literal unions", async () => {
   const root = mkdtempSync(join(tmpdir(), "zaly-native-schema-"))
   try {
     mkdirSync(join(root, "src/schemas/tpl"), { recursive: true })
+    installSharedValidator(root)
     writeFileSync(join(root, "package.json"), '{"type":"module"}')
     writeFileSync(
       join(root, "tsconfig.json"),
@@ -42,11 +59,35 @@ test("native type sources preserve JSDoc, optional fields, and literal unions", 
     expect(schema.properties.name.minLength).toBe(2)
     expect(schema.required).toEqual(["name"])
     expect(schema.properties.mode.enum).toEqual(["dark", "light"])
-    const { check } = await import(pathToFileURL(join(root, "src/schemas/gen/input.ts")).href)
-    expect(check({ name: "ok" })).toBe(true)
-    expect(check({ name: "a" })).toBe(false)
-    expect(check({ name: "ok", mode: "unknown" })).toBe(false)
-    expect(check({ name: "ok", extra: true })).toBe(false)
+    const output = join(root, "src/schemas/gen/input.ts")
+    const code = readFileSync(output, "utf8")
+    expect(code).toContain('import type { Input } from "../../../input.ts"')
+    expect(code).toContain("const validate: Validator<Input>")
+    const { default: validate } = await import(pathToFileURL(output).href)
+    expect(validate({ name: "ok" })).toEqual({ name: "ok" })
+    expect(validate.is({ name: "ok" })).toBe(true)
+    expect(validate.is({ name: "a" })).toBe(false)
+    expect(validate.is({ name: "ok", mode: "unknown" })).toBe(false)
+    expect(() => validate.assert({ name: "ok" })).not.toThrow()
+    expect(() => validate.assert({ name: "a" })).toThrow(/name/)
+    const extra = { name: "ok", extra: true }
+    expect(validate.is(extra)).toBe(false)
+    expect(() => validate.assert(extra)).toThrow(/input validation warning/)
+    expect(validate.validate(extra)).toMatchObject({
+      result: extra,
+      warnings: [
+        {
+          keyword: "additionalProperties",
+          severity: "warning",
+          params: { additionalProperty: "extra" },
+        },
+      ],
+    })
+    expect(() => validate(extra)).toThrow(/input validation warning/)
+    expect(validate.validate({ name: "ok" })).toEqual({ result: { name: "ok" } })
+    expect(validate.validate({ name: "a" })).toMatchObject({
+      errors: [{ keyword: "minLength", severity: "error" }],
+    })
     generate()
     expect(readFileSync(path, "utf8")).toBe(json)
     const input = join(root, "input.ts")
@@ -67,6 +108,7 @@ test("standalone generation bundles helpers, retains diagnostics, and is determi
   const root = mkdtempSync(join(tmpdir(), "zaly-schema-"))
   try {
     mkdirSync(join(root, "src/schemas/tpl"), { recursive: true })
+    installSharedValidator(root)
     writeFileSync(join(root, "package.json"), '{"type":"module"}')
     const schema = {
       $defs: {
@@ -98,7 +140,9 @@ test("standalone generation bundles helpers, retains diagnostics, and is determi
     generate()
     const output = join(root, "src/schemas/gen/example.ts")
     const code = readFileSync(output, "utf8")
-    const { check, validate } = await import(pathToFileURL(output).href)
+    expect(code).toContain("const validate: Validator<unknown>")
+    const { default: validate } = await import(pathToFileURL(output).href)
+    const check = validate.is
     expect(check({ color: "#123abc", items: [{ id: 1 }], label: "ok" })).toBe(true)
     expect(check({ color: "#123abc", items: [{ id: 1 }], label: "😀" })).toBe(false)
     expect(() => validate({ color: "#123abc", items: [{ id: 1 }], label: "😀" })).toThrow(/label/)
@@ -106,13 +150,14 @@ test("standalone generation bundles helpers, retains diagnostics, and is determi
     expect(() =>
       validate({ color: "#123abc", items: [{ id: 1 }, { id: 1 }], label: "ok" })
     ).toThrow(/duplicate/)
-    expect(code).not.toMatch(/^\s*import\s/m)
+    expect(code).toContain('import { validator } from "@zaly/shared/ajv"')
+    expect(code).not.toMatch(/from ["']ajv(?:\/|["'])/)
     execFileSync(
       "node",
       [
         "--input-type=module",
         "--eval",
-        `import { check } from ${JSON.stringify(pathToFileURL(output).href)}; if (!check({color: "#123abc", items: [{id: 1}], label: "ok"})) throw new Error("Standalone validation failed")`,
+        `import validate from ${JSON.stringify(pathToFileURL(output).href)}; if (!validate.is({color: "#123abc", items: [{id: 1}], label: "ok"})) throw new Error("Standalone validation failed")`,
       ],
       { cwd: root }
     )

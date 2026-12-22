@@ -53,7 +53,7 @@ export class Cli {
     } catch (error) {
       try {
         this.ctx.logger.detach("tui")
-        this.ctx.logger.error("Error:", error)
+        this.ctx.logger.error(error)
         this.#errors.add(error) // track errors that have been logged
       } catch {}
       throw error

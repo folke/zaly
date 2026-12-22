@@ -44,8 +44,6 @@ export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Co
     // (undocumented)
     static load<T extends ConfigScope>(dir: string, scope: T, logger: Logger, trusted?: () => boolean): Promise<ConfigFile<T>>;
     // (undocumented)
-    refresh(): Promise<this>;
-    // (undocumented)
     get scope(): T;
     // (undocumented)
     update(patch: ConfigPatch$1): Promise<this>;

@@ -55,6 +55,7 @@ export default defineConfig({
     text: "src/text.ts",
     throttle: "src/throttle.ts",
     yaml: "src/yaml.ts",
+    ajv: "src/ajv.ts",
   },
   exports: {
     // `ansi`/`glob` are entries only so tsdown emits them as separate

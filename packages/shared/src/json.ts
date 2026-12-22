@@ -101,32 +101,24 @@ export class JsonFile<T extends JsonObject = JsonObject, D extends T | undefined
   }
 
   async refresh(): Promise<this> {
-    try {
-      this.#data = undefined
-      this.#loaded = true
-      const s = await stat(this.path).catch(() => undefined)
-      if (!s?.isFile()) return this
-      const mode = this.#opts.mode
-      if (mode !== undefined && process.platform !== "win32") {
-        const current = s.mode & 0o777
-        const restricted = current & mode
-        if (current !== restricted) await chmod(this.path, restricted)
-      }
-      let data = await withError(
-        () => this.#read("read", { revive: true }),
-        `Failed to load json file at \`${prettyPath(this.path)}\``
-      )
-      if (data === undefined) return this
-      if (this.#opts.validate) data = await this.#opts.validate(data)
-      this.#data = data as T | undefined
-      return this
-    } catch (error) {
-      if (this.#opts.logger) {
-        this.#opts.logger.error(error)
-        return this
-      }
-      throw error
+    this.#data = undefined
+    this.#loaded = true
+    const s = await stat(this.path).catch(() => undefined)
+    if (!s?.isFile()) return this
+    const mode = this.#opts.mode
+    if (mode !== undefined && process.platform !== "win32") {
+      const current = s.mode & 0o777
+      const restricted = current & mode
+      if (current !== restricted) await chmod(this.path, restricted)
     }
+    let data = await withError(
+      () => this.#read("read", { revive: true }),
+      `Failed to load json file at \`${prettyPath(this.path)}\``
+    )
+    if (data === undefined) return this
+    if (this.#opts.validate) data = await this.#opts.validate(data)
+    this.#data = data as T | undefined
+    return this
   }
 
   /** Run the updater under the file lock with raw data. Return undefined to reload without writing. */

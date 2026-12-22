@@ -42,6 +42,10 @@
       "bun": "./src/index.ts",
       "default": "./dist/index.mjs"
     },
+    "./ajv": {
+      "bun": "./src/ajv.ts",
+      "default": "./dist/ajv.mjs"
+    },
     "./ansi": {
       "bun": "./src/ansi.ts",
       "default": "./dist/ansi.mjs"
@@ -154,6 +158,7 @@
     },
     "exports": {
       ".": "./dist/index.mjs",
+      "./ajv": "./dist/ajv.mjs",
       "./ansi": "./dist/ansi.mjs",
       "./args": "./dist/args.mjs",
       "./bm25": "./dist/bm25.mjs",

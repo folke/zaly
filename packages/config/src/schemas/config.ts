@@ -1,14 +1,16 @@
 // oxlint-disable no-console
 import type { KeyPatterns } from "@zaly/tui"
-import type { Config, ConfigInput } from "../types.ts"
+import type { Config } from "../types.ts"
 
 import { canonical } from "@zaly/tui/keys"
 import { validateViewCycle } from "../views.ts"
-import { validate } from "./gen/config.ts"
+import validator from "./gen/config.ts"
 
 export function validateConfig(input: unknown): Config {
   migrateConfig(input)
-  const ret = validate(input) as ConfigInput
+  const { result: ret, error } = validator.validate(input)
+  if (!ret) throw error
+  else if (error) console.warn(error)
   validateViewCycle(ret.ui?.viewCycle)
   const keymap: Record<string, KeyPatterns> = {}
   for (const [action, pattern] of Object.entries(ret.keymap ?? {})) {

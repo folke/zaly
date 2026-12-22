@@ -34,6 +34,7 @@ export default defineConfig({
       { find: "#glob", replacement: join(pkgDir, "shared/src/runtime/glob.node.ts") },
     ],
     environment: "node",
+    setupFiles: [fileURLToPath(new URL("packages/dev/test/setup.ts", import.meta.url))],
     update: "new",
     coverage: {
       include: [`${pkgDir}/*/src/**/*.ts`],

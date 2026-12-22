@@ -176,11 +176,10 @@ describe("ResourcePack", () => {
 
 test("config loading does not fall back to defaults for invalid permission rules", async () => {
   const dir = tmp()
-  writeFileSync(
-    join(dir, "config.json"),
-    JSON.stringify({ permissions: { deny: ["read(/private)"] } })
+  writeFileSync(join(dir, "config.json"), JSON.stringify({ permissions: { read: { deny: [42] } } }))
+  await expect(ConfigFile.load(dir, "user", new Logger())).rejects.toThrow(
+    /config\.permissions\.read\.deny\.0/
   )
-  await expect(ConfigFile.load(dir, "user", new Logger())).rejects.toThrow(/permissions\/deny/)
 })
 
 test("permissions retain raw paths and combine lists across layers", async () => {

@@ -11,7 +11,6 @@ type ConfigPatch = Config | ((prev?: Config) => Config)
 
 export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Config, Config> {
   #scope: T
-  #permissionError?: Error
   #trusted?: () => boolean
 
   public constructor(dir: string, scope: T, logger: Logger, trusted?: () => boolean) {
@@ -23,15 +22,7 @@ export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Co
       schema: "https://zaly.dev/schemas/config.schema.json",
       validate: async (data) => {
         const { validateConfig } = await import("./schemas/config.ts")
-        try {
-          return validateConfig(data)
-        } catch (error) {
-          if (!data || typeof data !== "object" || !("permissions" in data)) throw error
-          this.#permissionError = new Error(`Invalid config in ${this.path}: ${String(error)}`, {
-            cause: error,
-          })
-          throw this.#permissionError
-        }
+        return validateConfig(data)
       },
     })
     this.#scope = scope
@@ -56,19 +47,6 @@ export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Co
 
   get scope(): T {
     return this.#scope
-  }
-
-  override async refresh(): Promise<this> {
-    this.#permissionError = undefined
-    await super.refresh()
-    // JsonFile normally logs validation errors and falls back to defaults.
-    // Doing that for permissions could discard an explicit deny.
-    this.#assertPermissionsValid()
-    return this
-  }
-
-  #assertPermissionsValid() {
-    if (this.#permissionError) throw this.#permissionError
   }
 
   override async update(patch: ConfigPatch): Promise<this> {

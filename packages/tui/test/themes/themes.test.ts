@@ -193,7 +193,7 @@ describe("validateTheme — positive cases", () => {
 
 describe("validateTheme — negative cases", () => {
   test.each(["fg", "bg"])("base %s cannot inherit", (key) => {
-    expect(() => validateOverrides({ [key]: "inherit" })).toThrow(new RegExp(`/${key}`))
+    expect(() => validateOverrides({ [key]: "inherit" })).toThrow(new RegExp(`theme\\.${key}`))
   })
 
   const ansiNames = [
@@ -221,7 +221,7 @@ describe("validateTheme — negative cases", () => {
         { pluginSlot: color },
         { pluginStyle: { fg: color } },
       ])
-        expect(() => validateOverrides(overrides)).toThrow(/Invalid theme/)
+        expect(() => validateOverrides(overrides)).toThrow(/theme validation error/)
     }
   )
 
@@ -242,9 +242,9 @@ describe("validateTheme — negative cases", () => {
 
   test("validation reports missing and extra fields without changing the input", () => {
     const input = { ...custom, title: { bold: true, typo: true } }
-    expect(() => validateTheme(input)).toThrow(/title\/typo/)
+    expect(() => validateTheme(input)).toThrow(/title\.typo/)
     expect(input.title.typo).toBe(true)
-    expect(() => validateTheme({})).toThrow(/\/id/)
+    expect(() => validateTheme({})).toThrow(/must have required property 'id'/)
   })
 
   test("invalid Color string at a slot throws", () => {

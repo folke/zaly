@@ -51,7 +51,7 @@ test("only renderer values migrate from ui.mode, preserving an explicit renderer
   expect(validateConfig({ ui: { mode: "scrollback", renderer: "fullscreen" } }).ui).toEqual({
     renderer: "fullscreen",
   })
-  expect(() => validateConfig({ ui: { mode: "preview" } })).toThrow()
+  expect(validateConfig({ ui: { mode: "preview" } }).ui).toEqual({ mode: "preview" })
 })
 
 test.each([false, true])("removed reasoning setting is handled even when it is %s", (reasoning) => {

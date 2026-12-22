@@ -3,6 +3,9 @@ import { expect, test, vi } from "vitest"
 import configSchema from "../assets/schemas/config.schema.json" with { type: "json" }
 import { resolvePermissions } from "../src/permissions.ts"
 import { migrateConfig, validateConfig } from "../src/schemas/config.ts"
+import configValidator from "../src/schemas/gen/config.ts"
+import modelsValidator from "../src/schemas/gen/models.ts"
+import stateValidator from "../src/schemas/gen/state.ts"
 import { validateModels } from "../src/schemas/models.ts"
 import { validateState } from "../src/schemas/state.ts"
 
@@ -25,7 +28,7 @@ test("config reads legacy plugins and resource hashes without granting project t
     resources: { project: { commands: ["**"], plugins: [], skills: [], themes: [] } },
   })
   expect(validateConfig({ packs: [], plugins: ["npm:example"] }).packs).toEqual([])
-  expect(() => validateConfig({ plugins: [false] })).toThrow(/Invalid config/)
+  expect(() => validateConfig({ plugins: [false] })).toThrow(/config validation error/)
 })
 
 test("config validates MCP server definitions without making transport settings optional", () => {
@@ -64,7 +67,11 @@ test("config validates and combines MCP action rules across scopes", () => {
       deny: ["home_assistant.ha_restart"],
     },
   })
-  expect(() => validateConfig({ permissions: { mcp: { tools: { ask: ["*"] } } } })).toThrow()
+  const unknown = { permissions: { mcp: { tools: { ask: ["*"] } } } }
+  expect(validateConfig(unknown).permissions).toEqual(unknown.permissions)
+  expect(configValidator.validate(unknown)).toMatchObject({
+    warnings: [{ severity: "warning", params: { additionalProperty: "ask" } }],
+  })
 })
 
 test("config accepts independently configurable background and blocking compaction", () => {
@@ -99,16 +106,25 @@ test("config accepts exactly auto and the current bundled Shiki themes", async (
 
 test.each([
   { unknown: true },
-  { search: { provider: 42 } },
   { ui: { unknown: true } },
+  { resources: { plugin: { include: [false] } } },
+])("config preserves unknown settings with warnings: %j", (input) => {
+  expect(validateConfig(input)).toMatchObject(input)
+  expect(configValidator.validate(input)).toMatchObject({
+    result: input,
+    warnings: [{ keyword: "additionalProperties", severity: "warning" }],
+  })
+})
+
+test.each([
+  { search: { provider: 42 } },
   { ui: { shiki: "not-a-theme" } },
   { keymap: { action: [42] } },
-  { resources: { plugin: { include: [false] } } },
   { compaction: { threshold: "high" } },
   { compaction: { backgroundThreshold: "high" } },
   { compaction: { backgroundEnabled: "yes" } },
-])("config rejects malformed or unknown settings: %j", (input) => {
-  expect(() => validateConfig(input)).toThrow(/Invalid config/)
+])("config rejects malformed settings: %j", (input) => {
+  expect(() => validateConfig(input)).toThrow(/config validation error/)
 })
 
 test("models accept provider overrides, partial metadata, and pricing tiers", () => {
@@ -131,19 +147,28 @@ test("models accept provider overrides, partial metadata, and pricing tiers", ()
   expect(validateModels({ local: {} })).toEqual({ local: {} })
 })
 
+test.each([{ local: { models: [{ id: "test", unknown: true }] } }, { local: { oauth: {} } }])(
+  "models reject unknown options while exposing structured warnings: %j",
+  (input) => {
+    expect(() => validateModels(input)).toThrow(/models validation warning/)
+    expect(modelsValidator.validate(input)).toMatchObject({
+      result: input,
+      warnings: [{ keyword: "additionalProperties", severity: "warning" }],
+    })
+  }
+)
+
 test.each([
   { local: { models: [{}] } },
-  { local: { models: [{ id: "test", unknown: true }] } },
   { local: { models: [{ id: "test", input: ["smell"] }] } },
   { local: { models: [{ id: "test", cost: { input: 1 } }] } },
   { local: { models: [{ id: "test", cost: { input: 1, output: 2, context_over_200k: {} } }] } },
   { local: { quirks: { maxTokensField: "invalid" } } },
-  { local: { oauth: {} } },
   { local: { apiKey: () => "token" } },
   { local: { models: () => [] } },
   { local: { headers: { Authorization: 42 } } },
 ])("models reject malformed overrides and runtime-only options: %j", (input) => {
-  expect(() => validateModels(input)).toThrow(/Invalid models/)
+  expect(() => validateModels(input)).toThrow(/models validation error/)
 })
 
 test("state validation is strict, optional, and does not modify values", () => {
@@ -152,23 +177,30 @@ test("state validation is strict, optional, and does not modify values", () => {
   expect(validateState({})).toEqual({})
   expect(() => validateState({ lastModel: 1 })).toThrow(/lastModel/)
   expect(() => validateState({ inputHistory: [false] })).toThrow(/inputHistory/)
-  expect(() => validateState({ unknown: true })).toThrow(/unknown/)
+  const unknown = { unknown: true }
+  expect(() => validateState(unknown)).toThrow(/state validation warning/)
+  expect(stateValidator.validate(unknown)).toMatchObject({
+    result: unknown,
+    warnings: [{ severity: "warning", params: { additionalProperty: "unknown" } }],
+  })
 })
 
-test("config validates permission path lists and rejects the legacy grammar", () => {
+test("config validates permission path lists and warns on unknown legacy keys", () => {
   const permissions = {
     read: { allow: ["."], deny: ["~/.ssh", ".env"] },
     write: { allow: ["src/"] },
   }
   expect(validateConfig({ permissions }).permissions).toEqual(permissions)
   expect(() => validateConfig({ permissions: { preset: "invalid" } })).toThrow(
-    /permissions\/preset/
+    /config\.permissions\.preset/
   )
-  expect(() => validateConfig({ permissions: { deny: ["read(/docs)"] } })).toThrow(
-    /permissions\/deny/
-  )
+  const legacy = { permissions: { deny: ["read(/docs)"] } }
+  expect(validateConfig(legacy).permissions).toEqual(legacy.permissions)
+  expect(configValidator.validate(legacy)).toMatchObject({
+    warnings: [{ severity: "warning", params: { additionalProperty: "deny" } }],
+  })
   expect(() => validateConfig({ permissions: { read: { deny: [42] } } })).toThrow(
-    /permissions\/read\/deny\/0/
+    /config\.permissions\.read\.deny\.0/
   )
 })
 
