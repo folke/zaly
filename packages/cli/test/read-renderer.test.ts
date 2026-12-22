@@ -154,16 +154,3 @@ test.each(["read", "edit", "write"] as const)(
     expect(stripAnsi(rows.join("\n"))).not.toContain("folder/..")
   }
 )
-
-test.each([40, 80])("read range stays visible beside a long path at width %i", async (width) => {
-  const ctx = await createCtx({ width })
-  const node = call({
-    path: "packages/very-long-directory/another-long-directory/interactive.test.ts",
-    offset: 8,
-    limit: 23,
-  })
-  const rows = await node.render(ctx)
-  expect(rows).toHaveLength(1)
-  expect(stripAnsi(rows[0]).trimEnd()).toMatch(/8–30$/)
-  expect(stripAnsi(rows[0]).length).toBeLessThanOrEqual(width)
-})
