@@ -1,6 +1,6 @@
 import type { Pkg } from "../src/utils.ts"
 
-import { spawnSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { pathToFileURL } from "node:url"
@@ -27,18 +27,24 @@ function fixture(
     extra?: boolean
     privateOnly?: boolean
     noVersion?: boolean
+    existingWorkspace?: string
   } = {}
 ) {
   const dir = mkdtempSync(join(tmpdir(), "zaly-pack-test-"))
   dirs.push(dir)
   const out = join(dir, "artifacts")
   const log = join(dir, "commands")
+  const workspaceLog = join(dir, "workspace-during-pack")
+  const workspaceFile = join(dir, "pnpm-workspace.yaml")
   mkdirSync(out)
   writeFileSync(log, "")
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ workspaces: ["packages/*"] }))
+  if (opts.existingWorkspace !== undefined) writeFileSync(workspaceFile, opts.existingWorkspace)
   writeFileSync(
     join(dir, "npx"),
     `#!/bin/sh
 printf '%s\\n' "$@" >> "$COMMAND_LOG"
+cat pnpm-workspace.yaml > "$WORKSPACE_LOG" || exit 1
 if [ "$FAIL_PACK" = true ]; then
   echo 'packing failed' >&2
   exit 1
@@ -64,7 +70,7 @@ printf '%s\\n' "$PACK_SUMMARY"
     bunExecutable(),
     [
       "-e",
-      `import { packRelease } from ${JSON.stringify(pathToFileURL(join(workspace, "packages/dev/src/pack.ts")).href)}; await packRelease(${JSON.stringify(opts.privateOnly ? packages.slice(2) : packages)}, { dir: ${JSON.stringify(opts.relativeDir ? relative(tmpdir(), out) : out)}, root: ${JSON.stringify(workspace)} });`,
+      `import { packRelease } from ${JSON.stringify(pathToFileURL(join(workspace, "packages/dev/src/pack.ts")).href)}; await packRelease(${JSON.stringify(opts.privateOnly ? packages.slice(2) : packages)}, { dir: ${JSON.stringify(opts.relativeDir ? relative(tmpdir(), out) : out)}, root: ${JSON.stringify(dir)} });`,
     ],
     {
       cwd: tmpdir(),
@@ -74,12 +80,23 @@ printf '%s\\n' "$PACK_SUMMARY"
         ...process.env,
         PATH: `${dir}:${process.env.PATH}`,
         COMMAND_LOG: log,
+        GIT_DIR: execFileSync("git", ["rev-parse", "--absolute-git-dir"], {
+          cwd: workspace,
+          encoding: "utf8",
+        }).trim(),
+        WORKSPACE_LOG: workspaceLog,
         FAIL_PACK: String(opts.fail),
         PACK_SUMMARY: JSON.stringify(summary),
       },
     }
   )
-  return { ...result, out, args: readFileSync(log, "utf8").trim().split("\n").filter(Boolean) }
+  return {
+    ...result,
+    out,
+    workspaceFile,
+    workspaceDuringPack: existsSync(workspaceLog) ? readFileSync(workspaceLog, "utf8") : undefined,
+    args: readFileSync(log, "utf8").trim().split("\n").filter(Boolean),
+  }
 }
 
 testWithFakeNpx(
@@ -87,6 +104,8 @@ testWithFakeNpx(
   () => {
     const result = fixture()
     expect(result.status).toBe(0)
+    expect(JSON.parse(result.workspaceDuringPack!)).toEqual({ packages: ["packages/*"] })
+    expect(existsSync(result.workspaceFile)).toBe(false)
     expect(result.args).toEqual([
       "--yes",
       PACKER,
@@ -125,6 +144,7 @@ function expectPackFailure(opts: Parameters<typeof fixture>[0], error: string) {
   expect(result.status).not.toBe(0)
   expect(result.stderr).toContain(error)
   expect(existsSync(join(result.out, "manifest.json"))).toBe(false)
+  expect(existsSync(result.workspaceFile)).toBe(false)
 }
 
 testWithFakeNpx.each([
@@ -133,6 +153,16 @@ testWithFakeNpx.each([
   [{ extra: true }, "Unexpected number"],
   [{ wrongVersion: true }, "Missing packed package"],
 ] as const)("failed or mismatched packing does not write a manifest (%j)", expectPackFailure)
+
+testWithFakeNpx("packing preserves a pre-existing pnpm workspace file", () => {
+  const existingWorkspace = "packages:\n  - custom/*\n"
+  const result = fixture({ existingWorkspace })
+  expect(result.status).not.toBe(0)
+  expect(result.stderr).toContain("EEXIST")
+  expect(result.args).toEqual([])
+  expect(readFileSync(result.workspaceFile, "utf8")).toBe(existingWorkspace)
+  expect(existsSync(join(result.out, "manifest.json"))).toBe(false)
+})
 
 test.each([
   [{ privateOnly: true }, "No publishable packages"],

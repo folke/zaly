@@ -18,6 +18,8 @@ Create the GitHub `npm` environment, optionally requiring maintainer approval. N
 
 CI verifies, builds, packs, and smoke-tests the merge commit once. Main pushes upload these tarballs and a small manifest as `packed-release`. Release-please creates one GitHub release; CI checks its tag points to the commit it verified before publishing.
 
+Packing uses pnpm only as a release packer. It temporarily creates `pnpm-workspace.yaml` from the root `package.json` workspaces and removes it when packing finishes, including on failure. Bun remains the development package manager.
+
 The publishing job downloads the same tarballs and runs `bun z publish --artifacts`. It installs dependencies with lifecycle scripts disabled but **never rebuilds or repacks**. Publishing jobs are serialized and never canceled mid-publication.
 
 All public packages are considered for publication in dependency order. Versions already on npm are skipped. The publisher completes every registry lookup and prints the pending set before publishing anything; only a structured E404 means unpublished. Authentication/network failures abort. Public versions must stay equal to the root version and should be bumped through the reviewed release PR, never individually. Publishing refuses mixed-version artifacts. Workspace dependencies remain `workspace:*`; pnpm resolves them to the shared version in published manifests.

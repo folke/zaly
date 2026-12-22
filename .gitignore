@@ -5,6 +5,10 @@
 # dependencies (bun install)
 node_modules
 
+# Temporary release-packer workspace
+/pnpm-workspace.yaml
+/pnpm-workspace.yaml.lock/
+
 # output
 out
 dist
