@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.2](https://github.com/folke/zaly/compare/v0.16.1...v0.16.2) (2026-12-22)
+
+
+### ✅ Tests
+
+* fix tests ([8bb0453](https://github.com/folke/zaly/commit/8bb04535b105147fecf8ed94989ada2fc4d61668))
+
 ## [0.16.1](https://github.com/folke/zaly/compare/v0.16.0...v0.16.1) (2026-12-22)
 
 

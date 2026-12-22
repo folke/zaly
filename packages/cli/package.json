@@ -1,6 +1,6 @@
 {
   "name": "@zaly/cli",
-  "version": "0.16.1",
+  "version": "0.16.2",
   "description": "Terminal coding agent with instant resume and TypeScript plugins.",
   "keywords": [
     "agent",
