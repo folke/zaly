@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.1](https://github.com/folke/zaly/compare/v0.16.0...v0.16.1) (2026-12-22)
+
+
+### 🩹 Fixes
+
+* **config:** improve validation diagnostics and isolate test settings ([dd404bc](https://github.com/folke/zaly/commit/dd404bc59bdba3d488db1d0858b864fbda9253d2))
+
 ## [0.16.0](https://github.com/folke/zaly/compare/v0.15.0...v0.16.0) (2026-12-21)
 
 
