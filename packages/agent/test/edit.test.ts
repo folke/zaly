@@ -33,6 +33,7 @@ test.each(["\n", "\r\n"])(
       {}
     )
     expect(meta.original).toBe(original)
+    expect(meta).toMatchObject({ adds: 1, dels: 1 })
     expect(meta.content).toBeUndefined()
     expect(meta.patch).toBeTypeOf("string")
     expect(applyPatch(original, meta.patch!, { autoConvertLineEndings: false })).toBe(modified)
@@ -46,7 +47,7 @@ test("keeps full content when a whole-file replacement is smaller than its patch
     { path, edits: [{ oldText: "before", newText: "after" }] },
     {}
   )
-  expect(meta).toMatchObject({ original: "before", content: "after" })
+  expect(meta).toMatchObject({ adds: 1, dels: 1, original: "before", content: "after" })
   expect(meta.patch).toBeUndefined()
 })
 
@@ -60,9 +61,59 @@ test("patch-backed edit metadata survives JSON serialization exactly", async () 
   const serialized = JSON.stringify(result.meta)
   const meta = JSON.parse(serialized) as EditToolMeta
   expect(meta.patch).toBeTypeOf("string")
+  expect(meta).toMatchObject({ adds: 1, dels: 1 })
   expect(applyPatch(meta.original, meta.patch!, { autoConvertLineEndings: false })).toBe(
     `${original}\n`
   )
+})
+
+test.each([
+  ["insertion", ["a\nb\n", "a\n", "a\nnew\n"], { adds: 1, dels: 0 }],
+  ["deletion", ["a\nb\n", "a\n", ""], { adds: 0, dels: 1 }],
+  [
+    "replacement with unchanged context",
+    ["a\nb\nc\n", "a\nb\nc", "a\nx\ny\nc"],
+    { adds: 2, dels: 1 },
+  ],
+  ["no-op", ["a\nb\n", "a", "a"], { adds: 0, dels: 0 }],
+  ["missing final newline", ["a", "a", "b"], { adds: 1, dels: 1 }],
+  ["final newline only", ["a", "a", "a\n"], { adds: 1, dels: 1 }],
+  ["empty result", ["a\n", "a\n", ""], { adds: 0, dels: 1 }],
+  ["blank line", ["a\n\nb\n", "\n\n", "\n"], { adds: 0, dels: 1 }],
+  ["diff-like content", ["---before\n", "---before", "+++after"], { adds: 1, dels: 1 }],
+] as const)(
+  "counts added and deleted lines in metadata: %s",
+  async (_name, [original, oldText, newText], counts) => {
+    writeFileSync(path, original)
+    const { meta, result } = await editTool.call({ path, edits: [{ oldText, newText }] }, {})
+    expect(meta).toMatchObject(counts)
+    expect(result).not.toHaveProperty("adds")
+    expect(result).not.toHaveProperty("dels")
+  }
+)
+
+test("counts separate hunks in multi edits", async () => {
+  writeFileSync(path, "old\nkeep\nold\n")
+  const { meta } = await editTool.call(
+    { path, edits: [{ pattern: "old", replacement: "new", multi: true }] },
+    {}
+  )
+  expect(meta).toMatchObject({ adds: 2, dels: 2 })
+})
+
+test("counts a line once when multiple edits change the same line", async () => {
+  writeFileSync(path, "one two\n")
+  const { meta } = await editTool.call(
+    {
+      path,
+      edits: [
+        { oldText: "one", newText: "ONE" },
+        { oldText: "two", newText: "TWO" },
+      ],
+    },
+    {}
+  )
+  expect(meta).toMatchObject({ adds: 1, dels: 1 })
 })
 
 test("requires a non-empty edits array", async () => {

@@ -38,6 +38,8 @@ export type FileMeta = {
    *  because the result is patch-relative. */
   full?: boolean
   unchanged?: boolean
+  adds?: number
+  dels?: number
 }
 
 export type ReadToolMeta = FileMeta & {

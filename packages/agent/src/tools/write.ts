@@ -14,6 +14,10 @@ export type WriteToolMeta = FileMeta & {
    *  post-write content is recoverable from the original call's
    *  `params.content`, so we don't redundantly stash it on meta. */
   original?: string
+  /** Added lines */
+  adds?: number
+  /** Deleted lines */
+  dels?: number
 }
 
 /**
@@ -84,7 +88,15 @@ export const writeTool = defineTool({
     // Record the new mtime for unchanged-read detection and mark the
     // full-file replacement for context masking.
     const fstat = await stat(path)
-    const meta: WriteToolMeta = { full: true, kind: "write", mtime: fstat.mtimeMs, original, path }
+    const meta: WriteToolMeta = {
+      adds: countLines(text),
+      dels: original ? countLines(original) : undefined,
+      full: true,
+      kind: "write",
+      mtime: fstat.mtimeMs,
+      original,
+      path,
+    }
 
     const bytes = Buffer.byteLength(text, "utf8")
     const lines = countLines(text)

@@ -438,6 +438,8 @@ export type EditTool = typeof editTool;
 
 // @public (undocumented)
 export type EditToolMeta = FileMeta & {
+    adds?: number;
+    dels?: number;
     original: string;
 } & ({
     content: string;
@@ -1242,6 +1244,8 @@ export type WriteTool = typeof writeTool;
 // @public (undocumented)
 export type WriteToolMeta = FileMeta & {
     original?: string;
+    adds?: number;
+    dels?: number;
 };
 
 // (No @packageDocumentation comment for this package)

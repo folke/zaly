@@ -19,9 +19,6 @@ const PREVIEW_LINE_LIMIT = 10
 export const readRenderer: ToolRenderer<ReadTool> = {
   call(props) {
     const path = fileCall(props)
-    // Let flex shrink the path; toolPreview truncates it to the allocated width.
-    path.state.wrap = "char"
-
     const range = memo(() => {
       const result = props.result
       const meta = result?.meta

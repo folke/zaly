@@ -21,18 +21,33 @@ import { toolPreview } from "../params.ts"
 const PREVIEW_LINE_LIMIT = 10
 
 /// Show the pretty printed file path in the call preview.
-export function fileCall(props: Readonly<ToolProps<FileTool>>): ReturnType<typeof toolPreview>
-export function fileCall(
-  props: Readonly<ToolProps<FileTool>>,
-  opts: { bytes?: boolean }
-): ReturnType<typeof toolPreview> | ReturnType<typeof box>
 export function fileCall(props: Readonly<ToolProps<FileTool>>, opts: { bytes?: boolean } = {}) {
   const path = memo(() => {
     const p = props.result?.meta?.path
     return { path: p ? prettyPath(p) : (props.params.path ?? "") }
   })
-  const ret = toolPreview(props.name, path)
-  return opts.bytes ? box({ flexDirection: "row", gap: 1 }, ret, toolStreamingBytes(props)) : ret
+  const diff = memo(() => {
+    const adds = props.result?.meta?.adds
+    const dels = props.result?.meta?.dels
+    return adds === undefined && dels === undefined ? undefined : { adds, dels }
+  })
+
+  return box(
+    { flexDirection: "row", gap: 1 },
+    toolPreview(props.name, path),
+    show({
+      children: () =>
+        text(({ style: s }) => {
+          const d = diff()
+          const ret: string[] = []
+          if (d?.adds) ret.push(s.success(`+${d.adds.toString()}`))
+          if (d?.dels) ret.push(s.error(`-${d.dels.toString()}`))
+          return ret.join(" ")
+        }),
+      when: diff,
+    }),
+    opts.bytes ? toolStreamingBytes(props) : undefined
+  )
 }
 
 export function toolStreamingBytes(props: Readonly<ToolProps>) {

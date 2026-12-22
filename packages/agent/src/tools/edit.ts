@@ -10,6 +10,10 @@ import { readFile, stat, writeFile } from "node:fs/promises"
 
 export type EditTool = typeof editTool
 export type EditToolMeta = FileMeta & {
+  /** Added lines */
+  adds?: number
+  /** Deleted lines */
+  dels?: number
   /** File content before any edit was applied. */
   original: string
 } & (
@@ -117,21 +121,32 @@ export const editTool = defineTool({
     const report = reportRanges
       ? { matchCounts, ...rangeReport(original === updated ? [] : ranges, lines) }
       : {}
-    const { createTwoFilesPatch } = await import("diff")
-    const patch = createTwoFilesPatch(
-      "original",
-      "modified",
-      original,
-      updated,
-      undefined,
-      undefined,
-      { context: 0 }
-    )
+    const { formatPatch, structuredPatch } = await import("diff")
+    const diff = structuredPatch("original", "modified", original, updated, undefined, undefined, {
+      context: 0,
+    })
+    let adds = 0
+    let dels = 0
+    for (const hunk of diff.hunks) {
+      for (const line of hunk.lines) {
+        if (line.startsWith("+")) adds++
+        else if (line.startsWith("-")) dels++
+      }
+    }
+    const patch = formatPatch(diff)
     const snapshot = patch.length < updated.length ? { patch } : { content: updated }
     ctx.signal?.throwIfAborted()
     await writeFile(path, updated, "utf8")
     const fstat = await stat(path)
-    const meta: EditToolMeta = { ...snapshot, kind: "edit", mtime: fstat.mtimeMs, original, path }
+    const meta: EditToolMeta = {
+      ...snapshot,
+      adds,
+      dels,
+      kind: "edit",
+      mtime: fstat.mtimeMs,
+      original,
+      path,
+    }
 
     return {
       meta,
