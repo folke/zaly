@@ -461,17 +461,25 @@ export class VimRuntime {
       if (this.#operator) {
         const start = Math.min(this.#operator.anchor, position)
         const end = Math.max(this.#operator.anchor, position)
-        this.#apply(
-          this.#operator.apply,
-          result.linewise
-            ? {
-                end: lineRange(buffer.text, end).end,
-                linewise: true,
-                start: lineRange(buffer.text, start).start,
-              }
-            : { end: result.inclusive ? buffer.after(end) : end, start },
-          ctx
-        )
+        let range: OffsetRange
+        if (result.linewise) {
+          range = {
+            end: lineRange(buffer.text, end).end,
+            linewise: true,
+            start: lineRange(buffer.text, start).start,
+          }
+        } else if (!result.inclusive && end > start && buffer.positionAt(end).column === 0) {
+          // An exclusive motion ending at column zero excludes that line. Starting
+          // at/before the first nonblank makes the preceding complete lines linewise.
+          const line = lineRange(buffer.text, start)
+          const first =
+            line.start + (buffer.text.slice(line.start).match(/^[ \t]*/)?.[0].length ?? 0)
+          range =
+            start <= first ? { end, linewise: true, start: line.start } : { end: end - 1, start }
+        } else {
+          range = { end: result.inclusive ? buffer.after(end) : end, start }
+        }
+        this.#apply(this.#operator.apply, range, ctx)
       } else if (this.#mode.get() === "visual")
         this.#extendSelection(buffer, normalPosition(buffer, position))
       else buffer.cursor = normalPosition(buffer, position)
@@ -640,9 +648,9 @@ export class VimRuntime {
     register: Readonly<VimRegister>
   ): void {
     let payload = register.fragment ?? textFragment(register.text)
-    if (!fragmentLength(payload)) return
     if (register.linewise && !documentText(payload.lines).endsWith("\n"))
       payload = joinFragments(payload, textFragment("\n"))
+    if (!fragmentLength(payload)) return
     let fragment = joinFragments(...Array.from({ length: count }, () => payload))
     let at = following ? buffer.after(cursor) : cursor
     if (register.linewise) {

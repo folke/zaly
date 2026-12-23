@@ -42,6 +42,7 @@ export class VimRegisters {
 
   write(name: string, value: VimRegister): void {
     if (name === "_") return
+    if (value.linewise && !value.text.endsWith("\n")) value = { ...value, text: `${value.text}\n` }
     this.#values.set(name, { ...value })
     this.#values.set('"', { ...value })
     if (name === "+" && this.#opts.clipboard) {

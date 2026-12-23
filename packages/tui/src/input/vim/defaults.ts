@@ -48,6 +48,10 @@ function kind(value: string, offset: number, big = false): number {
   return big || /^[\p{L}\p{N}\p{M}_]+$/u.test(part) ? 1 : 2
 }
 
+function emptyLine(value: string, offset: number): boolean {
+  return value[offset] === "\n" && (offset === 0 || value[offset - 1] === "\n")
+}
+
 function word(
   ctx: OffsetContext,
   direction: "forward" | "back" | "end",
@@ -60,13 +64,29 @@ function word(
     const previous = pos
     if (direction === "forward") {
       const type = kind(value, pos, big)
-      while (pos < value.length && kind(value, pos, big) === type) pos = after(value, pos)
-      while (pos < value.length && !kind(value, pos, big)) pos = after(value, pos)
+      while (pos < value.length && kind(value, pos, big) === type) {
+        pos = after(value, pos)
+        if (emptyLine(value, pos)) break
+      }
+      while (pos < value.length && !kind(value, pos, big) && !emptyLine(value, pos))
+        pos = after(value, pos)
+      // A final w/W in an operator must not consume the line break after its last word.
+      const end = value.indexOf("\n", previous)
+      if (
+        ctx.operator &&
+        n === ctx.count - 1 &&
+        value[previous] !== "\n" &&
+        end !== -1 &&
+        pos > end
+      )
+        pos = end
     } else if (direction === "back") {
       pos = before(value, pos)
-      while (pos > 0 && !kind(value, pos, big)) pos = before(value, pos)
-      const type = kind(value, pos, big)
-      while (pos > 0 && kind(value, before(value, pos), big) === type) pos = before(value, pos)
+      while (pos > 0 && !kind(value, pos, big) && !emptyLine(value, pos)) pos = before(value, pos)
+      if (!emptyLine(value, pos)) {
+        const type = kind(value, pos, big)
+        while (pos > 0 && kind(value, before(value, pos), big) === type) pos = before(value, pos)
+      }
     } else {
       if (!includeCurrent || n > 0) pos = after(value, pos)
       while (pos < value.length && !kind(value, pos, big)) pos = after(value, pos)
@@ -185,7 +205,15 @@ const operators: Record<string, Operator> = {
       linewise: range.linewise ?? false,
       text: ctx.view.fragmentText(ctx.buf.extract(range.start, range.end)),
     })
-    return { cursor: range.start }
+    return {
+      cursor:
+        range.linewise && ctx.mode !== "visual"
+          ? ctx.buf.offsetAt({
+              column: ctx.buf.positionAt(ctx.cursor).column,
+              line: ctx.buf.positionAt(range.start).line,
+            })
+          : range.start,
+    }
   },
 }
 

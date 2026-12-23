@@ -76,7 +76,7 @@ export const neovimCases: NeovimCase[] = [
   scenario("delete line end", "one two\nnext", 4, "d$"),
   scenario("delete line start", "one two", 4, "d0"),
   scenario("delete line", "one\ntwo\nthree", 4, "dd"),
-  scenario("delete final line", "one\ntwo", 4, "dd", "linewise register lacks a final newline"),
+  scenario("delete final line", "one\ntwo", 4, "dd"),
   scenario("delete downward", "one\ntwo\nthree", 0, "dj"),
   scenario("delete upward", "one\ntwo\nthree", 4, "dk"),
   scenario("operator count", "one two three four", 0, "2dw"),
@@ -121,9 +121,9 @@ export const neovimCases: NeovimCase[] = [
   scenario("visual line", "one\ntwo\nthree", 1, ["Vj", "y"]),
   scenario("visual delete", "abcdef", 1, "vlld"),
   scenario("visual change", "abcdef", 1, "vllcX<Esc>"),
-  scenario("delete word at newline", "one two\nthree", 4, "dw", "word operator includes newline"),
-  scenario("yank word at newline", "one two\nthree", 4, "yw", "word operator includes newline"),
-  scenario("word stops on blank line", "one\n\ntwo", 0, "w", "word skips empty lines"),
+  scenario("delete word at newline", "one two\nthree", 4, "dw"),
+  scenario("yank word at newline", "one two\nthree", 4, "yw"),
+  scenario("word stops on blank line", "one\n\ntwo", 0, "w"),
   scenario(
     "Space crosses newline",
     "ab\ncd",
@@ -470,3 +470,52 @@ for (const keys of ["H", "M", "L", "<C-d>", "<C-u>", "<C-f>", "<C-b>", "zz", "zt
     layout: { width: 20, height: 8 },
   })
 }
+
+// Word-operator line boundaries: a single final word differs from an intentional cross-line count.
+for (const [name, text, cursor, keys] of [
+  ["delete whole final word on line", "one\ntwo", 0, "dw"],
+  ["delete word and trailing spaces", "one two  \nnext", 4, "dw"],
+  ["delete word before indented line", "one two\n  next", 4, "dw"],
+  ["delete whitespace before newline", "one \nnext", 3, "dw"],
+  ["delete indented word at newline", "  one\nnext", 2, "dw"],
+  ["delete counted words across newline", "one\ntwo three", 0, "d2w"],
+  ["delete counted final word on line", "one two\nnext", 0, "d2w"],
+  ["yank counted words across newline", "one\ntwo three", 0, "y2w"],
+  ["change word at newline", "one\ntwo", 0, "cwX<Esc>"],
+  ["change whitespace before newline", "one \nnext", 3, "cwX<Esc>"],
+  ["yank final line", "one\ntwo", 4, "yy"],
+  ["change final line register", "one\ntwo", 4, "ccX<Esc>"],
+  ["yank empty line and put", "", 0, ["yy", "p"]],
+  ["yank word stops on blank line", "one\n\ntwo", 0, "yw"],
+  ["WORD stops on blank line", "one\n\ntwo", 0, "W"],
+  ["backward word stops on blank line", "one\n\ntwo", 5, "b"],
+  ["backward WORD stops on blank line", "one\n\ntwo", 5, "B"],
+  ["counted word over blank line", "one\n\ntwo three", 0, "2w"],
+  ["word crosses ordinary newline", "one\ntwo", 0, "w"],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, typeof keys === "string" ? keys : [...keys]))
+for (const [name, text, cursor, keys] of [
+  ["word crosses whitespace-only line", "one\n  \ntwo", 0, "w"],
+  ["delete before whitespace-only line", "one\n  \ntwo", 0, "dw"],
+  ["delete words over empty line", "one\n\ntwo", 0, "d2w"],
+  ["yank words over empty line", "one\n\ntwo", 0, "y2w"],
+  ["word crosses successive empty lines", "one\n\n\ntwo", 0, "3w"],
+  ["backward across successive empty lines", "one\n\n\ntwo", 6, "3b"],
+  ["delete final WORD at newline", "one,two\nthree", 0, "dW"],
+  ["change counted words at newline", "one two\nthree", 0, "2cwX<Esc>"],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, keys))
+for (const [name, text, cursor, keys] of [
+  ["backward word operator at line start", "one\ntwo", 4, "db"],
+  ["backward word operator after text", "one two\nthree", 8, "db"],
+  ["linewise exclusive motion after indent", "  one\n\ntwo", 2, "y2w"],
+  ["characterwise exclusive motion after word", "one two\n\nthree", 4, "y2w"],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, keys))
+for (const [name, text, cursor, keys] of [
+  ["yank line keeps column", "  one\n  two", 4, "yy"],
+  ["yank downward keeps column", "  one\n  two\nthree", 4, "yj"],
+  ["yank upward cursor", "  one\n  two\nthree", 10, "yk"],
+  ["Visual line yank cursor", "  one\n  two", 4, "Vy"],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, keys))

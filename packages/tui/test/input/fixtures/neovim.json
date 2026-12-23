@@ -4098,6 +4098,505 @@
           }
         }
       ]
+    },
+    "delete whole final word on line": {
+      "input": { "text": "one\ntwo", "cursor": 0, "keys": ["dw"] },
+      "states": [
+        {
+          "text": "\ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "delete word and trailing spaces": {
+      "input": { "text": "one two  \nnext", "cursor": 4, "keys": ["dw"] },
+      "states": [
+        {
+          "text": "one \nnext",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two  ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "delete word before indented line": {
+      "input": { "text": "one two\n  next", "cursor": 4, "keys": ["dw"] },
+      "states": [
+        {
+          "text": "one \n  next",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "delete whitespace before newline": {
+      "input": { "text": "one \nnext", "cursor": 3, "keys": ["dw"] },
+      "states": [
+        {
+          "text": "one\nnext",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": " ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "delete indented word at newline": {
+      "input": { "text": "  one\nnext", "cursor": 2, "keys": ["dw"] },
+      "states": [
+        {
+          "text": "  \nnext",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "delete counted words across newline": {
+      "input": { "text": "one\ntwo three", "cursor": 0, "keys": ["d2w"] },
+      "states": [
+        {
+          "text": "three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "delete counted final word on line": {
+      "input": { "text": "one two\nnext", "cursor": 0, "keys": ["d2w"] },
+      "states": [
+        {
+          "text": "\nnext",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "yank counted words across newline": {
+      "input": { "text": "one\ntwo three", "cursor": 0, "keys": ["y2w"] },
+      "states": [
+        {
+          "text": "one\ntwo three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "change word at newline": {
+      "input": { "text": "one\ntwo", "cursor": 0, "keys": ["cwX<Esc>"] },
+      "states": [
+        {
+          "text": "X\ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "change whitespace before newline": {
+      "input": { "text": "one \nnext", "cursor": 3, "keys": ["cwX<Esc>"] },
+      "states": [
+        {
+          "text": "oneX\nnext",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": " ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "yank final line": {
+      "input": { "text": "one\ntwo", "cursor": 4, "keys": ["yy"] },
+      "states": [
+        {
+          "text": "one\ntwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "change final line register": {
+      "input": { "text": "one\ntwo", "cursor": 4, "keys": ["ccX<Esc>"] },
+      "states": [
+        {
+          "text": "one\nX",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "yank empty line and put": {
+      "input": { "text": "", "cursor": 0, "keys": ["yy", "p"] },
+      "states": [
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "\n",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "yank word stops on blank line": {
+      "input": { "text": "one\n\ntwo", "cursor": 0, "keys": ["yw"] },
+      "states": [
+        {
+          "text": "one\n\ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "WORD stops on blank line": {
+      "input": { "text": "one\n\ntwo", "cursor": 0, "keys": ["W"] },
+      "states": [
+        {
+          "text": "one\n\ntwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "backward word stops on blank line": {
+      "input": { "text": "one\n\ntwo", "cursor": 5, "keys": ["b"] },
+      "states": [
+        {
+          "text": "one\n\ntwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "backward WORD stops on blank line": {
+      "input": { "text": "one\n\ntwo", "cursor": 5, "keys": ["B"] },
+      "states": [
+        {
+          "text": "one\n\ntwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "counted word over blank line": {
+      "input": { "text": "one\n\ntwo three", "cursor": 0, "keys": ["2w"] },
+      "states": [
+        {
+          "text": "one\n\ntwo three",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "word crosses ordinary newline": {
+      "input": { "text": "one\ntwo", "cursor": 0, "keys": ["w"] },
+      "states": [
+        {
+          "text": "one\ntwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "word crosses whitespace-only line": {
+      "input": { "text": "one\n  \ntwo", "cursor": 0, "keys": ["w"] },
+      "states": [
+        {
+          "text": "one\n  \ntwo",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "delete before whitespace-only line": {
+      "input": { "text": "one\n  \ntwo", "cursor": 0, "keys": ["dw"] },
+      "states": [
+        {
+          "text": "\n  \ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "delete words over empty line": {
+      "input": { "text": "one\n\ntwo", "cursor": 0, "keys": ["d2w"] },
+      "states": [
+        {
+          "text": "two",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "yank words over empty line": {
+      "input": { "text": "one\n\ntwo", "cursor": 0, "keys": ["y2w"] },
+      "states": [
+        {
+          "text": "one\n\ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "word crosses successive empty lines": {
+      "input": { "text": "one\n\n\ntwo", "cursor": 0, "keys": ["3w"] },
+      "states": [
+        {
+          "text": "one\n\n\ntwo",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "backward across successive empty lines": {
+      "input": { "text": "one\n\n\ntwo", "cursor": 6, "keys": ["3b"] },
+      "states": [
+        {
+          "text": "one\n\n\ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "delete final WORD at newline": {
+      "input": { "text": "one,two\nthree", "cursor": 0, "keys": ["dW"] },
+      "states": [
+        {
+          "text": "\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one,two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "change counted words at newline": {
+      "input": { "text": "one two\nthree", "cursor": 0, "keys": ["2cwX<Esc>"] },
+      "states": [
+        {
+          "text": "X\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "backward word operator at line start": {
+      "input": { "text": "one\ntwo", "cursor": 4, "keys": ["db"] },
+      "states": [
+        {
+          "text": "two",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "backward word operator after text": {
+      "input": { "text": "one two\nthree", "cursor": 8, "keys": ["db"] },
+      "states": [
+        {
+          "text": "one \nthree",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "linewise exclusive motion after indent": {
+      "input": { "text": "  one\n\ntwo", "cursor": 2, "keys": ["y2w"] },
+      "states": [
+        {
+          "text": "  one\n\ntwo",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  one\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "characterwise exclusive motion after word": {
+      "input": { "text": "one two\n\nthree", "cursor": 4, "keys": ["y2w"] },
+      "states": [
+        {
+          "text": "one two\n\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two\n", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "yank line keeps column": {
+      "input": { "text": "  one\n  two", "cursor": 4, "keys": ["yy"] },
+      "states": [
+        {
+          "text": "  one\n  two",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  one\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "yank downward keeps column": {
+      "input": { "text": "  one\n  two\nthree", "cursor": 4, "keys": ["yj"] },
+      "states": [
+        {
+          "text": "  one\n  two\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  one\n  two\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "yank upward cursor": {
+      "input": { "text": "  one\n  two\nthree", "cursor": 10, "keys": ["yk"] },
+      "states": [
+        {
+          "text": "  one\n  two\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  one\n  two\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual line yank cursor": {
+      "input": { "text": "  one\n  two", "cursor": 4, "keys": ["Vy"] },
+      "states": [
+        {
+          "text": "  one\n  two",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  one\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
     }
   }
 }
