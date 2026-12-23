@@ -8,7 +8,6 @@
  */
 
 import { stripTextAnchors } from "@zaly/shared/ansi"
-import { inspect } from "node:util"
 
 export interface TerminalWriter {
   readonly columns: number
@@ -187,14 +186,6 @@ export class Terminal {
         this.stop()
         process.exit(0)
       }
-      const onCrash = (err: unknown): void => {
-        this.stop()
-        const insp = process.versions.bun ? Bun.inspect : inspect
-        process.stdout.write("", () => {
-          process.stdout.write(insp(err, { colors: true }))
-        })
-      }
-      process.once("uncaughtException", onCrash)
       process.once("SIGINT", bye)
       process.once("SIGTERM", bye)
       const onExit = (): void => this.stop()
@@ -203,7 +194,6 @@ export class Terminal {
         process.off("SIGINT", bye)
         process.off("SIGTERM", bye)
         process.off("exit", onExit)
-        process.off("uncaughtException", onCrash)
       }
     }
   }

@@ -15,6 +15,9 @@ export class Cli {
   #ctx?: CliContext
   #errors = new Set<unknown>()
   #removeHandlers?: () => void
+  readonly #onError = (error: unknown): void => {
+    this.ctx.logger.error(error)
+  }
 
   async setup(args: CliArgsRaw) {
     if (this.#ctx) throw new Error("Cli.setup() called more than once")
@@ -30,6 +33,8 @@ export class Cli {
     this.#ctx = new CliContext(flags, createTimings({ parallel: flags.debug !== true }))
     const onWarning = (warning: Error) => this.ctx.warn(warning)
     process.on("warning", onWarning)
+    process.on("uncaughtException", this.#onError)
+    process.on("unhandledRejection", this.#onError)
     // Cover both TUI startup still unwinding and awaited resource cleanup.
     let deadline: ReturnType<typeof setTimeout> | undefined
     this.ctx.events.once("exit", ({ code }) => {
@@ -38,6 +43,8 @@ export class Cli {
     this.#removeHandlers = () => {
       clearTimeout(deadline)
       process.off("warning", onWarning)
+      process.off("uncaughtException", this.#onError)
+      process.off("unhandledRejection", this.#onError)
     }
     await this.run(() => this.ctx.loadConfig())
   }

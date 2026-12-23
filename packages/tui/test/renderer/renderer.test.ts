@@ -57,19 +57,30 @@ test("an async render finishing after stop cannot repaint or hide the shell curs
   expect(stdout.all).toBe("")
 })
 
-test("start and stop do not leak unhandled rejection listeners", async () => {
-  const r = await renderer()
-  const before = process.listenerCount("unhandledRejection")
-  for (let i = 0; i < 2; i++) {
-    r.start()
-    try {
-      expect(process.listenerCount("unhandledRejection")).toBe(before + 1)
-    } finally {
-      r.stop()
+test.each([false, true])(
+  "renderer does not register process error handlers (hookSignals=%s)",
+  async (hookSignals) => {
+    const r = await createRenderer({
+      hookSignals,
+      stdin: new MockReader(),
+      stdout: new MockWriter(),
+    })
+    const rejectionListeners = process.listeners("unhandledRejection")
+    const exceptionListeners = process.listeners("uncaughtException")
+    for (let i = 0; i < 2; i++) {
+      r.start()
+      r.start()
+      try {
+        expect(process.listeners("unhandledRejection")).toEqual(rejectionListeners)
+        expect(process.listeners("uncaughtException")).toEqual(exceptionListeners)
+      } finally {
+        r.stop()
+      }
+      expect(process.listeners("unhandledRejection")).toEqual(rejectionListeners)
+      expect(process.listeners("uncaughtException")).toEqual(exceptionListeners)
     }
-    expect(process.listenerCount("unhandledRejection")).toBe(before)
   }
-})
+)
 
 test("negotiates Kitty Shift+Enter and restores keyboard mode during terminal handoff", async () => {
   const stdin = Object.assign(new EventEmitter(), { isTTY: true })
