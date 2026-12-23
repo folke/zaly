@@ -143,10 +143,10 @@ const builtin = {
             operator: "accent",
             visual: "info",
           }
-          const mode = vim?.mode === "operator" ? "op" : (vim?.mode ?? "normal")
+          const mode = vim?.mode ?? "normal"
           let s = styles[mode]
-          let m = mode
-          if (mode === "op") {
+          let m = mode as string
+          if (mode === "operator") {
             s = styles[vim?.operator?.keys ?? "op"] ?? s
             m = vim?.operator?.desc ?? "operator"
           }
