@@ -1480,3 +1480,104 @@ test("word deletion treats collapsed paste markers atomically and is undoable", 
   expect(n.text).toBe(marker)
   expect(n.consume().value).toBe("long pasted content")
 })
+
+test.each(["p", "P"])("Visual %s replaces rich objects without losing payloads", async (put) => {
+  const vim = new Vim({ initialMode: "normal" })
+  const { n, router } = mount({ controller: vim.controller() })
+  const source = {
+    data: new Uint8Array([1]),
+    format: "png",
+    path: "/tmp/source.png",
+    type: "image",
+  } as const
+  const target = {
+    data: new Uint8Array([2]),
+    format: "png",
+    path: "/tmp/target.png",
+    type: "image",
+  } as const
+  const send = (keys: string) => {
+    for (const event of new Decoder().feed(keys)) router.dispatch(event)
+  }
+  try {
+    n.attach(source)
+    n.insert("x")
+    n.attach(target)
+    n.buffer.cursor = 0
+    send(`ylllv${put}`)
+    expect(n.text).toBe("[Image #1]x[Image #3]")
+    expect(n.buffer.objects.map(({ object }) => object.data)).toEqual([source, source])
+    const register = await vim.getRegister()
+    expect(register?.fragment?.lines[0][0]).toMatchObject({
+      type: "object",
+      data: put === "p" ? target : source,
+    })
+    send("u")
+    expect(n.text).toBe("[Image #1]x[Image #2]")
+    expect(n.buffer.objects.map(({ object }) => object.data)).toEqual([source, target])
+  } finally {
+    n.unmount()
+    n.buffer.remove()
+  }
+})
+
+test.each(["p", "P"])(
+  "Visual %s waits for clipboard attachments before replacing the selection",
+  async (put) => {
+    const image = {
+      data: new Uint8Array([1]),
+      format: "png",
+      path: "/tmp/source.png",
+      type: "image",
+    } as const
+    const pending = Promise.withResolvers<{
+      lines: { type: "object"; id: number; data: typeof image }[][]
+    }>()
+    const write = vi.fn()
+    const vim = new Vim({
+      initialMode: "normal",
+      defaultRegister: "+",
+      clipboard: { read: () => pending.promise, write },
+    })
+    const { n, router } = mount({ controller: vim.controller(), value: "abc", cursor: 1 })
+    try {
+      for (const event of new Decoder().feed(`v${put}`)) router.dispatch(event)
+      expect(n.text).toBe("abc")
+      expect(vim.mode).toBe("visual")
+      expect(write).not.toHaveBeenCalled()
+      pending.resolve({ lines: [[{ type: "object", id: 0, data: image }]] })
+      await vim.waitForIdle()
+      expect(n.text).toBe("a[Image #1]c")
+      expect(vim.mode).toBe("normal")
+      if (put === "p")
+        expect(write).toHaveBeenCalledWith(expect.objectContaining({ text: "b", linewise: false }))
+      else expect(write).not.toHaveBeenCalled()
+      expect(n.consume()).toEqual({ value: "ac", attachments: [image] })
+    } finally {
+      n.unmount()
+      n.buffer.remove()
+    }
+  }
+)
+
+test("a stale Visual clipboard put does not delete the edited draft or write a register", async () => {
+  const pending = Promise.withResolvers<string>()
+  const write = vi.fn()
+  const vim = new Vim({
+    initialMode: "normal",
+    defaultRegister: "+",
+    clipboard: { read: () => pending.promise, write },
+  })
+  const { n, router } = mount({ controller: vim.controller(), value: "abc", cursor: 1 })
+  try {
+    for (const event of new Decoder().feed("vp")) router.dispatch(event)
+    n.replace("new draft")
+    pending.resolve("late clipboard")
+    await vim.waitForIdle()
+    expect(n.text).toBe("new draft")
+    expect(write).not.toHaveBeenCalled()
+  } finally {
+    n.unmount()
+    n.buffer.remove()
+  }
+})

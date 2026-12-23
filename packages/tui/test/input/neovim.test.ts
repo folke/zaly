@@ -39,7 +39,10 @@ async function replay(c: NeovimCase) {
     }
   }
   try {
-    for (const [name, value] of Object.entries(c.seed ?? {})) {
+    const seed: NonNullable<NeovimCase["seed"]> = c.seed
+      ? { ...c.seed, '"': c.seed['"'] ?? { text: "", linewise: false } }
+      : {}
+    for (const [name, value] of Object.entries(seed)) {
       const off = vim.map("q", (ctx) => {
         ctx.yank(value)
       })

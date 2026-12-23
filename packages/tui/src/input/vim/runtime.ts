@@ -1,5 +1,5 @@
 import type { Emitter } from "@zaly/shared"
-import type { TextBuffer } from "../buffer.ts"
+import type { TextBuffer, BufferFragment } from "../buffer.ts"
 import type { RoutedKey } from "../router.ts"
 import type { BufferView } from "../view.ts"
 import type { VimRegister, VimRegisters } from "./registers.ts"
@@ -642,6 +642,57 @@ export class VimRuntime {
     this.#track(pending)
   }
 
+  #replaceSelection(
+    buffer: TextBuffer,
+    fragment: BufferFragment,
+    saveReplaced: boolean,
+    linewise: boolean
+  ): void {
+    const selection = buffer.selection
+    if (!selection) return
+    const start = Math.min(selection.anchor, selection.head)
+    const end = Math.max(selection.anchor, selection.head)
+    const selectedLine = this.#visualLine
+    const finalEmpty =
+      selectedLine &&
+      buffer.text.endsWith("\n") &&
+      Math.max(this.#visualAnchor ?? buffer.cursor, buffer.cursor) === buffer.length
+    const followingLine = end < buffer.length || (buffer.text.endsWith("\n") && !finalEmpty)
+    const removed = buffer.extract(start, end)
+    const replaced: VimRegister = {
+      fragment: finalEmpty ? joinFragments(removed, textFragment("\n")) : removed,
+      linewise: selectedLine,
+      text: this.#view.fragmentText(buffer.extract(start, end)) + (finalEmpty ? "\n" : ""),
+    }
+    let contentStart = start
+    if (linewise) {
+      if (selectedLine && !followingLine) {
+        fragment = sliceFragment(fragment.lines, 0, Math.max(0, fragmentLength(fragment) - 1))
+      } else if (!selectedLine) {
+        fragment = joinFragments(textFragment("\n"), fragment)
+        contentStart++
+      }
+    } else if (selectedLine && followingLine) {
+      fragment = joinFragments(fragment, textFragment("\n"))
+    }
+    const multiline = documentText(fragment.lines).includes("\n")
+    // Undo returns to the start of the replaced range, not the Visual head.
+    buffer.cursor = start
+    buffer.transaction(() => {
+      if (saveReplaced) this.#registers.write(this.#registers.defaultName(), replaced)
+      buffer.replaceFragment(start, end, fragment)
+      let position = start
+      if (selectedLine || linewise) {
+        const line = lineRange(buffer.text, contentStart)
+        position = line.start + (buffer.text.slice(line.start).match(/^[ \t]*/)?.[0].length ?? 0)
+      } else if (!multiline && fragmentLength(fragment)) {
+        position = buffer.before(start + fragmentLength(fragment))
+      }
+      buffer.cursor = normalPosition(buffer, position)
+      this.#cancel(buffer)
+    })
+  }
+
   #put(
     { buf: buffer, count, offset: cursor }: VimContext,
     following: boolean,
@@ -650,8 +701,12 @@ export class VimRuntime {
     let payload = register.fragment ?? textFragment(register.text)
     if (register.linewise && !documentText(payload.lines).endsWith("\n"))
       payload = joinFragments(payload, textFragment("\n"))
-    if (!fragmentLength(payload)) return
     let fragment = joinFragments(...Array.from({ length: count }, () => payload))
+    if (this.mode === "visual") {
+      this.#replaceSelection(buffer, fragment, following, register.linewise)
+      return
+    }
+    if (!fragmentLength(payload)) return
     let at = following ? buffer.after(cursor) : cursor
     if (register.linewise) {
       const line = lineRange(buffer.text, cursor)

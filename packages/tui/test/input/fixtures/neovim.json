@@ -4597,6 +4597,1088 @@
           }
         }
       ]
+    },
+    "Visual p characters": {
+      "input": {
+        "text": "abcdef",
+        "cursor": 1,
+        "keys": ["vlp"],
+        "seed": { "\"": { "text": "XY", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "aXYdef",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bc", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual p backward characters": {
+      "input": {
+        "text": "abcdef",
+        "cursor": 3,
+        "keys": ["vhp"],
+        "seed": { "\"": { "text": "XY", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "abXYef",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "cd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual p multiline text": {
+      "input": {
+        "text": "abcdef",
+        "cursor": 1,
+        "keys": ["vlp"],
+        "seed": { "\"": { "text": "X\nY", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "aX\nYdef",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bc", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual p line register into characters": {
+      "input": {
+        "text": "abcdef",
+        "cursor": 1,
+        "keys": ["vlp"],
+        "seed": { "\"": { "text": "  X\n", "linewise": true } }
+      },
+      "states": [
+        {
+          "text": "a\n  X\ndef",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bc", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual p line register at line start": {
+      "input": {
+        "text": "abc\ndef",
+        "cursor": 0,
+        "keys": ["vlp"],
+        "seed": { "\"": { "text": "X\n", "linewise": true } }
+      },
+      "states": [
+        {
+          "text": "\nX\nc\ndef",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "ab", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual p line register at line end": {
+      "input": {
+        "text": "abc\ndef",
+        "cursor": 1,
+        "keys": ["vlp"],
+        "seed": { "\"": { "text": "X\n", "linewise": true } }
+      },
+      "states": [
+        {
+          "text": "a\nX\n\ndef",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bc", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual p line register at EOF": {
+      "input": {
+        "text": "abc",
+        "cursor": 1,
+        "keys": ["vlp"],
+        "seed": { "\"": { "text": "X\n", "linewise": true } }
+      },
+      "states": [
+        {
+          "text": "a\nX\n",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bc", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual p line selection": {
+      "input": {
+        "text": "one\ntwo\nthree",
+        "cursor": 4,
+        "keys": ["Vp"],
+        "seed": { "\"": { "text": "X", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "one\nX\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual p line selection at EOF": {
+      "input": {
+        "text": "one\ntwo",
+        "cursor": 4,
+        "keys": ["Vp"],
+        "seed": { "\"": { "text": "X", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "one\nX",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual p line selection multiline register": {
+      "input": {
+        "text": "one\ntwo\nthree",
+        "cursor": 4,
+        "keys": ["Vp"],
+        "seed": { "\"": { "text": "X\nY", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "one\nX\nY\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual p line selection line register": {
+      "input": {
+        "text": "one\ntwo\nthree",
+        "cursor": 4,
+        "keys": ["Vp"],
+        "seed": { "\"": { "text": "  X\n", "linewise": true } }
+      },
+      "states": [
+        {
+          "text": "one\n  X\nthree",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual p line selection line register EOF": {
+      "input": {
+        "text": "one\ntwo",
+        "cursor": 4,
+        "keys": ["Vp"],
+        "seed": { "\"": { "text": "X\n", "linewise": true } }
+      },
+      "states": [
+        {
+          "text": "one\nX",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual p last selected line before empty line": {
+      "input": {
+        "text": "one\n",
+        "cursor": 0,
+        "keys": ["Vp"],
+        "seed": { "\"": { "text": "X", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "X\n",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual p select empty final line": {
+      "input": {
+        "text": "one\n",
+        "cursor": 4,
+        "keys": ["Vp"],
+        "seed": { "\"": { "text": "X", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "one\nX",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual p counted replacement": {
+      "input": {
+        "text": "abcdef",
+        "cursor": 1,
+        "keys": ["vl2p"],
+        "seed": { "\"": { "text": "X", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "aXXdef",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bc", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual p empty register": {
+      "input": {
+        "text": "abcdef",
+        "cursor": 1,
+        "keys": ["vlp"],
+        "seed": { "\"": { "text": "", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "adef",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bc", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual p named source": {
+      "input": {
+        "text": "abcdef",
+        "cursor": 1,
+        "keys": ["vl\"ap"],
+        "seed": { "a": { "text": "XY", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "aXYdef",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bc", "linewise": false },
+            "a": { "text": "XY", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P characters": {
+      "input": {
+        "text": "abcdef",
+        "cursor": 1,
+        "keys": ["vlP"],
+        "seed": { "\"": { "text": "XY", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "aXYdef",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "XY", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P backward characters": {
+      "input": {
+        "text": "abcdef",
+        "cursor": 3,
+        "keys": ["vhP"],
+        "seed": { "\"": { "text": "XY", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "abXYef",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "XY", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P multiline text": {
+      "input": {
+        "text": "abcdef",
+        "cursor": 1,
+        "keys": ["vlP"],
+        "seed": { "\"": { "text": "X\nY", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "aX\nYdef",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "X\nY", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P line register into characters": {
+      "input": {
+        "text": "abcdef",
+        "cursor": 1,
+        "keys": ["vlP"],
+        "seed": { "\"": { "text": "  X\n", "linewise": true } }
+      },
+      "states": [
+        {
+          "text": "a\n  X\ndef",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  X\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P line register at line start": {
+      "input": {
+        "text": "abc\ndef",
+        "cursor": 0,
+        "keys": ["vlP"],
+        "seed": { "\"": { "text": "X\n", "linewise": true } }
+      },
+      "states": [
+        {
+          "text": "\nX\nc\ndef",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "X\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P line register at line end": {
+      "input": {
+        "text": "abc\ndef",
+        "cursor": 1,
+        "keys": ["vlP"],
+        "seed": { "\"": { "text": "X\n", "linewise": true } }
+      },
+      "states": [
+        {
+          "text": "a\nX\n\ndef",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "X\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P line register at EOF": {
+      "input": {
+        "text": "abc",
+        "cursor": 1,
+        "keys": ["vlP"],
+        "seed": { "\"": { "text": "X\n", "linewise": true } }
+      },
+      "states": [
+        {
+          "text": "a\nX\n",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "X\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P line selection": {
+      "input": {
+        "text": "one\ntwo\nthree",
+        "cursor": 4,
+        "keys": ["VP"],
+        "seed": { "\"": { "text": "X", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "one\nX\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "X", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P line selection at EOF": {
+      "input": {
+        "text": "one\ntwo",
+        "cursor": 4,
+        "keys": ["VP"],
+        "seed": { "\"": { "text": "X", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "one\nX",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "X", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P line selection multiline register": {
+      "input": {
+        "text": "one\ntwo\nthree",
+        "cursor": 4,
+        "keys": ["VP"],
+        "seed": { "\"": { "text": "X\nY", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "one\nX\nY\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "X\nY", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P line selection line register": {
+      "input": {
+        "text": "one\ntwo\nthree",
+        "cursor": 4,
+        "keys": ["VP"],
+        "seed": { "\"": { "text": "  X\n", "linewise": true } }
+      },
+      "states": [
+        {
+          "text": "one\n  X\nthree",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  X\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P line selection line register EOF": {
+      "input": {
+        "text": "one\ntwo",
+        "cursor": 4,
+        "keys": ["VP"],
+        "seed": { "\"": { "text": "X\n", "linewise": true } }
+      },
+      "states": [
+        {
+          "text": "one\nX",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "X\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P last selected line before empty line": {
+      "input": {
+        "text": "one\n",
+        "cursor": 0,
+        "keys": ["VP"],
+        "seed": { "\"": { "text": "X", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "X\n",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "X", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P select empty final line": {
+      "input": {
+        "text": "one\n",
+        "cursor": 4,
+        "keys": ["VP"],
+        "seed": { "\"": { "text": "X", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "one\nX",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "X", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P counted replacement": {
+      "input": {
+        "text": "abcdef",
+        "cursor": 1,
+        "keys": ["vl2P"],
+        "seed": { "\"": { "text": "X", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "aXXdef",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "X", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P empty register": {
+      "input": {
+        "text": "abcdef",
+        "cursor": 1,
+        "keys": ["vlP"],
+        "seed": { "\"": { "text": "", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "adef",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P named source": {
+      "input": {
+        "text": "abcdef",
+        "cursor": 1,
+        "keys": ["vl\"aP"],
+        "seed": { "a": { "text": "XY", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "aXYdef",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "XY", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual x backward": {
+      "input": { "text": "abcdef", "cursor": 3, "keys": ["vhhx"] },
+      "states": [
+        {
+          "text": "aef",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual x undo": {
+      "input": { "text": "abc\ndef\nghi", "cursor": 1, "keys": ["Vx", "u", "<C-r>"] },
+      "states": [
+        {
+          "text": "def\nghi",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "abc\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abc\ndef\nghi",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "abc\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "def\nghi",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "abc\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual p leading spaces characterwise": {
+      "input": {
+        "text": "one\ntwo",
+        "cursor": 4,
+        "keys": ["Vp"],
+        "seed": { "\"": { "text": "  X", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "one\n  X",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual p trailing newline characterwise": {
+      "input": {
+        "text": "one\ntwo",
+        "cursor": 4,
+        "keys": ["Vp"],
+        "seed": { "\"": { "text": "X\n", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "one\nX\n",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual p multiline ending newline": {
+      "input": {
+        "text": "one\ntwo",
+        "cursor": 4,
+        "keys": ["vlp"],
+        "seed": { "\"": { "text": "X\nY\n", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "one\nX\nY\no",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "tw", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P leading spaces characterwise": {
+      "input": {
+        "text": "one\ntwo",
+        "cursor": 4,
+        "keys": ["VP"],
+        "seed": { "\"": { "text": "  X", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "one\n  X",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  X", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P trailing newline characterwise": {
+      "input": {
+        "text": "one\ntwo",
+        "cursor": 4,
+        "keys": ["VP"],
+        "seed": { "\"": { "text": "X\n", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "one\nX\n",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "X\n", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P multiline ending newline": {
+      "input": {
+        "text": "one\ntwo",
+        "cursor": 4,
+        "keys": ["vlP"],
+        "seed": { "\"": { "text": "X\nY\n", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "one\nX\nY\no",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "X\nY\n", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual p trailing newline before another line": {
+      "input": {
+        "text": "one\ntwo\nthree",
+        "cursor": 4,
+        "keys": ["Vp"],
+        "seed": { "\"": { "text": "X\n", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "one\nX\n\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P trailing newline before another line": {
+      "input": {
+        "text": "one\ntwo\nthree",
+        "cursor": 4,
+        "keys": ["VP"],
+        "seed": { "\"": { "text": "X\n", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "one\nX\n\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "X\n", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual line delete cursor": {
+      "input": { "text": "  one\n  two\nthree", "cursor": 4, "keys": ["Vd"] },
+      "states": [
+        {
+          "text": "  two\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  one\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual line backward delete cursor": {
+      "input": { "text": "  one\n  two\nthree", "cursor": 10, "keys": ["Vkd"] },
+      "states": [
+        {
+          "text": "three",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  one\n  two\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual line final delete cursor": {
+      "input": { "text": "one\n  two", "cursor": 6, "keys": ["Vd"] },
+      "states": [
+        {
+          "text": "one",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  two\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "normal line delete cursor": {
+      "input": { "text": "  one\n  two\nthree", "cursor": 4, "keys": ["dd"] },
+      "states": [
+        {
+          "text": "  two\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  one\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "normal final line delete cursor": {
+      "input": { "text": "one\n  two", "cursor": 6, "keys": ["dd"] },
+      "states": [
+        {
+          "text": "one",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  two\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual p includes final empty line": {
+      "input": {
+        "text": "one\n",
+        "cursor": 0,
+        "keys": ["Vjp"],
+        "seed": { "\"": { "text": "X", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "X",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P includes final empty line": {
+      "input": {
+        "text": "one\n",
+        "cursor": 0,
+        "keys": ["VjP"],
+        "seed": { "\"": { "text": "X", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "X",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "X", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual p undo redo": {
+      "input": {
+        "text": "abcdef",
+        "cursor": 1,
+        "keys": ["vlp", "u", "<C-r>"],
+        "seed": { "\"": { "text": "XY", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "aXYdef",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bc", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bc", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "aXYdef",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bc", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P undo redo": {
+      "input": {
+        "text": "abcdef",
+        "cursor": 1,
+        "keys": ["vlP", "u", "<C-r>"],
+        "seed": { "\"": { "text": "XY", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "aXYdef",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "XY", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "XY", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "aXYdef",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "XY", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual p undo cursor": {
+      "input": {
+        "text": "abcdef",
+        "cursor": 1,
+        "keys": ["vlp", "u"],
+        "seed": { "\"": { "text": "XY", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "aXYdef",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bc", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bc", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual P undo cursor": {
+      "input": {
+        "text": "abcdef",
+        "cursor": 1,
+        "keys": ["vlP", "u"],
+        "seed": { "\"": { "text": "XY", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "aXYdef",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "XY", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "XY", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
     }
   }
 }

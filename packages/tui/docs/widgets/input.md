@@ -222,10 +222,14 @@ The initial bindings include:
 Insert mode and preserve the current line's indentation. Opening the line and
 subsequent typing undo together.
 
-Visual mode updates the buffer selection, which the input highlights. Editing
-operators are one undo step; change plus its following Insert-mode text undo
-together. Insert sessions remain grouped until Escape, rather than using the
-default controller's short typing windows.
+Visual mode updates the buffer selection, which the input highlights. `x` deletes
+the selection. `p` and `P` replace it with the chosen register and return to Normal
+mode; `p` saves the replaced text in the default register, while `P` leaves that
+register unchanged.
+Named source registers remain unchanged, and attachment fragments retain their
+payloads with fresh object identities. Editing operators are one undo step;
+change plus its following Insert-mode text undo together. Insert sessions remain
+grouped until Escape, rather than using the default controller's short typing windows.
 
 Yank/delete/change update the unnamed register, except when using the
 black-hole register. Prefix commands with `"a` through `"z` for named registers,

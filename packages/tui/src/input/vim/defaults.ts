@@ -174,6 +174,7 @@ const operators: Record<string, Operator> = {
     return { mode: "insert" }
   },
   delete(range, ctx) {
+    const column = ctx.buf.positionAt(ctx.cursor).column
     ctx.yank({
       fragment: ctx.buf.extract(range.start, range.end),
       linewise: range.linewise ?? false,
@@ -191,8 +192,11 @@ const operators: Record<string, Operator> = {
     const cursor = Math.min(range.start, ctx.buf.text.length)
     return {
       cursor: range.linewise
-        ? lineRange(ctx.buf.text, Math.max(0, cursor - Number(cursor === ctx.buf.text.length)))
-            .start
+        ? ctx.buf.offsetAt({
+            column,
+            line: ctx.buf.positionAt(Math.max(0, cursor - Number(cursor === ctx.buf.text.length)))
+              .line,
+          })
         : cursor,
     }
   },
@@ -461,8 +465,9 @@ export function registerDefaults(vim: Vim): void {
     for (let i = 0; i < ctx.count; i++) ctx.buf.redo()
     return { mode: "normal" }
   })
-  vim.map("p", () => ({ put: "after" }))
-  vim.map("P", () => ({ put: "before" }))
+  vim.map("p", () => ({ put: "after" }), { mode: ["n", "v"] })
+  vim.map("P", () => ({ put: "before" }), { mode: ["n", "v"] })
+  vim.map("x", () => ({ operator: deleteText }), { mode: "v" })
   for (const keys of ["zo", "zO"]) {
     vim.map(
       keys,

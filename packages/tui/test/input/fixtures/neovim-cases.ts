@@ -164,8 +164,8 @@ export const neovimCases: NeovimCase[] = [
   scenario("counted quote", 'a "hello" next', 4, '2yi"', "quote count treated as nesting depth"),
   scenario("counted insert", "abc", 0, "2iX<Esc>", "insert count ignored"),
   scenario("counted open", "abc", 0, "2o<Esc>", "open-line count ignored"),
-  scenario("visual x", "abc\ndef\nghi", 1, "Vx", "x is Normal-only"),
-  scenario("visual put", "abcdef", 1, "yiwvlp", "put is Normal-only"),
+  scenario("visual x", "abc\ndef\nghi", 1, "Vx"),
+  scenario("visual put", "abcdef", 1, "yiwvlp"),
   scenario("find forward", "a,b,c", 0, "2f,", "character-find motions missing"),
   scenario("find backward", "a,b,c", 4, "F,", "character-find motions missing"),
   scenario("till forward", "a,b,c", 0, "2t,", "character-find motions missing"),
@@ -395,7 +395,9 @@ for (const [name, text, cursor, keys] of [
       text,
       cursor,
       typeof keys === "string" ? keys : [...keys],
-      "Visual editing feature missing"
+      name === "Visual P" || name === "Visual character x"
+        ? undefined
+        : "Visual editing feature missing"
     )
   )
 
@@ -519,3 +521,90 @@ for (const [name, text, cursor, keys] of [
   ["Visual line yank cursor", "  one\n  two", 4, "Vy"],
 ] as const)
   neovimCases.push(scenario(name, text, cursor, keys))
+
+for (const key of ["p", "P"]) {
+  for (const [name, text, cursor, selection, replacement, linewise] of [
+    ["characters", "abcdef", 1, "vl", "XY", false],
+    ["backward characters", "abcdef", 3, "vh", "XY", false],
+    ["multiline text", "abcdef", 1, "vl", "X\nY", false],
+    ["line register into characters", "abcdef", 1, "vl", "  X\n", true],
+    ["line register at line start", "abc\ndef", 0, "vl", "X\n", true],
+    ["line register at line end", "abc\ndef", 1, "vl", "X\n", true],
+    ["line register at EOF", "abc", 1, "vl", "X\n", true],
+    ["line selection", "one\ntwo\nthree", 4, "V", "X", false],
+    ["line selection at EOF", "one\ntwo", 4, "V", "X", false],
+    ["line selection multiline register", "one\ntwo\nthree", 4, "V", "X\nY", false],
+    ["line selection line register", "one\ntwo\nthree", 4, "V", "  X\n", true],
+    ["line selection line register EOF", "one\ntwo", 4, "V", "X\n", true],
+    ["last selected line before empty line", "one\n", 0, "V", "X", false],
+    ["select empty final line", "one\n", 4, "V", "X", false],
+    ["counted replacement", "abcdef", 1, "vl2", "X", false],
+    ["empty register", "abcdef", 1, "vl", "", false],
+  ] as const) {
+    neovimCases.push({
+      ...scenario(`Visual ${key} ${name}`, text, cursor, `${selection}${key}`),
+      seed: { '"': { text: replacement, linewise } },
+    })
+  }
+  neovimCases.push({
+    ...scenario(`Visual ${key} named source`, "abcdef", 1, `vl"a${key}`),
+    seed: { a: { text: "XY", linewise: false } },
+  })
+}
+for (const [name, text, cursor, keys] of [
+  ["Visual x backward", "abcdef", 3, "vhhx"],
+  ["Visual x undo", "abc\ndef\nghi", 1, ["Vx", "u", "<C-r>"]],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, typeof keys === "string" ? keys : [...keys]))
+for (const key of ["p", "P"])
+  for (const [name, selection, replacement] of [
+    ["leading spaces characterwise", "V", "  X"],
+    ["trailing newline characterwise", "V", "X\n"],
+    ["multiline ending newline", "vl", "X\nY\n"],
+  ] as const)
+    neovimCases.push({
+      ...scenario(`Visual ${key} ${name}`, "one\ntwo", 4, `${selection}${key}`),
+      seed: { '"': { text: replacement, linewise: false } },
+    })
+for (const key of ["p", "P"])
+  neovimCases.push({
+    ...scenario(
+      `Visual ${key} trailing newline before another line`,
+      "one\ntwo\nthree",
+      4,
+      `V${key}`
+    ),
+    seed: { '"': { text: "X\n", linewise: false } },
+  })
+for (const [name, text, cursor, keys] of [
+  ["Visual line delete cursor", "  one\n  two\nthree", 4, "Vd"],
+  ["Visual line backward delete cursor", "  one\n  two\nthree", 10, "Vkd"],
+  ["Visual line final delete cursor", "one\n  two", 6, "Vd"],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, keys))
+for (const [name, text, cursor, keys] of [
+  ["normal line delete cursor", "  one\n  two\nthree", 4, "dd"],
+  ["normal final line delete cursor", "one\n  two", 6, "dd"],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, keys))
+for (const key of ["p", "P"])
+  neovimCases.push({
+    ...scenario(`Visual ${key} includes final empty line`, "one\n", 0, `Vj${key}`),
+    seed: { '"': { text: "X", linewise: false } },
+  })
+for (const key of ["p", "P"])
+  neovimCases.push({
+    ...scenario(
+      `Visual ${key} undo redo`,
+      "abcdef",
+      1,
+      [`vl${key}`, "u", "<C-r>"],
+      "redo restores the pre-undo cursor instead of edit start"
+    ),
+    seed: { '"': { text: "XY", linewise: false } },
+  })
+for (const key of ["p", "P"])
+  neovimCases.push({
+    ...scenario(`Visual ${key} undo cursor`, "abcdef", 1, [`vl${key}`, "u"]),
+    seed: { '"': { text: "XY", linewise: false } },
+  })
