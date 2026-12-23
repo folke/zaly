@@ -1,6 +1,8 @@
 import type { Vim } from "@zaly/tui/vim"
 import type { App } from "./app.ts"
 
+import { Input } from "@zaly/tui/widgets/input"
+
 /** App-wide editing configuration, shared by every input on the renderer. */
 export class AppInput {
   readonly #app: App
@@ -22,6 +24,8 @@ export class AppInput {
       const vim = new Vim({
         clipboard: {
           read: async () => {
+            const input = this.#app.renderer.input.focused
+            if (input instanceof Input) return input.readClipboard()
             const { clipboard } = await import("@zaly/tui/clipboard")
             const content = await clipboard.read("text")
             return content?.text

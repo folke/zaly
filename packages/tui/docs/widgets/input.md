@@ -255,9 +255,13 @@ register writes, not the clipboard transport itself. Registers retain a rich
 `fragment` alongside exported `text`, so yanking and putting attachments or
 collapsed pastes preserves their payloads. Puts allocate fresh object identities.
 
-Clipboard reads can return plain text or `{ text, linewise }`. Plain text
-infers linewise puts from a trailing newline; reads matching the Vim instance's
-last clipboard write preserve that write's kind. IO is ordered so a put waits
+Clipboard reads can return plain text, a `BufferFragment`, or a register
+`{ text, linewise, fragment? }`. Fragments produce characterwise puts and retain
+attachment payloads. `input.readClipboard()` prepares text or an attachment
+fragment using the same attachment policy as Ctrl-V, without editing the input;
+hosts can use it in their Vim clipboard provider to support image and file puts.
+Plain text infers linewise puts from a trailing newline; reads matching the Vim
+instance's last clipboard write preserve that write's kind. IO is ordered so a put waits
 for preceding writes. `vim.waitForIdle()` waits for outstanding clipboard IO and async mapping/put
 work across all registered views.
 Delayed puts are discarded after intervening editing/navigation, focus loss,

@@ -1,6 +1,6 @@
 import type { ResolvedConfig } from "@zaly/config"
 import type { InputRouter, RoutedKey } from "@zaly/tui"
-import type { ClipboardText } from "@zaly/tui/clipboard"
+import type { ClipboardContent, ClipboardText } from "@zaly/tui/clipboard"
 import type { Input } from "@zaly/tui/widgets/input"
 import type { App } from "../src/app/app.ts"
 
@@ -9,12 +9,15 @@ import { Emitter } from "@zaly/shared"
 import { defaultInputController } from "@zaly/tui"
 import { clipboard } from "@zaly/tui/clipboard"
 import { input } from "@zaly/tui/widgets/input"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { expect, test, vi } from "vitest"
 import { mockMountCtx } from "../../tui/test/renderer/mock.ts"
 import { createComposer } from "../src/app/composer.ts"
 import { createAppInput } from "../src/app/input.ts"
 
-const textClipboard: { read: (kind: "text") => Promise<ClipboardText | undefined> } = clipboard
+const textClipboard: { read: () => Promise<ClipboardContent | undefined> } = clipboard
 
 async function fixture(opts: Partial<ResolvedConfig["vim"]> = {}) {
   const settings: ResolvedConfig["vim"] = { ...defaultSettings.vim, ...opts }
@@ -173,7 +176,7 @@ test("clipboard setting routes puts, while explicit plus bypasses a disabled set
     field.replace("X", 0)
     press(field, "p")
     await vim.waitForIdle()
-    expect(read).toHaveBeenCalledWith("text")
+    expect(read).toHaveBeenCalledWith()
     expect(field.buffer.text).toBe("Xexternal")
     settings.clipboard = false
     read.mockClear()
@@ -239,5 +242,73 @@ test("app Vim configuration reaches composer and other mounted inputs", async ()
     other.buffer.remove()
     field.unmount()
     field.buffer.remove()
+  }
+})
+
+test.each(["p", "P"])("Vim %s pastes clipboard images as attachment fragments", async (key) => {
+  const dir = mkdtempSync(join(tmpdir(), "zaly-vim-image-"))
+  const path = join(dir, "image.png")
+  writeFileSync(
+    path,
+    Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0u8AAAAASUVORK5CYII=",
+      "base64"
+    )
+  )
+  const read = vi
+    .spyOn(textClipboard, "read")
+    .mockResolvedValue({ kind: "image", path, type: "image/png" })
+  const { app } = await fixture({ enabled: true })
+  const field = input({ value: "X", cursor: 0 }).mount(app.renderer.mountCtx("ui"))
+  try {
+    press(field, "esc", "2", key)
+    await app.vim!.waitForIdle()
+    expect(read).toHaveBeenCalledWith()
+    expect(field.buffer.text).toBe(key === "p" ? "X\uFFFC\uFFFC" : "\uFFFC\uFFFCX")
+    expect(field.text).toContain("[Image #1]")
+    expect(field.text).toContain("[Image #2]")
+    expect(field.buffer.objects.map(({ object }) => object.data)).toEqual([
+      expect.objectContaining({ type: "image", path }),
+      expect.objectContaining({ type: "image", path }),
+    ])
+    field.undo()
+    expect(field.buffer.text).toBe("X")
+    field.redo()
+    expect(field.consume().attachments).toHaveLength(2)
+  } finally {
+    field.unmount()
+    field.buffer.remove()
+    read.mockRestore()
+    rmSync(dir, { force: true, recursive: true })
+  }
+})
+
+test("Vim image puts use the focused input's attachment policy like Ctrl-V", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "zaly-vim-image-"))
+  const path = join(dir, "image.png")
+  writeFileSync(
+    path,
+    Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0u8AAAAASUVORK5CYII=",
+      "base64"
+    )
+  )
+  const read = vi
+    .spyOn(textClipboard, "read")
+    .mockResolvedValue({ kind: "image", path, type: "image/png" })
+  const { app } = await fixture({ enabled: true })
+  const field = input({ value: "X", cursor: 0, canAttach: () => false }).mount(
+    app.renderer.mountCtx("ui")
+  )
+  try {
+    press(field, "esc", "p")
+    await app.vim!.waitForIdle()
+    expect(field.buffer.text).toBe(`X${path}`)
+    expect(field.buffer.objects).toHaveLength(0)
+  } finally {
+    field.unmount()
+    field.buffer.remove()
+    read.mockRestore()
+    rmSync(dir, { force: true, recursive: true })
   }
 })

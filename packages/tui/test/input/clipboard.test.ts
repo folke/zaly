@@ -49,3 +49,43 @@ test.skipIf(process.platform !== "linux")(
     }
   }
 )
+
+test.skipIf(process.platform !== "linux")(
+  "Wayland text reads explicitly request text and never decode image bytes",
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), "zaly-clipboard-text-"))
+    const env = {
+      DISPLAY: process.env.DISPLAY,
+      PATH: process.env.PATH,
+      WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY,
+    }
+    const bun = (globalThis as { Bun?: { which: (command: string) => string | undefined } }).Bun
+    const command = join(dir, "wl-paste")
+    const lookup =
+      bun &&
+      vi.spyOn(bun, "which").mockImplementation((cmd) => (cmd === "wl-paste" ? command : undefined))
+    const script = (text: string) =>
+      `#!/bin/sh\nif [ "$*" = "--no-newline --type text" ]; then\n${text}\nelse\nprintf '\\211PNG\\r\\n'\nfi\n`
+    try {
+      process.env.PATH = dir
+      process.env.WAYLAND_DISPLAY = "wayland-test"
+      delete process.env.DISPLAY
+      writeFileSync(command, script("exit 1"), { mode: 0o755 })
+      clipboard.reset()
+      await expect(clipboard.read("text")).resolves.toBeUndefined()
+      writeFileSync(command, script("printf 'clipboard text'"), { mode: 0o755 })
+      await expect(clipboard.read("text")).resolves.toEqual({
+        kind: "text",
+        text: "clipboard text",
+      })
+    } finally {
+      lookup?.mockRestore()
+      for (const [key, value] of Object.entries(env)) {
+        if (value === undefined) delete process.env[key]
+        else process.env[key] = value
+      }
+      clipboard.reset()
+      rmSync(dir, { force: true, recursive: true })
+    }
+  }
+)

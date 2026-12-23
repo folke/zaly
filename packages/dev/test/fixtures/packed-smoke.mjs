@@ -85,6 +85,28 @@ field.replace("X", 0)
 vimKeys(clipboardController, "p")
 await clipboardVim.waitForIdle()
 assert.equal(field.text, "Xclipboard")
+assert.equal(typeof field.readClipboard, "function")
+const clipboardImage = {
+  type: "image",
+  format: "png",
+  data: new Uint8Array([1]),
+  path: "/tmp/image.png",
+}
+const richClipboardVim = new Vim({
+  defaultRegister: "+",
+  initialMode: "normal",
+  clipboard: {
+    read: () => ({ lines: [[{ type: "object", id: 0, data: clipboardImage }]] }),
+    write() {},
+  },
+})
+const richClipboardController = richClipboardVim.controller()
+field.controller = richClipboardController
+field.replace("X", 0)
+vimKeys(richClipboardController, "p")
+await richClipboardVim.waitForIdle()
+assert.equal(field.text, "X[Image #1]")
+assert.deepEqual(field.consume(), { value: "X", attachments: [clipboardImage] })
 field.controller = controller
 field.replace("abcdefgh\n12345678", 1)
 field.view.configure({ width: 4 })

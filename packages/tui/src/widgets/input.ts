@@ -6,6 +6,7 @@ import type { Reactive } from "../core/reactive.ts"
 import type { StyleState } from "../core/state.ts"
 import type { NodeActionMap } from "../input/actions.ts"
 import type {
+  BufferFragment,
   BufferHistory,
   BufferObject,
   BufferLine,
@@ -28,6 +29,7 @@ import { effect, signal, untrack, unwrap } from "../core/reactive.ts"
 import { TextBuffer } from "../input/buffer.ts"
 import { clipboard } from "../input/clipboard.ts"
 import { defaultInputController } from "../input/controller.ts"
+import { joinFragments, textFragment } from "../input/document.ts"
 import { BufferView } from "../input/view.ts"
 import { stripAnsiBg } from "../style/ansi.ts"
 
@@ -201,31 +203,22 @@ export class Input extends Node<InputState, InputEvents> {
     // result in a microtask.
     "input.paste": (): void => {
       void (async (): Promise<void> => {
-        const content = await clipboard.read()
-        if (!content) return
+        const content = await this.readClipboard()
+        if (content === undefined) return
 
         // Route through the regular paste handler
-        if (content.kind === "text") {
+        if (typeof content === "string") {
           void this.emit("paste", {
             paste: {
               stop: () => void 0,
               stopped: false,
-              text: content.text,
+              text: content,
             },
           })
           return
         }
 
-        const paths: string[] = content.kind === "image" ? [content.path] : content.paths
-        const files = await Promise.all(paths.map((path) => fileDetect({ path })))
-        this.buffer.transaction(() => {
-          for (let i = 0; i < paths.length; i++) {
-            const path = paths[i]
-            const file = files[i]
-            if (!file) continue
-            this.attach({ ...file, path })
-          }
-        })
+        this.#insertAttachments(content)
       })()
     },
     "input.redo": (): void => this.redo(),
@@ -380,16 +373,37 @@ export class Input extends Node<InputState, InputEvents> {
     this.buffer.breakUndoGroup()
   }
 
+  /** Read clipboard text or an attachment fragment without editing the input. */
+  async readClipboard(): Promise<string | BufferFragment<InputObject> | undefined> {
+    const content = await clipboard.read()
+    if (!content) return
+    if (content.kind === "text") return content.text
+    const paths = content.kind === "image" ? [content.path] : content.paths
+    const files = await Promise.all(paths.map((path) => fileDetect({ path })))
+    return joinFragments(
+      ...files.flatMap((file, i) =>
+        file ? [this.#attachmentFragment({ ...file, path: paths[i]! })] : []
+      )
+    )
+  }
+
+  #attachmentFragment(att: InputObject): BufferFragment<InputObject> {
+    // Unsupported attachments fall back to their path, just like a normal paste.
+    if (att.type !== "paste" && this.state.canAttach?.(att) === false) return textFragment(att.path)
+    return { lines: [[{ data: att, id: 0, type: "object" }]] }
+  }
+
+  #insertAttachments(fragment: BufferFragment<InputObject>): void {
+    this.buffer.transaction(() => {
+      this.buffer.insertFragment(fragment)
+      for (const line of fragment.lines)
+        for (const part of line)
+          if (part.type === "object") void this.emit("attach", { attachment: part.data })
+    })
+  }
+
   attach(att: InputAttachment | Paste): void {
-    if (att.type !== "paste" && this.state.canAttach?.(att) === false) {
-      // Caller doesn't want this attachment (e.g. model doesn't support it) — fall
-      // back to pasting the path as plain text
-      return this.insert(att.path)
-    }
-
-    this.buffer.insertObject(att)
-
-    void this.emit("attach", { attachment: att })
+    this.#insertAttachments(this.#attachmentFragment(att))
   }
 
   paste(text: string): void {

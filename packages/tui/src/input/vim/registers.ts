@@ -2,11 +2,12 @@ import type { MaybePromise } from "@zaly/shared"
 import type { BufferFragment } from "../document.ts"
 
 import { normalizeEol } from "@zaly/shared/text"
+import { documentText } from "../document.ts"
 
 export type VimRegister = { text: string; linewise: boolean; fragment?: BufferFragment }
 export type VimClipboard = {
-  /** Plain text infers linewise puts from a trailing newline; a typed value preserves its kind. */
-  read: () => MaybePromise<string | VimRegister | undefined>
+  /** Text infers linewise puts; fragments are characterwise; typed registers preserve their kind. */
+  read: () => MaybePromise<string | BufferFragment | VimRegister | undefined>
   write: (value: VimRegister) => MaybePromise<unknown>
 }
 export type VimRegisterOptions = {
@@ -57,8 +58,12 @@ export class VimRegisters {
     const clipboard = this.#opts.clipboard
     if (!clipboard) return undefined
     return this.#enqueue(async () => {
-      const value = await clipboard.read()
-      if (value === undefined) return undefined
+      const content = await clipboard.read()
+      if (content === undefined) return undefined
+      const value =
+        typeof content !== "string" && "lines" in content
+          ? { fragment: content, linewise: false, text: documentText(content.lines) }
+          : content
       const previous = this.#values.get("+")
       const text = normalizeEol(typeof value === "string" ? value : value.text, { loneCr: "\n" })
       const register =

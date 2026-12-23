@@ -347,7 +347,7 @@ async function waylandFiles(): Promise<ClipboardFiles | undefined> {
 }
 
 async function waylandText(): Promise<ClipboardText | undefined> {
-  const text = await spawnText("wl-paste", ["--no-newline"])
+  const text = await spawnText("wl-paste", ["--no-newline", "--type", "text"])
   return text === undefined ? undefined : { kind: "text", text }
 }
 

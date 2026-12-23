@@ -65,7 +65,7 @@ describe("actionsSource", () => {
     expect(items.map((i) => i.cmd)).toEqual(["visible"])
   })
 
-  test("accept dispatches the action via the registry and returns undefined", () => {
+  test("accept defers action dispatch until after synchronous input cleanup", async () => {
     const actions = new Actions()
     const fn = vi.fn()
     actions.register({ "app.quit": { fn, cmd: "quit" } })
@@ -73,7 +73,9 @@ describe("actionsSource", () => {
     const item = { id: "app.quit", name: "quit", score: 1, text: "quit" }
     const result = src.accept!(item, "quit")
     expect(result).toBeUndefined()
-    expect(fn).toHaveBeenCalled()
+    expect(fn).not.toHaveBeenCalled()
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    expect(fn).toHaveBeenCalledOnce()
   })
 
   test("default trigger matches a leading /", () => {

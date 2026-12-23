@@ -47,6 +47,7 @@ export class Input extends Node<InputState, InputEvents> {
     insert(text: string): void;
     // (undocumented)
     paste(text: string): void;
+    readClipboard(): Promise<string | BufferFragment<InputObject> | undefined>;
     redo(): void;
     // (undocumented)
     protected _render(ctx: RenderCtx): Promise<string[]>;

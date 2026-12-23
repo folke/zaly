@@ -55,7 +55,7 @@ export class Vim {
 
 // @public (undocumented)
 export type VimClipboard = {
-    read: () => MaybePromise<string | VimRegister | undefined>;
+    read: () => MaybePromise<string | BufferFragment | VimRegister | undefined>;
     write: (value: VimRegister) => MaybePromise<unknown>;
 };
 
