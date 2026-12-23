@@ -135,3 +135,60 @@ test("a picker reusing a Normal-mode input receives arrow navigation", async () 
     input.buffer.remove()
   }
 })
+
+test.each([true, false])(
+  "closing a picker restores the complete draft with clearInput=%s",
+  async (clearInput) => {
+    const { input, picker } = setup()
+    const image = {
+      data: new Uint8Array([1]),
+      format: "png",
+      path: "/tmp/image.png",
+      type: "image",
+    } as const
+    input.attach(image)
+    input.paste("a\nb\nc\nd\ne\nf")
+    input.insert("tail")
+    input.undo()
+    input.buffer.select(1, 3)
+    const history = input.buffer.saveHistory()
+    const before = { ...history, undo: [...history.undo], redo: [...history.redo] }
+    const text = input.text
+    const result = picker.pick({ items, clearInput })
+    expect(input.text).toBe(clearInput ? "" : text)
+    input.replace("picker query")
+    picker.close()
+    await expect(result).resolves.toBeUndefined()
+    expect(input.text).toBe(text)
+    expect(input.buffer.saveHistory()).toEqual(before)
+    input.redo()
+    expect(input.text).toBe(`${text}tail`)
+    input.undo()
+    expect(input.text).toBe(text)
+    expect(input.consume().attachments).toEqual([image])
+  }
+)
+
+test("accepting a picker restores its draft before the caller replaces it", async () => {
+  const { input, picker } = setup()
+  const ref = createRef<Select>()
+  const result = picker.pick({ items, ref, clearInput: false })
+  input.replace("search query")
+  await ref().emit("accept", { item: items[0] })
+  await expect(result).resolves.toEqual(items[0])
+  expect(input.text).toBe("draft")
+  input.replace("selected history entry")
+  expect(input.text).toBe("selected history entry")
+})
+
+test.each([true, false])(
+  "restoreInput=false clears the query with clearInput=%s",
+  async (clearInput) => {
+    const { input, picker } = setup()
+    const result = picker.pick({ items, clearInput, restoreInput: false })
+    input.replace("search query")
+    picker.close()
+    await result
+    expect(input.text).toBe("")
+  }
+)

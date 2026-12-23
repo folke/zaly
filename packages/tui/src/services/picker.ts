@@ -155,7 +155,9 @@ export class Picker {
     let settled = false
     const clear = opts.clearInput ?? true
     const restore = opts.restoreInput ?? true
-    const prevInput = clear ? this.#input.consume().value : undefined
+    const history = this.#input.buffer.saveHistory()
+    const prevInput = { ...history, redo: [...history.redo], undo: [...history.undo] }
+    if (clear) this.#input.consume()
     const ref = opts.ref ?? createRef<Select<T>>()
     const node = this.#ui.open(() => this.#pick({ ...opts, input: this.#input, ref }))
     const select = ref()
@@ -182,8 +184,9 @@ export class Picker {
       this.#open.set(this.#active.length > 0)
     }
     const entry: ActivePicker = { close: () => done(), node }
-    if (!restore) entry.restoreInput = () => this.#input.consume()
-    else if (prevInput !== undefined) entry.restoreInput = () => this.#input.replace(prevInput)
+    entry.restoreInput = restore
+      ? () => this.#input.buffer.restoreHistory(prevInput)
+      : () => this.#input.consume()
     this.#active.push(entry)
 
     node.once("close", () => done(), { signal: ac.signal })
