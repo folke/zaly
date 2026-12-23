@@ -474,6 +474,7 @@ try {
       })
       if (!result.ok) throw result.error
       try {
+        assert.equal(result.plugin.api.ui.execAction("app.view", { view: "compact" }), false)
         const sessionApi = result.plugin.api.session
         assert.equal(sessionApi.id, facadeSession.id)
         assert.equal(sessionApi.workspace, process.cwd())

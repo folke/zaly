@@ -727,6 +727,16 @@ The entry is not saved to the session, replayed, or sent to the model.
 Resolves once the widget is appended, without waiting for it to render.
 Without a terminal renderer, this is a no-op.
 
+### api.ui.execAction
+
+```ts
+execAction(action: string, args?: Record<string, unknown>): boolean
+```
+
+Execute an action by ID, using the current focus as its target.
+Returns whether a handler was found, not the handler's result or completion.
+Requires an active plugin; returns false without a terminal renderer.
+
 ### api.ui.notify
 
 ```ts

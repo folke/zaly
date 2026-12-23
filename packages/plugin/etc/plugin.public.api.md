@@ -425,6 +425,7 @@ export class UiApi {
     append(widget: StreamWidget): Promise<void>;
     bind(binding: KeyBinding): () => void;
     confirm(opts: string | ConfirmProps): Promise<boolean | undefined>;
+    execAction(action: string, args?: Record<string, unknown>): boolean;
     input(opts: string | InputProps): Promise<string | undefined>;
     get interactive(): boolean;
     notify(msg: TextContent, opts?: NotifProps): NotifHandle | void;

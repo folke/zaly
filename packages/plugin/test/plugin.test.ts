@@ -24,6 +24,7 @@ import { afterEach, describe, expect, test, vi } from "vitest"
 import { Tasks } from "../../agent/src/tasks.ts"
 import { taskPollTool } from "../../agent/src/tools/tasks.ts"
 import { mockModel } from "../../agent/test/helpers.ts"
+import { Actions } from "../../tui/src/input/actions.ts"
 import { makeHarness } from "../../tui/test/terminal/harness.ts"
 import { getPluginLoader } from "../src/host/loader.ts"
 import { loadPlugin } from "../src/host/plugin.ts"
@@ -427,6 +428,57 @@ describe("loadPlugin", () => {
       await result.plugin.dispose()
     }
     expect(h.$cleanup[0]).toHaveBeenCalledOnce()
+  })
+
+  test("execAction forwards structured arguments and cannot overwrite action context", async () => {
+    const h = host()
+    const actions = new Actions()
+    Object.assign(h.renderer, { actions })
+    const fn = vi.fn(() => false)
+    actions.register({
+      "app.view": {
+        args: { view: { type: "string" }, id: { type: "string" }, source: { type: "string" } },
+        fn,
+      },
+    })
+    const result = await loadPlugin(moduleFile("export default function plugin() {}"), h)
+    if (!result.ok) throw result.error
+    const api = result.plugin.api.ui
+    try {
+      const args = { view: "compact", id: "payload-id", source: "payload-source" }
+      expect(api.execAction("app.view", args)).toBe(true)
+      expect(fn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "app.view",
+          source: "plugin",
+          args: { $: "", _: [], ...args },
+        })
+      )
+      expect(api.execAction("app.view")).toBe(true)
+      expect(fn).toHaveBeenLastCalledWith(
+        expect.objectContaining({ args: undefined, source: "plugin" })
+      )
+      expect(api.execAction("missing")).toBe(false)
+    } finally {
+      await result.plugin.dispose()
+    }
+    expect(() => api.execAction("app.view")).toThrow("not loaded")
+    expect(fn).toHaveBeenCalledTimes(2)
+  })
+
+  test("execAction returns false without a renderer and still checks plugin lifetime", async () => {
+    const result = await loadPlugin(moduleFile("export default function plugin() {}"), {
+      ...host(),
+      renderer: undefined,
+    })
+    if (!result.ok) throw result.error
+    const api = result.plugin.api.ui
+    try {
+      expect(api.execAction("app.view", { view: "compact" })).toBe(false)
+    } finally {
+      await result.plugin.dispose()
+    }
+    expect(() => api.execAction("app.view")).toThrow("not loaded")
   })
 
   test("action registration and key bindings return no-op disposers without a renderer", async () => {

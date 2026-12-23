@@ -161,6 +161,21 @@ export class UiApi {
   }
 
   /**
+   * Execute an action by ID, using the current focus as its target.
+   * Returns whether a handler was found, not the handler's result or completion.
+   * Requires an active plugin; returns false without a terminal renderer.
+   */
+  execAction(action: string, args?: Record<string, unknown>): boolean {
+    this.#plugin.assertActive()
+    return (
+      this.#host.renderer?.actions.dispatch(action, {
+        args: args ? { $: "", _: [], ...args } : undefined,
+        source: "plugin",
+      }) ?? false
+    )
+  }
+
+  /**
    * Send a notification titled `Plugin <name>` unless a title is supplied.
    * Returns a closable notification handle in the UI, or nothing when logged instead.
    */
