@@ -781,6 +781,80 @@ describe("Input — Vim controller", () => {
     expect(n.consume()).toEqual({ attachments: [], value: "first\nsecond\nfirst\nsecond" })
   })
 
+  test("Vim zo expands only the text paste under the cursor in one undo step", async () => {
+    const keys = "zo"
+    const vim = new Vim({ initialMode: "normal" })
+    const { n, router } = mount({ controller: vim.controller(), pasteMaxLines: 1 })
+    const pasted = "first\nsecond"
+    n.insert("a")
+    n.paste(pasted)
+    n.paste("other\npaste")
+    n.attach({ data: new Uint8Array([1]), format: "png", path: "/tmp/image.png", type: "image" })
+    n.buffer.cursor = 1
+    const before = n.text
+    for (const event of new Decoder().feed(keys)) router.dispatch(event)
+    expect(n.text).toBe(`a${pasted}[Pasted text #2 +2 lines][Image #3]`)
+    expect(n.buffer.cursor).toBe(1)
+    expect(vim.mode).toBe("normal")
+    n.undo()
+    expect(n.text).toBe(before)
+    n.redo()
+    expect(n.text).toBe(`a${pasted}[Pasted text #2 +2 lines][Image #3]`)
+    await expect(vim.getRegister()).resolves.toBeUndefined()
+  })
+
+  test.each([0, 1, 2, 3, 4, 5])(
+    "Vim zO expands all text pastes with cursor at %s",
+    async (cursor) => {
+      const vim = new Vim({ initialMode: "normal" })
+      const { n, router } = mount({ controller: vim.controller(), pasteMaxLines: 1 })
+      const first = "first\nsecond"
+      const second = "other\npaste"
+      n.insert("a")
+      n.paste(first)
+      n.insert("b")
+      n.paste(second)
+      n.attach({ data: new Uint8Array([1]), format: "png", path: "/tmp/image.png", type: "image" })
+      n.attach({ data: new Uint8Array([1]), format: "plain", path: "/tmp/file.txt", type: "text" })
+      n.buffer.cursor = cursor
+      const before = n.text
+      const after = `a${first}b${second}[Image #3][Text #4 file.txt]`
+      const expectedCursor =
+        cursor + (cursor > 1 ? first.length - 1 : 0) + (cursor > 3 ? second.length - 1 : 0)
+      for (const event of new Decoder().feed("zO")) router.dispatch(event)
+      expect(n.text).toBe(after)
+      expect(n.buffer.objects).toHaveLength(2)
+      expect(n.buffer.cursor).toBe(expectedCursor)
+      expect(vim.mode).toBe("normal")
+      n.undo()
+      expect(n.text).toBe(before)
+      expect(n.buffer.cursor).toBe(cursor)
+      n.redo()
+      expect(n.text).toBe(after)
+      expect(n.buffer.cursor).toBe(expectedCursor)
+      await expect(vim.getRegister()).resolves.toBeUndefined()
+    }
+  )
+
+  test.each(["zo", "zO"])(
+    "Vim %s leaves ordinary text and image/file objects unchanged",
+    (keys) => {
+      const vim = new Vim({ initialMode: "normal" })
+      const { n, router } = mount({ controller: vim.controller() })
+      n.insert("a")
+      n.attach({ data: new Uint8Array([1]), format: "png", path: "/tmp/image.png", type: "image" })
+      n.attach({ data: new Uint8Array([1]), format: "plain", path: "/tmp/file.txt", type: "text" })
+      const before = n.text
+      for (const cursor of [0, 1, 2]) {
+        n.buffer.cursor = cursor
+        for (const event of new Decoder().feed(keys)) router.dispatch(event)
+        expect(n.text).toBe(before)
+        expect(n.buffer.cursor).toBe(cursor)
+        expect(vim.mode).toBe("normal")
+      }
+    }
+  )
+
   test("shared Vim view options update live, with input options taking precedence", async () => {
     const vim = new Vim({ initialMode: "normal" })
     const controller = vim.controller()

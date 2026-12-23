@@ -435,6 +435,37 @@ export function registerDefaults(vim: Vim): void {
   })
   vim.map("p", () => ({ put: "after" }))
   vim.map("P", () => ({ put: "before" }))
+  for (const keys of ["zo", "zO"]) {
+    vim.map(
+      keys,
+      (ctx) => {
+        const pastes = ctx.buf.objects.flatMap(({ offset, object: { data } }) => {
+          if (
+            (keys === "zo" && offset !== ctx.offset) ||
+            !data ||
+            typeof data !== "object" ||
+            !("type" in data) ||
+            data.type !== "paste" ||
+            !("text" in data) ||
+            typeof data.text !== "string"
+          )
+            return []
+          return [{ offset, text: data.text }]
+        })
+        if (!pastes.length) return
+        let cursor = ctx.offset
+        ctx.buf.transaction(() => {
+          for (const { offset, text } of pastes.toReversed()) {
+            ctx.buf.setRange(offset, offset + 1, text)
+            if (offset < ctx.offset) cursor += text.length - 1
+          }
+          ctx.buf.cursor = cursor
+        })
+        return { mode: "normal", position: ctx.buf.positionAt(cursor) }
+      },
+      { desc: keys === "zo" ? "Expand pasted text" : "Expand all pasted text" }
+    )
+  }
   vim.map("x", (ctx) => {
     let end = ctx.offset
     for (let i = 0; i < ctx.count && end < ctx.buf.length && ctx.buf.text[end] !== "\n"; i++)

@@ -312,3 +312,41 @@ test("Vim image puts use the focused input's attachment policy like Ctrl-V", asy
     rmSync(dir, { force: true, recursive: true })
   }
 })
+
+test.each(["p", "P"])(
+  "Vim %s collapses large clipboard text and repeats puts without expanding",
+  async (key) => {
+    const text = "first\r\nsecond"
+    const normalized = "first\nsecond"
+    const read = vi.spyOn(textClipboard, "read").mockResolvedValue({ kind: "text", text })
+    const { app } = await fixture({ enabled: true })
+    const field = input({ value: "X", cursor: 0, pasteMaxLines: 1 }).mount(
+      app.renderer.mountCtx("ui")
+    )
+    try {
+      press(field, "esc", key)
+      await app.vim!.waitForIdle()
+      expect(field.text).toContain("[Pasted text #1 +2 lines]")
+      press(field, key)
+      await app.vim!.waitForIdle()
+      expect(field.buffer.objects).toHaveLength(2)
+      expect(field.buffer.objects.map(({ object }) => object.data)).toEqual([
+        { type: "paste", text: normalized },
+        { type: "paste", text: normalized },
+      ])
+      press(field, "z", "o")
+      expect(field.buffer.objects).toHaveLength(1)
+      expect(field.text).toContain(normalized)
+      field.undo()
+      expect(field.buffer.objects).toHaveLength(2)
+      expect(field.consume()).toEqual({
+        value: key === "p" ? `X${normalized}${normalized}` : `${normalized}${normalized}X`,
+        attachments: [],
+      })
+    } finally {
+      field.unmount()
+      field.buffer.remove()
+      read.mockRestore()
+    }
+  }
+)

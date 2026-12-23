@@ -211,6 +211,9 @@ The initial bindings include:
   `j/k` use logical lines; `gj/gk` use wrapped visual rows when the host supplies
   a view. Counts and operators compose with both.
 - `i/a/I/A`, `o/O`, `v/V`, `d/c/y`, `dd/cc/yy`, `x`, `u`, `Ctrl+R`, and `p/P`.
+- `zo` expands the text paste marker under the cursor; `zO` expands all text paste
+  markers in the draft. Both stay in Normal mode, preserve the cursor's logical
+  location, leave image/file attachments untouched, and undo as one edit.
 - Word objects (`iw/aw`, `iW/aW`) and inner/around parentheses, brackets,
   braces, quotes, and backticks. Bracket objects support nesting.
 - Counts before operators and motions; `2d3w` applies six word motions.
@@ -258,8 +261,11 @@ collapsed pastes preserves their payloads. Puts allocate fresh object identities
 Clipboard reads can return plain text, a `BufferFragment`, or a register
 `{ text, linewise, fragment? }`. Fragments produce characterwise puts and retain
 attachment payloads. `input.readClipboard()` prepares text or an attachment
-fragment using the same attachment policy as Ctrl-V, without editing the input;
-hosts can use it in their Vim clipboard provider to support image and file puts.
+fragment using the same attachment policy and text-collapse thresholds as Ctrl-V,
+without editing the input; hosts can use it in their Vim clipboard provider to
+support image, file, and collapsed text puts. Repeated Vim puts insert separate
+markers; `zo` expands one under the cursor and `zO` expands all. Pass `{ collapseText: false }` to
+`input.readClipboard()` to leave text uncollapsed for the caller to handle.
 Plain text infers linewise puts from a trailing newline; reads matching the Vim
 instance's last clipboard write preserve that write's kind. IO is ordered so a put waits
 for preceding writes. `vim.waitForIdle()` waits for outstanding clipboard IO and async mapping/put

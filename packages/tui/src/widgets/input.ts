@@ -203,7 +203,7 @@ export class Input extends Node<InputState, InputEvents> {
     // result in a microtask.
     "input.paste": (): void => {
       void (async (): Promise<void> => {
-        const content = await this.readClipboard()
+        const content = await this.readClipboard({ collapseText: false })
         if (content === undefined) return
 
         // Route through the regular paste handler
@@ -373,11 +373,17 @@ export class Input extends Node<InputState, InputEvents> {
     this.buffer.breakUndoGroup()
   }
 
-  /** Read clipboard text or an attachment fragment without editing the input. */
-  async readClipboard(): Promise<string | BufferFragment<InputObject> | undefined> {
+  /** Prepare clipboard text or a fragment without editing. Large text collapses by default. */
+  async readClipboard({ collapseText = true } = {}): Promise<
+    string | BufferFragment<InputObject> | undefined
+  > {
     const content = await clipboard.read()
     if (!content) return
-    if (content.kind === "text") return content.text
+    if (content.kind === "text") {
+      const text = normalizeEol(content.text, { loneCr: "\n" })
+      const paste = collapseText ? this.#collapsedPaste(text) : undefined
+      return paste ? this.#attachmentFragment(paste) : text
+    }
     const paths = content.kind === "image" ? [content.path] : content.paths
     const files = await Promise.all(paths.map((path) => fileDetect({ path })))
     return joinFragments(
@@ -416,12 +422,17 @@ export class Input extends Node<InputState, InputEvents> {
       return
     }
 
-    if (
-      countNewlines(normalized) + 1 > (this.state.pasteMaxLines ?? PASTE_MAX_LINES) ||
-      stringWidth(normalized) > (this.state.pasteMaxChars ?? PASTE_MAX_CHARS)
-    )
-      return this.attach({ text: normalized, type: "paste" })
+    const paste = this.#collapsedPaste(normalized)
+    if (paste) return this.attach(paste)
     this.insert(normalized)
+  }
+
+  #collapsedPaste(text: string): Paste | undefined {
+    if (
+      countNewlines(text) + 1 > (this.state.pasteMaxLines ?? PASTE_MAX_LINES) ||
+      stringWidth(text) > (this.state.pasteMaxChars ?? PASTE_MAX_CHARS)
+    )
+      return { text, type: "paste" }
   }
 
   get text(): string {

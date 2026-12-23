@@ -239,7 +239,7 @@ test("function mappings compose custom objects, motions, and operators", async (
     () => ({ range: { start: { line: 0, column: 6 }, end: { line: 0, column: 9 } } }),
     { mode: ["o", "v"] }
   )
-  registry.map("z", () => ({ position: { line: 0, column: 0 } }))
+  registry.map("q", () => ({ position: { line: 0, column: 0 } }))
   registry.map(
     "U",
     () => ({
@@ -256,7 +256,7 @@ test("function mappings compose custom objects, motions, and operators", async (
   await expect(vim.getRegister()).resolves.toMatchObject({ text: "abc" })
   send("Uic")
   expect(buffer.text).toBe("<code>ABC</code>")
-  send("z")
+  send("q")
   expect(buffer.cursor).toBe(0)
   send("dw")
   expect(buffer.text).not.toBe("<code>ABC</code>")

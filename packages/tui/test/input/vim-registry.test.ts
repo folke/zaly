@@ -54,13 +54,13 @@ test("key notation supports literal sequences, modifiers, leader and graphemes",
 
 test("functions receive the originating buffer/view and logical positions", () => {
   const h = setup("first\nsecond")
-  h.vim.map("z", (ctx) => {
+  h.vim.map("q", (ctx) => {
     expect(ctx.buf).toBe(h.buf)
     expect(ctx.view).toBe(h.view)
     expect(ctx.cursor).toEqual({ column: 0, line: 0 })
     return { position: { column: 2, line: 1 } }
   })
-  h.send("z")
+  h.send("q")
   expect(h.buf.cursor).toBe(8)
   h.vim.map("w", nextWord)
   expect(h.vim.maps.some((map) => map.mapping === nextWord)).toBe(true)

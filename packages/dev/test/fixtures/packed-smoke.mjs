@@ -108,6 +108,19 @@ await richClipboardVim.waitForIdle()
 assert.equal(field.text, "X[Image #1]")
 assert.deepEqual(field.consume(), { value: "X", attachments: [clipboardImage] })
 field.controller = controller
+controller.focus(field.view)
+for (const keys of ["zo", "zO"]) {
+  const pasted = "a\nb\nc\nd\ne\nf"
+  field.buffer.load("")
+  field.paste(pasted)
+  field.buffer.cursor = 0
+  assert.match(field.text, /\[Pasted text #\d+ \+6 lines\]/)
+  vimKeys(controller, keys)
+  assert.equal(field.text, pasted)
+  assert.equal(vim.mode, "normal")
+  field.undo()
+  assert.match(field.text, /\[Pasted text #\d+ \+6 lines\]/)
+}
 field.replace("abcdefgh\n12345678", 1)
 field.view.configure({ width: 4 })
 vimKeys(controller, "gj")
