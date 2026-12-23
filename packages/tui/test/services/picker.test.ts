@@ -2,6 +2,7 @@ import type { Select } from "../../src/widgets/select.ts"
 
 import { expect, test, vi } from "vitest"
 import { createRef } from "../../src/core/reactive.ts"
+import { Vim } from "../../src/input/vim/index.ts"
 import { Renderer } from "../../src/renderer/renderer.ts"
 import { Picker } from "../../src/services/picker.ts"
 import { Input } from "../../src/widgets/input.ts"
@@ -17,7 +18,7 @@ function setup() {
   })
   const input = new Input({ value: "draft" })
   const picker = new Picker(renderer.overlay, input)
-  return { input, picker, surface: renderer.overlay }
+  return { input, picker, renderer, surface: renderer.overlay }
 }
 
 test("a pre-aborted pick leaves the current picker and input alone", async () => {
@@ -98,4 +99,39 @@ test("accepting a pick removes the abort listener", async () => {
   expect(input.text).toBe("draft")
   ac.abort()
   expect(close).toHaveBeenCalledTimes(1)
+})
+
+test("a picker reusing a Normal-mode input receives arrow navigation", async () => {
+  const { input, picker, renderer } = setup()
+  const vim = new Vim({ initialMode: "normal" })
+  renderer.input.controllerFactory = () => vim.controller()
+  renderer.ui.add(() => input)
+  input.focus()
+  renderer.start()
+  const ref = createRef<Select>()
+  const result = picker.pick({ items: [{ text: "alpha" }, { text: "beta" }], ref })
+  try {
+    for (let i = 0; i < 5; i++) {
+      await Promise.resolve()
+      await renderer.render()
+    }
+    expect(vim.mode).toBe("normal")
+    expect(ref().active).toBe(0)
+    renderer.input.dispatch({
+      type: "key",
+      event: { alt: false, ctrl: false, meta: false, shift: false, name: "down" },
+    })
+    expect(ref().active).toBe(1)
+    renderer.input.dispatch({
+      type: "key",
+      event: { alt: false, ctrl: false, meta: false, shift: false, name: "up" },
+    })
+    expect(ref().active).toBe(0)
+    expect(vim.mode).toBe("normal")
+  } finally {
+    picker.close()
+    await result
+    renderer.stop()
+    input.buffer.remove()
+  }
 })

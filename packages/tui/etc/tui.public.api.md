@@ -82,6 +82,7 @@ export class Actions extends Emitter<ActionEvents> {
     dispatch(action: Action, ctx?: Partial<ActionCtx>): boolean;
     // (undocumented)
     dispatchKey(routed: RoutedKey, opts?: {
+        targets?: boolean;
         node?: boolean;
         global?: boolean;
     }): boolean;

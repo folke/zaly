@@ -4,7 +4,7 @@ import type { BufferView } from "./view.ts"
 
 export type { CursorStyle } from "../renderer/terminal.ts"
 
-/** Per-input key interpretation. Capture runs before action bindings; key runs as their fallback. */
+/** Per-input key interpretation. Capture follows bound action targets but precedes ordinary input actions. */
 export interface InputController {
   readonly viewOptions?: { wrap?: "word" | "char" | "none"; tabWidth?: number }
   attach?: (view: BufferView) => void

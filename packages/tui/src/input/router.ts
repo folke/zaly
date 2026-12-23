@@ -61,16 +61,11 @@ export type InputRouterEvents = {
  *
  * Dispatch priority for a key event (most-specific-first):
  *
- *   1. **Per-node `"key"` bubble** — focused node up to root. Each
- *      node's `on("key")` / `bind()` handlers fire. Calling `.stop()`
- *      ends dispatch. This is where local overrides live.
- *   2. **Keymap lookup** — a single table built by the `Actions`
- *      registry (`canonical pattern → action id | direct handler`).
- *      Action ids are dispatched through `Actions.dispatch(id)`,
- *      which walks the focus chain for `node.actions[id]` — or
- *      calls a catalog-level `fn` if the action has one.
- *   3. **Global `bind()` handlers** — a last-resort fallback for
- *      ad-hoc app-level bindings registered via `router.bind(...)`.
+ *   1. Explicit action targets (for example a select bound to the input).
+ *   2. Per-node `"key-capture"` on the focus chain (keyboard controllers).
+ *   3. Node action bindings, walking the focused node and its ancestors.
+ *   4. Per-node `"key"` bubble on the focus chain.
+ *   5. Global action bindings.
  *
  * Paste events follow a simple emit-and-bubble path — no keymap.
  */
@@ -202,22 +197,27 @@ export class InputRouter extends Emitter<InputRouterEvents> {
     void this.emit("key", { event })
     const routed = makeRoutedKey(event)
 
+    // Bound selects/autocomplete handle their own actions before input interpretation.
+    if (this.#actions?.dispatchKey(routed, { global: false, node: false, targets: true }))
+      return true
+
     // Controllers can consume keys before ordinary editing/action bindings.
     for (let node: Node | undefined = this.focused; node !== undefined; node = node.parent) {
       void node.emit("key-capture", { key: routed })
       if (routed.stopped) return true
     }
 
-    // Phase 1 - node actions
-    if (this.#actions?.dispatchKey(routed, { global: false, node: true })) return true
+    // Ordinary node actions on the focus chain.
+    if (this.#actions?.dispatchKey(routed, { global: false, node: true, targets: false }))
+      return true
 
-    // Phase 2 — per-node key bubble. Most-local wins.
+    // Per-node key bubble. Most-local wins.
     for (let node: Node | undefined = this.focused; node !== undefined; node = node.parent) {
       void node.emit("key", { key: routed })
       if (routed.stopped) return true
     }
 
-    // Phase 3 - global actions
+    // Global actions.
     return this.#actions?.dispatchKey(routed, { global: true, node: false }) ?? false
   }
 

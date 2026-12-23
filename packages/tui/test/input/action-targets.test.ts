@@ -1,0 +1,97 @@
+import type { InputRouter } from "../../src/input/router.ts"
+
+import { afterEach, expect, test, vi } from "vitest"
+import { defaultActions } from "../../src/input/defaults.ts"
+import { Vim } from "../../src/input/vim/index.ts"
+import { box } from "../../src/widgets/box.ts"
+import { input } from "../../src/widgets/input.ts"
+import { select } from "../../src/widgets/select.ts"
+import { mockMountCtx } from "../renderer/mock.ts"
+
+const cleanups: (() => void)[] = []
+afterEach(() => {
+  for (const cleanup of cleanups.splice(0)) cleanup()
+})
+
+function setup(initialMode: "normal" | "insert" = "normal") {
+  const ctx = mockMountCtx()
+  ctx.actions.register(defaultActions)
+  const router = ctx.input.events as InputRouter
+  const vim = new Vim({ initialMode })
+  router.controllerFactory = () => vim.controller()
+  const field = input({ value: "one\ntwo\nthree", cursor: 0 }).mount(ctx)
+  const list = select({ items: [{ text: "a" }, { text: "b" }, { text: "c" }] }).bind(field)
+  const parent = box({}, list).mount(ctx)
+  field.focus()
+  const capture = vi.spyOn(field.controller, "capture")
+  cleanups.push(() => {
+    parent.unmount()
+    field.unmount()
+    field.buffer.remove()
+  })
+  const send = (name: string) =>
+    router.dispatch({
+      type: "key",
+      event: {
+        name,
+        text: name.length === 1 ? name : undefined,
+        alt: false,
+        ctrl: false,
+        meta: false,
+        shift: false,
+      },
+    })
+  return { ctx, router, vim, field, list, parent, capture, send }
+}
+
+test.each(["normal", "insert"] as const)(
+  "bound selects handle arrows before Vim capture in %s mode",
+  (mode) => {
+    const { field, list, capture, send } = setup(mode)
+    expect(send("down")).toBe(true)
+    expect(list.active).toBe(1)
+    expect(field.buffer.cursor).toBe(0)
+    expect(send("up")).toBe(true)
+    expect(list.active).toBe(0)
+    expect(capture).not.toHaveBeenCalled()
+  }
+)
+
+test("j/k remain Vim input motions while a select is bound", () => {
+  const { field, list, capture, send } = setup()
+  send("down")
+  expect(list.active).toBe(1)
+  send("j")
+  expect(field.buffer.cursor).toBe(4)
+  send("k")
+  expect(field.buffer.cursor).toBe(0)
+  expect(list.active).toBe(1)
+  expect(capture).toHaveBeenCalledTimes(2)
+})
+
+test("hidden and unmounted targets leave arrow handling to the input controller", () => {
+  const { field, list, parent, capture, send } = setup()
+  parent.hide()
+  send("down")
+  expect(field.buffer.cursor).toBe(4)
+  expect(list.active).toBe(0)
+  parent.show()
+  list.unmount()
+  send("down")
+  expect(field.buffer.cursor).toBe(8)
+  expect(list.active).toBe(0)
+  expect(capture).toHaveBeenCalledTimes(2)
+})
+
+test("unhandled target bindings do not bubble through their parent ahead of controller capture", () => {
+  const { ctx, field, list, parent, capture, send } = setup()
+  const ordinary = vi.fn()
+  parent.withActions({ "test.ordinary": ordinary })
+  ctx.actions.register({ "test.ordinary": { keys: ["down"] } })
+  // The target does not handle down; a target-only pass must not call its parent.
+  Reflect.deleteProperty(list.actions, "select.next")
+  send("down")
+  expect(ordinary).not.toHaveBeenCalled()
+  expect(capture).toHaveBeenCalledOnce()
+  expect(field.buffer.cursor).toBe(4)
+})

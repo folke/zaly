@@ -10,21 +10,27 @@ The separation means users rebind keys without patching the widgets that provide
 
 ## Dispatch phases
 
-A key event flows through four phases:
+A key event flows through five phases:
 
 ```
-phase 0 — per-node "key-capture" bubble on the focus chain
-phase 1 — node action bindings → actions.dispatch
-phase 2 — per-node "key" bubble on the focus chain
-phase 3 — global action bindings
+phase 0 — bindings on explicit action targets of the focused node
+phase 1 — per-node "key-capture" bubble on the focus chain
+phase 2 — node action bindings → actions.dispatch
+phase 3 — per-node "key" bubble on the focus chain
+phase 4 — global action bindings
 ```
 
-Any phase can mark the event consumed via `ev.stop()`. Capture allows an input
-controller to interpret a key before ordinary action bindings. Node bindings
-then resolve against the focused node and its action targets. Unhandled keys
-bubble through `key` listeners, where the default input controller inserts
-printable text. Global actions run last. Programmatic action dispatch does not
-pass through controllers.
+Bound targets such as selects and autocomplete get first refusal for their own
+registered actions. Only visible, mounted targets participate, and this phase
+does not bubble into their parents. For example, a select bound to an input
+handles Up/Down before a Vim controller can interpret those keys as motions.
+Keys without a target binding, including Vim `j`/`k`, continue to the controller.
+
+Any phase can consume the event. Capture allows an input controller to interpret
+a key before ordinary input action bindings. Node bindings then resolve against
+the focused node and its ancestors. Unhandled keys bubble through `key`
+listeners, where the default input controller inserts printable text. Global
+actions run last. Programmatic action dispatch does not pass through controllers.
 
 ## Authoring actions on a widget
 

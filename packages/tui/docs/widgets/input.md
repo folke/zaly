@@ -94,8 +94,8 @@ unchanged factory reuses their cached adapter. Explicit overrides are unaffected
 
 A controller has synchronous key hooks and optional replacement cleanup:
 
-- Optional `capture(key, view)` runs before action bindings. Call `key.stop()`
-  to prevent action dispatch and bubbling.
+- Optional `capture(key, view)` runs after bound action targets but before ordinary
+  input action bindings. Call `key.stop()` to prevent later dispatch and bubbling.
 - `key(key, view)` runs when a key reaches the input's ordinary key listener,
   after node action bindings. Leaving it unconsumed permits normal bubbling.
 - Optional `detach(view)` runs when `input.controller` is replaced, so a

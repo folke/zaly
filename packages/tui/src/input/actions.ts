@@ -278,38 +278,47 @@ export class Actions extends Emitter<ActionEvents> {
       return true
     }
     for (let node: Node | undefined = target; node !== undefined; node = node.parent) {
-      if (!node.isVisible() || !node.mounted) continue
-      const entry = node.actions?.[id]
-      const fn = typeof entry === "function" ? entry : entry?.fn
-      if (typeof fn === "function") {
-        const ctx = { id, node, source, target, ...partial }
-        this.#logger.try(() => fn(ctx), { id, name: "dispatch", source })
-        return true
-      }
+      if (this.#dispatchNode(id, node, { source, target, ...partial })) return true
     }
     return false
   }
 
-  dispatchKey(routed: RoutedKey, opts: { node?: boolean; global?: boolean } = {}): boolean {
+  #dispatchNode(id: string, node: Node, partial: Partial<ActionCtx>): boolean {
+    if (!node.isVisible() || !node.mounted) return false
+    const entry = node.actions?.[id]
+    const fn = typeof entry === "function" ? entry : entry?.fn
+    if (typeof fn !== "function") return false
+    const ctx = { id, node, source: "programmatic", ...partial }
+    this.#logger.try(() => fn(ctx), { id, name: "dispatch", source: ctx.source })
+    return true
+  }
+
+  dispatchKey(
+    routed: RoutedKey,
+    opts: { targets?: boolean; node?: boolean; global?: boolean } = {}
+  ): boolean {
     const actions = (this.#keymap.get(routed.pattern) ?? [])
       .map((id) => this.get(id))
       .filter((a) => filterAction(a))
       .toSorted((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
     if (!actions.length) return false
-    const nodeActions = (opts.node ?? true) ? actions.filter((a) => !a.fn) : []
+    const nodeActions = actions.filter((a) => !a.fn)
     const globalActions = (opts.global ?? true) ? actions.filter((a) => a.fn) : []
     const target = this.#getTarget()
 
-    // Phase 1 - Node actions
-    // A node's action targets have higher precedence than the node itself
-    if (nodeActions.length) {
-      for (const t of target ? [...target.actionTargets, target] : []) {
+    // Explicit targets get first refusal, but do not bubble into ordinary input actions.
+    if (opts.targets ?? opts.node ?? true) {
+      for (const t of target?.actionTargets ?? []) {
         for (const a of nodeActions)
-          if (this.dispatch(a, { key: routed, source: "key", target: t })) return true
+          if (this.#dispatchNode(a.id, t, { key: routed, source: "key", target: t })) return true
       }
     }
+    if ((opts.node ?? true) && target) {
+      for (const a of nodeActions)
+        if (this.dispatch(a, { key: routed, source: "key", target })) return true
+    }
 
-    // Phase 2 - global actions
+    // Global actions
     for (const a of globalActions) if (this.dispatch(a, { key: routed, source: "key" })) return true
 
     return false
