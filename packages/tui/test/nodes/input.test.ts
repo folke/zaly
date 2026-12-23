@@ -1581,3 +1581,54 @@ test("a stale Visual clipboard put does not delete the edited draft or write a r
     n.buffer.remove()
   }
 })
+
+test("Neovim Y keeps rich attachment fragments", async () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const { n, router } = mount({ controller: vim.controller() })
+  const image = {
+    data: new Uint8Array([1]),
+    format: "png",
+    path: "/tmp/image.png",
+    type: "image",
+  } as const
+  try {
+    n.attach(image)
+    n.insert("tail")
+    n.buffer.cursor = 0
+    for (const event of new Decoder().feed("Y")) router.dispatch(event)
+    expect(n.text).toBe("[Image #1]tail")
+    const register = await vim.getRegister()
+    expect(register?.fragment?.lines[0][0]).toMatchObject({
+      type: "object",
+      data: image,
+    })
+  } finally {
+    n.unmount()
+    n.buffer.remove()
+  }
+})
+
+test("substitute treats an attachment as one character and undoes with inserted text", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const { n, router } = mount({ controller: vim.controller() })
+  const image = {
+    data: new Uint8Array([1]),
+    format: "png",
+    path: "/tmp/image.png",
+    type: "image",
+  } as const
+  try {
+    n.attach(image)
+    n.insert("tail")
+    n.buffer.cursor = 0
+    for (const event of new Decoder().feed("sX")) router.dispatch(event)
+    router.dispatch({ event: key("esc"), type: "key" })
+    expect(n.text).toBe("Xtail")
+    for (const event of new Decoder().feed("u")) router.dispatch(event)
+    expect(n.text).toBe("[Image #1]tail")
+    expect(n.buffer.objects[0].object.data).toBe(image)
+  } finally {
+    n.unmount()
+    n.buffer.remove()
+  }
+})

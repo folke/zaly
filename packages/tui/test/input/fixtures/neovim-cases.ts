@@ -178,12 +178,12 @@ export const neovimCases: NeovimCase[] = [
   scenario("around paragraph", "first\nline\n\nsecond", 0, "dap", "paragraph objects missing"),
   scenario("match delimiter", "call(one)", 4, "%", "delimiter motion missing"),
   scenario("previous word end", "one two", 4, "ge", "previous word-end motion missing"),
-  scenario("delete end shortcut", "one two", 4, "D", "D missing"),
-  scenario("change end shortcut", "one two", 4, "CX<Esc>", "C missing"),
-  scenario("delete backward shortcut", "abc", 1, "X", "X missing"),
-  scenario("substitute character", "abc", 1, "sX<Esc>", "s missing"),
-  scenario("substitute line", "one\ntwo", 0, "SX<Esc>", "S missing"),
-  scenario("Neovim Y default", "one two", 4, "Y", "Y missing"),
+  scenario("delete end shortcut", "one two", 4, "D"),
+  scenario("change end shortcut", "one two", 4, "CX<Esc>"),
+  scenario("delete backward shortcut", "abc", 1, "X"),
+  scenario("substitute character", "abc", 1, "sX<Esc>"),
+  scenario("substitute line", "one\ntwo", 0, "SX<Esc>"),
+  scenario("Neovim Y default", "one two", 4, "Y"),
   scenario("replace character", "abc", 1, "rX", "r missing"),
   scenario("replace mode", "abc", 0, "RXY<Esc>", "R missing"),
   scenario("join lines", "one\ntwo", 0, "J", "J missing"),
@@ -326,12 +326,12 @@ for (const [name, text, cursor, keys] of [
 
 // Edit shortcuts, case/indent/format operators, and counts.
 for (const [name, text, cursor, keys, gap] of [
-  ["counted delete end", "one\ntwo\nthree", 1, "2D", "D missing"],
-  ["counted change end", "one\ntwo\nthree", 1, "2CX<Esc>", "C missing"],
-  ["counted backward delete", "abcdef", 4, "2X", "X missing"],
-  ["counted substitute", "abcdef", 1, "3sX<Esc>", "s missing"],
-  ["counted substitute line", "one\ntwo\nthree", 0, "2SX<Esc>", "S missing"],
-  ["counted Neovim Y", "one\ntwo\nthree", 1, "2Y", "Y missing"],
+  ["counted delete end", "one\ntwo\nthree", 1, "2D"],
+  ["counted change end", "one\ntwo\nthree", 1, "2CX<Esc>"],
+  ["counted backward delete", "abcdef", 4, "2X"],
+  ["counted substitute", "abcdef", 1, "3sX<Esc>"],
+  ["counted substitute line", "one\ntwo\nthree", 0, "2SX<Esc>"],
+  ["counted Neovim Y", "one\ntwo\nthree", 1, "2Y"],
   ["counted replacement", "abcdef", 1, "3rX", "r missing"],
   ["replace with space", "abc", 1, "r<Space>", "r missing"],
   ["replace Unicode", "a😀b", 1, "ré", "r missing"],
@@ -608,3 +608,74 @@ for (const key of ["p", "P"])
     ...scenario(`Visual ${key} undo cursor`, "abcdef", 1, [`vl${key}`, "u"]),
     seed: { '"': { text: "XY", linewise: false } },
   })
+
+for (const [name, text, cursor, keys] of [
+  ["D at last character", "abc\nnext", 2, "D"],
+  ["D at empty line", "one\n\nnext", 4, "D"],
+  ["counted D from empty line", "one\n\nnext\nlast", 4, "2D"],
+  ["D across terminal newline", "one\ntwo\n", 1, "3D"],
+  ["C at empty line", "one\n\nnext", 4, "CX<Esc>"],
+  ["C at final character", "abc", 2, "CX<Esc>"],
+  ["X at line start", "one\ntwo", 4, "X"],
+  ["X does not cross line start", "one\ntwo", 5, "9X"],
+  ["X deletes a grapheme", "a😀b", 3, "X"],
+  ["s at empty line", "one\n\nnext", 4, "sX<Esc>"],
+  ["s does not cross line end", "one\nnext", 1, "9sX<Esc>"],
+  ["S preserves indent", "  one\nnext", 4, "SX<Esc>"],
+  ["counted S preserves indent", "  one\n  two\nnext", 4, "2SX<Esc>"],
+  ["S on final empty line", "one\n", 4, "SX<Esc>"],
+  ["Y does not yank the whole line", "one two", 4, "Y"],
+  ["Y at empty line", "one\n\nnext", 4, "Y"],
+  ["Y named register", "one two", 4, '"aY'],
+  ["D black hole", "one two", 4, 'yiw"_D'],
+  ["C edit undo", "one two", 4, ["CX<Esc>", "u"]],
+  ["s edit undo", "abcdef", 2, ["2sXY<Esc>", "u"]],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, typeof keys === "string" ? keys : [...keys]))
+for (const [name, text, cursor, keys] of [
+  ["d dollar empty line", "one\n\nnext", 4, "d$"],
+  ["c dollar empty line", "one\n\nnext", 4, "c$X<Esc>"],
+  ["y dollar empty line", "one\n\nnext", 4, "y$"],
+  ["d dollar counted empty line", "one\n\nnext\nlast", 4, "d2$"],
+  ["c dollar counted empty line", "one\n\nnext\nlast", 4, "c2$X<Esc>"],
+  ["y dollar counted empty line", "one\n\nnext\nlast", 4, "y2$"],
+  ["d dollar reaches final empty line", "one\ntwo\n", 1, "d3$"],
+  ["cc final empty line", "one\n", 4, "ccX<Esc>"],
+  ["cc preserves indent", "  one\nnext", 4, "ccX<Esc>"],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, keys))
+for (const [name, text, cursor, keys] of [
+  ["d dollar ends at empty interior line", "one\n\nnext", 0, "d2$"],
+  ["y dollar ends at empty interior line", "one\n\nnext", 0, "y2$"],
+  ["c dollar ends at empty interior line", "one\n\nnext", 0, "c2$X<Esc>"],
+  ["d dollar ends at final empty line", "one\n", 0, "d2$"],
+  ["y dollar ends at final empty line", "one\n", 0, "y2$"],
+  ["d dollar at final empty line", "one\n", 4, "d$"],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, keys))
+for (const [name, text, cursor, keys] of [
+  ["line delete clamps shorter line", "longword\nx\nlast", 6, "dd"],
+  ["line yank clamps shorter line", "x\nlongword", 8, "yk"],
+  ["line delete clamps empty line", "longword\n\nlast", 6, "dd"],
+  ["delete full lines from nonblank", "  one\n  two\nlast", 2, "d2$"],
+  ["change full lines stays characterwise", "  one\n  two\nlast", 2, "c2$X<Esc>"],
+  ["yank full lines stays characterwise", "  one\n  two\nlast", 2, "y2$"],
+  ["delete suffix across lines stays characterwise", "one two\nnext\nlast", 4, "d2$"],
+  ["S preserves tab indent", "\tone\nnext", 2, "SX<Esc>"],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, keys))
+for (const [name, text, cursor, keys] of [
+  ["X at start preserves register", "abc", 0, "X"],
+  ["D empty preserves register", "one\n\nnext", 4, "D"],
+  ["Y empty preserves register", "one\n\nnext", 4, "Y"],
+  ["C empty preserves register", "one\n\nnext", 4, "CX<Esc>"],
+  ["s empty preserves register", "one\n\nnext", 4, "sX<Esc>"],
+] as const)
+  neovimCases.push({
+    ...scenario(name, text, cursor, keys),
+    seed: { '"': { text: "kept", linewise: false } },
+  })
+neovimCases.push({
+  ...scenario("cl empty line register", "one\n\nnext", 4, "clX<Esc>"),
+  seed: { '"': { text: "kept", linewise: false } },
+})

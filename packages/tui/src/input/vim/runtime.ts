@@ -477,9 +477,16 @@ export class VimRuntime {
           range =
             start <= first ? { end, linewise: true, start: line.start } : { end: end - 1, start }
         } else {
-          range = { end: result.inclusive ? buffer.after(end) : end, start }
+          range = {
+            end: result.inclusive && buffer.text[end] !== "\n" ? buffer.after(end) : end,
+            start,
+          }
         }
-        this.#apply(this.#operator.apply, range, ctx)
+        this.#apply(
+          this.#operator.apply,
+          range,
+          !result.inclusive && range.start === range.end ? { ...ctx, yank() {} } : ctx
+        )
       } else if (this.#mode.get() === "visual")
         this.#extendSelection(buffer, normalPosition(buffer, position))
       else buffer.cursor = normalPosition(buffer, position)

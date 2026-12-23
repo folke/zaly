@@ -5679,6 +5679,740 @@
           }
         }
       ]
+    },
+    "D at last character": {
+      "input": { "text": "abc\nnext", "cursor": 2, "keys": ["D"] },
+      "states": [
+        {
+          "text": "ab\nnext",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "c", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "D at empty line": {
+      "input": { "text": "one\n\nnext", "cursor": 4, "keys": ["D"] },
+      "states": [
+        {
+          "text": "one\n\nnext",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "counted D from empty line": {
+      "input": { "text": "one\n\nnext\nlast", "cursor": 4, "keys": ["2D"] },
+      "states": [
+        {
+          "text": "one\nlast",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\nnext\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "D across terminal newline": {
+      "input": { "text": "one\ntwo\n", "cursor": 1, "keys": ["3D"] },
+      "states": [
+        {
+          "text": "o",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "ne\ntwo\n", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "C at empty line": {
+      "input": { "text": "one\n\nnext", "cursor": 4, "keys": ["CX<Esc>"] },
+      "states": [
+        {
+          "text": "one\nX\nnext",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "C at final character": {
+      "input": { "text": "abc", "cursor": 2, "keys": ["CX<Esc>"] },
+      "states": [
+        {
+          "text": "abX",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "c", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "X at line start": {
+      "input": { "text": "one\ntwo", "cursor": 4, "keys": ["X"] },
+      "states": [
+        {
+          "text": "one\ntwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "X does not cross line start": {
+      "input": { "text": "one\ntwo", "cursor": 5, "keys": ["9X"] },
+      "states": [
+        {
+          "text": "one\nwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "t", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "X deletes a grapheme": {
+      "input": { "text": "a😀b", "cursor": 3, "keys": ["X"] },
+      "states": [
+        {
+          "text": "ab",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "😀", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "s at empty line": {
+      "input": { "text": "one\n\nnext", "cursor": 4, "keys": ["sX<Esc>"] },
+      "states": [
+        {
+          "text": "one\nX\nnext",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "s does not cross line end": {
+      "input": { "text": "one\nnext", "cursor": 1, "keys": ["9sX<Esc>"] },
+      "states": [
+        {
+          "text": "oX\nnext",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "ne", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "S preserves indent": {
+      "input": { "text": "  one\nnext", "cursor": 4, "keys": ["SX<Esc>"] },
+      "states": [
+        {
+          "text": "  X\nnext",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  one\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "counted S preserves indent": {
+      "input": { "text": "  one\n  two\nnext", "cursor": 4, "keys": ["2SX<Esc>"] },
+      "states": [
+        {
+          "text": "  X\nnext",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  one\n  two\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "S on final empty line": {
+      "input": { "text": "one\n", "cursor": 4, "keys": ["SX<Esc>"] },
+      "states": [
+        {
+          "text": "one\nX",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Y does not yank the whole line": {
+      "input": { "text": "one two", "cursor": 4, "keys": ["Y"] },
+      "states": [
+        {
+          "text": "one two",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Y at empty line": {
+      "input": { "text": "one\n\nnext", "cursor": 4, "keys": ["Y"] },
+      "states": [
+        {
+          "text": "one\n\nnext",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Y named register": {
+      "input": { "text": "one two", "cursor": 4, "keys": ["\"aY"] },
+      "states": [
+        {
+          "text": "one two",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "two", "linewise": false }
+          }
+        }
+      ]
+    },
+    "D black hole": {
+      "input": { "text": "one two", "cursor": 4, "keys": ["yiw\"_D"] },
+      "states": [
+        {
+          "text": "one ",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "C edit undo": {
+      "input": { "text": "one two", "cursor": 4, "keys": ["CX<Esc>", "u"] },
+      "states": [
+        {
+          "text": "one X",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "s edit undo": {
+      "input": { "text": "abcdef", "cursor": 2, "keys": ["2sXY<Esc>", "u"] },
+      "states": [
+        {
+          "text": "abXYef",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "cd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "cd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "d dollar empty line": {
+      "input": { "text": "one\n\nnext", "cursor": 4, "keys": ["d$"] },
+      "states": [
+        {
+          "text": "one\n\nnext",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "c dollar empty line": {
+      "input": { "text": "one\n\nnext", "cursor": 4, "keys": ["c$X<Esc>"] },
+      "states": [
+        {
+          "text": "one\nX\nnext",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "y dollar empty line": {
+      "input": { "text": "one\n\nnext", "cursor": 4, "keys": ["y$"] },
+      "states": [
+        {
+          "text": "one\n\nnext",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "d dollar counted empty line": {
+      "input": { "text": "one\n\nnext\nlast", "cursor": 4, "keys": ["d2$"] },
+      "states": [
+        {
+          "text": "one\nlast",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\nnext\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "c dollar counted empty line": {
+      "input": { "text": "one\n\nnext\nlast", "cursor": 4, "keys": ["c2$X<Esc>"] },
+      "states": [
+        {
+          "text": "one\nX\nlast",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\nnext", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "y dollar counted empty line": {
+      "input": { "text": "one\n\nnext\nlast", "cursor": 4, "keys": ["y2$"] },
+      "states": [
+        {
+          "text": "one\n\nnext\nlast",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\nnext", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "d dollar reaches final empty line": {
+      "input": { "text": "one\ntwo\n", "cursor": 1, "keys": ["d3$"] },
+      "states": [
+        {
+          "text": "o",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "ne\ntwo\n", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "cc final empty line": {
+      "input": { "text": "one\n", "cursor": 4, "keys": ["ccX<Esc>"] },
+      "states": [
+        {
+          "text": "one\nX",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "cc preserves indent": {
+      "input": { "text": "  one\nnext", "cursor": 4, "keys": ["ccX<Esc>"] },
+      "states": [
+        {
+          "text": "  X\nnext",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  one\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "d dollar ends at empty interior line": {
+      "input": { "text": "one\n\nnext", "cursor": 0, "keys": ["d2$"] },
+      "states": [
+        {
+          "text": "next",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "y dollar ends at empty interior line": {
+      "input": { "text": "one\n\nnext", "cursor": 0, "keys": ["y2$"] },
+      "states": [
+        {
+          "text": "one\n\nnext",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "c dollar ends at empty interior line": {
+      "input": { "text": "one\n\nnext", "cursor": 0, "keys": ["c2$X<Esc>"] },
+      "states": [
+        {
+          "text": "X\nnext",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "d dollar ends at final empty line": {
+      "input": { "text": "one\n", "cursor": 0, "keys": ["d2$"] },
+      "states": [
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "y dollar ends at final empty line": {
+      "input": { "text": "one\n", "cursor": 0, "keys": ["y2$"] },
+      "states": [
+        {
+          "text": "one\n",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "d dollar at final empty line": {
+      "input": { "text": "one\n", "cursor": 4, "keys": ["d$"] },
+      "states": [
+        {
+          "text": "one\n",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "line delete clamps shorter line": {
+      "input": { "text": "longword\nx\nlast", "cursor": 6, "keys": ["dd"] },
+      "states": [
+        {
+          "text": "x\nlast",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "longword\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "line yank clamps shorter line": {
+      "input": { "text": "x\nlongword", "cursor": 8, "keys": ["yk"] },
+      "states": [
+        {
+          "text": "x\nlongword",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "x\nlongword\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "line delete clamps empty line": {
+      "input": { "text": "longword\n\nlast", "cursor": 6, "keys": ["dd"] },
+      "states": [
+        {
+          "text": "\nlast",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "longword\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "delete full lines from nonblank": {
+      "input": { "text": "  one\n  two\nlast", "cursor": 2, "keys": ["d2$"] },
+      "states": [
+        {
+          "text": "last",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  one\n  two\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "change full lines stays characterwise": {
+      "input": { "text": "  one\n  two\nlast", "cursor": 2, "keys": ["c2$X<Esc>"] },
+      "states": [
+        {
+          "text": "  X\nlast",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n  two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "yank full lines stays characterwise": {
+      "input": { "text": "  one\n  two\nlast", "cursor": 2, "keys": ["y2$"] },
+      "states": [
+        {
+          "text": "  one\n  two\nlast",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n  two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "delete suffix across lines stays characterwise": {
+      "input": { "text": "one two\nnext\nlast", "cursor": 4, "keys": ["d2$"] },
+      "states": [
+        {
+          "text": "one \nlast",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two\nnext", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "S preserves tab indent": {
+      "input": { "text": "\tone\nnext", "cursor": 2, "keys": ["SX<Esc>"] },
+      "states": [
+        {
+          "text": "\tX\nnext",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\tone\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "X at start preserves register": {
+      "input": {
+        "text": "abc",
+        "cursor": 0,
+        "keys": ["X"],
+        "seed": { "\"": { "text": "kept", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "abc",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "kept", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "D empty preserves register": {
+      "input": {
+        "text": "one\n\nnext",
+        "cursor": 4,
+        "keys": ["D"],
+        "seed": { "\"": { "text": "kept", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "one\n\nnext",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "kept", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Y empty preserves register": {
+      "input": {
+        "text": "one\n\nnext",
+        "cursor": 4,
+        "keys": ["Y"],
+        "seed": { "\"": { "text": "kept", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "one\n\nnext",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "C empty preserves register": {
+      "input": {
+        "text": "one\n\nnext",
+        "cursor": 4,
+        "keys": ["CX<Esc>"],
+        "seed": { "\"": { "text": "kept", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "one\nX\nnext",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "s empty preserves register": {
+      "input": {
+        "text": "one\n\nnext",
+        "cursor": 4,
+        "keys": ["sX<Esc>"],
+        "seed": { "\"": { "text": "kept", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "one\nX\nnext",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "kept", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "cl empty line register": {
+      "input": {
+        "text": "one\n\nnext",
+        "cursor": 4,
+        "keys": ["clX<Esc>"],
+        "seed": { "\"": { "text": "kept", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "one\nX\nnext",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "kept", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
     }
   }
 }

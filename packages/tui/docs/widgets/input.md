@@ -210,7 +210,8 @@ The initial bindings include:
 - `h/j/k/l`, arrow keys, `0`, `^`, `$`, `w/b/e`, `W/B/E`, `gg`, and `G`.
   `j/k` use logical lines; `gj/gk` use wrapped visual rows when the host supplies
   a view. Counts and operators compose with both.
-- `i/a/I/A`, `o/O`, `v/V`, `d/c/y`, `dd/cc/yy`, `x`, `u`, `Ctrl+R`, and `p/P`.
+- `i/a/I/A`, `o/O`, `v/V`, `d/c/y`, `dd/cc/yy`, `x/X`, `D/C`, `s/S`, `Y`, `u`,
+  `Ctrl+R`, and `p/P`.
 - `zo` expands the text paste marker under the cursor; `zO` expands all text paste
   markers in the draft. Both stay in Normal mode, preserve the cursor's logical
   location, leave image/file attachments untouched, and undo as one edit.
@@ -221,6 +222,11 @@ The initial bindings include:
 `o` opens a line below the current line; `O` opens one above it. Both enter
 Insert mode and preserve the current line's indentation. Opening the line and
 subsequent typing undo together.
+
+In Normal mode, `D` and `C` delete/change through the end of the line, `X`
+deletes backward, `s` substitutes characters, and `S` substitutes whole lines
+while retaining indentation. `Y` yanks through the end of the line (`y$`),
+matching Neovim's clean default. These commands accept counts and register prefixes.
 
 Visual mode updates the buffer selection, which the input highlights. `x` deletes
 the selection. `p` and `P` replace it with the chosen register and return to Normal
