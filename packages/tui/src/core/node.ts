@@ -3,6 +3,7 @@ import type { TryResult } from "@zaly/shared/logger"
 import type { ActionCtx, ActionDef, NodeActionMap } from "../input/actions.ts"
 import type { RoutedKey, RoutedPaste } from "../input/router.ts"
 import type { SurfaceType } from "../renderer/renderer.ts"
+import type { CursorStyle } from "../renderer/terminal.ts"
 import type { MountCtx, RenderCtx } from "./ctx.ts"
 import type { Ref, Signal, SignalStore } from "./reactive.ts"
 import type { Layout, State } from "./state.ts"
@@ -20,6 +21,7 @@ export type BaseEvents = {
   blur: {}
   show: {}
   hide: {}
+  "key-capture": { key: RoutedKey }
   key: { key: RoutedKey }
   paste: { paste: RoutedPaste }
   childadded: { child: Node }
@@ -111,6 +113,12 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
   get mountSignal(): AbortSignal {
     this.#mountAc ??= new AbortController()
     return this.#mountAc.signal
+  }
+
+  /** Native cursor shape when this node's position anchor survives final composition. */
+  // oxlint-disable-next-line typescript/class-literal-property-style -- Widgets override this with reactive cursor state.
+  get cursorStyle(): CursorStyle {
+    return "block"
   }
 
   get state(): SignalStore<T> & State<T> {

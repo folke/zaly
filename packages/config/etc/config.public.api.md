@@ -178,6 +178,10 @@ export const defaultSettings: {
         provider: string;
     };
     tools: string[];
+    vim: {
+        clipboard: true;
+        enabled: false;
+    };
 };
 
 // @public (undocumented)
@@ -271,6 +275,10 @@ export type ResolvedConfig = {
         bash?: string[];
         git: string[];
         npm: string[];
+    };
+    vim: {
+        enabled: boolean;
+        clipboard: boolean;
     };
 };
 

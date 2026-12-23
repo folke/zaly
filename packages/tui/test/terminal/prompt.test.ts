@@ -8,7 +8,7 @@ describe("Prompt", () => {
     const h = await makeHarness({ cols: 100, rows: 24 })
     const composer = h.renderer.ui.add(() => input({ value: "draft" }).focus())
     composer.attach({ type: "paste", text: "saved paste" })
-    const draft = composer.state.value
+    const draft = composer.text
     const prompt = new Dialog(h.renderer.overlay)
     try {
       const answer = prompt.input({ prompt: "Your name?", default: "Folke" })
@@ -21,7 +21,7 @@ describe("Prompt", () => {
       await h.flush()
       expect(h.renderer.overlay.active).toHaveLength(0)
       expect(h.renderer.input.focused).toBe(composer)
-      expect(composer.state.value).toBe(draft)
+      expect(composer.text).toBe(draft)
       expect(composer.consume().value).toBe("draftsaved paste")
     } finally {
       h.dispose()
@@ -38,7 +38,7 @@ describe("Prompt", () => {
       const editor = h.renderer.input.focused
       if (!(editor instanceof Input)) throw new Error("Prompt input is not focused")
       expect(editor.state.maxHeight).toBe(8)
-      editor.state.cursor = value.length
+      editor.buffer.cursor = value.length
       await h.flush()
       const state = h.renderer.overlay.state[0]
       expect(state.y).toBeGreaterThanOrEqual(1)

@@ -142,6 +142,9 @@ export type BaseEvents = {
     blur: {};
     show: {};
     hide: {};
+    "key-capture": {
+        key: RoutedKey;
+    };
     key: {
         key: RoutedKey;
     };
@@ -158,6 +161,166 @@ export type BaseEvents = {
 
 // @public
 export type BrightAnsiColorName = `bright${Capitalize<AnsiColorName>}`;
+
+// @public (undocumented)
+export type BufferCellPart = {
+    start: number;
+    end: number;
+    displayStart: number;
+    displayEnd: number;
+};
+
+// @public (undocumented)
+export type BufferCellRange = {
+    row: number;
+    from: number;
+    to: number;
+    empty: boolean;
+};
+
+// @public (undocumented)
+export type BufferFragment<T = unknown> = {
+    readonly lines: readonly BufferLine<T>[];
+};
+
+// @public (undocumented)
+export type BufferHistory<T = unknown> = {
+    snapshot: BufferSnapshot<T>;
+    undo: BufferSnapshot<T>[];
+    redo: BufferSnapshot<T>[];
+};
+
+// @public (undocumented)
+export type BufferInitial<T = unknown> = {
+    text?: string;
+    lines?: readonly BufferLine<T>[];
+    cursor?: number;
+    selection?: BufferSelection;
+};
+
+// @public (undocumented)
+export type BufferLine<T = unknown> = readonly BufferSegment<T>[];
+
+// @public (undocumented)
+export type BufferObject<T = unknown> = {
+    readonly type: "object";
+    readonly id: number;
+    readonly data: T;
+};
+
+// @public (undocumented)
+export type BufferPoint = {
+    row: number;
+    column: number;
+};
+
+// @public
+export type BufferPosition = {
+    line: number;
+    column: number;
+};
+
+// @public (undocumented)
+export type BufferRow = {
+    line: string;
+    lineStart: number;
+    start: number;
+    text: string;
+    displayLine: string;
+    parts: readonly BufferCellPart[];
+};
+
+// @public (undocumented)
+export type BufferSegment<T = unknown> = BufferText | BufferObject<T>;
+
+// @public (undocumented)
+export type BufferSelection = {
+    anchor: number;
+    head: number;
+};
+
+// @public (undocumented)
+export type BufferSnapshot<T = unknown> = {
+    lines: readonly BufferLine<T>[];
+    cursor: number;
+    selection?: BufferSelection;
+    nextObjectId: number;
+};
+
+// @public (undocumented)
+export type BufferText = {
+    readonly type: "text";
+    readonly text: string;
+};
+
+// @public
+export class BufferView<T = unknown> {
+    constructor(buffer: TextBuffer<T>, opts?: BufferViewOptions<T>);
+    // (undocumented)
+    readonly buffer: TextBuffer<T>;
+    // (undocumented)
+    configure(opts: Omit<BufferViewOptions<T>, "objectText">): void;
+    // (undocumented)
+    formatObjects(format: (label: string) => string): string;
+    // (undocumented)
+    fragmentText(fragment: BufferFragment<T>): string;
+    logicalMotion(position: number, delta: number, column?: number): BufferViewMotion;
+    moveVertical(delta: -1 | 1): boolean;
+    point(position?: number): BufferPoint;
+    position(input: BufferPoint): number;
+    // (undocumented)
+    get preferredColumn(): number | undefined;
+    set preferredColumn(column: number | undefined);
+    // (undocumented)
+    remove(): void;
+    // (undocumented)
+    render(content?: string): string[];
+    // (undocumented)
+    resetColumn(): void;
+    reveal(cursorRow: number, totalRows: number, maxHeight?: number): BufferViewport;
+    // (undocumented)
+    get rows(): readonly BufferRow[];
+    selection(anchor: number, head: number): BufferCellRange[];
+    // (undocumented)
+    get signal(): AbortSignal;
+    // (undocumented)
+    get tabWidth(): number;
+    get text(): string;
+    // (undocumented)
+    get viewportTop(): number;
+    visible(rows: readonly string[], cursorRow: number, maxHeight?: number): {
+        rows: string[];
+        viewport: BufferViewport;
+    };
+    visualMotion(position: number, delta: number, column?: number): BufferViewMotion;
+    // (undocumented)
+    get width(): number;
+    // (undocumented)
+    get wrap(): WrapMode;
+}
+
+// @public (undocumented)
+export type BufferViewMotion = {
+    position: number;
+    column: number;
+};
+
+// @public (undocumented)
+export type BufferViewOptions<T = unknown> = {
+    width?: number;
+    wrap?: WrapMode;
+    tabWidth?: number;
+    objectText?: (object: BufferObject<T>) => string;
+};
+
+// @public (undocumented)
+export type BufferViewport = {
+    top: number;
+    height: number;
+    above: number;
+    below: number;
+    indicator: boolean;
+};
 
 // @public (undocumented)
 export function codeToAnsi(code: string, lang: string, opts?: ShikiOpts): Promise<string>;
@@ -249,10 +412,19 @@ export function createRoot<T>(fn: (dispose: () => void) => T): T;
 export function createStore<T extends object>(initial: T, opts?: SignalStoreOpts<T>): SignalStore<T>;
 
 // @public (undocumented)
+export type CursorStyle = "block" | "bar" | "underline";
+
+// @public
+export const defaultInputController: InputController;
+
+// @public (undocumented)
 export function defineAction<T extends ArgsOpts = ArgsOpts>(action: ActionDef<T>): ActionDef<T>;
 
 // @public (undocumented)
 export function defineAction<T extends ArgsOpts = ArgsOpts>(action: Action<T>): Action<T>;
+
+// @public (undocumented)
+export type EditKind = "typing" | "backspace" | "delete";
 
 // @public
 export function effect(fn: () => void | (() => void)): () => void;
@@ -277,9 +449,37 @@ export type GeneratedShikiTheme = {
 export type HexColor = `#${string}`;
 
 // @public
+export interface InputController {
+    // (undocumented)
+    attach?: (view: BufferView) => void;
+    blur?: (view: BufferView) => void;
+    // (undocumented)
+    capture?: (key: RoutedKey, view: BufferView) => void;
+    readonly cursorStyle?: CursorStyle;
+    // (undocumented)
+    detach?: (view: BufferView) => void;
+    // (undocumented)
+    focus?: (view: BufferView) => void;
+    // (undocumented)
+    key: (key: RoutedKey, view: BufferView) => void;
+    // (undocumented)
+    unmount?: (view: BufferView) => void;
+    // (undocumented)
+    readonly viewOptions?: {
+        wrap?: "word" | "char" | "none";
+        tabWidth?: number;
+    };
+}
+
+// @public
+export type InputControllerFactory = () => InputController;
+
+// @public
 export class InputRouter extends Emitter<InputRouterEvents> {
     constructor(logger?: Logger);
     blur(node: Node): void;
+    get controllerFactory(): InputControllerFactory | undefined;
+    set controllerFactory(factory: InputControllerFactory | undefined);
     dispatch(ev: InputEvent): boolean;
     focus(node: Node): void;
     get focused(): Node | undefined;
@@ -290,6 +490,23 @@ export class InputRouter extends Emitter<InputRouterEvents> {
 
 // @public (undocumented)
 export type InputRouterEvents = {
+    "input:open": {
+        input: Input;
+    };
+    "input:close": {
+        input: Input;
+    };
+    "input:change": {
+        input: Input;
+    };
+    "input:cursor": {
+        input: Input;
+        cursor: BufferPosition;
+    };
+    "input:selection": {
+        input: Input;
+        selection: BufferSelection | undefined;
+    };
     "terminal-focus": {
         gained: boolean;
     };
@@ -372,6 +589,7 @@ export interface MountCtx {
     readonly actions: Actions;
     readonly input: {
         readonly terminalFocus: boolean;
+        readonly controllerFactory?: InputControllerFactory;
         readonly events: Emitter<InputRouterEvents>;
         readonly bind: Actions["bind"];
         readonly focus: (node: Node) => void;
@@ -406,6 +624,7 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
     // (undocumented)
     clear(): this;
     get ctx(): MountCtx | undefined;
+    get cursorStyle(): CursorStyle;
     focus(): this;
     getLayout(ctx: RenderCtx): Promise<Layout | undefined>;
     get groupIdx(): number;
@@ -677,24 +896,12 @@ export class RenderStats {
 export type RGB = [r: number, g: number, b: number];
 
 // @public
-export interface RoutedKey {
-    // (undocumented)
-    alt: boolean;
-    // (undocumented)
-    ctrl: boolean;
-    // (undocumented)
-    meta: boolean;
-    // (undocumented)
-    name: string;
+export interface RoutedKey extends KeyEvent {
     pattern: string;
-    // (undocumented)
-    shift: boolean;
     // (undocumented)
     stop: () => void;
     // (undocumented)
     stopped: boolean;
-    // (undocumented)
-    text?: string;
 }
 
 // @public
@@ -889,6 +1096,13 @@ export type SuspenseBoundary = {
 export const SuspenseContext: Context<SuspenseBoundary | undefined>;
 
 // @public (undocumented)
+export type TerminalCursor = {
+    row: number;
+    col: number;
+    style: CursorStyle;
+};
+
+// @public (undocumented)
 export function terminalHealth(logger: Logger, queries?: TerminalQueries): Promise<void>;
 
 // @public (undocumented)
@@ -945,6 +1159,123 @@ export type TerminalQueryOpts = {
     signal?: AbortSignal;
     timeout?: number;
     wrap?: boolean;
+};
+
+// @public (undocumented)
+export class TextBuffer<T = unknown> {
+    constructor(initial?: string | BufferInitial<T>, events?: (update: BufferUpdate) => void);
+    // (undocumented)
+    after(position: number): number;
+    // (undocumented)
+    before(position: number): number;
+    beginUndoGroup(): () => void;
+    // (undocumented)
+    breakUndoGroup(): void;
+    // (undocumented)
+    get cursor(): number;
+    set cursor(offset: number);
+    // (undocumented)
+    deleteBack(): void;
+    // (undocumented)
+    deleteForward(): void;
+    // (undocumented)
+    deleteRange(start: number, end: number, kind?: EditKind): void;
+    // (undocumented)
+    deleteWordBack(): void;
+    editDocument(fragment: BufferFragment<T>): void;
+    // (undocumented)
+    extract(start?: number, end?: number): BufferFragment<T>;
+    // (undocumented)
+    insert(text: string, kind?: EditKind): void;
+    // (undocumented)
+    insertFragment(fragment: BufferFragment<T>, kind?: EditKind): void;
+    // (undocumented)
+    insertNewline(): void;
+    // (undocumented)
+    insertObject(data: T): BufferObject<T>;
+    // (undocumented)
+    get length(): number;
+    // (undocumented)
+    get lines(): readonly BufferLine<T>[];
+    load(content: string | BufferFragment<T>, cursor?: number): void;
+    // (undocumented)
+    moveLeft(): void;
+    // (undocumented)
+    moveLineEnd(): void;
+    // (undocumented)
+    moveLineStart(): void;
+    // (undocumented)
+    moveRight(): void;
+    // (undocumented)
+    objectAt(position: number): BufferObject<T> | undefined;
+    // (undocumented)
+    get objects(): {
+        object: BufferObject<T>;
+        offset: number;
+    }[];
+    // (undocumented)
+    offsetAt(position: {
+        line: number;
+        column: number;
+    }): number;
+    // (undocumented)
+    positionAt(offset: number): BufferPosition;
+    // (undocumented)
+    redo(): void;
+    // (undocumented)
+    remove(): void;
+    // (undocumented)
+    replace(text: string, cursor?: number): void;
+    // (undocumented)
+    replaceFragment(start: number, end: number, fragment: BufferFragment<T>, kind?: EditKind): void;
+    // (undocumented)
+    replaceRange(start: number, end: number, text: string, kind?: EditKind): void;
+    // (undocumented)
+    resetUndo(): void;
+    // (undocumented)
+    restore(snapshot: BufferSnapshot<T>, reason?: BufferChangeReason): void;
+    // (undocumented)
+    restoreHistory(history: BufferHistory<T>): void;
+    get revision(): number;
+    // (undocumented)
+    saveHistory(): BufferHistory<T>;
+    // (undocumented)
+    select(anchor: number, head: number, cursor?: number): void;
+    // (undocumented)
+    get selection(): BufferSelection | undefined;
+    // (undocumented)
+    setFragment(start: number, end: number, fragment: BufferFragment<T>, fresh?: boolean): void;
+    setRange(start: number, end: number, text: string): void;
+    // (undocumented)
+    get signal(): AbortSignal;
+    // (undocumented)
+    snap(offset: number): number;
+    // (undocumented)
+    snapshot(): BufferSnapshot<T>;
+    // (undocumented)
+    get state(): {
+        cursor: number;
+        selection?: BufferSelection;
+        set: (patch: {
+            cursor?: number;
+            selection?: BufferSelection;
+        }) => void;
+    };
+    // (undocumented)
+    get text(): string;
+    // (undocumented)
+    toText(object?: (part: BufferObject<T>) => string): string;
+    // (undocumented)
+    transaction<R>(fn: () => R, kind?: EditKind): R;
+    // (undocumented)
+    undo(): void;
+}
+
+// @public (undocumented)
+export type TextBufferState<T = unknown> = {
+    lines: readonly BufferLine<T>[];
+    cursor: number;
+    selection?: BufferSelection;
 };
 
 // @public

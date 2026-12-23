@@ -763,6 +763,46 @@ renderer, returns a no-op.
 registerWidget(widget: CustomWidgets): () => void
 ```
 
+## api.vim
+
+### api.vim.mode
+
+```ts
+mode: VimMode | undefined
+```
+
+### api.vim.operator
+
+```ts
+operator: Readonly<{ keys: string; desc?: string }> | undefined
+```
+
+### api.vim.getRegister
+
+```ts
+getRegister(name?: string): Promise<Readonly<VimRegister> | undefined>
+```
+
+Read a register, consulting the clipboard provider for +.
+
+### api.vim.maps
+
+```ts
+maps: readonly VimMap[]
+```
+
+### api.vim.map
+
+```ts
+map(keys: string, mapping: VimMapping, opts?: VimMapOptions): () => void
+```
+
+### api.vim.focus
+
+```ts
+focus: BufferView | undefined
+```
+
 ## api.ui.themes
 
 ### api.ui.themes.load

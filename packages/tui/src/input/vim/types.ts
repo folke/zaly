@@ -1,0 +1,91 @@
+import type { MaybePromise } from "@zaly/shared"
+import type { BufferPosition, TextBuffer } from "../buffer.ts"
+import type { BufferView } from "../view.ts"
+import type { VimRegister, VimRegisterOptions } from "./registers.ts"
+
+export type VimMode = "normal" | "insert" | "visual" | "operator"
+export type VimModeName = VimMode | "n" | "i" | "v" | "o"
+export type VimPosition = BufferPosition
+/** Half-open logical positions. Text columns use UTF-16; objects occupy one unit. */
+export type VimRange = { start: VimPosition; end: VimPosition; linewise?: boolean }
+export type VimContext = {
+  readonly buf: TextBuffer
+  readonly view: BufferView
+  count: number
+  cursor: VimPosition
+  /** Flat logical offset, for searches and buffer operations. */
+  offset: number
+  explicitCount: boolean
+  mode: VimMode
+  operator?: VimOperator
+  column?: number
+  linewise: boolean
+  /** Write to the command's selected register. */
+  yank: (value: VimRegister) => void
+}
+
+export type VimState = {
+  readonly mode?: VimMode
+  readonly operator?: Readonly<{
+    readonly keys: string
+    readonly desc?: string
+  }>
+}
+
+export type VimMotionResult = {
+  position: VimPosition
+  inclusive?: boolean
+  linewise?: boolean
+  column?: number
+}
+
+export type VimOperatorResult = {
+  mode?: "normal" | "insert" | "visual"
+  position?: VimPosition
+} | void
+
+export type VimOperator = (range: VimRange, ctx: VimContext) => VimOperatorResult
+
+export type VimResult =
+  | string
+  | VimMotionResult
+  | { range: VimRange }
+  | { operator: VimOperator }
+  | { mode: "normal" | "visual"; position?: VimPosition; linewise?: boolean }
+  | {
+      mode: "insert"
+      position?: VimPosition
+      /** Insert before positioning the caret, in the same undo group as subsequent typing. */
+      insert?: { position: VimPosition; text: string }
+    }
+  | { put: "before" | "after" }
+  | void
+
+export type VimMapping = string | ((ctx: VimContext) => MaybePromise<VimResult>)
+
+export type VimMapOptions = {
+  mode?: VimModeName | readonly VimModeName[]
+  remap?: boolean
+  desc?: string
+}
+
+export type VimMap = {
+  readonly id: number
+  readonly keys: string
+  readonly mode: VimMode
+  readonly mapping: VimMapping
+  readonly remap: boolean
+  readonly desc?: string
+}
+
+export type VimOptionValues = {
+  leader: string
+  wrap: "word" | "char" | "none"
+  tabWidth: number
+  timeoutlen: number
+}
+
+export type VimOptions = Partial<VimOptionValues> &
+  VimRegisterOptions & {
+    initialMode?: "normal" | "insert"
+  }

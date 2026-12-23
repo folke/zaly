@@ -9,6 +9,13 @@ import stateValidator from "../src/schemas/gen/state.ts"
 import { validateModels } from "../src/schemas/models.ts"
 import { validateState } from "../src/schemas/state.ts"
 
+test("config accepts Vim options independently and rejects invalid types", () => {
+  expect(validateConfig({ vim: { enabled: true } }).vim).toEqual({ enabled: true })
+  expect(validateConfig({ vim: { clipboard: false } }).vim).toEqual({ clipboard: false })
+  expect(() => validateConfig({ vim: { enabled: "yes" } })).toThrow(/vim.enabled/)
+  expect(() => validateConfig({ vim: { clipboard: 1 } })).toThrow(/vim.clipboard/)
+})
+
 test("config accepts partial settings and normalizes keymaps without mutating the input", () => {
   const input = { keymap: { one: "A", many: ["B", "ctrl- "] }, ui: { transparent: true } }
   expect(validateConfig(input)).toEqual({

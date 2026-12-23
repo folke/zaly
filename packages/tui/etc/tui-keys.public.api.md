@@ -16,7 +16,6 @@ export interface KeyEvent {
     alt: boolean;
     // (undocumented)
     ctrl: boolean;
-    // (undocumented)
     meta: boolean;
     name: string;
     // (undocumented)

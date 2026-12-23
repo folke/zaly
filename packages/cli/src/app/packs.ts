@@ -101,7 +101,7 @@ export async function installMissingPacks(app: App): Promise<boolean> {
   }
   if (installed) {
     app.config.resources.refresh()
-    await app.ctx.plugins.load({ state: app.state })
+    await app.loadPlugins()
   }
   return installed
 }

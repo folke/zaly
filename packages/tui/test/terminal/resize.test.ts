@@ -145,8 +145,8 @@ describe("Renderer — resize", () => {
     expect(h.viewport()[5]).toContain("hi")
 
     await h.resize(50, 6)
-    field.state.value = "hello world"
-    field.state.cursor = "hello world".length
+    field.buffer.load("hello world")
+    field.buffer.cursor = "hello world".length
     await h.flush()
     expect(h.viewport()[5]).toContain("hello world")
     h.dispose()

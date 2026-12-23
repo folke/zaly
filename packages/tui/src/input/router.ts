@@ -1,10 +1,14 @@
 import type { Node } from "../core/node.ts"
+import type { Input } from "../widgets/input.ts"
 import type { Actions } from "./actions.ts"
+import type { BufferPosition, BufferSelection } from "./buffer.ts"
+import type { InputControllerFactory } from "./controller.ts"
 import type { InputEvent, MouseEvent, TerminalResponseEvent } from "./decoder.ts"
 import type { KeyEvent, KeyPattern } from "./keys.ts"
 
 import { Emitter } from "@zaly/shared"
 import { Logger } from "@zaly/shared/logger"
+import { signal } from "../core/reactive.ts"
 import { canonical } from "./keys.ts"
 
 export type KeyPatterns = KeyPattern | readonly KeyPattern[]
@@ -22,13 +26,7 @@ export type KeymapEntry = string | KeyHandler
  * `.stop()` to consume the event; the router checks `.stopped` between
  * parent-chain hops and halts bubbling.
  */
-export interface RoutedKey {
-  name: string
-  text?: string
-  ctrl: boolean
-  alt: boolean
-  shift: boolean
-  meta: boolean
+export interface RoutedKey extends KeyEvent {
   /** Canonical pattern form (e.g. `"ctrl-a"`, `"shift-enter"`). Handy
    *  for `switch(ev.pattern)` matching without calling `keyMatches`. */
   pattern: string
@@ -44,6 +42,12 @@ export interface RoutedPaste {
 }
 
 export type InputRouterEvents = {
+  "input:open": { input: Input }
+  "input:close": { input: Input }
+  "input:change": { input: Input }
+  "input:cursor": { input: Input; cursor: BufferPosition }
+  "input:selection": { input: Input; selection: BufferSelection | undefined }
+
   "terminal-focus": { gained: boolean }
   key: { event: KeyEvent }
   mouse: { event: MouseEvent }
@@ -71,6 +75,16 @@ export type InputRouterEvents = {
  * Paste events follow a simple emit-and-bubble path — no keymap.
  */
 export class InputRouter extends Emitter<InputRouterEvents> {
+  readonly #controllerFactory = signal<InputControllerFactory | undefined>(undefined)
+
+  /** Reactive default factory. Explicit per-input controllers take precedence. */
+  get controllerFactory(): InputControllerFactory | undefined {
+    return this.#controllerFactory.get()
+  }
+  set controllerFactory(factory: InputControllerFactory | undefined) {
+    this.#controllerFactory.set(() => factory)
+  }
+
   #focused: Node[] = []
   /** Set by the Renderer so keymap-matched action ids can be
    *  dispatched through the catalog. */
@@ -187,6 +201,12 @@ export class InputRouter extends Emitter<InputRouterEvents> {
   #dispatchKey(event: KeyEvent): boolean {
     void this.emit("key", { event })
     const routed = makeRoutedKey(event)
+
+    // Controllers can consume keys before ordinary editing/action bindings.
+    for (let node: Node | undefined = this.focused; node !== undefined; node = node.parent) {
+      void node.emit("key-capture", { key: routed })
+      if (routed.stopped) return true
+    }
 
     // Phase 1 - node actions
     if (this.#actions?.dispatchKey(routed, { global: false, node: true })) return true

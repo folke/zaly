@@ -11,6 +11,7 @@ import { AnyPrompt } from '@zaly/agent';
 import { AnyStyle } from '@zaly/tui';
 import { AnyTool } from '@zaly/agent';
 import { ArgsOpts } from '@zaly/shared/args';
+import { BufferView } from '@zaly/tui';
 import { Collection } from '@zaly/shared/collection';
 import { ConfirmProps } from '@zaly/tui/services/dialog';
 import { Content } from '@zaly/ai';
@@ -63,6 +64,12 @@ import { Tool } from '@zaly/ai';
 import { ToolDef } from '@zaly/ai';
 import { ToolResult } from '@zaly/ai';
 import { ToolReturn } from '@zaly/ai';
+import { VimMap } from '@zaly/tui/vim';
+import { VimMapOptions } from '@zaly/tui/vim';
+import { VimMapping } from '@zaly/tui/vim';
+import { VimMode } from '@zaly/tui/vim';
+import { VimRegister } from '@zaly/tui/vim';
+import { VimState } from '@zaly/tui/vim';
 import { WidgetFactory } from '@zaly/tui/widgets/widget';
 import { WidgetMode } from '@zaly/config';
 
@@ -146,6 +153,7 @@ export type AppState = AgentState & {
         below: number;
     };
     startup: AppStartup;
+    vim?: VimState;
 };
 
 // @public (undocumented)
@@ -249,6 +257,8 @@ export class PluginApi {
     get tools(): ToolsApi;
     get trusted(): boolean;
     get ui(): UiApi;
+    // (undocumented)
+    get vim(): VimApi;
 }
 
 // @public (undocumented)
@@ -450,6 +460,24 @@ export type UiWidget = {
     priority?: number;
     desc?: string;
 } & WidgetFactory;
+
+// @public (undocumented)
+export class VimApi {
+    // (undocumented)
+    get focus(): BufferView | undefined;
+    getRegister(name?: string): Promise<Readonly<VimRegister> | undefined>;
+    // (undocumented)
+    map(keys: string, mapping: VimMapping, opts?: VimMapOptions): () => void;
+    // (undocumented)
+    get maps(): readonly VimMap[];
+    // (undocumented)
+    get mode(): VimMode | undefined;
+    // (undocumented)
+    get operator(): Readonly<{
+        keys: string;
+        desc?: string;
+    }> | undefined;
+}
 
 // @public (undocumented)
 export type WidgetKindProps<T extends CustomWidgetType> = T extends CustomWidgetType ? KindFilterProps<CustomWidget<T>["kind"]> extends (infer P) ? [P] extends [never] ? {

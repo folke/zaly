@@ -13,6 +13,7 @@ import type {
 } from "@zaly/ai"
 import type { StreamMode, StreamView } from "@zaly/config"
 import type { AnyStyle } from "@zaly/tui"
+import type { VimState } from "@zaly/tui/vim"
 import type { Props, WidgetFactory } from "@zaly/tui/widgets/widget"
 
 export type { StreamMode, StreamView, WidgetMode } from "@zaly/config"
@@ -137,6 +138,7 @@ export type AppState = AgentState & {
   scroll: { offset: number; total: number; below: number }
   /** Startup milestones and timestamps for each milestone. */
   startup: AppStartup
+  vim?: VimState
 }
 
 export type LayoutWidget<T extends string = string> = {

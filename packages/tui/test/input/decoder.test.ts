@@ -43,7 +43,14 @@ describe("Decoder — plain characters", () => {
     const evs = new Decoder().feed(" ")
     expect(evs).toHaveLength(1)
     expect(evs[0]).toEqual({
-      event: { alt: false, ctrl: false, meta: false, name: "space", shift: false, text: " " },
+      event: {
+        alt: false,
+        ctrl: false,
+        meta: false,
+        name: "space",
+        shift: false,
+        text: " ",
+      },
       type: "key",
     })
   })
@@ -71,12 +78,22 @@ describe("Decoder — Kitty keyboard protocol", () => {
     const decoder = new Decoder()
     expect(decoder.feed("\x1b[97:65;2u")).toEqual([
       {
-        event: { alt: false, ctrl: false, meta: false, name: "a", shift: true, text: "A" },
+        event: {
+          alt: false,
+          ctrl: false,
+          meta: false,
+          name: "a",
+          shift: true,
+          text: "A",
+        },
         type: "key",
       },
     ])
     expect(decoder.feed("\x1b[97:65;6u")).toEqual([
-      { event: { alt: false, ctrl: true, meta: false, name: "a", shift: true }, type: "key" },
+      {
+        event: { alt: false, ctrl: true, meta: false, name: "a", shift: true },
+        type: "key",
+      },
     ])
   })
 
@@ -419,4 +436,28 @@ test("legacy Ctrl punctuation is decoded as keys, not inserted control text", ()
     { mods: "c", name: "_" },
   ])
   expect(keys(new Decoder(), "\x1b\x1f")).toEqual([{ mods: "ca", name: "_" }])
+})
+
+describe("Decoder — extended modifiers", () => {
+  test.each([
+    [3, "a"],
+    [9, "m"],
+    [33, "m"],
+    [41, "m"],
+    [6, "cs"],
+  ])("CSI-u modifier %i decodes as %s", (modifiers, mods) => {
+    expect(keys(new Decoder(), `\x1b[104;${modifiers}u`)).toEqual([{ name: "h", mods }])
+    const [event] = new Decoder().feed(`\x1b[104;${modifiers}u`)
+    expect(event).toMatchObject({ type: "key" })
+    if (event.type === "key") expect(event.event.text).toBeUndefined()
+  })
+
+  test("folds Super and terminal Meta into meta on named keys and CSI functional forms", () => {
+    expect(keys(new Decoder(), "\x1b[13;9u\x1b[13;33u\x1b[1;9A\x1b[3;33~")).toEqual([
+      { name: "enter", mods: "m" },
+      { name: "enter", mods: "m" },
+      { name: "up", mods: "m" },
+      { name: "delete", mods: "m" },
+    ])
+  })
 })

@@ -540,6 +540,9 @@ export class Renderer extends Emitter<RenderEvents> {
       input: {
         bind: (binding) => this.actions.bind(binding),
         blur: (node) => this.input.blur(node),
+        get controllerFactory() {
+          return input.controllerFactory
+        },
         events: this.input,
         focus: (node) => this.input.focus(node),
         queries: this.queries,
@@ -625,6 +628,7 @@ export class Renderer extends Emitter<RenderEvents> {
     frame.commitBase()
     this.selection.renderStream(frame, this.ctx)
     await render(this.overlay)
+    if (!this.#running) return
     if (this.#debug) this.#renderDebug(frame)
     this.selection.renderScreen(frame, this.ctx)
     // Flush any side-channel transmits (e.g. KGP image data queued by
@@ -634,7 +638,11 @@ export class Renderer extends Emitter<RenderEvents> {
     // arrived first.
     this.terminal.flushTransmits()
     this.terminal.sync(() => {
-      const s = frame.paint(this.input.terminalFocus ? this.input.focused?.id : undefined)
+      const focused = this.input.focused
+      const s = frame.paint(
+        this.input.terminalFocus ? focused?.id : undefined,
+        focused?.cursorStyle
+      )
       this.stats.inc("paint-ops", s.ops)
       this.stats.inc("paint-rows", s.rows)
     })

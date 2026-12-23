@@ -499,6 +499,8 @@ export type FileMeta = {
     kind: "read" | "write" | "edit";
     full?: boolean;
     unchanged?: boolean;
+    adds?: number;
+    dels?: number;
 };
 
 // @public (undocumented)

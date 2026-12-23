@@ -1,6 +1,7 @@
 import type { Emitter } from "@zaly/shared"
 import type { Logger } from "@zaly/shared/logger"
 import type { Actions } from "../input/actions.ts"
+import type { InputControllerFactory } from "../input/controller.ts"
 import type { TerminalQueries } from "../input/queries.ts"
 import type { InputRouterEvents } from "../input/router.ts"
 import type { SurfaceType } from "../renderer/renderer.ts"
@@ -63,6 +64,8 @@ export interface MountCtx {
    *  global key bindings (autocomplete) and move focus. */
   readonly input: {
     readonly terminalFocus: boolean
+    /** Reactive default for inputs without an explicit keyboard controller. */
+    readonly controllerFactory?: InputControllerFactory
     readonly events: Emitter<InputRouterEvents>
     readonly bind: Actions["bind"]
     /** Move focus to `node`. Mirrors `router.focus(node)`. */

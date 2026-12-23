@@ -1,3 +1,22 @@
+export { TextBuffer } from "./input/buffer.ts"
+export type {
+  BufferPosition,
+  BufferInitial,
+  BufferHistory,
+  BufferSelection,
+  BufferSnapshot,
+  EditKind,
+  TextBufferState,
+} from "./input/buffer.ts"
+export * from "./input/controller.ts"
+export * from "./input/view.ts"
+export type {
+  BufferLine,
+  BufferObject,
+  BufferSegment,
+  BufferFragment,
+  BufferText,
+} from "./input/document.ts"
 export type * from "./input/actions.ts"
 export type * from "./input/router.ts"
 export type * from "./style/types.ts"

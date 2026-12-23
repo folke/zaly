@@ -86,7 +86,7 @@ renderer.ui.add(() =>
         .on("submit", ({ value }, self) => {
           if (value.trim() === "") return
           renderer.stream.append(() => markdown(`**you:** ${value}`))
-          self.state.set({ cursor: 0, value: "" })
+          self.buffer.load("", 0)
         })
     ),
     autocomplete({

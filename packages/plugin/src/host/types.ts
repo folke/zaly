@@ -10,6 +10,7 @@ import type { Dialog } from "@zaly/tui/services/dialog"
 import type { NotifHandle, NotifProps } from "@zaly/tui/services/notifier"
 import type { Picker } from "@zaly/tui/services/picker"
 import type { ThemeCollection } from "@zaly/tui/themes"
+import type { Vim } from "@zaly/tui/vim"
 import type { TextContent } from "@zaly/tui/widgets/text"
 import type { AppState, StreamWidget } from "../types.ts"
 import type { WidgetCollection } from "../widgets.ts"
@@ -37,6 +38,7 @@ export type PluginHost = {
   append: (w: StreamWidget) => MaybePromise
   state?: AppState
   registerMcpServer: (reg: McpRegistration) => () => void
+  vim?: Vim
 }
 
 export type PluginHostEvents = {

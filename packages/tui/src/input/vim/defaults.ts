@@ -1,0 +1,448 @@
+import type { TextBuffer } from "../buffer.ts"
+import type { VimContext, VimMotionResult, VimOperator, VimRange } from "./types.ts"
+import type { Vim } from "./vim.ts"
+
+import { graphemes } from "../buffer.ts"
+
+type OffsetRange = { start: number; end: number; linewise?: boolean }
+type OffsetContext = Omit<VimContext, "cursor"> & { cursor: number }
+type Motion = (ctx: OffsetContext) => Omit<VimMotionResult, "position"> & { position: number }
+type TextObject = (ctx: OffsetContext) => OffsetRange | undefined
+type Operator = (
+  range: OffsetRange,
+  ctx: OffsetContext
+) => { mode?: "normal" | "insert" | "visual"; cursor?: number } | void
+
+export function before(value: string, offset: number): number {
+  return graphemes.segment(value).containing(offset - 1)?.index ?? 0
+}
+
+export function after(value: string, offset: number): number {
+  const part = graphemes.segment(value).containing(offset)
+  return part ? part.index + part.segment.length : value.length
+}
+
+/** Complete logical lines, excluding a phantom line after a terminal newline. */
+export function lineRange(value: string, cursor: number, count = 1): OffsetRange {
+  const start = value.slice(0, cursor).lastIndexOf("\n") + 1
+  let end = start
+  for (let i = 0; i < count; i++) {
+    const next = value.indexOf("\n", end)
+    end = next === -1 ? value.length : next + 1
+    if (end === value.length) break
+  }
+  return { end, linewise: true, start }
+}
+
+export function normalPosition(source: string | TextBuffer, cursor: number): number {
+  const value = typeof source === "string" ? source : source.text
+  const pos = Math.max(0, Math.min(value.length, cursor))
+  const start = value.slice(0, pos).lastIndexOf("\n") + 1
+  if (pos <= start || (pos !== value.length && value[pos] !== "\n")) return pos
+  return typeof source === "string" ? before(value, pos) : source.before(pos)
+}
+
+function kind(value: string, offset: number, big = false): number {
+  const part = graphemes.segment(value).containing(offset)?.segment ?? ""
+  if (!part || /^\s+$/.test(part)) return 0
+  return big || /^[\p{L}\p{N}\p{M}_]+$/u.test(part) ? 1 : 2
+}
+
+function word(
+  ctx: OffsetContext,
+  direction: "forward" | "back" | "end",
+  big = false,
+  includeCurrent = false
+) {
+  const value = ctx.buf.text
+  let pos = ctx.cursor
+  for (let n = 0; n < ctx.count; n++) {
+    const previous = pos
+    if (direction === "forward") {
+      const type = kind(value, pos, big)
+      while (pos < value.length && kind(value, pos, big) === type) pos = after(value, pos)
+      while (pos < value.length && !kind(value, pos, big)) pos = after(value, pos)
+    } else if (direction === "back") {
+      pos = before(value, pos)
+      while (pos > 0 && !kind(value, pos, big)) pos = before(value, pos)
+      const type = kind(value, pos, big)
+      while (pos > 0 && kind(value, before(value, pos), big) === type) pos = before(value, pos)
+    } else {
+      if (!includeCurrent || n > 0) pos = after(value, pos)
+      while (pos < value.length && !kind(value, pos, big)) pos = after(value, pos)
+      const type = kind(value, pos, big)
+      while (
+        pos < value.length &&
+        after(value, pos) < value.length &&
+        kind(value, after(value, pos), big) === type
+      )
+        pos = after(value, pos)
+      pos = Math.min(pos, before(value, value.length))
+    }
+    if (pos === previous) break
+  }
+  return { inclusive: direction === "end", position: pos }
+}
+
+function vertical(ctx: OffsetContext, delta: -1 | 1) {
+  return { ...ctx.view.logicalMotion(ctx.cursor, delta * ctx.count, ctx.column), linewise: true }
+}
+
+function wordObject(ctx: OffsetContext, around: boolean, big = false): OffsetRange | undefined {
+  const value = ctx.buf.text
+  if (!value.length) return { end: 0, start: 0 }
+  let start = Math.min(ctx.cursor, before(value, value.length))
+  const type = kind(value, start, big)
+  while (start > 0 && kind(value, before(value, start), big) === type) start = before(value, start)
+  let end = after(value, ctx.cursor)
+  while (end < value.length && kind(value, end, big) === type) end = after(value, end)
+  for (let i = 1; i < ctx.count && end < value.length; i++) {
+    while (end < value.length && !kind(value, end, big)) end = after(value, end)
+    const next = kind(value, end, big)
+    while (end < value.length && kind(value, end, big) === next) end = after(value, end)
+  }
+  if (around && type === 0) {
+    const next = kind(value, end, big)
+    while (end < value.length && kind(value, end, big) === next) end = after(value, end)
+    return { end, start }
+  }
+  if (around) {
+    const previous = end
+    while (end < value.length && /[ \t]/.test(value[end])) end++
+    if (end === previous) while (start > 0 && /[ \t]/.test(value[start - 1])) start--
+  }
+  return { end, start }
+}
+
+function delimited(open: string, close: string, around: boolean): TextObject {
+  return (ctx) => {
+    const value = ctx.buf.text
+    const pairs: { start: number; end: number }[] = []
+    const stack: number[] = []
+    const line = lineRange(value, ctx.cursor)
+    const first = open === close ? line.start : 0
+    const last = open === close ? line.end : value.length
+    for (let i = first; i < last; i++) {
+      if (open === close && value[i] === "\\") {
+        i++
+        continue
+      }
+      if (value[i] === open && (open !== close || !stack.length)) stack.push(i)
+      else if (value[i] === close && stack.length) pairs.push({ end: i + 1, start: stack.pop()! })
+    }
+    const enclosing = pairs
+      .filter((pair) => pair.start <= ctx.cursor && ctx.cursor < pair.end)
+      .toSorted((a, b) => a.end - a.start - (b.end - b.start))
+    const pair = enclosing.at(ctx.count - 1)
+    if (pair) return { end: pair.end - Number(!around), start: pair.start + Number(!around) }
+  }
+}
+
+const operators: Record<string, Operator> = {
+  change(range, ctx) {
+    ctx.yank({
+      fragment: ctx.buf.extract(range.start, range.end),
+      linewise: range.linewise ?? false,
+      text: ctx.view.fragmentText(ctx.buf.extract(range.start, range.end)),
+    })
+    if (range.linewise) {
+      const keepNewline = range.end < ctx.buf.text.length || ctx.buf.text.endsWith("\n")
+      ctx.buf.replaceRange(range.start, range.end, keepNewline ? "\n" : "")
+      return { cursor: range.start, mode: "insert" }
+    }
+    ctx.buf.deleteRange(range.start, range.end)
+    return { mode: "insert" }
+  },
+  delete(range, ctx) {
+    ctx.yank({
+      fragment: ctx.buf.extract(range.start, range.end),
+      linewise: range.linewise ?? false,
+      text: ctx.view.fragmentText(ctx.buf.extract(range.start, range.end)),
+    })
+    // Deleting the final unterminated line also removes its preceding separator.
+    const start =
+      range.linewise &&
+      range.end === ctx.buf.text.length &&
+      range.start > 0 &&
+      !ctx.buf.text.endsWith("\n")
+        ? range.start - 1
+        : range.start
+    ctx.buf.deleteRange(start, range.end)
+    const cursor = Math.min(range.start, ctx.buf.text.length)
+    return {
+      cursor: range.linewise
+        ? lineRange(ctx.buf.text, Math.max(0, cursor - Number(cursor === ctx.buf.text.length)))
+            .start
+        : cursor,
+    }
+  },
+  select() {
+    return { mode: "visual" }
+  },
+  yank(range, ctx) {
+    ctx.yank({
+      fragment: ctx.buf.extract(range.start, range.end),
+      linewise: range.linewise ?? false,
+      text: ctx.view.fragmentText(ctx.buf.extract(range.start, range.end)),
+    })
+    return { cursor: range.start }
+  },
+}
+
+const motions: Record<string, Motion> = {
+  bigWordBack: (ctx) => word(ctx, "back", true),
+  bigWordEnd: (ctx) => word(ctx, "end", true),
+  bigWordForward: (ctx) =>
+    word(
+      ctx,
+      ctx.operator === change && kind(ctx.buf.text, ctx.cursor) ? "end" : "forward",
+      true,
+      ctx.operator === change
+    ),
+  down: (ctx) => vertical(ctx, 1),
+  firstLine: (ctx) => ({
+    linewise: true,
+    position: lineRange(ctx.buf.text, 0, ctx.count - 1).end * Number(ctx.count > 1),
+  }),
+  firstNonblank(ctx) {
+    const start = lineRange(ctx.buf.text, ctx.cursor).start
+    return { position: start + (ctx.buf.text.slice(start).match(/^[ \t]*/)?.[0].length ?? 0) }
+  },
+  lastLine(ctx) {
+    return {
+      linewise: true,
+      position: ctx.explicitCount
+        ? lineRange(ctx.buf.text, 0, ctx.count - 1).end * Number(ctx.count > 1)
+        : ctx.buf.text.lastIndexOf("\n", Math.max(0, ctx.buf.text.length - 2)) + 1,
+    }
+  },
+  left(ctx) {
+    let position = ctx.cursor
+    const start = lineRange(ctx.buf.text, position).start
+    for (let i = 0; i < ctx.count && position > start; i++) position = ctx.buf.before(position)
+    return { position }
+  },
+  lineEnd(ctx) {
+    const range = lineRange(ctx.buf.text, ctx.cursor, ctx.count)
+    const end =
+      range.end > range.start && ctx.buf.text[range.end - 1] === "\n" ? range.end - 1 : range.end
+    return {
+      inclusive: true,
+      position: end > range.start ? ctx.buf.before(end) : range.start,
+    }
+  },
+  lineStart: (ctx) => ({ position: lineRange(ctx.buf.text, ctx.cursor).start }),
+  right(ctx) {
+    let position = ctx.cursor
+    const end = ctx.buf.text.indexOf("\n", position)
+    const last = end === -1 ? ctx.buf.text.length : end
+    for (let i = 0; i < ctx.count && position < last; i++) position = ctx.buf.after(position)
+    return { position }
+  },
+  screenDown: (ctx) => ctx.view.visualMotion(ctx.cursor, ctx.count, ctx.column),
+  screenUp: (ctx) => ctx.view.visualMotion(ctx.cursor, -ctx.count, ctx.column),
+  up: (ctx) => vertical(ctx, -1),
+  wordBack: (ctx) => word(ctx, "back"),
+  wordEnd: (ctx) => word(ctx, "end"),
+  wordForward: (ctx) =>
+    word(
+      ctx,
+      ctx.operator === change && kind(ctx.buf.text, ctx.cursor) ? "end" : "forward",
+      false,
+      ctx.operator === change
+    ),
+}
+
+const textObjects: Record<string, TextObject> = {
+  aroundBigWord: (ctx) => wordObject(ctx, true, true),
+  aroundWord: (ctx) => wordObject(ctx, true),
+  innerBigWord: (ctx) => wordObject(ctx, false, true),
+  innerWord: (ctx) => wordObject(ctx, false),
+}
+for (const [name, open, close] of [
+  ["Parens", "(", ")"],
+  ["Brackets", "[", "]"],
+  ["Braces", "{", "}"],
+  ["DoubleQuotes", '"', '"'],
+  ["SingleQuotes", "'", "'"],
+  ["Backticks", "`", "`"],
+]) {
+  textObjects[`inner${name}`] = delimited(open, close, false)
+  textObjects[`around${name}`] = delimited(open, close, true)
+}
+
+function context(ctx: VimContext): OffsetContext {
+  return { ...ctx, cursor: ctx.offset }
+}
+function publicRange(buf: TextBuffer, value: OffsetRange): VimRange {
+  return {
+    end: buf.positionAt(value.end),
+    linewise: value.linewise,
+    start: buf.positionAt(value.start),
+  }
+}
+function motion(fn: Motion): (ctx: VimContext) => VimMotionResult {
+  return (ctx) => {
+    const result = fn(context(ctx))
+    return { ...result, position: ctx.buf.positionAt(result.position) }
+  }
+}
+function object(fn: TextObject): (ctx: VimContext) => { range: VimRange } | undefined {
+  return (ctx) => {
+    const result = fn(context(ctx))
+    if (result) return { range: publicRange(ctx.buf, result) }
+  }
+}
+function operator(fn: Operator): VimOperator {
+  return (value, ctx) => {
+    const result = fn(
+      {
+        end: ctx.buf.offsetAt(value.end),
+        linewise: value.linewise,
+        start: ctx.buf.offsetAt(value.start),
+      },
+      context(ctx)
+    )
+    if (result)
+      return {
+        mode: result.mode,
+        position:
+          result.cursor === undefined
+            ? undefined
+            : ctx.buf.positionAt(Math.min(ctx.buf.length, result.cursor)),
+      }
+  }
+}
+export const change = operator(operators.change)
+export const deleteText = operator(operators.delete)
+export const yank = operator(operators.yank)
+export const nextWord = motion(motions.wordForward)
+export const innerWord = object(textObjects.innerWord)
+
+/** Built-ins use exactly the same function/result mapping API as user mappings. */
+export function registerDefaults(vim: Vim): void {
+  const movement = ["n", "v", "o"] as const
+  for (const [keys, name] of Object.entries({
+    " ": "right",
+    $: "lineEnd",
+    "0": "lineStart",
+    "<backspace>": "left",
+    "<down>": "down",
+    "<left>": "left",
+    "<right>": "right",
+    "<up>": "up",
+    B: "bigWordBack",
+    E: "bigWordEnd",
+    G: "lastLine",
+    W: "bigWordForward",
+    "^": "firstNonblank",
+    b: "wordBack",
+    e: "wordEnd",
+    gg: "firstLine",
+    gj: "screenDown",
+    gk: "screenUp",
+    h: "left",
+    j: "down",
+    k: "up",
+    l: "right",
+    w: "wordForward",
+  }))
+    vim.map(keys, name === "wordForward" ? nextWord : motion(motions[name]), { mode: movement })
+  for (const [keys, op, desc] of [
+    ["c", change, "Change"],
+    ["d", deleteText, "Delete"],
+    ["y", yank, "Yank"],
+  ] as const)
+    vim.map(keys, () => ({ operator: op }), { desc, mode: movement })
+  for (const [key, name] of [
+    ["w", "Word"],
+    ["W", "BigWord"],
+    ["(", "Parens"],
+    [")", "Parens"],
+    ["b", "Parens"],
+    ["[", "Brackets"],
+    ["]", "Brackets"],
+    ["{", "Braces"],
+    ["}", "Braces"],
+    ["B", "Braces"],
+    ['"', "DoubleQuotes"],
+    ["'", "SingleQuotes"],
+    ["`", "Backticks"],
+  ])
+    for (const [prefix, kindName] of [
+      ["i", "inner"],
+      ["a", "around"],
+    ])
+      vim.map(
+        prefix + key,
+        kindName + name === "innerWord" ? innerWord : object(textObjects[kindName + name]),
+        { mode: ["v", "o"] }
+      )
+  vim.map("i", () => ({ mode: "insert" }))
+  vim.map("a", (ctx) => ({
+    mode: "insert",
+    position: ctx.buf.positionAt(ctx.buf.after(ctx.offset)),
+  }))
+  vim.map("I", (ctx) => {
+    const start = lineRange(ctx.buf.text, ctx.offset).start
+    return {
+      mode: "insert",
+      position: ctx.buf.positionAt(
+        start + (ctx.buf.text.slice(start).match(/^[ \t]*/)?.[0].length ?? 0)
+      ),
+    }
+  })
+  vim.map("A", (ctx) => {
+    const end = lineRange(ctx.buf.text, ctx.offset).end
+    return {
+      mode: "insert",
+      position: ctx.buf.positionAt(
+        end > ctx.offset && ctx.buf.text[end - 1] === "\n" ? end - 1 : end
+      ),
+    }
+  })
+  for (const keys of ["o", "O"]) {
+    vim.map(
+      keys,
+      (ctx) => {
+        const line = lineRange(ctx.buf.text, ctx.offset)
+        const indent = ctx.buf.text.slice(line.start).match(/^[ \t]*/)?.[0] ?? ""
+        const below = keys === "o"
+        const at = below
+          ? line.end - Number(line.end > line.start && ctx.buf.text[line.end - 1] === "\n")
+          : line.start
+        return {
+          insert: {
+            position: ctx.buf.positionAt(at),
+            text: below ? `\n${indent}` : `${indent}\n`,
+          },
+          mode: "insert",
+          position: { column: indent.length, line: ctx.cursor.line + Number(below) },
+        }
+      },
+      { desc: keys === "o" ? "Open below" : "Open above" }
+    )
+  }
+  vim.map("v", () => ({ mode: "visual" }), { mode: ["n", "v"] })
+  vim.map("V", () => ({ linewise: true, mode: "visual" }), { mode: ["n", "v"] })
+  vim.map("u", (ctx) => {
+    for (let i = 0; i < ctx.count; i++) ctx.buf.undo()
+    return { mode: "normal" }
+  })
+  vim.map("<ctrl-r>", (ctx) => {
+    for (let i = 0; i < ctx.count; i++) ctx.buf.redo()
+    return { mode: "normal" }
+  })
+  vim.map("p", () => ({ put: "after" }))
+  vim.map("P", () => ({ put: "before" }))
+  vim.map("x", (ctx) => {
+    let end = ctx.offset
+    for (let i = 0; i < ctx.count && end < ctx.buf.length && ctx.buf.text[end] !== "\n"; i++)
+      end = ctx.buf.after(end)
+    const value = publicRange(ctx.buf, { end, start: ctx.offset })
+    const result = deleteText(value, ctx)
+    if (result?.position) return { position: result.position }
+  })
+  vim.map("<esc>", () => ({ mode: "normal" }), { mode: ["i", "v", "o"] })
+  vim.map("<ctrl-[>", "<esc>", { mode: ["i", "v", "o"] })
+}

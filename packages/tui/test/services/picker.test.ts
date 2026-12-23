@@ -29,10 +29,10 @@ test("a pre-aborted pick leaves the current picker and input alone", async () =>
   await expect(picker.pick({ items, signal: AbortSignal.abort() })).resolves.toBeUndefined()
   expect(picker.active).toBe(active)
   expect(active?.visible).toBe(true)
-  expect(input.state.value).toBe("query")
+  expect(input.text).toBe("query")
   picker.close()
   await expect(original).resolves.toBeUndefined()
-  expect(input.state.value).toBe("draft")
+  expect(input.text).toBe("draft")
 })
 
 test("aborting the top picker closes it and resumes the previous picker", async () => {
@@ -52,13 +52,13 @@ test("aborting the top picker closes it and resumes the previous picker", async 
   expect(upperNode?.visible).toBe(false)
   expect(lowerNode?.visible).toBe(true)
   expect(picker.active).toBe(lowerNode)
-  expect(input.state.value).toBe("lower query")
+  expect(input.text).toBe("lower query")
   expect(picker.isOpen()).toBe(true)
 
   picker.close()
   await expect(lower).resolves.toBeUndefined()
   expect(picker.isOpen()).toBe(false)
-  expect(input.state.value).toBe("draft")
+  expect(input.text).toBe("draft")
 })
 
 test("aborting a hidden picker does not disturb the current picker or its query", async () => {
@@ -75,12 +75,12 @@ test("aborting a hidden picker does not disturb the current picker or its query"
   await expect(lower).resolves.toBeUndefined()
   expect(picker.active).toBe(upperNode)
   expect(upperNode?.visible).toBe(true)
-  expect(input.state.value).toBe("upper query")
+  expect(input.text).toBe("upper query")
 
   picker.close()
   await expect(upper).resolves.toBeUndefined()
   expect(picker.isOpen()).toBe(false)
-  expect(input.state.value).toBe("draft")
+  expect(input.text).toBe("draft")
 })
 
 test("accepting a pick removes the abort listener", async () => {
@@ -95,7 +95,7 @@ test("accepting a pick removes the abort listener", async () => {
   await expect(result).resolves.toEqual(items[0])
   expect(remove).toHaveBeenCalledWith("abort", expect.any(Function))
   expect(picker.isOpen()).toBe(false)
-  expect(input.state.value).toBe("draft")
+  expect(input.text).toBe("draft")
   ac.abort()
   expect(close).toHaveBeenCalledTimes(1)
 })

@@ -15,7 +15,16 @@ export const defaultSettings = {
   ui: {
     copyOnSelect: true,
     footer: {
-      left: ["spinner zaly", "status", "scroll", "tasks", "cwd branch", "context", "usage", "*"],
+      left: [
+        "spinner vim zaly",
+        "status",
+        "scroll",
+        "tasks",
+        "cwd branch",
+        "context",
+        "usage",
+        "*",
+      ],
       right: ["model reasoning"],
     },
     header: ["logo welcome", "*"],
@@ -68,6 +77,10 @@ export const defaultSettings = {
   },
   search: { provider: "auto" },
   tools: ["*"],
+  vim: {
+    clipboard: true,
+    enabled: false,
+  },
 } satisfies ResolvedConfig
 
 export const defaultTools = [

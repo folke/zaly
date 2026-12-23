@@ -2,7 +2,7 @@ import type { App } from "../src/app/app.ts"
 import type { ComposerFormatCtx } from "../src/app/composer.ts"
 
 import { stripAnsi } from "@zaly/shared/ansi"
-import { createCtx } from "@zaly/tui"
+import { createCtx, defaultInputController } from "@zaly/tui"
 import { expect, test } from "vitest"
 import { Composer } from "../src/app/composer.ts"
 import { ActionsComposer } from "../src/app/composer/actions.ts"
@@ -25,6 +25,8 @@ test("clearing the composer preserves its draft for undo", () => {
   } as unknown as App
   const composer = new Composer(app)
   const input = composer.ui
+  expect(input.controller).toBe(defaultInputController)
+  expect(input.cursorStyle).toBe("bar")
   composer.value = "draft"
   composer.value = ""
   input.undo()

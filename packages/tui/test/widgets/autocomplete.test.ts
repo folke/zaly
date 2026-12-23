@@ -42,7 +42,7 @@ describe("autocomplete", () => {
         slash: { complete, triggers: [/^\s*\//] },
       },
     })
-    i.state.set({ cursor: 3, value: "/he" })
+    i.buffer.load("/he", 3)
     await yieldMain()
     expect(complete).toHaveBeenCalledWith("he", expect.any(Function))
     const rows = await ac.render(ctx)
@@ -61,15 +61,40 @@ describe("autocomplete", () => {
         },
       },
     })
-    i.state.set({ cursor: 3, value: "/he" })
+    i.buffer.load("/he", 3)
     await yieldMain()
     ac.select.actions["select.accept"]()
-    expect(i.state.value).toBe("/help ")
-    expect(i.state.cursor).toBe("/help ".length)
+    expect(i.text).toBe("/help ")
+    expect(i.buffer.cursor).toBe("/help ".length)
     i.undo()
-    expect(i.state).toMatchObject({ cursor: 3, value: "/he" })
+    expect({ cursor: i.buffer.cursor, text: i.buffer.text }).toEqual({ cursor: 3, text: "/he" })
     i.redo()
-    expect(i.state).toMatchObject({ cursor: 6, value: "/help " })
+    expect({ cursor: i.buffer.cursor, text: i.buffer.text }).toEqual({ cursor: 6, text: "/help " })
+  })
+
+  test("completion range edits retain inline objects before the trigger", async () => {
+    const i = input()
+    const image = {
+      data: new Uint8Array([1]),
+      format: "png",
+      path: "/tmp/image.png",
+      type: "image",
+    } as const
+    i.attach(image)
+    i.insert(" ")
+    const ac = autocomplete({
+      input: i,
+      sources: { slash: { complete: () => [scored({ text: "/help" })], triggers: [/\//] } },
+    })
+    i.insert("/he")
+    await yieldMain()
+    await ac.render(ctx)
+    ac.select.actions["select.accept"]()
+    expect(i.text).toBe("[Image #1] /help ")
+    expect(i.buffer.objects).toHaveLength(1)
+    expect(i.buffer.objects[0].object.data).toBe(image)
+    i.undo()
+    expect(i.text).toBe("[Image #1] /he")
   })
 
   test("complete event fires with source name + item", async () => {
@@ -84,7 +109,7 @@ describe("autocomplete", () => {
       },
     })
     ac.on("complete", cb)
-    i.state.set({ cursor: 1, value: "/" })
+    i.buffer.load("/", 1)
     await yieldMain()
     ac.select.actions["select.accept"]()
     expect(cb).toHaveBeenCalledWith(
@@ -106,7 +131,7 @@ describe("autocomplete", () => {
         },
       },
     })
-    i.state.set({ cursor: 3, value: "/he" })
+    i.buffer.load("/he", 3)
     await yieldMain()
     expect(ac.visible).toBe(true)
     ac.select.actions["select.close"]()
@@ -125,11 +150,11 @@ describe("autocomplete", () => {
         mention: { complete, triggers: [/\B@/] },
       },
     })
-    i.state.set({ cursor: 7, value: "hey @bo" })
+    i.buffer.load("hey @bo", 7)
     await yieldMain()
     expect(complete).toHaveBeenCalledWith("bo", expect.any(Function))
     ac.select.actions["select.accept"]()
-    expect(i.state.value).toBe("hey @bob ")
+    expect(i.text).toBe("hey @bob ")
   })
 
   test("first matching source wins when multiple could apply", async () => {
@@ -144,7 +169,7 @@ describe("autocomplete", () => {
         slash: { complete: slashComplete, triggers: [/^\s*\//] },
       },
     })
-    i.state.set({ cursor: 2, value: "/x" })
+    i.buffer.load("/x", 2)
     await Promise.resolve()
     expect(otherComplete).toHaveBeenCalled()
     expect(slashComplete).not.toHaveBeenCalled()
@@ -165,12 +190,12 @@ describe("autocomplete", () => {
         },
       },
     })
-    i.state.set({ cursor: 3, value: "/qu" })
+    i.buffer.load("/qu", 3)
     await yieldMain()
     ac.select.actions["select.accept"]()
     expect(onAccept).toHaveBeenCalledWith(picked, "qu")
-    expect(i.state.value).toBe("")
-    expect(i.state.cursor).toBe(0)
+    expect(i.text).toBe("")
+    expect(i.buffer.cursor).toBe(0)
     expect(ac.visible).toBe(false)
   })
 
@@ -187,11 +212,11 @@ describe("autocomplete", () => {
         },
       },
     })
-    i.state.set({ cursor: 4, value: "@src" })
+    i.buffer.load("@src", 4)
     await yieldMain()
     ac.select.actions["select.accept"]()
-    expect(i.state.value).toBe("src/index.ts")
-    expect(i.state.cursor).toBe("src/index.ts".length)
+    expect(i.text).toBe("src/index.ts")
+    expect(i.buffer.cursor).toBe("src/index.ts".length)
   })
 
   test("closes when trigger no longer matches", async () => {
@@ -206,10 +231,10 @@ describe("autocomplete", () => {
         },
       },
     })
-    i.state.set({ cursor: 3, value: "/he" })
+    i.buffer.load("/he", 3)
     await yieldMain()
     expect(ac.visible).toBe(true)
-    i.state.set({ cursor: 5, value: "hello" })
+    i.buffer.load("hello", 5)
     await Promise.resolve()
     expect(ac.visible).toBe(false)
   })

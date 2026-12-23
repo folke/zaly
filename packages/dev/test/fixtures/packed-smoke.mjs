@@ -9,6 +9,170 @@ import { dirname, join } from "node:path"
 const packages = ["shared", "ai", "tui", "config", "plugin", "agent"]
 for (const pkg of packages) await import(`@zaly/${pkg}`)
 
+const { TextBuffer, BufferView, createRenderer, defaultInputController } = await import("@zaly/tui")
+const { Vim, nextWord, vimKeys: parseVimKeys } = await import("@zaly/tui/vim")
+const { canonical, keyMatches } = await import("@zaly/tui/keys")
+assert.equal(canonical("C-H"), "ctrl-shift-h")
+assert.equal(canonical("Ctrl-Escape"), "ctrl-esc")
+assert.equal(canonical("D-h"), "meta-h")
+assert.deepEqual(parseVimKeys("<M-h><A-h><D-h><C-H>"), [
+  "meta-h",
+  "alt-h",
+  "meta-h",
+  "ctrl-shift-h",
+])
+const metaEvent = { name: "h", alt: false, ctrl: false, shift: false, meta: true }
+assert.equal(keyMatches(metaEvent, "Super-h"), true)
+assert.equal(keyMatches(metaEvent, "Meta-h"), true)
+assert.equal(keyMatches(metaEvent, "Alt-h"), false)
+const { input: createInput } = await import("@zaly/tui/widgets/input")
+const field = createInput({ value: "draft" })
+assert(field.buffer instanceof TextBuffer)
+assert(field.view instanceof BufferView)
+assert.equal("on" in field.buffer, false)
+assert.equal("emit" in field.buffer, false)
+assert.equal("on" in field.view, false)
+assert.equal("emit" in field.view, false)
+assert.equal(typeof defaultInputController.key, "function")
+field.buffer.insert("!")
+assert.equal(field.text, "draft!")
+field.undo()
+assert.equal(field.text, "draft")
+field.buffer.select(0, 5)
+field.buffer.insert("new")
+assert.equal(field.text, "new")
+
+const vim = new Vim({ initialMode: "normal" })
+const controller = vim.controller()
+field.controller = controller
+field.replace("one two", 0)
+function vimKeys(adapter, keys) {
+  for (const token of keys) {
+    adapter.capture(
+      {
+        alt: false,
+        ctrl: false,
+        meta: false,
+        name: token,
+        pattern: token,
+        shift: false,
+        stopped: false,
+        text: token,
+        stop() {
+          this.stopped = true
+        },
+      },
+      field.view
+    )
+  }
+}
+vimKeys(controller, "dw")
+assert.equal(field.text, "two")
+field.undo()
+assert.equal(field.text, "one two")
+vimKeys(controller, '"ayiw')
+field.replace("X", 0)
+vimKeys(controller, '"ap')
+assert.equal(field.text, "Xone")
+const clipboardVim = new Vim({
+  clipboard: { read: () => "clipboard", write() {} },
+  defaultRegister: "+",
+  initialMode: "normal",
+})
+const clipboardController = clipboardVim.controller()
+field.controller = clipboardController
+field.replace("X", 0)
+vimKeys(clipboardController, "p")
+await clipboardVim.waitForIdle()
+assert.equal(field.text, "Xclipboard")
+field.controller = controller
+field.replace("abcdefgh\n12345678", 1)
+field.view.configure({ width: 4 })
+vimKeys(controller, "gj")
+assert.equal(field.buffer.cursor, 5)
+vimKeys(controller, "gk")
+assert.equal(field.buffer.cursor, 1)
+const registry = new Vim({ initialMode: "normal", leader: "," })
+registry.map("<leader>w", nextWord)
+const mappedController = registry.controller()
+field.buffer.replace("one two", 0)
+vimKeys(mappedController, ",w")
+assert.equal(field.buffer.cursor, 4)
+registry.focus = field.view
+assert.equal(registry.focus, field.view)
+assert.equal(registry.mode, "normal")
+vimKeys(mappedController, "d")
+assert.deepEqual(registry.operator, { keys: "d", desc: "Delete" })
+mappedController.blur(field.view)
+assert.equal(registry.operator, undefined)
+mappedController.focus(field.view)
+vimKeys(mappedController, "o")
+assert.equal(field.buffer.text, "one two\n")
+assert.equal(registry.mode, "insert")
+vimKeys(mappedController, ["esc"])
+assert.equal(field.buffer.cursor, 8)
+vimKeys(mappedController, "u")
+assert.equal(field.buffer.text, "one two")
+const namedRegister = await vim.getRegister("a")
+assert.equal(namedRegister?.text, "one")
+mappedController.unmount(field.view)
+registry.focus = undefined
+const richBuffer = new TextBuffer()
+richBuffer.insertObject({ name: "asset" })
+const richFragment = richBuffer.extract()
+richBuffer.insertFragment(richFragment)
+assert.equal(richBuffer.length, 2)
+assert.deepEqual(
+  richBuffer.objects.map(({ object }) => object.id),
+  [1, 2]
+)
+richBuffer.undo()
+assert.equal(richBuffer.objects.length, 1)
+assert(Object.isFrozen(richBuffer.lines))
+const signalView = new BufferView(richBuffer)
+registry.attach(signalView)
+signalView.remove()
+assert.equal(signalView.signal.aborted, true)
+assert.equal(richBuffer.signal.aborted, false)
+richBuffer.remove()
+assert.equal(richBuffer.signal.aborted, true)
+
+const globalInputRenderer = await createRenderer({
+  hookSignals: false,
+  stdin: { isTTY: false, on() {}, off() {} },
+  stdout: {
+    isTTY: false,
+    columns: 80,
+    rows: 24,
+    write() {
+      return true
+    },
+  },
+})
+const inheritedA = createInput().mount(globalInputRenderer.mountCtx("ui"))
+const inheritedB = createInput().mount(globalInputRenderer.mountCtx("overlay"))
+try {
+  const sharedVim = new Vim()
+  globalInputRenderer.input.controllerFactory = () => sharedVim.controller()
+  assert.notEqual(inheritedA.controller, defaultInputController)
+  assert.notEqual(inheritedA.controller, inheritedB.controller)
+  inheritedB.focus()
+  assert.equal(sharedVim.focus, inheritedB.view)
+  inheritedA.controller = defaultInputController
+  assert.equal(inheritedA.controller, defaultInputController)
+  inheritedA.controller = undefined
+  assert.notEqual(inheritedA.controller, defaultInputController)
+  globalInputRenderer.input.controllerFactory = undefined
+  assert.equal(inheritedA.controller, defaultInputController)
+  assert.equal(inheritedB.controller, defaultInputController)
+} finally {
+  inheritedA.unmount()
+  inheritedB.unmount()
+  inheritedA.buffer.remove()
+  inheritedB.buffer.remove()
+  globalInputRenderer.stop()
+}
+
 const { createMcpTools } = await import("@zaly/agent/mcp")
 assert.equal(typeof createMcpTools, "function")
 
@@ -205,11 +369,11 @@ const { input } = await import("@zaly/tui/widgets/input")
 const undoDraft = input({ value: "draft" })
 undoDraft.replace("changed", 2)
 undoDraft.undo()
-assert.equal(undoDraft.state.value, "draft")
-assert.equal(undoDraft.state.cursor, 5)
+assert.equal(undoDraft.text, "draft")
+assert.equal(undoDraft.buffer.cursor, 5)
 undoDraft.redo()
-assert.equal(undoDraft.state.value, "changed")
-assert.equal(undoDraft.state.cursor, 2)
+assert.equal(undoDraft.text, "changed")
+assert.equal(undoDraft.buffer.cursor, 2)
 undoDraft.replace("")
 undoDraft.paste("long pasted content\n".repeat(6))
 undoDraft.actions["input.deleteCharBack"]()

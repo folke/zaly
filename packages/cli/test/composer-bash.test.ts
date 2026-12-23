@@ -1,11 +1,12 @@
 import type { Message } from "@zaly/ai"
 import type { App } from "../src/app/app.ts"
 
+import { defaultSettings } from "@zaly/config"
 import { expect, test, vi } from "vitest"
 import { createComposer } from "../src/app/composer.ts"
 import { toolAppFixture } from "./helpers/tool-app.ts"
 
-function setup() {
+async function setup() {
   const messages: [Message<"system">, Message<"assistant">, Message<"tool">] = [
     { role: "system", content: "automatic tool execution" },
     {
@@ -31,13 +32,15 @@ function setup() {
   const addCustom = vi.fn(async () => "composer-node")
   const append = vi.fn()
   const cwd = "/active-workspace"
+  const fixture = toolAppFixture()
   const app = {
-    ...toolAppFixture(),
+    ...fixture,
+    $: { ...fixture.$, vim: { ...defaultSettings.vim } },
     agent: { ctx: { cwd }, send, session: { addCustom }, useTool, waitIdle },
-    config: { state: { $: { inputHistory: [] } }, paths: { cwd: process.cwd() } },
+    config: { on: vi.fn(), state: { $: { inputHistory: [] } }, paths: { cwd: process.cwd() } },
     renderer: { terminal: { rows: 30 }, stream: { append, scrollBottom: vi.fn(async () => {}) } },
   } as unknown as App
-  const composer = createComposer(app)
+  const composer = await createComposer(app)
   Object.assign(app, { composer })
   const input = composer.ui
   return { addCustom, append, composer, cwd, input, messages, send, useTool, waitIdle }
@@ -52,7 +55,7 @@ const commands = [
 
 for (const prefix of ["!", "!!"]) {
   test.each(commands)(`${prefix} submits the complete command %j`, async (command) => {
-    const h = setup()
+    const h = await setup()
     try {
       await h.composer.submit({ value: `${prefix}${command}`, attachments: [] })
       expect(h.useTool).toHaveBeenCalledOnce()
@@ -86,7 +89,7 @@ for (const prefix of ["!", "!!"]) {
 }
 
 test("whitespace around a transient prefix preserves multiline shell input", async () => {
-  const h = setup()
+  const h = await setup()
   try {
     await h.composer.submit({ value: "  !!  echo first\necho second", attachments: [] })
     expect(h.useTool).toHaveBeenCalledWith(
@@ -104,7 +107,7 @@ test("whitespace around a transient prefix preserves multiline shell input", asy
 })
 
 test("ordinary multiline messages still go to the agent without executing Bash", async () => {
-  const h = setup()
+  const h = await setup()
   try {
     await h.composer.submit({ value: "ordinary\nmessage", attachments: [] })
     expect(h.useTool).not.toHaveBeenCalled()

@@ -1,11 +1,13 @@
 import type { Agent, AgentContextEvents, AgentEvents, TaskInfo, TasksEvents } from "@zaly/agent"
+import type { RoutedKey } from "@zaly/tui"
 import type { App, InternalAppState } from "../src/app/app.ts"
 
 import { defaultSettings } from "@zaly/config"
 import { WidgetCollection } from "@zaly/plugin/widgets"
 import { Emitter } from "@zaly/shared"
 import { stripAnsi } from "@zaly/shared/ansi"
-import { createCtx, createStore, onCleanup } from "@zaly/tui"
+import { createCtx, createStore, onCleanup, TextBuffer, BufferView } from "@zaly/tui"
+import { Vim } from "@zaly/tui/vim"
 import { text } from "@zaly/tui/widgets/text"
 import { afterEach, expect, test, vi } from "vitest"
 import { mockMountCtx } from "../../tui/test/renderer/mock.ts"
@@ -208,4 +210,39 @@ test("unrelated registrations do not resolve the footer and unmount removes its 
   list.mockClear()
   widgets.register({ type: "footer", kind: "after-unmount", render: () => "unused" })
   expect(list).not.toHaveBeenCalled()
+})
+
+test("Vim badge uses pending operator descriptions with a fallback", async () => {
+  const { output, state } = await setup()
+  const vim = new Vim({ initialMode: "normal" })
+  vim.map("q", () => ({ operator() {} }), { desc: "Uppercase" })
+  vim.map("z", () => ({ operator() {} }))
+  const view = new BufferView(new TextBuffer("one two"))
+  const controller = vim.controller()
+  controller.focus!(view)
+  state.vim = vim
+  state.footer = { left: ["vim"], right: [] }
+  const badge = async () => {
+    const rendered = await output()
+    return rendered.trim()
+  }
+  const send = (pattern: string) =>
+    controller.capture!(
+      {
+        pattern,
+        text: pattern.length === 1 ? pattern : undefined,
+        stop() {},
+      } as RoutedKey,
+      view
+    )
+  expect(await badge()).toBe("NORMAL")
+  send("d")
+  expect(await badge()).toBe("DELETE")
+  send("esc")
+  send("q")
+  expect(await badge()).toBe("UPPERCASE")
+  send("esc")
+  send("z")
+  expect(await badge()).toBe("OPERATOR")
+  view.remove()
 })

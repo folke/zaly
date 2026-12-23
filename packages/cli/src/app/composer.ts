@@ -82,7 +82,7 @@ export class Composer {
   }
 
   get value(): string {
-    return this.#input?.state.value ?? ""
+    return this.#input?.text ?? ""
   }
 
   set value(v: string) {
@@ -219,7 +219,7 @@ export class Composer {
   }
 }
 
-export function createComposer(app: App): Composer {
+export async function createComposer(app: App): Promise<Composer> {
   const composer = new Composer(app)
   composer.add(new ActionsComposer())
   composer.add(new MessageComposer())

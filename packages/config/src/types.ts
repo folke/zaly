@@ -160,6 +160,12 @@ export type ResolvedConfig = {
     /** Package manager command used for npm packs. */
     npm: string[]
   }
+  vim: {
+    /** Whether to enable Vim keybindings across inputs. Defaults to false. */
+    enabled: boolean
+    /** Use the system clipboard as Vim's default register for yanks, cuts, and puts. Defaults to true. */
+    clipboard: boolean
+  }
 }
 
 export type Config = Simplify<

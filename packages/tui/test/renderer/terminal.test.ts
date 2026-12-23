@@ -32,6 +32,36 @@ describe("Terminal geometry", () => {
   })
 })
 
+describe("Terminal cursor lifecycle", () => {
+  test("sets native shape, visibility, and resets the shape on stop", () => {
+    const { stdout, terminal } = makeTerminal()
+    terminal.start()
+    stdout.clear()
+    terminal.setCursor({ col: 3, row: 2, style: "bar" })
+    expect(stdout.all).toBe("\x1b[2;3H\x1b[6 q\x1b[?25h")
+    stdout.clear()
+    terminal.setCursor({ col: 4, row: 2, style: "bar" })
+    expect(stdout.all).toBe("\x1b[2;4H")
+    stdout.clear()
+    terminal.setCursor()
+    expect(stdout.all).toBe("\x1b[?25l")
+    stdout.clear()
+    terminal.setCursor({ col: 4, row: 2, style: "underline" })
+    expect(stdout.all).toBe("\x1b[2;4H\x1b[4 q\x1b[?25h")
+    stdout.clear()
+    terminal.stop()
+    expect(stdout.all).toContain("\x1b[0 q\x1b[?25h")
+    stdout.clear()
+    terminal.hideCursor()
+    terminal.setCursor({ col: 1, row: 1, style: "block" })
+    expect(stdout.all).toBe("")
+    terminal.start()
+    stdout.clear()
+    terminal.setCursor({ col: 1, row: 1, style: "bar" })
+    expect(stdout.all).toBe("\x1b[1;1H\x1b[6 q\x1b[?25h")
+  })
+})
+
 describe("Terminal.start / stop", () => {
   test("emits hide-cursor, DECAWM off, and DECSTBM when a footer is reserved", () => {
     const { stdout, terminal } = makeTerminal(80, 20, 3)

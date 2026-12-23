@@ -228,7 +228,7 @@ footer?: {
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| `ui.footer.left` | `Array<string>` | `["spinner zaly","status","scroll","tasks","cwd branch","context","usage","*"]` |  |
+| `ui.footer.left` | `Array<string>` | `["spinner vim zaly","status","scroll","tasks","cwd branch","context","usage","*"]` |  |
 | `ui.footer.right` | `Array<string>` | `["model reasoning"]` |  |
 
 ### `ui.header`
@@ -611,6 +611,35 @@ npm?: Array<string>;
 Package manager command used for npm packs.
 
 **Default:** runtime-dependent
+
+## `vim`
+
+```ts
+vim?: {
+  enabled?: boolean;
+  clipboard?: boolean;
+};
+```
+
+### `vim.enabled`
+
+```ts
+enabled?: boolean;
+```
+
+Whether to enable Vim keybindings across inputs. Defaults to false.
+
+**Default:** `false`
+
+### `vim.clipboard`
+
+```ts
+clipboard?: boolean;
+```
+
+Use the system clipboard as Vim's default register for yanks, cuts, and puts. Defaults to true.
+
+**Default:** `true`
 
 ## `mcp`
 

@@ -13,15 +13,15 @@
  *
  * Patterns for `keyMatches` are dash-separated modifier prefixes plus the
  * name: `"a"`, `"ctrl-c"`, `"shift-tab"`, `"ctrl-shift-x"`. Unknown
- * prefixes are treated as literal characters in the name, so
- * `"something-foo"` is interpreted as the name `"something-foo"` rather
- * than a missing-modifier error.
+ * modifier prefixes are rejected. Modifier names and named keys are
+ * case-insensitive; printable characters retain their case.
  *
  * Modifier prefixes (order-independent):
- *   - `ctrl-`
- *   - `alt-`
- *   - `shift-`
- *   - `meta-`  (a.k.a. super / cmd)
+ *   - `ctrl-` / `c-` / `control-`
+ *   - `alt-` / `a-`
+ *   - `shift-` / `s-`
+ *   - `meta-` / `m-` / `super-` / `d-` / `cmd-` / `command-`
+ *     (Windows/Linux Super, macOS Command, or terminal Meta)
  */
 
 export interface KeyEvent {
@@ -37,6 +37,7 @@ export interface KeyEvent {
   ctrl: boolean
   alt: boolean
   shift: boolean
+  /** Command/Windows/Super or terminal Meta; distinct from Alt. */
   meta: boolean
 }
 
@@ -54,7 +55,34 @@ declare const KeyPatternBrand: unique symbol
 /** A validated, canonical key binding string. */
 export type KeyPattern = string & { readonly [KeyPatternBrand]: true }
 
-const MOD_NAMES = new Set<string>(["ctrl", "alt", "shift", "meta"])
+const MOD_NAMES: Readonly<Record<string, KeyModifier | undefined>> = {
+  a: "alt",
+  alt: "alt",
+  c: "ctrl",
+  cmd: "meta",
+  command: "meta",
+  control: "ctrl",
+  ctrl: "ctrl",
+  d: "meta",
+  m: "meta",
+  meta: "meta",
+  s: "shift",
+  shift: "shift",
+  super: "meta",
+}
+const KEY_ALIASES: Readonly<Record<string, { name: string; ctrl?: boolean } | undefined>> = {
+  bar: { name: "|" },
+  bs: { name: "backspace" },
+  bslash: { name: "\\" },
+  cr: { name: "enter" },
+  del: { name: "delete" },
+  escape: { name: "esc" },
+  ins: { name: "insert" },
+  lt: { name: "<" },
+  newline: { ctrl: true, name: "j" },
+  nl: { ctrl: true, name: "j" },
+  return: { name: "enter" },
+}
 const specialKeys = [
   "enter",
   "tab",
@@ -107,10 +135,13 @@ function parsePattern(pattern: string): ParsedPattern {
   while (name.length > 0) {
     const dash = name.indexOf("-")
     if (dash <= 0) break
-    const mod = name.slice(0, dash)
-    if (!MOD_NAMES.has(mod)) throw new KeyPatternError(pattern, `unknown modifier: ${mod}`)
-    if (mods[mod as KeyModifier]) throw new KeyPatternError(pattern, `duplicate modifier: ${mod}`)
-    mods[mod as KeyModifier] = true
+    const prefix = name.slice(0, dash)
+    const mod = Object.hasOwn(MOD_NAMES, prefix.toLowerCase())
+      ? MOD_NAMES[prefix.toLowerCase()]
+      : undefined
+    if (!mod) throw new KeyPatternError(pattern, `unknown modifier: ${prefix}`)
+    if (mods[mod]) throw new KeyPatternError(pattern, `duplicate modifier: ${mod}`)
+    mods[mod] = true
     name = name.slice(dash + 1)
   }
 
@@ -123,6 +154,10 @@ function parsePattern(pattern: string): ParsedPattern {
 }
 
 function normalizeKey(p: ParsedPattern): ParsedPattern {
+  const lower = p.name.toLowerCase()
+  const alias = Object.hasOwn(KEY_ALIASES, lower) ? KEY_ALIASES[lower] : undefined
+  if (alias) p = { ...p, ctrl: p.ctrl || !!alias.ctrl, name: alias.name }
+  else if (SPECIAL_KEY_NAMES.has(lower)) p = { ...p, name: lower }
   if (/^[A-Z]$/.test(p.name)) return { ...p, name: p.name.toLowerCase(), shift: true }
   if (p.name === " ") return { ...p, name: "space" }
   return p

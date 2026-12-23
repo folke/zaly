@@ -178,8 +178,8 @@ export class Autocomplete extends Node<AutocompleteState, AutocompleteEvents> {
 
   #detect(): Match | undefined {
     if (!this.#input) return undefined
-    const value = this.#input.state.value ?? ""
-    const cursor = this.#input.state.cursor ?? 0
+    const value = this.#input.buffer.text
+    const cursor = this.#input.buffer.cursor
     const before = value.slice(0, cursor)
     for (const [name, src] of Object.entries(this.#sources)) {
       for (const rx of src.triggers) {
@@ -231,8 +231,8 @@ export class Autocomplete extends Node<AutocompleteState, AutocompleteEvents> {
   #replace(item: Option, accepted: string | undefined, start: number): void {
     const match = this.#match()
     if (match === undefined || !this.#input) return
-    const value = this.#input.state.value ?? ""
-    const cursor = this.#input.state.cursor ?? 0
+    const value = this.#input.buffer.text
+    const cursor = this.#input.buffer.cursor
     const tail = value.slice(cursor)
     accepted ??= ""
     const newValue = value.slice(0, start) + accepted + tail
@@ -245,7 +245,7 @@ export class Autocomplete extends Node<AutocompleteState, AutocompleteEvents> {
       if (completed.trim() !== "") this.#input.historyAdd(completed)
     }
 
-    this.#input.replace(newValue, start + accepted.length)
+    this.#input.buffer.replaceRange(start, cursor, accepted)
     void this.emit("complete", { item, source: match.source })
     this.hide()
   }

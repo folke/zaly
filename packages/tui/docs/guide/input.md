@@ -10,15 +10,21 @@ The separation means users rebind keys without patching the widgets that provide
 
 ## Dispatch phases
 
-A key event flows through three phases:
+A key event flows through four phases:
 
 ```
-phase 1 — per-node "key" bubble on the focus chain
-phase 2 — keymap lookup → actions.dispatch
-phase 3 — router.bind() globals
+phase 0 — per-node "key-capture" bubble on the focus chain
+phase 1 — node action bindings → actions.dispatch
+phase 2 — per-node "key" bubble on the focus chain
+phase 3 — global action bindings
 ```
 
-Any phase can mark the event consumed via `ev.stop()`. Phase 1 is where widgets intercept raw keys (autocomplete's arrow-key takeover, for example). Phase 2 is the mainline path — most bindings live here. Phase 3 catches the rest.
+Any phase can mark the event consumed via `ev.stop()`. Capture allows an input
+controller to interpret a key before ordinary action bindings. Node bindings
+then resolve against the focused node and its action targets. Unhandled keys
+bubble through `key` listeners, where the default input controller inserts
+printable text. Global actions run last. Programmatic action dispatch does not
+pass through controllers.
 
 ## Authoring actions on a widget
 
@@ -73,6 +79,40 @@ renderer.actions.dispatch("app.commit")
 ```
 
 Returns `true` when something handled it, `false` otherwise.
+
+## Key patterns
+
+Bindings use dash-separated modifiers and one key, such as `ctrl-h` or
+`ctrl-shift-h`. Modifier names and named keys are case-insensitive; printable
+characters retain their case. Modifier order does not matter.
+
+| Modifier               | Accepted names                              |
+| ---------------------- | ------------------------------------------- |
+| Control                | `ctrl`, `control`, `c`                      |
+| Shift                  | `shift`, `s`                                |
+| Alt                    | `alt`, `a`                                  |
+| Meta / Super / Command | `meta`, `m`, `super`, `d`, `cmd`, `command` |
+
+An uppercase ASCII letter implies Shift: `C-H`, `Ctrl-Shift-h`, and
+`ctrl-shift-H` all canonicalize to `ctrl-shift-h`, distinct from `ctrl-h`.
+This applies with every modifier. Punctuation does not imply a particular
+Shift combination: `!` and `shift-1` remain distinct, since layouts differ.
+Duplicate modifiers (including aliases such as `c-ctrl-h`) are rejected.
+
+Named-key aliases include `Escape` → `esc`, `BS` → `backspace`,
+`CR` / `Return` → `enter`, `Del` → `delete`, and `Ins` → `insert`.
+`Space`, `lt`, `Bslash`, and `Bar` name space, `<`, `\`, and `|` respectively.
+`NL` / `NewLine` name `ctrl-j`. Aliases work after modifiers too:
+`Ctrl-Escape` canonicalizes to `ctrl-esc`.
+
+Keyboard events expose `alt` and `meta` as distinct flags. `meta` covers the
+Windows/Linux Super key, macOS Command, and terminal Meta. Extended CSI reports
+fold both Kitty's Super bit (8) and Meta bit (32) into `meta`, including modified
+arrows and function keys. `super`, `cmd`, `command`, and `d` are aliases for
+`meta`; `<M-h>` and `<D-h>` therefore address the same binding, distinct from
+Alt+H. Legacy input cannot represent every distinction, such as Ctrl+H versus
+Backspace or Ctrl+Shift+H versus Ctrl+H. Bindings remain distinct even when a
+terminal cannot report them.
 
 ## Global key bindings
 

@@ -75,6 +75,39 @@ default. Otherwise startup can reuse the resumed session's model or saved select
 
 Generated highlighting preserves terminal ANSI colors when RGB palette detection is unavailable.
 
+## Vim editing
+
+Enable Vim editing across inputs through **Vim Mode** in `/config`, or set:
+
+```json
+{
+  "vim": {
+    "enabled": true,
+    "clipboard": true
+  }
+}
+```
+
+Vim mode is disabled by default. When enabled, inputs in the composer, dialogs,
+and pickers start in Insert mode with a bar cursor. Press `Esc` for Normal mode
+and `i` to insert again. Each input retains its own mode; mappings and registers
+are shared. Inputs with an explicit keyboard controller keep their override.
+
+`vim.clipboard` defaults to `true`, like Vim's `clipboard=unnamedplus`: ordinary
+yanks and cuts write to the system clipboard, and `p`/`P` read its current text.
+Set it to `false` to use the internal unnamed register instead. Explicit `"+`
+operations still use the system clipboard regardless of this setting—for
+example, `"+p` puts clipboard text and `"+yiw` copies the inner word.
+
+Named registers `a`–`z` are independent of the clipboard (`"ayiw`, `"ap`). The
+black-hole register discards cuts without changing any register (`"_dw`).
+Numbered registers and uppercase append are not implemented. Clipboard puts
+require a supported system clipboard reader; an unavailable or empty clipboard
+leaves the draft unchanged.
+
+Vim clipboard operations do not show a notification for each edit. Other copy
+actions retain their usual notifications.
+
 ## Verify the result
 
 ```sh

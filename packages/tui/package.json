@@ -88,6 +88,10 @@
       "bun": "./src/themes/registry.ts",
       "default": "./dist/themes.mjs"
     },
+    "./vim": {
+      "bun": "./src/input/vim/index.ts",
+      "default": "./dist/vim.mjs"
+    },
     "./widgets/autocomplete": {
       "bun": "./src/widgets/autocomplete.ts",
       "default": "./dist/widgets/autocomplete.mjs"
@@ -222,6 +226,7 @@
       "./style": "./dist/style.mjs",
       "./text": "./dist/text.mjs",
       "./themes": "./dist/themes.mjs",
+      "./vim": "./dist/vim.mjs",
       "./widgets/autocomplete": "./dist/widgets/autocomplete.mjs",
       "./widgets/box": "./dist/widgets/box.mjs",
       "./widgets/button": "./dist/widgets/button.mjs",

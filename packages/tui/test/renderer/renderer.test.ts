@@ -1,6 +1,8 @@
 import { EventEmitter } from "node:events"
 import { describe, expect, test, vi } from "vitest"
-import { createRenderer } from "../../src/index.ts"
+import { Node } from "../../src/core/node.ts"
+import { createRenderer, defaultInputController } from "../../src/index.ts"
+import { Vim } from "../../src/input/vim/index.ts"
 import { input } from "../../src/widgets/input.ts"
 import { MockReader, MockWriter } from "./mock.ts"
 
@@ -31,6 +33,28 @@ test("waiting for a scheduled paint does not request another frame", async () =>
   } finally {
     r.stop()
   }
+})
+
+test("an async render finishing after stop cannot repaint or hide the shell cursor", async () => {
+  const stdout = new MockWriter(40, 20)
+  const r = await createRenderer({ hookSignals: false, stdin: new MockReader(), stdout })
+  const entered = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  class DeferredNode extends Node {
+    protected override async _render(): Promise<string[]> {
+      entered.resolve()
+      await release.promise
+      return ["late render"]
+    }
+  }
+  r.ui.add(() => new DeferredNode({}))
+  r.start()
+  await entered.promise
+  r.stop()
+  stdout.clear()
+  release.resolve()
+  await r.waitForPaint()
+  expect(stdout.all).toBe("")
 })
 
 test("start and stop do not leak unhandled rejection listeners", async () => {
@@ -64,7 +88,7 @@ test("negotiates Kitty Shift+Enter and restores keyboard mode during terminal ha
     expect(stdout.all).toContain("\x1b[>1u")
     r.input.focus(composer)
     stdin.emit("data", "\x1b[13;2u")
-    expect(composer.state.value).toBe("hi\n")
+    expect(composer.text).toBe("hi\n")
     stdin.emit("data", "\r")
     expect(submitted).toEqual(["hi\n"])
 
@@ -98,7 +122,7 @@ test("requests tmux extended keys when Kitty negotiation gets no reply", async (
     expect(stdout.all).not.toContain("\x1b[>1u")
     r.input.focus(composer)
     stdin.emit("data", "\x1b[27;2;13~")
-    expect(composer.state.value).toBe("hi\n")
+    expect(composer.text).toBe("hi\n")
   } finally {
     r.stop()
     keyboard.mockRestore()
@@ -132,7 +156,7 @@ test("withTerminal pauses painting and restores the mounted UI after failure", a
         expect(stdout.all).toContain("\x1b_Ga=d,d=a,q=2\x1b\\")
         expect(stdout.all).not.toContain("\x1b_Ga=d,d=A,q=2\x1b\\")
         stdout.clear()
-        n.state.value = "after"
+        n.buffer.load("after")
         await r.render()
         expect(stdout.all).toBe("")
         throw new Error("editor failed")
@@ -254,4 +278,29 @@ describe("renderer mouse routing", () => {
 
     expect(r.selection.selection).toBeUndefined()
   })
+})
+
+test("mount contexts share a live controller factory across renderer surfaces", async () => {
+  const r = await renderer()
+  const a = input().mount(r.mountCtx("ui"))
+  const b = input().mount(r.mountCtx("overlay"))
+  try {
+    const vim = new Vim()
+    r.input.controllerFactory = () => vim.controller()
+    expect(a.controller).not.toBe(defaultInputController)
+    expect(b.controller).not.toBe(defaultInputController)
+    expect(a.controller).not.toBe(b.controller)
+    a.focus()
+    expect(vim.focus).toBe(a.view)
+    r.input.controllerFactory = undefined
+    expect(a.controller).toBe(defaultInputController)
+    expect(b.controller).toBe(defaultInputController)
+    expect(vim.focus).toBeUndefined()
+  } finally {
+    a.unmount()
+    b.unmount()
+    a.buffer.remove()
+    b.buffer.remove()
+    r.stop()
+  }
 })

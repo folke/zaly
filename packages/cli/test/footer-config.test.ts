@@ -66,7 +66,7 @@ test("footer editor preserves configured groups and offers removed default group
     const items = unwrap(opts.items!)
     if (typeof items === "function") throw new Error("Expected item list")
     expect(items.filter((item) => item.enabled).map((item) => item.name)).toEqual(initial)
-    expect(items.some((item) => item.name === "spinner zaly" && !item.enabled)).toBe(true)
+    expect(items.some((item) => item.name === "spinner vim zaly" && !item.enabled)).toBe(true)
     expect(items.some((item) => item.name === "cwd branch" && !item.enabled)).toBe(true)
     expect(items.some((item) => item.name === "branch" && !item.enabled)).toBe(true)
     expect(items.find((item) => item.name === "branch")?.desc).toContain("Git branch")

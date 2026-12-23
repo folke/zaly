@@ -24,6 +24,7 @@ import { Session } from '@zaly/agent/session';
 import { TextContent } from '@zaly/tui/widgets/text';
 import { ThemeCollection } from '@zaly/tui/themes';
 import { ToolCollection } from '@zaly/agent';
+import { Vim } from '@zaly/tui/vim';
 
 // @public (undocumented)
 export function loadPlugin(path: string, host: PluginHost): Promise<PluginLoadResult>;
@@ -92,6 +93,7 @@ export type PluginHost = {
     append: (w: StreamWidget) => MaybePromise;
     state?: AppState;
     registerMcpServer: (reg: McpRegistration) => () => void;
+    vim?: Vim;
 };
 
 // @public (undocumented)

@@ -78,7 +78,7 @@ renderer.actions.register({
   "app.clear": {
     cmd: "clear",
     desc: "clear the composer",
-    fn: () => composer.state.set({ cursor: 0, value: "" }),
+    fn: () => composer.buffer.load("", 0),
   },
   "app.help": {
     cmd: "help",
@@ -217,7 +217,7 @@ async function streamReply(prompt: string, full: string): Promise<void> {
 
 composer.on("submit", ({ value }, self) => {
   if (busy() || value.trim() === "") return
-  self.state.set({ cursor: 0, value: "" })
+  self.buffer.load("", 0)
   const prompt = value.trim()
   const body = prompt.includes("input.ts")
     ? `### \`src/widgets/input.ts\`\n\nThat widget keeps editing state local, exposes actions through the router, and grows vertically with wrapped content.`

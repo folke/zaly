@@ -15,6 +15,7 @@ import { TasksApi } from "./tasks.ts"
 import { TerminalApi } from "./terminal.ts"
 import { ToolsApi } from "./tools.ts"
 import { UiApi } from "./ui.ts"
+import { VimApi } from "./vim.ts"
 
 /** The host API passed to a plugin's factory. */
 export class PluginApi {
@@ -30,6 +31,7 @@ export class PluginApi {
   #session?: SessionApi
   #terminal?: TerminalApi
   #ui?: UiApi
+  #vim?: VimApi
 
   /** @internal */
   constructor(plugin: Plugin) {
@@ -112,6 +114,11 @@ export class PluginApi {
   get log() {
     this.#plugin.assertLoaded()
     return this.#plugin.logger
+  }
+
+  get vim() {
+    this.#plugin.assertLoaded()
+    return (this.#vim ??= new VimApi(this.#plugin))
   }
 
   /**

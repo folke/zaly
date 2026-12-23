@@ -14,12 +14,16 @@ input({ placeholder: "Type a message…" }).on("submit", ({ value }) => {
 
 ## Cursor and input methods
 
-The focused input paints its caret as styled text and keeps the hidden terminal
-cursor at the same screen position for input-method candidate windows. This
-works in the UI and in overlays, including wrapped and vertically scrolled
-inputs. Parent clipping and overlay composition determine whether the caret is
-visible; a clipped or covered caret does not supply a terminal cursor position.
+The focused input uses the native terminal cursor. Its position anchor passes
+through wrapping, clipping, and overlay composition; the renderer restores the
+cursor after all frame output. A clipped or covered anchor hides the cursor.
 Only the focused input in a focused terminal supplies the cursor anchor.
+Input-method candidate windows use that same native position.
+
+Ordinary input uses a bar cursor. Controllers can request `"block"`, `"bar"`, or
+`"underline"` through `cursorStyle`. Cursor graphics are not part of rendered
+text or copied content. The renderer hides the cursor while painting and resets
+its shape when releasing the terminal.
 
 ## Undo and redo
 
@@ -36,18 +40,325 @@ returning to the current draft preserves that draft's undo history.
 
 For programmatic changes, use `insert()`, `replace()`, or `edit()` so the edit
 can be undone. `replace(text, cursor?)` replaces the draft in one step and
-optionally sets its cursor. Direct assignments to `state.value` establish a
-new undo baseline instead.
+optionally sets its cursor. `buffer.load(textOrFragment, cursor?)` replaces the
+document and establishes a new undo baseline.
+
+## Buffer and controller
+
+Each input exposes a `buffer` (`TextBuffer`) whose canonical document is
+`buffer.lines`: immutable logical lines containing consecutive text runs and
+atomic inline objects. Adjacent text runs are merged, and objects carry opaque
+payloads with identities independent of their displayed labels. The buffer owns
+editing, cursor/selection, and undo history; the widget owns focus, submitted
+history, clipboard/attachment integration, and presentation.
+
+`value`, `cursor`, and `lines` are constructor options for initial content.
+Edit through the buffer or widget methods; the widget's reactive state contains
+presentation/controller options, not a second writable text document.
+
+- `buffer.text` is a computed logical projection: UTF-16 text, newlines, and one
+  `\uFFFC` object-replacement character per inline object. Navigation offsets
+  refer to this projection, not to object labels.
+- `input.text` is the display projection, including human-readable object labels.
+- `buffer.toText(object => ...)` explicitly exports plain text; omitted object
+  callbacks leave objects out.
+- `buffer.extract(start, end)` returns a rich `BufferFragment` containing lines,
+  text, and objects. `insertFragment()`/`replaceFragment()` preserve payloads and
+  assign fresh identities to inserted objects.
+
+`input.consume()` expands collapsed text pastes into submission text and returns
+file/image objects separately in `attachments`, without inserting their labels
+into the text. External-editor round trips preserve retained objects using their
+known labels; ordinary typed labels never create attachments.
+
+A controller interprets keys for one input. Without an explicit `controller`,
+the input inherits its router's `controllerFactory` through `MountCtx.input`.
+Without a factory it uses ordinary printable-text insertion. Each input caches
+its own adapter; the factory is not called on every controller read.
+
+```ts
+import { Vim } from "@zaly/tui/vim"
+
+const vim = new Vim()
+renderer.input.controllerFactory = () => vim.controller()
+```
+
+This default applies to inputs across all renderer surfaces, including dialogs
+and pickers. An explicit `controller` prop or `input.controller` assignment wins
+over the router default. Use `defaultInputController` to opt an input out of
+Vim; assigning `undefined` removes the override and resumes inheritance.
+Changing the factory updates mounted inheriting inputs, detaches their old
+adapters, finishes pending undo groups, and restores keyboard focus without
+replacing the buffer. Inputs resolve the latest default when remounted; an
+unchanged factory reuses their cached adapter. Explicit overrides are unaffected.
+
+A controller has synchronous key hooks and optional replacement cleanup:
+
+- Optional `capture(key, view)` runs before action bindings. Call `key.stop()`
+  to prevent action dispatch and bubbling.
+- `key(key, view)` runs when a key reaches the input's ordinary key listener,
+  after node action bindings. Leaving it unconsumed permits normal bubbling.
+- Optional `detach(view)` runs when `input.controller` is replaced, so a
+  controller can finish an undo group and discard pending commands.
+- Optional `blur(view)` cancels focus-sensitive work when the input or terminal
+  loses focus or the widget unmounts, without changing its editing mode.
+
+Controllers do not govern programmatic action dispatch or paste events.
+`buffer.transaction(fn)` groups multiple edits into one undo step; nested
+transactions share the outer step. `buffer.beginUndoGroup()` returns an
+idempotent function that finishes a group spanning multiple key events.
+Normal typing/deletion retain their existing
+short grouping windows. Buffer selections use logical UTF-16 `anchor` and `head` offsets (one unit per inline object),
+with an exclusive end; typing replaces a selection and undo restores it.
+
+## Buffer view
+
+Each input exposes `input.view`, a `BufferView` backed by its buffer. The view
+owns wrapping, document-to-screen mapping, selection projection, preferred
+vertical column, and viewport reveal. The widget supplies its available width;
+`wrap` selects `"word"` (default), `"char"`, or `"none"`, and `tabWidth` defaults
+to four terminal cells.
+
+`view.rows` maps visual fragments to source logical lines. `view.point(offset)`
+returns a zero-based `{ row, column }` in terminal cells, and
+`view.position(point)` resolves a UTF-16 document offset at a grapheme boundary.
+The view reads structured lines directly, projecting inline objects through
+its `objectText` renderer. `view.render(content)` applies the same wrapping and
+tab policy to styled text; `view.formatObjects()` styles actual object spans,
+not text that happens to match a label.
+`view.selection(anchor, head)` projects selection ranges onto cell spans, while
+`view.visible(rows, caretRow, maxHeight)` reveals the caret and reports rows
+above/below the viewport for the widget's overflow indicator.
+
+Controllers receive the view as their key-hook target; its buffer is `view.buffer`. Motion
+resolvers can use `view.logicalMotion()` or `view.visualMotion()` without
+mutating the document. Each input has one view and uses its buffer's existing
+cursor/selection state; layout, viewport, and preferred column are view-local.
+Both primitives expose a lifetime `signal`. `view.remove()` permanently closes
+that view and aborts its signal without removing the buffer. `buffer.remove()`
+closes the buffer and its associated view in the same way. Removal is idempotent; snapshots remain readable. Widget unmounting
+only detaches its controller, so a hidden buffer/view can be retained until
+explicitly removed.
+With wrapping disabled, long rows remain single logical rows and are clipped
+by the parent; the view does not horizontally scroll them.
+
+## Input events
+
+Editing notifications belong to the renderer's `InputRouter`, independently of
+which keyboard controller an input uses. Buffers and views do not expose event
+subscription or emission methods.
+
+| Router event | Payload | Meaning |
+| --- | --- | --- |
+| `input:open` | `{ input }` | An input first registers with this router. |
+| `input:close` | `{ input }` | Its view is disposed or the input transfers to another router. |
+| `input:change` | `{ input }` | The document changes, once per outer transaction. |
+| `input:cursor` | `{ input, cursor }` | The resulting logical `{ line, column }` changes. |
+| `input:selection` | `{ input, selection }` | The selection changes; `undefined` means cleared. |
+
+Every event identifies the `Input` widget. Its primitives are `input.buffer`
+and `input.view`. Cursor positions use `BufferPosition`; selections contain
+logical UTF-16 `anchor`/`head` offsets. Notifications include programmatic
+edits, undo/redo, and loading content, not just keyboard input. Layout and
+viewport changes do not emit document-change events.
+
+```ts
+renderer.input.on("input:change", ({ input }) => {
+  console.log(input.buffer.text)
+}, { signal })
+```
+
+Temporary unmounting retains the registration and hidden inputs remain
+observable. Remounting on the same router does not emit another open event.
+Switching ordinary/Vim controllers does not affect the event bus. Permanent
+view/buffer removal closes the registration once; later edits to a retained
+buffer do not emit events for the closed input. Standalone buffers/views can
+operate without a router and have no public event stream.
+
+## Vim editing
+
+Vim editing is opt-in per input:
+
+```ts
+import { Vim } from "@zaly/tui/vim"
+import { input } from "@zaly/tui/widgets/input"
+
+const vim = new Vim()
+const editor = input({ controller: vim.controller() })
+```
+
+Create an adapter with `vim.controller()` for each input. Configure and inspect
+the public `Vim` instance; adapters only connect it to Input hooks. Each view
+starts in Insert mode; construct `new Vim({ initialMode: "normal" })` to start
+in Normal mode. `vim.mode` is a readonly, reactive getter for the focused view
+and returns `undefined` when no view has focus. `Escape` leaves Insert/Visual mode
+or cancels an incomplete command. In idle Normal mode, Escape and unclaimed
+application shortcuts remain available to the surrounding UI.
+
+`vim.operator` is a readonly, reactive getter for the focused view's pending
+operator: `{ keys: string, desc?: string }`, or `undefined` when none is pending.
+`keys` is the originating mapping notation (such as `"d"` or `"<leader>d"`),
+without counts or subsequent motion keys. `desc` comes from `vim.map()`;
+built-in operators use `"Delete"`, `"Change"`, and `"Yank"`.
+
+Normal and Visual modes use a native block cursor; Insert mode uses a native
+bar cursor over the existing text. The controller's reactive `cursorStyle`
+updates the shape even when the text does not change.
+
+The initial bindings include:
+
+- `h/j/k/l`, arrow keys, `0`, `^`, `$`, `w/b/e`, `W/B/E`, `gg`, and `G`.
+  `j/k` use logical lines; `gj/gk` use wrapped visual rows when the host supplies
+  a view. Counts and operators compose with both.
+- `i/a/I/A`, `o/O`, `v/V`, `d/c/y`, `dd/cc/yy`, `x`, `u`, `Ctrl+R`, and `p/P`.
+- Word objects (`iw/aw`, `iW/aW`) and inner/around parentheses, brackets,
+  braces, quotes, and backticks. Bracket objects support nesting.
+- Counts before operators and motions; `2d3w` applies six word motions.
+
+`o` opens a line below the current line; `O` opens one above it. Both enter
+Insert mode and preserve the current line's indentation. Opening the line and
+subsequent typing undo together.
+
+Visual mode updates the buffer selection, which the input highlights. Editing
+operators are one undo step; change plus its following Insert-mode text undo
+together. Insert sessions remain grouped until Escape, rather than using the
+default controller's short typing windows.
+
+Yank/delete/change update the unnamed register, except when using the
+black-hole register. Prefix commands with `"a` through `"z` for named registers,
+`"+` for the system clipboard, or `"_` to discard cuts. For example, `"ayiw`
+yanks the inner word into `a`, `"ap` puts it, and `"_dw` deletes without
+changing registers. `await vim.getRegister(name)` reads a register; omit the
+name for the unnamed register. Local registers resolve to their stored value
+without clipboard IO. `"+"` reads the current clipboard provider on every call.
+The method always returns a promise and resolves to `undefined` for an absent
+register or unavailable clipboard provider.
+
+No OS clipboard is accessed unless the host supplies a `clipboard` provider:
+
+```ts
+const vim = new Vim({
+  defaultRegister: "+",
+  clipboard: {
+    read: () => readSystemClipboardText(),
+    write: (value) => writeSystemClipboardText(value.text),
+  },
+  onError: (error) => logger.error(error),
+})
+```
+
+The read/write functions in this example are host-supplied. `defaultRegister`
+accepts `"+"`, `'"'` (the internal default), or a getter returning either value.
+Explicit named/black-hole registers bypass the default; explicit `"+` always
+uses the clipboard provider. `onYank` remains an optional notification hook for
+register writes, not the clipboard transport itself. Registers retain a rich
+`fragment` alongside exported `text`, so yanking and putting attachments or
+collapsed pastes preserves their payloads. Puts allocate fresh object identities.
+
+Clipboard reads can return plain text or `{ text, linewise }`. Plain text
+infers linewise puts from a trailing newline; reads matching the Vim instance's
+last clipboard write preserve that write's kind. IO is ordered so a put waits
+for preceding writes. `vim.waitForIdle()` waits for outstanding clipboard IO and async mapping/put
+work across all registered views.
+Delayed puts are discarded after intervening editing/navigation, focus loss,
+or controller replacement; consecutive `p/P` commands stay ordered.
+
+Search, macros, numbered registers, uppercase register append, blockwise
+selection, and dot-repeat are not implemented.
+
+### Shared options and function mappings
+
+`Vim` owns options, mappings, registers, clipboard IO, and view-local editing
+runtimes. Create adapters from one instance to share configuration
+and register values between inputs. Each view retains its own mode, pending
+commands, Visual anchor, and insertion undo group; undo history belongs to its
+buffer. Separate `Vim` instances isolate registers and configuration. Built-ins
+are registered through the same `vim.map()` API as custom mappings.
+
+```ts
+vim.opts.wrap = "word"
+vim.opts.leader = " "
+vim.opts.timeoutlen = 1000
+
+vim.map("<leader>c", () => "ciw")
+vim.map("jj", "<esc>", { mode: "i" })
+const remove = vim.map("ic", ({ buf }) => ({
+  range: { start: { line: 0, column: 0 }, end: buf.positionAt(buf.length) },
+}), { mode: ["v", "o"] })
+```
+
+Modes accept `n/i/v/o` or `normal/insert/visual/operator`. Omitted mode means Normal only.
+Key notation supports literal sequences, `<ctrl-c>`/`<C-c>`, `<esc>`, `<space>`,
+and symbolic `<leader>`; changing the leader updates existing mappings.
+Angle-bracket keys use the same [modifier and alias rules](../guide/input#key-patterns)
+as ordinary bindings. `<M-h>` and `<D-h>` both mean Meta/Super/Command;
+`<A-h>` means Alt and remains distinct.
+Modifier names are case-insensitive, but character case is preserved:
+`<C-h>` is Ctrl+H, while `<C-H>` and `<C-S-h>` are Ctrl+Shift+H.
+`<H>`, `<S-h>`, and literal `H` address the same shifted letter. `<Escape>`,
+`<CR>`, `<BS>`, `<NL>`, `<Bar>`, `<Bslash>`, and `<lt>` are named aliases.
+Explicit shifted punctuation mappings such as `<S-4>` take precedence over
+literal text mappings when the terminal supplies the physical key; otherwise
+text commands such as `$` continue to use the reported character.
+Mappings return cleanup functions. Removing an override reveals the underlying
+mapping, and changes apply to existing controllers without resetting editing
+state. Input-level `wrap`/`tabWidth` override shared view defaults.
+
+Mapping callbacks receive `VimContext`: `buf`, `view`, `cursor` (logical
+`{ line, column }`), `offset`, `count`, `mode`, pending `operator`, and `yank`.
+Positions are zero-based, with UTF-16 columns and one unit per inline object;
+ranges are half-open. `buf.positionAt(offset)` and `buf.offsetAt(position)`
+convert between coordinate systems.
+
+Callbacks return one unambiguous structural result:
+
+- A string executes keys, just like a string mapping RHS.
+- `{ position, inclusive?, linewise?, column? }` moves, extends Visual selection,
+  or supplies a pending operator with its range.
+- `{ range }` selects a range or supplies it to a pending operator.
+- `{ operator }` begins an operator or applies it to the active selection.
+- `{ mode: "insert", insert?: { position, text }, position? }` enters Insert mode.
+  The optional insertion runs before the final caret positioning, in the same
+  undo group as subsequent typing. Both positions use logical coordinates.
+- `undefined` is an ordinary action with no further interpretation.
+
+Operators receive `(range, ctx)` and may return `{ mode, position }`. The
+controller owns counts, repeated operators, mode transitions, and undo.
+Functions such as `nextWord`, `innerWord`, `deleteText`, `change`, and `yank`
+are exported from `@zaly/tui/vim` and can be mapped directly or composed.
+
+String RHSs are nonrecursive by default; `{ remap: true }` permits user mapping
+expansion with a bounded recursion limit. Ambiguous prefixes wait for
+`timeoutlen`; exact shorter mappings run on timeout. Insert-mode prefixes
+replay held text on mismatch/timeout, focus loss, or mapping changes. Waiting
+for an operator's motion does not itself time out. Async mapping results are
+discarded if their originating target changes before completion.
+
+### Editing runtimes and focus
+
+`vim.attach(view)` initializes a view's editing runtime once for its lifetime. `vim.focus` is a reactive view getter/setter;
+set it to an attached view or `undefined` when keyboard focus changes. Changing
+focus deactivates the previous runtime, flushing held Insert text, cancelling
+pending commands/async results, and finishing insertion undo groups. Blur,
+unmount, and adapter replacement use the same deactivation path. Retained views
+keep their Insert/Normal/Visual mode and Visual anchors; an incomplete operator
+returns to Normal mode. Removing a view permanently disposes its runtime.
+Mapping callbacks should use their captured context rather than re-resolve
+focus after awaiting. Option/keymap changes invalidate pending prefixes
+immediately, replaying held Insert-mode text. Their internal subscriptions end
+with the view's lifetime. Observe editing activity through the router's
+`input:*` events, which also cover inputs using ordinary keyboard editing.
 
 <!-- widget-reference:start -->
 ## Props
 
 | Name | Type | Description |
 | --- | --- | --- |
-| `value?` | `string` | Current text content. May include `\n` for multi-line input. |
+| `controller?` | `InputController` | Explicit keyboard controller. Omit to inherit the router default. |
 | `placeholder?` | `Reactive<string \| undefined>` | Shown dim when `value` is empty. |
-| `cursor?` | `number` | UTF-16 offset in `value`. Editing snaps to a grapheme boundary within `[0, value.length]`. |
 | `width?` | `Size` | Render width. Defaults to `fill`. |
+| `wrap?` | `WrapMode` | Logical-line wrapping policy. Defaults to word wrapping. |
+| `tabWidth?` | `number` | Tab-stop width in terminal cells. Defaults to 4. |
 | `maxHeight?` | `Reactive<number>` | Maximum visible rows, including an overflow indicator. Defaults to unlimited. |
 | `history?` | `readonly string[]` | Submitted input history, newest last. |
 | `pasteMaxLines?` | `number` | Threshold for showing pasted content as an attachment rather than raw text |

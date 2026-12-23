@@ -327,6 +327,7 @@ test("only active packs reach the automatic installer", async () => {
   const pack = { enabled: false, plugin: source }
   const install = vi.spyOn(PluginManager.prototype, "install").mockResolvedValue(undefined)
   const resources = { list: () => [pack], refresh: vi.fn() }
+  const loadPlugins = vi.fn().mockResolvedValue(0)
   const config = { resources, state: { update: vi.fn(async () => {}) }, user: { $: {} } }
   const app = {
     config,
@@ -335,14 +336,18 @@ test("only active packs reach the automatic installer", async () => {
       logger: { try: (fn: () => Promise<boolean>) => fn() },
       plugins: { load: vi.fn() },
     },
+    loadPlugins,
     notify: vi.fn(),
   } as unknown as App
 
   await expect(installMissingPacks(app)).resolves.toBe(false)
   expect(install).not.toHaveBeenCalled()
+  expect(loadPlugins).not.toHaveBeenCalled()
   pack.enabled = true
   await expect(installMissingPacks(app)).resolves.toBe(true)
   expect(install).toHaveBeenCalledWith([expect.objectContaining({ source })])
+  expect(resources.refresh).toHaveBeenCalledOnce()
+  expect(loadPlugins).toHaveBeenCalledOnce()
 })
 
 test.each([true, false])("saves the project trust answer in user config (%s)", async (trusted) => {

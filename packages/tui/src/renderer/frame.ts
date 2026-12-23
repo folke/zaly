@@ -1,7 +1,7 @@
 import type { RenderCtx } from "../core/ctx.ts"
-import type { Terminal } from "./terminal.ts"
+import type { CursorStyle, Terminal, TerminalCursor } from "./terminal.ts"
 
-import { sliceAnsi, stringWidth, textAnchors } from "@zaly/shared/ansi"
+import { sliceAnsi, stringWidth, stripTextAnchors, textAnchors } from "@zaly/shared/ansi"
 import { applyDefaultColors, RESET, stripAnsiBg } from "../style/ansi.ts"
 
 export type FrameOp = (terminal: Terminal) => void
@@ -140,13 +140,15 @@ export class RenderFrame {
     const restore = defaults ? RESET + defaults : ""
     for (let i = 0; i < this.#next.length; i++) {
       const next = this.#next[i]
-      if (this.current[i] === next) continue
+      const prev = this.current[i]
+      if (prev === next) continue
+      this.current[i] = next
+      if (prev !== undefined && stripTextAnchors(prev) === stripTextAnchors(next)) continue
       const row = i + 1
       const content = applyDefaultColors(next.trimEnd(), this.defaults.fg, this.defaults.bg)
       this.queue((terminal) => {
         terminal.write(terminal.moveTo(row, 1) + terminal.clearLine() + content + restore)
       })
-      this.current[i] = next
     }
   }
 
@@ -180,23 +182,28 @@ export class RenderFrame {
     }
   }
 
-  paint(cursorId?: number): { rows: number; ops: number } {
+  paint(cursorId?: number, cursorStyle: CursorStyle = "block"): { rows: number; ops: number } {
     let ops = this.#ops.length
     this.flush()
     const rows = this.#ops.length - ops
+    let cursor: TerminalCursor | undefined
     if (cursorId !== undefined) {
       for (let row = 0; row < this.#next.length; row++) {
         const anchor = textAnchors(this.#next[row]).find(
           ({ id, column }) => id === cursorId && column < this.terminal.cols
         )
         if (!anchor) continue
-        this.queue((terminal) => terminal.write(terminal.moveTo(row + 1, anchor.column + 1)))
+        cursor = { col: anchor.column + 1, row: row + 1, style: cursorStyle }
         ops++
         break
       }
     }
     const defaults = this.defaults.fg + this.defaults.bg
-    if (this.#ops.length === 0) return { ops, rows }
+    if (this.#ops.length === 0) {
+      this.terminal.setCursor(cursor)
+      return { ops, rows }
+    }
+    this.terminal.hideCursor()
     if (defaults) this.terminal.write(RESET + defaults)
     try {
       for (const op of this.#ops) op(this.terminal)
@@ -204,6 +211,7 @@ export class RenderFrame {
       if (defaults) this.terminal.write(RESET)
       this.#ops.length = 0
     }
+    this.terminal.setCursor(cursor)
     return { ops, rows }
   }
 }

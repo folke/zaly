@@ -1,0 +1,243 @@
+import type { ResolvedConfig } from "@zaly/config"
+import type { InputRouter, RoutedKey } from "@zaly/tui"
+import type { ClipboardText } from "@zaly/tui/clipboard"
+import type { Input } from "@zaly/tui/widgets/input"
+import type { App } from "../src/app/app.ts"
+
+import { defaultSettings } from "@zaly/config"
+import { Emitter } from "@zaly/shared"
+import { defaultInputController } from "@zaly/tui"
+import { clipboard } from "@zaly/tui/clipboard"
+import { input } from "@zaly/tui/widgets/input"
+import { expect, test, vi } from "vitest"
+import { mockMountCtx } from "../../tui/test/renderer/mock.ts"
+import { createComposer } from "../src/app/composer.ts"
+import { createAppInput } from "../src/app/input.ts"
+
+const textClipboard: { read: (kind: "text") => Promise<ClipboardText | undefined> } = clipboard
+
+async function fixture(opts: Partial<ResolvedConfig["vim"]> = {}) {
+  const settings: ResolvedConfig["vim"] = { ...defaultSettings.vim, ...opts }
+  const events = new Emitter<{ refresh: {}; update: {} }>()
+  const yank = vi.fn(async () => {})
+  const ctx = mockMountCtx("ui")
+  const router = ctx.input.events as InputRouter
+  const app = {
+    $: { vim: settings },
+    config: Object.assign(events, { state: { $: {} } }),
+    renderer: { input: router, mountCtx: () => ctx, terminal: { rows: 24 } },
+    state: {},
+    yank,
+  } as unknown as App
+  const inputs = await createAppInput(app)
+  Object.defineProperty(app, "vim", { get: () => inputs.vim })
+  return { app, events, inputs, settings, yank }
+}
+
+function press(field: Input, ...keys: string[]) {
+  field.focus()
+  for (const token of keys) {
+    const event: RoutedKey = {
+      alt: false,
+      ctrl: false,
+      meta: false,
+      name: token,
+      pattern: token,
+      shift: false,
+      stopped: false,
+      stop() {
+        this.stopped = true
+      },
+      text: token.length === 1 ? token : undefined,
+    }
+    field.controller.capture?.(event, field.view)
+    if (!event.stopped) field.controller.key(event, field.view)
+  }
+}
+
+test("Vim is disabled by default and config updates enable it in Insert mode", async () => {
+  const { app, events, settings } = await fixture()
+  const composer = await createComposer(app)
+  const field = composer.ui.mount(app.renderer.mountCtx("ui"))
+  expect(field.controller).toBe(defaultInputController)
+  settings.enabled = true
+  await events.emit("update")
+  field.controller.focus?.(field.view)
+  expect(app.vim).toBeDefined()
+  expect(app.vim!.mode).toBe("insert")
+  expect(field.cursorStyle).toBe("bar")
+})
+
+test("unrelated refreshes retain mode, register, draft and undo history", async () => {
+  const { app, events } = await fixture({ enabled: true })
+  const composer = await createComposer(app)
+  const field = composer.ui.mount(app.renderer.mountCtx("ui"))
+  const controller = field.controller
+  const vim = app.vim!
+  field.replace("word", 0)
+  press(field, "esc", "y", "i", "w")
+  await expect(vim.getRegister()).resolves.toMatchObject({ text: "word" })
+  await events.emit("refresh")
+  expect(field.controller).toBe(controller)
+  expect(vim.mode).toBe("normal")
+  await expect(vim.getRegister()).resolves.toMatchObject({ text: "word" })
+  expect(field.buffer.text).toBe("word")
+  field.undo()
+  expect(field.buffer.text).toBe("")
+})
+
+test("disabling and re-enabling starts a fresh Insert controller without losing edits", async () => {
+  const { app, events, settings } = await fixture({ enabled: true })
+  const composer = await createComposer(app)
+  const field = composer.ui.mount(app.renderer.mountCtx("ui"))
+  const controller = field.controller
+  press(field, "a", "b", "c", "esc")
+  settings.enabled = false
+  await events.emit("update")
+  expect(field.controller).toBe(defaultInputController)
+  expect(field.buffer.text).toBe("abc")
+  settings.enabled = true
+  await events.emit("refresh")
+  expect(field.controller).not.toBe(controller)
+  field.controller.focus?.(field.view)
+  expect(app.vim!.mode).toBe("insert")
+  expect(field.buffer.text).toBe("abc")
+  field.undo()
+  expect(field.buffer.text).toBe("")
+})
+
+test("a disabled setting wins over an in-flight lazy import", async () => {
+  const { app, inputs, settings } = await fixture()
+  const composer = await createComposer(app)
+  const field = composer.ui.mount(app.renderer.mountCtx("ui"))
+  settings.enabled = true
+  const enabling = inputs.update()
+  settings.enabled = false
+  const disabling = inputs.update()
+  await Promise.all([enabling, disabling])
+  expect(field.controller).toBe(defaultInputController)
+  settings.enabled = true
+  await inputs.update()
+  field.controller.focus?.(field.view)
+  expect(app.vim!.mode).toBe("insert")
+})
+
+test("concurrent enable refreshes reuse one controller", async () => {
+  const { app, inputs, settings } = await fixture()
+  const composer = await createComposer(app)
+  const field = composer.ui.mount(app.renderer.mountCtx("ui"))
+  settings.enabled = true
+  const first = inputs.update()
+  const second = inputs.update()
+  await first
+  const controller = field.controller
+  const factory = app.renderer.input.controllerFactory
+  press(field, "esc")
+  await second
+  expect(field.controller).toBe(controller)
+  expect(app.vim!.mode).toBe("normal")
+  expect(app.renderer.input.controllerFactory).toBe(factory)
+})
+
+test("clipboard forwarding is quiet, follows live settings, and includes cuts", async () => {
+  const { app, settings, yank } = await fixture({ enabled: true })
+  const composer = await createComposer(app)
+  const field = composer.ui.mount(app.renderer.mountCtx("ui"))
+  field.replace("one two", 0)
+  press(field, "esc", "y", "i", "w")
+  await app.vim!.waitForIdle()
+  expect(yank).toHaveBeenCalledWith("one", { notify: false })
+  yank.mockClear()
+  settings.clipboard = false
+  press(field, "y", "i", "w")
+  await app.vim!.waitForIdle()
+  expect(yank).not.toHaveBeenCalled()
+  await expect(app.vim!.getRegister()).resolves.toMatchObject({ text: "one" })
+  settings.clipboard = true
+  press(field, "d", "w")
+  await app.vim!.waitForIdle()
+  expect(yank).toHaveBeenCalledWith("one ", { notify: false })
+  expect(field.buffer.text).toBe("two")
+})
+
+test("clipboard setting routes puts, while explicit plus bypasses a disabled setting", async () => {
+  const read = vi.spyOn(textClipboard, "read").mockResolvedValue({ kind: "text", text: "external" })
+  try {
+    const { app, settings } = await fixture({ enabled: true })
+    const composer = await createComposer(app)
+    const field = composer.ui.mount(app.renderer.mountCtx("ui"))
+    const vim = app.vim!
+    field.replace("one", 0)
+    press(field, "esc", "y", "i", "w")
+    await vim.waitForIdle()
+    field.replace("X", 0)
+    press(field, "p")
+    await vim.waitForIdle()
+    expect(read).toHaveBeenCalledWith("text")
+    expect(field.buffer.text).toBe("Xexternal")
+    settings.clipboard = false
+    read.mockClear()
+    field.replace("X", 0)
+    press(field, "p")
+    expect(field.buffer.text).toBe("Xone")
+    expect(read).not.toHaveBeenCalled()
+    field.replace("X", 0)
+    press(field, '"', "+", "p")
+    await vim.waitForIdle()
+    expect(read).toHaveBeenCalledOnce()
+    expect(field.buffer.text).toBe("Xexternal")
+  } finally {
+    read.mockRestore()
+  }
+})
+
+test("changing drafts during a system clipboard read discards the delayed put", async () => {
+  const pending = Promise.withResolvers<ClipboardText>()
+  const read = vi.spyOn(textClipboard, "read").mockReturnValue(pending.promise)
+  try {
+    const { app } = await fixture({ enabled: true })
+    const composer = await createComposer(app)
+    const field = composer.ui.mount(app.renderer.mountCtx("ui"))
+    field.replace("old", 0)
+    press(field, "esc", "p")
+    field.replace("new draft")
+    pending.resolve({ kind: "text", text: "late" })
+    await app.vim!.waitForIdle()
+    expect(field.buffer.text).toBe("new draft")
+  } finally {
+    pending.resolve({ kind: "text", text: "late" })
+    read.mockRestore()
+  }
+})
+
+test("app Vim configuration reaches composer and other mounted inputs", async () => {
+  const { app, events, settings } = await fixture({ enabled: true })
+  const composer = await createComposer(app)
+  const field = composer.ui.mount(app.renderer.mountCtx("ui"))
+  const other = input({ value: "word", cursor: 0 }).mount(app.renderer.mountCtx("ui"))
+  try {
+    expect(other.controller).not.toBe(field.controller)
+    press(field, "esc")
+    expect(app.vim!.mode).toBe("normal")
+    other.focus()
+    expect(app.vim!.mode).toBe("insert")
+    press(other, "esc", '"', "a", "y", "i", "w")
+    await expect(app.vim!.getRegister("a")).resolves.toMatchObject({ text: "word" })
+    field.focus()
+    expect(app.vim!.mode).toBe("normal")
+    settings.enabled = false
+    await events.emit("update")
+    expect(field.controller).toBe(defaultInputController)
+    expect(other.controller).toBe(defaultInputController)
+    settings.enabled = true
+    await events.emit("update")
+    expect(field.controller).not.toBe(defaultInputController)
+    expect(other.controller).not.toBe(defaultInputController)
+    expect(field.controller).not.toBe(other.controller)
+  } finally {
+    other.unmount()
+    other.buffer.remove()
+    field.unmount()
+    field.buffer.remove()
+  }
+})

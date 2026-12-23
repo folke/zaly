@@ -310,7 +310,6 @@ function pushModifiedKey(
 ): void {
   if (!Number.isSafeInteger(modifiers) || modifiers < 1 || hasHyper(modifiers)) return
   const mods = modBits(modifiers)
-  mods.meta ||= ((modifiers - 1) & 32) !== 0 // Kitty Meta, in addition to Super.
   const name = KITTY_NAMED_KEYS[code]
   if (name) {
     out.push(key({ ...mods, name }))
@@ -320,10 +319,10 @@ function pushModifiedKey(
   // Don't insert unsupported private-use key codes as text.
   const ch = printableCodePoint(code)
   if (ch === undefined) return
-  const text =
-    mods.ctrl || mods.alt || mods.meta
-      ? undefined
-      : ((mods.shift && shifted !== undefined ? printableCodePoint(shifted) : undefined) ?? ch)
+  const shiftedText = mods.shift
+    ? (printableCodePoint(shifted ?? Number.NaN) ?? (/^[a-z]$/.test(ch) ? ch.toUpperCase() : ch))
+    : ch
+  const text = mods.ctrl || mods.alt || mods.meta ? undefined : shiftedText
   out.push(key({ ...mods, name: ch === " " ? "space" : ch, text }))
 }
 
@@ -420,12 +419,13 @@ function mouseModBits(button: number): Pick<KeyEvent, "alt" | "ctrl" | "meta" | 
 }
 
 function modBits(m: number): Pick<KeyEvent, "alt" | "ctrl" | "meta" | "shift"> {
-  // CSI modifier param: 1 = none, then 1 + bit-set over (shift|alt|ctrl|meta).
+  // CSI modifiers use 1 + a bit field. Fold Kitty Super (8) and Meta (32)
+  // into our practical Meta/Command modifier; xterm also calls bit 8 Meta.
   const v = Number.isFinite(m) ? m - 1 : 0
   return {
     alt: (v & 0b0010) !== 0,
     ctrl: (v & 0b0100) !== 0,
-    meta: (v & 0b1000) !== 0,
+    meta: (v & (0b1000 | 0b10_0000)) !== 0,
     shift: (v & 0b0001) !== 0,
   }
 }

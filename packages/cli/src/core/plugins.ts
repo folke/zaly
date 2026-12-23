@@ -1,6 +1,7 @@
 import type { McpRegistration } from "@zaly/ai/mcp"
 import type { AppState } from "@zaly/plugin"
 import type { Plugin, PluginHost, PluginHostEvents } from "@zaly/plugin/host"
+import type { Vim } from "@zaly/tui/vim"
 import type { CliContext } from "./ctx.ts"
 import type { HealthCheck } from "./doctor.ts"
 import type { Span } from "./timings.ts"
@@ -11,6 +12,7 @@ import { Emitter, prettyPath } from "@zaly/shared"
 export type PluginLoadOptions = {
   state?: AppState
   span?: Span
+  vim?: () => Vim | undefined
 }
 
 export class PluginManager {
@@ -133,6 +135,9 @@ export class PluginManager {
         import("../core/session.ts").then(({ switchSession }) => switchSession(session, ctx, o)),
       themes: await ctx.themes(),
       tools: await ctx.tools(),
+      get vim() {
+        return opts.vim?.()
+      },
       widgets: ctx.widgets,
     }))
 

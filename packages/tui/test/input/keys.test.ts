@@ -115,3 +115,73 @@ describe("key pattern validation", () => {
     expect(() => canonical("ctrl-ctrl-a")).toThrow(/duplicate modifier/)
   })
 })
+
+describe("shared key notation", () => {
+  test.each([
+    ["c-h", "ctrl-h"],
+    ["Ctrl-h", "ctrl-h"],
+    ["CONTROL-h", "ctrl-h"],
+    ["C-H", "ctrl-shift-h"],
+    ["Ctrl-Shift-H", "ctrl-shift-h"],
+    ["S-C-h", "ctrl-shift-h"],
+    ["M-h", "meta-h"],
+    ["A-h", "alt-h"],
+    ["D-h", "meta-h"],
+    ["D-H", "meta-shift-h"],
+    ["CMD-h", "meta-h"],
+    ["Command-h", "meta-h"],
+    ["SUPER-ALT-CTRL-SHIFT-H", "alt-ctrl-meta-shift-h"],
+    ["Escape", "esc"],
+    ["C-Escape", "ctrl-esc"],
+    ["c-CR", "ctrl-enter"],
+    ["RETURN", "enter"],
+    ["BackSpace", "backspace"],
+    ["BS", "backspace"],
+    ["Del", "delete"],
+    ["Ins", "insert"],
+    ["PageUp", "pageup"],
+    ["F12", "f12"],
+    ["Space", "space"],
+    ["lt", "<"],
+    ["Bslash", "\\"],
+    ["Bar", "|"],
+    ["NL", "ctrl-j"],
+    ["NewLine", "ctrl-j"],
+    ["A-Bar", "alt-|"],
+    ["C--", "ctrl--"],
+  ])("%s canonicalizes to %s", (pattern, expected) => {
+    expect(canonical(pattern)).toBe(expected)
+    expect(canonical(canonical(pattern))).toBe(expected)
+  })
+
+  test("uppercase implies Shift with every modifier, without collapsing punctuation", () => {
+    for (const modifier of ["ctrl", "alt", "meta"]) {
+      expect(canonical(`${modifier}-H`)).toBe(`${modifier}-shift-h`)
+      expect(keyMatches(k("h", { [modifier]: true, shift: true }), `${modifier}-H`)).toBe(true)
+      expect(keyMatches(k("h", { [modifier]: true }), `${modifier}-H`)).toBe(false)
+    }
+    expect(canonical("!")).toBe("!")
+    expect(canonical("S-1")).toBe("shift-1")
+  })
+
+  test("aliases still reject duplicate modifiers", () => {
+    expect(() => canonical("C-CTRL-h")).toThrow(/duplicate modifier/)
+    expect(() => canonical("M-Meta-h")).toThrow(/duplicate modifier/)
+    expect(() => canonical("D-Cmd-h")).toThrow(/duplicate modifier/)
+    expect(() => canonical("M-Super-h")).toThrow(/duplicate modifier/)
+    expect(isKeyPattern("constructor-h")).toBe(false)
+    expect(isKeyPattern("toString")).toBe(false)
+  })
+
+  test("Super/Command aliases match Meta while Alt stays distinct", () => {
+    for (const modifier of ["alt", "meta"]) {
+      const event = k("h", { [modifier]: true })
+      for (const binding of ["meta", "super", "cmd", "command", "d", "m"])
+        expect(keyMatches(event, `${binding}-h`)).toBe(modifier === "meta")
+      expect(keyMatches(event, "A-h")).toBe(modifier === "alt")
+    }
+    const event = k("H", { alt: true, ctrl: true, meta: true })
+    expect(keyMatches(event, "D-A-C-S-h")).toBe(true)
+    expect(keyMatches(event, "A-C-S-h")).toBe(false)
+  })
+})

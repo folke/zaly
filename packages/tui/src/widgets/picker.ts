@@ -52,7 +52,7 @@ export const picker = widget(
     const pattern = memo(() => {
       if (props.pattern !== undefined) return unwrap(props.pattern)
       const inp = props.input instanceof Input ? props.input : props.input?.()
-      return inp?.state.value ?? ""
+      return inp?.buffer.text ?? ""
     })
 
     let node: Select<T>

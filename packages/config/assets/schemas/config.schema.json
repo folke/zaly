@@ -318,6 +318,20 @@
         }
       }
     },
+    "vim": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether to enable Vim keybindings across inputs. Defaults to false."
+        },
+        "clipboard": {
+          "type": "boolean",
+          "description": "Use the system clipboard as Vim's default register for yanks, cuts, and puts. Defaults to true."
+        }
+      }
+    },
     "mcp": {
       "type": "object",
       "additionalProperties": {

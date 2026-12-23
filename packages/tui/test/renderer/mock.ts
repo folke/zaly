@@ -26,6 +26,9 @@ export function mockMountCtx(
     actions,
     logger,
     input: {
+      get controllerFactory() {
+        return router.controllerFactory
+      },
       get terminalFocus() {
         return router.terminalFocus
       },

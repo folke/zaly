@@ -1,0 +1,665 @@
+import type { Emitter } from "@zaly/shared"
+import type { TextBuffer } from "../buffer.ts"
+import type { RoutedKey } from "../router.ts"
+import type { BufferView } from "../view.ts"
+import type { VimRegister, VimRegisters } from "./registers.ts"
+import type {
+  VimContext,
+  VimOptions,
+  VimMap,
+  VimMode,
+  VimOperator,
+  VimRange,
+  VimResult,
+} from "./types.ts"
+import type { Vim } from "./vim.ts"
+
+import { signal } from "../../core/reactive.ts"
+import { graphemes } from "../buffer.ts"
+import { defaultInputController } from "../controller.ts"
+import {
+  documentText,
+  fragmentLength,
+  joinFragments,
+  sliceFragment,
+  textFragment,
+} from "../document.ts"
+import { lineRange, normalPosition } from "./defaults.ts"
+import { vimKey, vimKeys } from "./keys.ts"
+
+type OffsetRange = { start: number; end: number; linewise?: boolean }
+type ClipboardPutBatch = {
+  buffer: TextBuffer
+  generation: number
+  revision: number
+  snapshot: ReturnType<TextBuffer["snapshot"]>
+  tail: Promise<void>
+}
+const MAX_COUNT = 1_000_000
+function validMode(mode: unknown): mode is "normal" | "insert" | "visual" {
+  return mode === "normal" || mode === "insert" || mode === "visual"
+}
+
+/** Per-view key stream and editing state, driven by a owning Vim instance. */
+export class VimRuntime {
+  readonly vim: Vim
+  readonly #registers: VimRegisters
+  readonly #onError?: VimOptions["onError"]
+  readonly #track: (pending: Promise<void>) => void
+  readonly #pendingOperations = new Set<Promise<void>>()
+  readonly #mode = signal<VimMode>("insert")
+  #generation = 0
+  #putBatch?: ClipboardPutBatch
+  #awaitingRegister = false
+  #selectedRegister?: string
+  #operator?: {
+    apply: VimOperator
+    origin: VimMap["mapping"]
+    keys: readonly string[]
+    notation: string
+    desc?: string
+    count: number
+    anchor: number
+    lines: TextBuffer["lines"]
+    explicitCount: boolean
+  }
+  #count = ""
+  #sequence: string[] = []
+  #prefix?: { exact?: VimMap; builtin: boolean; buffer: TextBuffer }
+  #timer?: ReturnType<typeof setTimeout>
+  #visualAnchor?: number
+  #visualLine = false
+  readonly #view: BufferView
+  #endInsert?: () => void
+  #feedDepth = 0
+
+  constructor(
+    vim: Vim,
+    view: BufferView,
+    registers: VimRegisters,
+    opts: {
+      events: Emitter<{ change: Record<string, never> }>
+      initialMode: "normal" | "insert"
+      onError?: VimOptions["onError"]
+      track: (pending: Promise<void>) => void
+    }
+  ) {
+    this.vim = vim
+    this.#view = view
+    this.#mode.set(opts.initialMode)
+    this.#registers = registers
+    this.#onError = opts.onError
+    this.#track = opts.track
+    const changed = () => {
+      this.#generation++
+      this.#flushPrefix()
+    }
+    opts.events.on("change", changed, { signal: view.signal })
+  }
+  get mode(): VimMode {
+    return this.#mode.get()
+  }
+  get operator(): Readonly<{ keys: string; desc?: string }> | undefined {
+    if (this.mode !== "operator" || !this.#operator) return undefined
+    return { desc: this.#operator.desc, keys: this.#operator.notation }
+  }
+  get cursorStyle(): "block" | "bar" {
+    return this.mode === "insert" ? "bar" : "block"
+  }
+
+  /** Deactivate commands/IO and finish undo groups while retaining this view's editing mode. */
+  deactivate(): void {
+    this.#generation++
+    this.#flushPrefix()
+    this.#endInsert?.()
+    this.#endInsert = undefined
+    this.#operator = undefined
+    this.#count = ""
+    this.#awaitingRegister = false
+    this.#selectedRegister = undefined
+    if (this.mode === "operator") this.#mode.set("normal")
+    this.#view.buffer.breakUndoGroup()
+  }
+  capture(key: RoutedKey): void {
+    const buffer = this.#view.buffer
+    const repeatPut =
+      this.#pendingOperations.size > 0 &&
+      this.#mode.get() === "normal" &&
+      !this.#operator &&
+      !this.#sequence.length &&
+      !this.#count &&
+      !this.#awaitingRegister &&
+      !this.#selectedRegister &&
+      !key.ctrl &&
+      !key.alt &&
+      !key.meta &&
+      (key.text === "p" || key.text === "P")
+    if (!repeatPut) this.#generation++
+    if (this.#operator && this.#operator.lines !== buffer.lines) {
+      this.#cancel(buffer)
+      key.stop()
+      return
+    }
+    const pattern = vimKey(key.pattern)
+    const plain = !key.ctrl && !key.alt && !key.meta
+    let literal = plain ? key.text : undefined
+    if (plain && /^shift-[a-z]$/.test(key.pattern)) literal = pattern
+    // Prefer explicitly mapped physical chords, while retaining literal punctuation
+    // commands (such as $) when an extended report supplies Shift plus a base key.
+    const match =
+      literal && literal !== pattern
+        ? this.vim.resolve([...this.#sequence, pattern], this.mode, this.#prefix?.builtin ?? false)
+        : undefined
+    const token = match?.exact || match?.prefix ? pattern : (literal ?? pattern)
+    if (this.#token(token, buffer, false)) key.stop()
+  }
+  key(key: RoutedKey): void {
+    if (this.#mode.get() === "insert") defaultInputController.key(key, this.#view)
+    else if (!key.ctrl && !key.alt && !key.meta && key.text !== undefined) key.stop()
+  }
+  #token(token: string, buffer: TextBuffer, builtin: boolean): boolean {
+    if (this.#mode.get() !== "insert" && this.#mode.get() !== "visual") {
+      const position = normalPosition(buffer, buffer.cursor)
+      if (buffer.cursor !== position || buffer.selection) buffer.cursor = position
+    }
+    if (this.#mode.get() === "insert") this.#endInsert ??= buffer.beginUndoGroup()
+    if (this.#mode.get() !== "insert" && !this.#sequence.length) {
+      if (this.#awaitingRegister) {
+        this.#awaitingRegister = false
+        if (/^[a-z+_"]$/.test(token)) this.#selectedRegister = token
+        else this.#cancel(buffer)
+        return true
+      }
+      if (token === '"' && !this.#operator) {
+        this.#awaitingRegister = true
+        return true
+      }
+      if (/^[0-9]$/.test(token) && (token !== "0" || this.#count)) {
+        this.#count = String(Math.min(MAX_COUNT, Number(this.#count + token)))
+        return true
+      }
+    }
+    const old = this.#sequence
+    const fallback = this.#prefix
+    const sequence = [...old, token]
+    const operator = this.#operator
+    if (operator && sequence.every((key, index) => operator.keys[index] === key)) {
+      if (sequence.length === operator.keys.length) {
+        const count = Math.min(MAX_COUNT, Number(this.#count || "1") * operator.count)
+        const ctx = this.#context(buffer, count, !!this.#count || operator.explicitCount)
+        this.#clearPrefix()
+        this.#apply(operator.apply, lineRange(buffer.text, operator.anchor, count), ctx)
+      } else {
+        this.#sequence = sequence
+        this.#prefix = { buffer, builtin }
+      }
+      return true
+    }
+    const lookupBuiltin = this.#prefix?.builtin ?? builtin
+    const match = this.vim.resolve(sequence, this.#mode.get(), lookupBuiltin)
+    if (match.prefix) {
+      this.#sequence = sequence
+      this.#prefix = { buffer, builtin: lookupBuiltin, exact: match.exact }
+      clearTimeout(this.#timer)
+      this.#timer = undefined
+      if (match.timeout || this.#mode.get() === "insert") this.#armTimer()
+      return true
+    }
+    this.#clearPrefix()
+    if (match.exact) {
+      this.#run(match.exact, buffer)
+      return true
+    }
+    if (old.length) {
+      if (fallback?.exact) this.#run(fallback.exact, buffer)
+      else this.#replay(old, buffer)
+      return this.#token(token, buffer, builtin) || this.#mode.get() !== "insert"
+    }
+    if (
+      (token === "esc" || token === "ctrl-[") &&
+      (this.#operator || this.#count || this.#selectedRegister)
+    ) {
+      this.#cancel(buffer)
+      return true
+    }
+    if (this.#operator) {
+      this.#cancel(buffer)
+      return true
+    }
+    this.#count = ""
+    this.#selectedRegister = undefined
+    return (
+      this.#mode.get() !== "insert" &&
+      ([...graphemes.segment(token)].length === 1 ||
+        [
+          "tab",
+          "delete",
+          "ctrl-w",
+          "ctrl-v",
+          "alt-v",
+          "shift-enter",
+          "alt-enter",
+          "ctrl-j",
+        ].includes(token))
+    )
+  }
+  #armTimer(): void {
+    clearTimeout(this.#timer)
+    this.#timer = setTimeout(() => {
+      const prefix = this.#prefix
+      const keys = this.#sequence
+      this.#clearPrefix()
+      if (!prefix) return
+      try {
+        if (prefix.exact) this.#run(prefix.exact, prefix.buffer)
+        else this.#replay(keys, prefix.buffer)
+      } catch (error) {
+        this.#cancel(prefix.buffer)
+        this.#report(error)
+      }
+    }, this.vim.opts.timeoutlen)
+    this.#timer.unref()
+  }
+  #flushPrefix(): void {
+    const keys = this.#sequence
+    const buffer = this.#view.buffer
+    this.#clearPrefix()
+    if (!buffer.signal.aborted && this.#mode.get() === "insert" && keys.length)
+      this.#replay(keys, buffer)
+  }
+  #clearPrefix(): void {
+    clearTimeout(this.#timer)
+    this.#timer = undefined
+    this.#sequence = []
+    this.#prefix = undefined
+  }
+  #replay(keys: readonly string[], buffer: TextBuffer): void {
+    if (this.#mode.get() === "insert") {
+      for (const key of keys)
+        if ([...graphemes.segment(key)].length === 1) buffer.insert(key, "typing")
+    } else {
+      this.#count = ""
+      this.#operator = undefined
+      this.#selectedRegister = undefined
+      if (this.#mode.get() === "operator") this.#mode.set("normal")
+    }
+  }
+  #feed(keys: string, buffer: TextBuffer, remap: boolean): void {
+    if (++this.#feedDepth > 100) {
+      this.#feedDepth--
+      throw new Error("Recursive Vim mapping limit exceeded")
+    }
+    try {
+      for (const token of vimKeys(keys).flatMap((key) =>
+        key === "<leader>" ? vimKeys(this.vim.opts.leader) : [key]
+      )) {
+        if (
+          !this.#token(token, buffer, !remap) &&
+          this.#mode.get() === "insert" &&
+          [...graphemes.segment(token)].length === 1
+        )
+          buffer.insert(token, "typing")
+      }
+    } finally {
+      this.#feedDepth--
+    }
+  }
+  #run(map: VimMap, buffer: TextBuffer): void {
+    const explicit = this.#count !== ""
+    const count = Number(this.#count || "1")
+    this.#count = ""
+    if (typeof map.mapping === "string") {
+      this.#count = explicit ? String(count) : ""
+      this.#feed(map.mapping, buffer, map.remap)
+      return
+    }
+    const ctx = this.#context(
+      buffer,
+      Math.min(MAX_COUNT, count * (this.#operator?.count ?? 1)),
+      explicit || !!this.#operator?.explicitCount
+    )
+    try {
+      const generation = this.#generation
+      const revision = buffer.revision
+      const result = map.mapping(ctx)
+      if (result instanceof Promise) {
+        const pending = result
+          .then((value) => {
+            if (generation === this.#generation && buffer.revision === revision)
+              this.#result(value, map, ctx, { count, explicit })
+          })
+          .catch((error: unknown) => {
+            if (generation === this.#generation) this.#cancel(buffer)
+            this.#report(error)
+          })
+          .finally(() => this.#pendingOperations.delete(pending))
+        this.#pendingOperations.add(pending)
+        this.#track(pending)
+      } else this.#result(result, map, ctx, { count, explicit })
+    } catch (error) {
+      this.#cancel(buffer)
+      throw error
+    }
+  }
+  #context(buffer: TextBuffer, count: number, explicitCount: boolean): VimContext {
+    return {
+      buf: buffer,
+      column: this.#view.preferredColumn,
+      count,
+      cursor: buffer.positionAt(buffer.cursor),
+      explicitCount,
+      linewise: this.#visualLine,
+      mode: this.#mode.get(),
+      offset: buffer.cursor,
+      operator: this.#operator?.apply,
+      view: this.#view,
+      yank: (value) => this.#registers.write(this.#registerName(), value),
+    }
+  }
+  #result(
+    result: VimResult,
+    map: VimMap,
+    ctx: VimContext,
+    input: { count: number; explicit: boolean }
+  ): void {
+    const buffer = ctx.buf
+    const { count, explicit } = input
+    if (typeof result === "string") {
+      this.#count = explicit ? String(count) : ""
+      this.#feed(result, buffer, map.remap)
+      return
+    }
+    if (result === undefined) {
+      if (this.#operator) this.#cancel(buffer)
+      return
+    }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- Validate results from JavaScript extensions.
+    if (!result || typeof result !== "object") throw new Error("Invalid Vim mapping result")
+    const shapes = ["position", "range", "operator", "mode", "put"].filter((key) => key in result)
+    // Mode transitions may carry a position; all composing result shapes are exclusive.
+    if (shapes.filter((key) => !(key === "position" && "mode" in result)).length !== 1)
+      throw new Error("Ambiguous Vim mapping result")
+    if ("operator" in result) {
+      if (typeof result.operator !== "function") throw new Error("Invalid Vim operator")
+      if (this.#mode.get() === "visual") {
+        const selection = buffer.selection
+        if (selection)
+          this.#apply(
+            result.operator,
+            {
+              end: Math.max(selection.anchor, selection.head),
+              linewise: this.#visualLine,
+              start: Math.min(selection.anchor, selection.head),
+            },
+            ctx
+          )
+      } else if (this.#operator) {
+        if (this.#operator.origin === map.mapping)
+          this.#apply(
+            this.#operator.apply,
+            lineRange(buffer.text, this.#operator.anchor, ctx.count),
+            ctx
+          )
+        else this.#cancel(buffer)
+      } else {
+        this.#operator = {
+          anchor: buffer.cursor,
+          apply: result.operator,
+          count,
+          desc: map.desc,
+          explicitCount: explicit,
+          keys: vimKeys(map.keys).flatMap((key) =>
+            key === "<leader>" ? vimKeys(this.vim.opts.leader) : [key]
+          ),
+          lines: buffer.lines,
+          notation: map.keys,
+          origin: map.mapping,
+        }
+        this.#mode.set("operator")
+      }
+    } else if ("range" in result) {
+      const range = this.#offsetRange(buffer, result.range)
+      if (this.#operator) this.#apply(this.#operator.apply, range, ctx)
+      else this.#select(buffer, range)
+    } else if ("mode" in result) {
+      if (!validMode(result.mode)) throw new Error("Invalid Vim mode transition")
+      if (result.mode === "visual") {
+        if (this.#mode.get() === "visual" && this.#visualLine === !!result.linewise)
+          this.#cancel(buffer)
+        else {
+          this.#visualLine = result.linewise ?? false
+          this.#visualAnchor ??= buffer.cursor
+          this.#mode.set("visual")
+          this.#extendSelection(buffer, buffer.cursor)
+        }
+      } else if (result.mode === "insert") {
+        this.#resetColumn()
+        this.#endInsert ??= buffer.beginUndoGroup()
+        if (result.insert) {
+          const at = buffer.offsetAt(result.insert.position)
+          buffer.replaceRange(at, at, result.insert.text)
+        }
+        if (result.position) buffer.cursor = buffer.offsetAt(result.position)
+        this.#mode.set("insert")
+      } else {
+        if (this.#mode.get() === "insert") {
+          this.#endInsert?.()
+          this.#endInsert = undefined
+          if (buffer.positionAt(buffer.cursor).column > 0)
+            buffer.cursor = buffer.before(buffer.cursor)
+        }
+        this.#cancel(buffer)
+      }
+    } else if ("put" in result) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- Validate JavaScript extension results.
+      if (result.put !== "before" && result.put !== "after") throw new Error("Invalid Vim put")
+      this.#paste(ctx, result.put === "after", this.#registerName())
+    } else if ("position" in result) {
+      const position = buffer.offsetAt(result.position)
+      if (buffer.snap(position) !== position) throw new Error("Vim motion splits a grapheme")
+      this.#view.preferredColumn = result.column
+      if (this.#operator) {
+        const start = Math.min(this.#operator.anchor, position)
+        const end = Math.max(this.#operator.anchor, position)
+        this.#apply(
+          this.#operator.apply,
+          result.linewise
+            ? {
+                end: lineRange(buffer.text, end).end,
+                linewise: true,
+                start: lineRange(buffer.text, start).start,
+              }
+            : { end: result.inclusive ? buffer.after(end) : end, start },
+          ctx
+        )
+      } else if (this.#mode.get() === "visual")
+        this.#extendSelection(buffer, normalPosition(buffer, position))
+      else buffer.cursor = normalPosition(buffer, position)
+    }
+    if (this.#mode.get() !== "operator") this.#selectedRegister = undefined
+  }
+  #offsetRange(buffer: TextBuffer, range: VimRange): OffsetRange {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- Validate JavaScript extension ranges.
+    if (!range || typeof range !== "object") throw new Error("Invalid Vim range")
+    const start = buffer.offsetAt(range.start)
+    const end = buffer.offsetAt(range.end)
+    if (end < start || buffer.snap(start) !== start || buffer.snap(end) !== end)
+      throw new Error("Invalid Vim range")
+    return { end, linewise: range.linewise, start }
+  }
+  #apply(operator: VimOperator, range: OffsetRange, ctx: VimContext): void {
+    const buffer = ctx.buf
+    const end = buffer.beginUndoGroup()
+    try {
+      buffer.transaction(() => {
+        const result = operator(
+          {
+            end: buffer.positionAt(range.end),
+            linewise: range.linewise,
+            start: buffer.positionAt(range.start),
+          },
+          { ...ctx, operator }
+        )
+        this.#operator = undefined
+        this.#count = ""
+        this.#clearPrefix()
+        this.#resetColumn()
+        if (result?.mode === "visual") {
+          end()
+          this.#select(buffer, range)
+        } else {
+          this.#visualAnchor = undefined
+          this.#visualLine = false
+          buffer.state.selection = undefined
+          this.#mode.set(result?.mode ?? "normal")
+          if (result?.position) buffer.cursor = buffer.offsetAt(result.position)
+          if (this.#mode.get() === "insert") this.#endInsert = end
+          else {
+            end()
+            buffer.cursor = normalPosition(buffer, buffer.cursor)
+          }
+        }
+      })
+    } catch (error) {
+      end()
+      throw error
+    }
+  }
+  #resetColumn(): void {
+    this.#view.resetColumn()
+  }
+  #registerName(): string {
+    return this.#selectedRegister && this.#selectedRegister !== '"'
+      ? this.#selectedRegister
+      : this.#registers.defaultName()
+  }
+  #report(error: unknown): void {
+    if (this.#onError) this.#onError(error)
+    else {
+      // oxlint-disable-next-line no-console -- Standalone controllers have no host logger.
+      console.error("Vim mapping failed:", error)
+    }
+  }
+  #select(buffer: TextBuffer, range: OffsetRange): void {
+    this.#mode.set("visual")
+    this.#visualLine = range.linewise ?? false
+    this.#visualAnchor = range.start
+    this.#extendSelection(
+      buffer,
+      range.end > range.start ? normalPosition(buffer, buffer.before(range.end)) : range.start
+    )
+  }
+
+  #extendSelection(buffer: TextBuffer, head: number): void {
+    const anchor = this.#visualAnchor ?? head
+    const low = Math.min(anchor, head)
+    const high = Math.max(anchor, head)
+    const start = this.#visualLine ? lineRange(buffer.text, low).start : low
+    const end = this.#visualLine ? lineRange(buffer.text, high).end : buffer.after(high)
+    if (head < anchor) buffer.select(end, start, head)
+    else buffer.select(start, end, head)
+    // Buffer ranges are half-open; the visual caret remains on the selected character.
+  }
+
+  #cancel(buffer: TextBuffer): void {
+    this.#awaitingRegister = false
+    this.#selectedRegister = undefined
+    this.#operator = undefined
+    this.#clearPrefix()
+    this.#count = ""
+    this.#resetColumn()
+    this.#visualAnchor = undefined
+    this.#visualLine = false
+    this.#mode.set("normal")
+    buffer.cursor = normalPosition(buffer, buffer.cursor)
+  }
+
+  #paste(ctx: VimContext, following: boolean, name: string): void {
+    const { buf: buffer } = ctx
+    if (name !== "+") {
+      const register = this.#registers.get(name)
+      if (register) this.#put(ctx, following, register)
+      return
+    }
+    let batch = this.#putBatch
+    if (!batch || batch.buffer !== buffer || batch.generation !== this.#generation) {
+      batch = {
+        buffer,
+        generation: this.#generation,
+        revision: buffer.revision,
+        snapshot: buffer.snapshot(),
+        tail: Promise.resolve(),
+      }
+      this.#putBatch = batch
+    }
+    const target = batch
+    const read = this.#registers.read(name)
+    const pending = target.tail
+      .then(async () => {
+        const register = await read
+        const current = buffer.snapshot()
+        const snapshot = target.snapshot
+        if (
+          !register ||
+          this.#generation !== target.generation ||
+          buffer.revision !== target.revision ||
+          current.lines !== snapshot.lines ||
+          current.cursor !== snapshot.cursor ||
+          current.selection?.anchor !== snapshot.selection?.anchor ||
+          current.selection?.head !== snapshot.selection?.head ||
+          current.nextObjectId !== snapshot.nextObjectId
+        )
+          return
+        this.#put(
+          { ...ctx, cursor: buffer.positionAt(buffer.cursor), offset: buffer.cursor },
+          following,
+          register
+        )
+        target.revision = buffer.revision
+        target.snapshot = buffer.snapshot()
+      })
+      .catch((error: unknown) => {
+        if (this.#onError) this.#onError(error)
+        else {
+          // oxlint-disable-next-line no-console
+          console.error("Vim clipboard paste failed:", error)
+        }
+      })
+      .finally(() => {
+        this.#pendingOperations.delete(pending)
+        if (!this.#pendingOperations.size) this.#putBatch = undefined
+      })
+    target.tail = pending
+    this.#pendingOperations.add(pending)
+    this.#track(pending)
+  }
+
+  #put(
+    { buf: buffer, count, offset: cursor }: VimContext,
+    following: boolean,
+    register: Readonly<VimRegister>
+  ): void {
+    let payload = register.fragment ?? textFragment(register.text)
+    if (!fragmentLength(payload)) return
+    if (register.linewise && !documentText(payload.lines).endsWith("\n"))
+      payload = joinFragments(payload, textFragment("\n"))
+    let fragment = joinFragments(...Array.from({ length: count }, () => payload))
+    let at = following ? buffer.after(cursor) : cursor
+    if (register.linewise) {
+      const line = lineRange(buffer.text, cursor)
+      at = following ? line.end : line.start
+      if (at === buffer.length && at > 0 && !buffer.text.endsWith("\n"))
+        fragment = joinFragments(
+          textFragment("\n"),
+          sliceFragment(fragment.lines, 0, fragmentLength(fragment) - 1)
+        )
+    }
+    const length = fragmentLength(fragment)
+    const leadingNewline = documentText(fragment.lines).startsWith("\n")
+    buffer.replaceFragment(at, at, fragment)
+    buffer.cursor = normalPosition(
+      buffer,
+      register.linewise ? at + Number(leadingNewline) : buffer.before(at + length)
+    )
+  }
+}

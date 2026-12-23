@@ -498,6 +498,16 @@ export async function editConfig(app: App, opts: { scope?: "user" | "project" } 
       options: [10, 20, 30, 40],
       prop: ["ui", "treeHeight"],
     }),
+    toggle({
+      desc: "Vim mode",
+      name: "Vim Mode",
+      prop: ["vim", "enabled"],
+    }),
+    toggle({
+      desc: "Vim mode: yank to system clipboard",
+      name: "Vim Mode Clipboard",
+      prop: ["vim", "clipboard"],
+    }),
     option({
       desc: "Permissions preset to use",
       name: "Permissions Preset",

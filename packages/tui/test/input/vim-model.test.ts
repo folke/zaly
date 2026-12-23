@@ -1,0 +1,236 @@
+import type { RoutedKey } from "../../src/input/router.ts"
+
+import { afterEach, expect, test, vi } from "vitest"
+import { effect } from "../../src/core/reactive.ts"
+import { TextBuffer } from "../../src/input/buffer.ts"
+import { BufferView } from "../../src/input/view.ts"
+import { Vim, vimKeys } from "../../src/input/vim/index.ts"
+
+afterEach(() => vi.useRealTimers())
+
+function surface(vim: Vim, text = "one two") {
+  const buf = new TextBuffer({ text, cursor: 0 })
+  const view = new BufferView(buf)
+  const controller = vim.controller()
+  controller.attach!(view)
+  const send = (keys: string) => {
+    for (const token of vimKeys(keys)) {
+      const key: RoutedKey = {
+        alt: false,
+        ctrl: false,
+        meta: false,
+        shift: false,
+        name: token,
+        pattern: token,
+        text: token.length === 1 ? token : undefined,
+        stopped: false,
+        stop() {
+          this.stopped = true
+        },
+      }
+      controller.capture!(key, view)
+      if (!key.stopped) controller.key(key, view)
+    }
+  }
+  return { buf, view, controller, send }
+}
+
+test("mode reacts to focused view changes and retains each view's independent mode", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim)
+  const b = surface(vim)
+  const seen: (typeof vim.mode)[] = []
+  const off = effect(() => {
+    seen.push(vim.mode)
+  })
+  try {
+    vim.focus = a.view
+    a.send("i")
+    vim.focus = b.view
+    expect(vim.mode).toBe("normal")
+    vim.focus = a.view
+    expect(vim.mode).toBe("insert")
+    a.controller.unmount!(a.view)
+    expect(vim.mode).toBeUndefined()
+    expect(seen).toEqual([undefined, "normal", "insert", "normal", "insert", undefined])
+    a.controller.focus!(a.view)
+    expect(vim.mode).toBe("insert")
+  } finally {
+    off()
+  }
+})
+
+test("registers are shared by views but isolated between Vim instances", async () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim)
+  const b = surface(vim, "X")
+  vim.focus = a.view
+  a.send('"ayiw')
+  vim.focus = b.view
+  b.send('"ap')
+  expect(b.buf.text).toBe("Xone")
+  await expect(vim.getRegister("a")).resolves.toMatchObject({ text: "one" })
+  await expect(vim.getRegister()).resolves.toMatchObject({ text: "one" })
+  await expect(new Vim().getRegister("a")).resolves.toBeUndefined()
+})
+
+test("getRegister reads local values without IO and refreshes the clipboard for +", async () => {
+  const read = vi.fn().mockReturnValueOnce("external\r\n").mockReturnValueOnce("changed")
+  const vim = new Vim({
+    initialMode: "normal",
+    defaultRegister: "+",
+    clipboard: { read, write() {} },
+  })
+  const a = surface(vim)
+  vim.focus = a.view
+  a.send("yiw")
+  await vim.waitForIdle()
+  await expect(vim.getRegister()).resolves.toMatchObject({ text: "one" })
+  expect(read).not.toHaveBeenCalled()
+  await expect(vim.getRegister("+")).resolves.toMatchObject({ text: "external\n", linewise: true })
+  await expect(vim.getRegister("+")).resolves.toMatchObject({ text: "changed", linewise: false })
+  expect(read).toHaveBeenCalledTimes(2)
+  await expect(vim.getRegister("_")).resolves.toBeUndefined()
+})
+
+test("getRegister always returns a promise, including absent registers and clipboard providers", async () => {
+  const vim = new Vim()
+  for (const name of ['"', "a", "+", "_"]) {
+    const result = vim.getRegister(name)
+    expect(result).toBeInstanceOf(Promise)
+    await expect(result).resolves.toBeUndefined()
+  }
+})
+
+test("clipboard IO is ordered across different views of the same Vim", async () => {
+  const written = Promise.withResolvers<void>()
+  const read = vi.fn(() => "fresh")
+  const vim = new Vim({
+    initialMode: "normal",
+    defaultRegister: "+",
+    clipboard: { read, write: () => written.promise },
+  })
+  const a = surface(vim)
+  const b = surface(vim, "X")
+  vim.focus = a.view
+  a.send("yiw")
+  vim.focus = b.view
+  b.send("p")
+  await Promise.resolve()
+  expect(read).not.toHaveBeenCalled()
+  written.resolve()
+  await vim.waitForIdle()
+  expect(b.buf.text).toBe("Xfresh")
+})
+
+test("direct focus changes flush held text and cancel its timer", () => {
+  vi.useFakeTimers()
+  const vim = new Vim()
+  vim.map("jj", "<esc>", { mode: "i" })
+  const a = surface(vim, "")
+  const b = surface(vim, "")
+  vim.focus = a.view
+  a.send("j")
+  expect(a.buf.text).toBe("")
+  vim.focus = b.view
+  expect(a.buf.text).toBe("j")
+  vi.advanceTimersByTime(2000)
+  expect(a.buf.text).toBe("j")
+  expect(vim.mode).toBe("insert")
+})
+
+test.each(["clipboard", "mapping"] as const)(
+  "direct focus changes invalidate delayed %s results",
+  async (kind) => {
+    const pending = Promise.withResolvers<string>()
+    const vim = new Vim({
+      initialMode: "normal",
+      defaultRegister: "+",
+      clipboard: { read: () => pending.promise, write() {} },
+    })
+    vim.map("q", () => pending.promise)
+    const a = surface(vim)
+    const b = surface(vim)
+    vim.focus = a.view
+    a.send(kind === "clipboard" ? "p" : "q")
+    vim.focus = b.view
+    pending.resolve(kind === "clipboard" ? "late" : "dw")
+    await vim.waitForIdle()
+    expect(a.buf.text).toBe("one two")
+    expect(b.buf.text).toBe("one two")
+  }
+)
+
+test.each(["blur", "unmount", "detach"] as const)(
+  "%s preserves Visual line state with its anchor",
+  (hook) => {
+    const vim = new Vim({ initialMode: "normal" })
+    const a = surface(vim, "one\ntwo\nthree")
+    vim.focus = a.view
+    a.send("Vj")
+    expect(a.buf.selection).toEqual({ anchor: 0, head: 8 })
+    a.controller[hook]!(a.view)
+    expect(vim.mode).toBeUndefined()
+    const replacement = vim.controller()
+    replacement.focus!(a.view)
+    expect(vim.mode).toBe("visual")
+    a.send("j")
+    expect(a.buf.selection).toEqual({ anchor: 0, head: 13 })
+  }
+)
+
+test("focus loss cancels a pending operator without changing the retained view", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim)
+  vim.focus = a.view
+  a.send("2d")
+  expect(vim.mode).toBe("operator")
+  vim.focus = undefined
+  a.controller.focus!(a.view)
+  expect(vim.mode).toBe("normal")
+  a.send("w")
+  expect(a.buf.text).toBe("one two")
+  expect(a.buf.cursor).toBe(4)
+})
+
+test.each([
+  ["d", "Delete"],
+  ["c", "Change"],
+  ["y", "Yank"],
+] as const)("%s exposes a reactive pending operator description", (keys, desc) => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim)
+  vim.focus = a.view
+  const seen: (typeof vim.operator)[] = []
+  const off = effect(() => {
+    seen.push(vim.operator)
+  })
+  try {
+    a.send(`2${keys}3`)
+    expect(vim.operator).toEqual({ keys, desc })
+    a.send("w")
+    expect(vim.operator).toBeUndefined()
+    expect(seen).toEqual([undefined, { keys, desc }, undefined])
+  } finally {
+    off()
+  }
+})
+
+test("operator metadata uses the originating mapping notation and optional description", () => {
+  const vim = new Vim({ initialMode: "normal", leader: "," })
+  vim.map("<leader>U", () => ({ operator() {} }), { desc: "Uppercase" })
+  vim.map("q", () => ({ operator() {} }))
+  const a = surface(vim)
+  const b = surface(vim)
+  vim.focus = a.view
+  a.send("2,U")
+  expect(vim.operator).toEqual({ keys: "<leader>U", desc: "Uppercase" })
+  a.send("g")
+  expect(vim.operator).toEqual({ keys: "<leader>U", desc: "Uppercase" })
+  a.send("<esc>q")
+  expect(vim.operator).toEqual({ keys: "q", desc: undefined })
+  vim.focus = b.view
+  expect(vim.operator).toBeUndefined()
+  vim.focus = a.view
+  expect(vim.operator).toBeUndefined()
+})

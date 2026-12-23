@@ -48,6 +48,19 @@ Stream growth uses a deliberate `\n\r<clearLine><content>` pattern at `terminal.
 
 When rows _change_ in the tracked region (state mutation on a still-live node), the stream surface rewrites them in place at their absolute position. Rows scrolling into scrollback during growth do so _after_ the in-place rewrites, so the new bytes land in history — not stale bytes.
 
+## Native cursor
+
+Input widgets emit zero-width position anchors rather than drawing a caret in
+text. After final stream, UI, and overlay composition, the renderer finds the
+focused node's surviving anchor and restores the terminal cursor there with the
+node's requested shape. Missing, clipped, covered, or terminal-unfocused anchors
+leave the cursor hidden.
+
+The cursor is hidden while painting and shown after all frame writes. Changes
+only to anchor positions or cursor shape do not repaint unchanged text rows.
+Cursor shape and visibility are reset when releasing the terminal, including
+handoff to an external editor.
+
 ## Further reading
 
 - [Invalidation](./invalidation) — how the cascade works and why `hadCache` matters.

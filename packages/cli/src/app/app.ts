@@ -5,6 +5,7 @@ import type { ActionDef, Actions, Node, Renderer, SignalStore } from "@zaly/tui"
 import type { CliContext } from "../core/ctx.ts"
 import type { Span } from "../core/timings.ts"
 import type { Composer } from "./composer.ts"
+import type { AppInput } from "./input.ts"
 
 import { defaultSettings, resolveStreamMode } from "@zaly/config"
 import { createRenderer, createStore, effect, memo, signal, toAccessor, untrack } from "@zaly/tui"
@@ -35,6 +36,7 @@ export class App {
   #renderer!: Renderer
   #notifier!: Notifier
   #picker!: Picker
+  #inputs?: AppInput
   #composer!: Composer
   // Logs added during the loading phase are sticky until the agent is ready,
   // so that the user can see them (will be at the bottom of the stream)
@@ -90,6 +92,10 @@ export class App {
 
   get state(): InternalAppState {
     return this.#state
+  }
+
+  get vim() {
+    return this.#inputs?.vim
   }
 
   get composer(): Composer {
@@ -148,10 +154,12 @@ export class App {
     return this.#ctx.exiting
   }
 
-  async yank(text: string) {
-    const { clipboard } = await import("@zaly/tui/clipboard")
-    const ok = await this.ctx.logger.try(() => clipboard.write(text))
-    if (ok)
+  async yank(text: string, opts: { notify?: boolean } = {}) {
+    const ok = await this.ctx.logger.try(async () => {
+      const { clipboard } = await import("@zaly/tui/clipboard")
+      return clipboard.write(text)
+    })
+    if (ok && opts.notify !== false)
       this.notify(`Copied ${text.length} characters to clipboard`, {
         level: "info",
         timeout: 2000,
@@ -161,9 +169,10 @@ export class App {
 
   /** Phase A — synchronous UI. No agent, no session. */
   async #initRenderer(): Promise<void> {
-    const [{ box }, { createComposer }] = await Promise.all([
+    const [{ box }, { createComposer }, { createAppInput }] = await Promise.all([
       import("@zaly/tui/widgets/box"),
       import("./composer.ts"),
+      import("./input.ts"),
     ])
     const mode = this.ctx.flags.renderer ?? this.$.ui.renderer
 
@@ -224,7 +233,8 @@ export class App {
     if (this.isExiting()) return
     this.#ctx.notify = this.notify
 
-    this.#composer = createComposer(this)
+    this.#inputs = await createAppInput(this)
+    this.#composer = await createComposer(this)
     this.#renderer.ui.add(() =>
       appUi({ app: this, composer: this.#composer, widgets: this.#ctx.widgets })
     )
@@ -315,6 +325,15 @@ export class App {
     })
   }
 
+  loadPlugins(span?: Span): Promise<number> {
+    const plugins = this.ctx.plugins
+    return plugins.load({
+      span,
+      state: this.#state,
+      vim: () => this.vim,
+    })
+  }
+
   /** Phase B — load session first (cheap), paint replay, then build
    *  the agent (heavy). The user sees their conversation history
    *  before model resolution finishes. */
@@ -342,9 +361,7 @@ export class App {
 
       const session = run("session", () => this.ctx.session())
       const plugins = run("plugins", (tt) =>
-        this.ctx.plugins
-          .load({ span: tt, state: this.#state })
-          .then((count) => this.track({ plugins: { count, ms: tt.duration } }))
+        this.loadPlugins(tt).then((count) => this.track({ plugins: { count, ms: tt.duration } }))
       )
 
       // Let both startup tasks finish before propagating either failure.
@@ -410,7 +427,7 @@ export class App {
 
   async reload(): Promise<void> {
     await this.#ctx.config.refresh()
-    await this.#ctx.plugins.load({ state: this.#state })
+    await this.loadPlugins()
     await this.loadResources()
     this.notify("Plugins & resources **reloaded**.")
   }
