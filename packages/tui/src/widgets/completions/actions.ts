@@ -40,7 +40,8 @@ export function actionsSource(opts: ActionsSourceOptions): CompletionSource<Acti
 
   return {
     accept(item): undefined {
-      opts.actions.dispatch(item.id, { source: "autocomplete" })
+      const tid = item.id
+      setImmediate(() => opts.actions.dispatch(tid, { source: "autocomplete" }))
       return undefined
     },
     complete(_query, match): ActionCompletionItem[] {

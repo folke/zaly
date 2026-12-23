@@ -279,7 +279,6 @@ export function appActions({ app }: { app: App }) {
               )
               return ret.join(" ")
             },
-            restoreInput: false,
           })
           if (sel) next = sel.name
         }
