@@ -68,6 +68,7 @@ import { VimMap } from '@zaly/tui/vim';
 import { VimMapOptions } from '@zaly/tui/vim';
 import { VimMapping } from '@zaly/tui/vim';
 import { VimMode } from '@zaly/tui/vim';
+import { VimOptionValues } from '@zaly/tui/vim';
 import { VimRegister } from '@zaly/tui/vim';
 import { VimState } from '@zaly/tui/vim';
 import { WidgetFactory } from '@zaly/tui/widgets/widget';
@@ -477,6 +478,8 @@ export class VimApi {
         keys: string;
         desc?: string;
     }> | undefined;
+    // (undocumented)
+    get opt(): VimOptionValues;
 }
 
 // @public (undocumented)

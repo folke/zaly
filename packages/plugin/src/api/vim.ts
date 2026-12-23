@@ -1,5 +1,12 @@
 import type { BufferView } from "@zaly/tui"
-import type { VimMap, VimMapOptions, VimMapping, VimMode, VimRegister } from "@zaly/tui/vim"
+import type {
+  VimMap,
+  VimMapOptions,
+  VimMapping,
+  VimMode,
+  VimOptionValues,
+  VimRegister,
+} from "@zaly/tui/vim"
 import type { Plugin } from "../host/plugin.ts"
 
 export class VimApi {
@@ -13,6 +20,17 @@ export class VimApi {
   get #vim() {
     this.#plugin.assertActive()
     return this.#plugin.host.vim
+  }
+
+  get opt(): VimOptionValues {
+    return (
+      this.#vim?.opts ?? {
+        leader: " ",
+        tabWidth: 4,
+        timeoutlen: 1000,
+        wrap: "word",
+      }
+    )
   }
 
   get mode(): VimMode | undefined {
