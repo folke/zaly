@@ -1,0 +1,472 @@
+export type NeovimRegister = { text: string; linewise: boolean; blockwise?: number }
+export type NeovimState = {
+  text: string
+  cursor: number
+  mode: "normal" | "insert" | "replace" | "visual" | "visual-block"
+  selection?: { anchor: number; head: number }
+  block?: { anchor: number; head: number; left: number; right: number }
+  viewport?: { top: number; width: number; height: number }
+  registers: Record<string, NeovimRegister>
+}
+export type NeovimCase = {
+  name: string
+  text: string
+  cursor: number
+  keys: string[]
+  seed?: Record<string, NeovimRegister>
+  /** Controlled geometry for wrapped-row and viewport motions. */
+  layout?: { width: number; height: number }
+  /** A known mismatch, not an accepted alternative to Neovim behavior. */
+  gap?: string
+}
+export type NeovimFixture = {
+  neovim: { version: string; options: Record<string, string | boolean> }
+  cases: Record<
+    string,
+    {
+      input: Pick<NeovimCase, "text" | "cursor" | "keys" | "seed" | "layout">
+      states: NeovimState[]
+    }
+  >
+}
+
+// oxlint-disable-next-line eslint/max-params -- Fixture rows list name, text, cursor, keys, and optional gap.
+function scenario(
+  name: string,
+  text: string,
+  cursor: number,
+  keys: string | string[],
+  gap?: string
+): NeovimCase {
+  return {
+    name,
+    text,
+    cursor,
+    keys: typeof keys === "string" ? [keys] : keys,
+    ...(gap ? { gap } : {}),
+  }
+}
+
+/** Complete key sequences; each array entry is an independently observed checkpoint. */
+export const neovimCases: NeovimCase[] = [
+  scenario("left", "one two", 4, "h"),
+  scenario("right", "one two", 0, "3l"),
+  scenario("logical down", "abcdef\nx\nabcdef", 4, "2j"),
+  scenario("logical up", "abcdef\nx\nabcdef", 13, "2k"),
+  scenario("word forward", "one, two three", 0, "2w"),
+  scenario("word backward", "one, two three", 9, "2b"),
+  scenario("word end", "one, two three", 0, "2e"),
+  scenario("WORD forward", "one,two three", 0, "W"),
+  scenario("WORD backward", "one,two three", 8, "B"),
+  scenario("WORD end", "one,two three", 0, "E"),
+  scenario("line start", "  one two", 5, "0"),
+  scenario("first nonblank", "  one two", 5, "^"),
+  scenario("line end", "one\ntwo\nthree", 0, "$"),
+  scenario("counted line end", "one\ntwo\nthree", 0, "2$"),
+  scenario("counted first line", "one\ntwo\nthree", 0, "2gg"),
+  scenario("counted last line", "one\ntwo\nthree", 0, "2G"),
+  scenario("last line", "one\ntwo\nthree", 0, "G"),
+  scenario("unicode motion", "a😀éz", 0, ["l", "l", "h"]),
+  scenario("combining motion", "ae\u0301z", 0, ["l", "l", "h"]),
+  scenario("combining Visual", "ae\u0301z", 1, ["v", "y"]),
+  scenario("delete word", "one two three", 0, "dw"),
+  scenario("delete to word end", "one two", 0, "de"),
+  scenario("delete backward", "abc", 1, "dh"),
+  scenario("delete forward", "abc", 1, "dl"),
+  scenario("delete line end", "one two\nnext", 4, "d$"),
+  scenario("delete line start", "one two", 4, "d0"),
+  scenario("delete line", "one\ntwo\nthree", 4, "dd"),
+  scenario("delete final line", "one\ntwo", 4, "dd", "linewise register lacks a final newline"),
+  scenario("delete downward", "one\ntwo\nthree", 0, "dj"),
+  scenario("delete upward", "one\ntwo\nthree", 4, "dk"),
+  scenario("operator count", "one two three four", 0, "2dw"),
+  scenario("motion count", "one two three four", 0, "d2w"),
+  scenario("multiplied counts", "one two three four five six seven", 0, "2d3w"),
+  scenario("delete character", "a😀bc", 1, "x"),
+  scenario("counted delete character", "abcdef", 1, "3x"),
+  scenario("yank word", "one two", 0, "yiw"),
+  scenario("yank line and put", "one\ntwo", 0, ["yy", "p"]),
+  scenario("inner word", "one two three", 5, "diw"),
+  scenario("around word", "one two three", 5, "daw"),
+  scenario("inner WORD", "one,two three", 3, "diW"),
+  scenario("around WORD", "one,two three", 3, "daW"),
+  scenario("inner parentheses", "call(a + b)", 7, "di("),
+  scenario("around parentheses", "call(a + b)", 7, "da("),
+  scenario("nested parentheses", "((a)(x))", 5, "2di("),
+  scenario("inner brackets", "a[b c]d", 3, "di["),
+  scenario("around braces", "a{b c}d", 3, "da{"),
+  scenario("inner double quotes", 'say "hello" now', 7, 'di"'),
+  scenario("inner single quotes", "say 'hello' now", 7, "di'"),
+  scenario("inner backticks", "say `hello` now", 7, "di`"),
+  scenario("change word", "one two", 0, "cwX<Esc>"),
+  scenario("change final word character", "one two", 2, "cwX<Esc>"),
+  scenario("change line", "one\ntwo\nthree", 4, "ccX<Esc>"),
+  scenario("insert undo", "abc", 0, ["iXY<Esc>", "u"]),
+  scenario(
+    "insert undo redo",
+    "abc",
+    0,
+    ["iXY<Esc>", "u", "<C-r>"],
+    "redo restores the pre-undo cursor instead of edit start"
+  ),
+  scenario("append", "abc", 0, "aX<Esc>"),
+  scenario("insert nonblank", "  abc", 4, "IX<Esc>"),
+  scenario("append line end", "abc", 0, "AX<Esc>"),
+  scenario("open below", "  abc", 2, "oX<Esc>"),
+  scenario("open above", "  abc", 2, "OX<Esc>"),
+  scenario("visual character", "abcdef", 1, ["vll", "y"]),
+  scenario("visual checkpoints", "abcdef", 1, ["v", "l", "h", "<Esc>"]),
+  scenario("unicode Visual selection", "a😀éz", 1, ["v", "l", "y"]),
+  scenario("visual backward", "abcdef", 4, ["vhh", "y"]),
+  scenario("visual line", "one\ntwo\nthree", 1, ["Vj", "y"]),
+  scenario("visual delete", "abcdef", 1, "vlld"),
+  scenario("visual change", "abcdef", 1, "vllcX<Esc>"),
+  scenario("delete word at newline", "one two\nthree", 4, "dw", "word operator includes newline"),
+  scenario("yank word at newline", "one two\nthree", 4, "yw", "word operator includes newline"),
+  scenario("word stops on blank line", "one\n\ntwo", 0, "w", "word skips empty lines"),
+  scenario(
+    "Space crosses newline",
+    "ab\ncd",
+    1,
+    "<Space>",
+    "Space does not follow Neovim whichwrap defaults"
+  ),
+  scenario(
+    "Backspace crosses newline",
+    "ab\ncd",
+    3,
+    "<BS>",
+    "Backspace does not follow Neovim whichwrap defaults"
+  ),
+  scenario(
+    "gg preserves column",
+    "  one\n  two",
+    10,
+    "gg",
+    "line jump ignores Neovim startofline default"
+  ),
+  scenario("quote ahead", 'say "hello" now', 0, 'yi"', "text object does not search ahead"),
+  scenario("parentheses ahead", "call(one)", 0, "yi(", "text object does not search ahead"),
+  scenario(
+    "around quote whitespace",
+    'a "hello" next',
+    4,
+    'da"',
+    "quote object excludes adjacent whitespace"
+  ),
+  scenario(
+    "counted inner word",
+    "one two three",
+    0,
+    "2yiw",
+    "inner word count skips whitespace objects"
+  ),
+  scenario("counted quote", 'a "hello" next', 4, '2yi"', "quote count treated as nesting depth"),
+  scenario("counted insert", "abc", 0, "2iX<Esc>", "insert count ignored"),
+  scenario("counted open", "abc", 0, "2o<Esc>", "open-line count ignored"),
+  scenario("visual x", "abc\ndef\nghi", 1, "Vx", "x is Normal-only"),
+  scenario("visual put", "abcdef", 1, "yiwvlp", "put is Normal-only"),
+  scenario("find forward", "a,b,c", 0, "2f,", "character-find motions missing"),
+  scenario("find backward", "a,b,c", 4, "F,", "character-find motions missing"),
+  scenario("till forward", "a,b,c", 0, "2t,", "character-find motions missing"),
+  scenario("till backward", "a,b,c", 4, "2T,", "character-find motions missing"),
+  scenario("find repeat", "a,b,c", 0, "f,;", "character-find repeat missing"),
+  scenario("find reverse", "a,b,c", 0, "f,;,", "character-find repeat missing"),
+  scenario("delete till", "hello, world", 0, "dt,", "character-find operator motions missing"),
+  scenario("paragraph motion", "first\n\nsecond", 0, "}", "paragraph motions missing"),
+  scenario("paragraph object", "first\nline\n\nsecond", 0, "dip", "paragraph objects missing"),
+  scenario("around paragraph", "first\nline\n\nsecond", 0, "dap", "paragraph objects missing"),
+  scenario("match delimiter", "call(one)", 4, "%", "delimiter motion missing"),
+  scenario("previous word end", "one two", 4, "ge", "previous word-end motion missing"),
+  scenario("delete end shortcut", "one two", 4, "D", "D missing"),
+  scenario("change end shortcut", "one two", 4, "CX<Esc>", "C missing"),
+  scenario("delete backward shortcut", "abc", 1, "X", "X missing"),
+  scenario("substitute character", "abc", 1, "sX<Esc>", "s missing"),
+  scenario("substitute line", "one\ntwo", 0, "SX<Esc>", "S missing"),
+  scenario("Neovim Y default", "one two", 4, "Y", "Y missing"),
+  scenario("replace character", "abc", 1, "rX", "r missing"),
+  scenario("replace mode", "abc", 0, "RXY<Esc>", "R missing"),
+  scenario("join lines", "one\ntwo", 0, "J", "J missing"),
+  scenario("join without space", "one\ntwo", 0, "gJ", "gJ missing"),
+  scenario("toggle case", "Abc", 0, "~", "case operators missing"),
+  scenario("uppercase word", "one two", 0, "gUiw", "case operators missing"),
+  scenario("dot repeat", "one two three", 0, ["dw", "."], "dot repeat missing"),
+  scenario("swap Visual endpoint", "abcdef", 1, "vllo", "Visual endpoint swap missing"),
+  scenario("reselect Visual", "abcdef", 1, ["vll<Esc>", "gv"], "Visual reselection missing"),
+  {
+    ...scenario("put before", "X", 0, "P"),
+    seed: { '"': { text: "one", linewise: false } },
+  },
+  {
+    ...scenario("counted put", "X", 0, "2p"),
+    seed: { '"': { text: "one", linewise: false } },
+  },
+  scenario("named register", "one two", 0, ['"ayiw', 'w"ap']),
+  scenario("black-hole delete", "one two", 0, ["yiw", '"_dw', "p"]),
+]
+
+// Remaining motions from the review, including their ordinary operator compositions.
+for (const [name, text, cursor, keys, gap] of [
+  ["paragraph backward", "first\n\nsecond", 10, "{", "paragraph motions missing"],
+  ["previous WORD end", "one,two three", 8, "gE", "previous word-end motion missing"],
+  ["next nonblank line", "  one\n    two\n three", 3, "+", "nonblank line motions missing"],
+  ["previous nonblank line", "  one\n    two\n three", 12, "-", "nonblank line motions missing"],
+  ["Enter motion", "  one\n    two", 3, "<CR>", "Enter nonblank motion missing"],
+  ["counted nonblank line", "  one\n    two\n three", 3, "2_", "underscore motion missing"],
+  ["last nonblank", "one two   ", 0, "g_", "last nonblank motion missing"],
+  ["column motion", "abcdef", 0, "4|", "column motion missing"],
+  [
+    "sentence forward",
+    "First sentence.  Second sentence!  Third.",
+    0,
+    ")",
+    "sentence motions missing",
+  ],
+  [
+    "sentence backward",
+    "First sentence.  Second sentence!  Third.",
+    25,
+    "(",
+    "sentence motions missing",
+  ],
+  [
+    "delete paragraph motion",
+    "first\nline\n\nsecond",
+    0,
+    "d}",
+    "paragraph operator motions missing",
+  ],
+  ["yank previous word end", "one two", 5, "yge", "previous word-end operator motions missing"],
+  ["delete matching delimiter", "call(one)", 4, "d%", "delimiter operator motion missing"],
+  ["counted percent line", "one\ntwo\nthree\nfour", 0, "50%", "percentage line motion missing"],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, keys, gap))
+
+// Text objects: prose, markup, all existing delimiters, and Vim-specific whitespace rules.
+for (const [name, text, cursor, keys, gap] of [
+  [
+    "inner sentence",
+    "First sentence.  Second sentence!  Third.",
+    20,
+    "dis",
+    "sentence objects missing",
+  ],
+  [
+    "around sentence",
+    "First sentence.  Second sentence!  Third.",
+    20,
+    "das",
+    "sentence objects missing",
+  ],
+  ["inner angle brackets", "a<hello>b", 4, "di<lt>", "angle-bracket objects missing"],
+  ["around angle brackets", "a<hello>b", 4, "da>", "angle-bracket objects missing"],
+  ["inner tag", "<p>hello</p>", 5, "dit", "tag objects missing"],
+  ["around tag", "<p>hello</p>", 5, "dat", "tag objects missing"],
+  ["nested tag", "<p><b>hello</b></p>", 8, "2dit", "tag objects missing"],
+  ["counted paragraph object", "one\n\ntwo\n\nthree", 0, "2dip", "paragraph objects missing"],
+  ["Visual paragraph object", "one\nline\n\ntwo", 1, ["vip", "y"], "paragraph objects missing"],
+  ["empty inner word", "", 0, "yiw", undefined],
+  ["inner whitespace word", "one   two", 4, "yiw", undefined],
+  ["counted whitespace word", "one   two", 4, "2yiw", undefined],
+  ["quote escape", String.raw`say "a\"b" now`, 7, 'yi"', undefined],
+  ["nested braces", "{a {b} c}", 4, "2yi{", undefined],
+  ["nested brackets", "[a [b] c]", 4, "2ya[", undefined],
+  ["empty parentheses change", "call()", 5, "ci(X<Esc>", undefined],
+  ["around word at line end", "one two\nnext", 4, "daw", undefined],
+  ["counted around word", "one two three", 0, "2yaw", undefined],
+  [
+    "counted inner WORD",
+    "one,two three four",
+    0,
+    "2yiW",
+    "inner WORD count skips whitespace objects",
+  ],
+  [
+    "Visual repeated word object",
+    "one two three",
+    0,
+    ["viw", "iw", "y"],
+    "Visual text-object expansion missing",
+  ],
+] as const)
+  neovimCases.push(
+    scenario(name, text, cursor, [...(typeof keys === "string" ? [keys] : keys)], gap)
+  )
+
+// Character finds: direction, repeats, counts, failure, spaces, Unicode and Visual/operator mode.
+for (const [name, text, cursor, keys] of [
+  ["find absent character", "abc", 0, "fz"],
+  ["find space", "one two three", 0, "f<Space>"],
+  ["till space", "one two three", 0, "t<Space>"],
+  ["find Unicode", "aébéz", 0, "2fé"],
+  ["find emoji", "a😀b😀z", 0, "2f😀"],
+  ["find backwards count", "a,b,c,d", 6, "2F,"],
+  ["find repeat count", "a,b,c,d", 0, "f,2;"],
+  ["find repeated till", "a,b,c,d", 0, "t,;"],
+  ["reverse find repeat", "a,b,c,d", 6, "F,;"],
+  ["failed find then repeat", "a,b,c", 0, "f,fx;"],
+  ["delete find forward", "a,b,c", 0, "df,"],
+  ["delete find backward", "a,b,c", 4, "dF,"],
+  ["delete till backward", "a,b,c,d", 6, "d2T,"],
+  ["change find", "one,two", 0, "cf,X<Esc>"],
+  ["yank find", "one,two", 0, "yf,"],
+  ["find multiplied count", "a,b,c,d,e", 0, "2d2f,"],
+  ["Visual find", "one,two,three", 0, ["vf,", "y"]],
+  ["Visual backwards find", "one,two,three", 8, ["vF,", "y"]],
+] as const)
+  neovimCases.push(
+    scenario(
+      name,
+      text,
+      cursor,
+      typeof keys === "string" ? keys : [...keys],
+      name === "find absent character" ? undefined : "character-find semantics missing"
+    )
+  )
+
+// Edit shortcuts, case/indent/format operators, and counts.
+for (const [name, text, cursor, keys, gap] of [
+  ["counted delete end", "one\ntwo\nthree", 1, "2D", "D missing"],
+  ["counted change end", "one\ntwo\nthree", 1, "2CX<Esc>", "C missing"],
+  ["counted backward delete", "abcdef", 4, "2X", "X missing"],
+  ["counted substitute", "abcdef", 1, "3sX<Esc>", "s missing"],
+  ["counted substitute line", "one\ntwo\nthree", 0, "2SX<Esc>", "S missing"],
+  ["counted Neovim Y", "one\ntwo\nthree", 1, "2Y", "Y missing"],
+  ["counted replacement", "abcdef", 1, "3rX", "r missing"],
+  ["replace with space", "abc", 1, "r<Space>", "r missing"],
+  ["replace Unicode", "a😀b", 1, "ré", "r missing"],
+  ["replace newline", "abcd", 1, "r<CR>", "r missing"],
+  ["replace mode checkpoints", "abcdef", 1, ["R", "XY", "<BS>", "<Esc>"], "R missing"],
+  ["counted replace mode", "abcdef", 0, "2RXY<Esc>", "R missing"],
+  ["lowercase operator", "ONE Two", 0, "guiw", "case operators missing"],
+  ["toggle-case operator", "One Two", 0, "g~iw", "case operators missing"],
+  ["uppercase line", "one two\nthree", 1, "gUU", "case operators missing"],
+  ["counted toggle case", "AbCd", 0, "3~", "case operators missing"],
+  ["indent operator", "one\ntwo\nthree", 0, ">j", "indent operators missing"],
+  ["indent line", "one\ntwo", 0, ">>", "indent operators missing"],
+  ["unindent line", "\tone\n\ttwo", 1, "<lt><lt>", "indent operators missing"],
+  ["counted indent", "one\ntwo\nthree", 0, "2>>", "indent operators missing"],
+  ["reindent operator", "if (x) {\nvalue();\n}", 0, "=G", "reindent operator missing"],
+  ["reindent line", "if (x) {\nvalue();\n}", 9, "==", "reindent operator missing"],
+  [
+    "format paragraph",
+    "one two three four five six seven eight nine ten ".repeat(4),
+    0,
+    "gqap",
+    "format operators missing",
+  ],
+  [
+    "format keep cursor",
+    "one two three four five six seven eight nine ten ".repeat(4),
+    15,
+    "gwip",
+    "format operators missing",
+  ],
+  ["counted join", "one\n two\nthree\nfour", 0, "3J", "join commands missing"],
+  ["counted join no space", "one\n two\nthree\nfour", 0, "3gJ", "join commands missing"],
+  ["counted append", "abc", 0, "2aX<Esc>", "insert count ignored"],
+  ["counted I", "  abc", 3, "2IX<Esc>", "insert count ignored"],
+  ["counted A", "abc", 0, "2AX<Esc>", "insert count ignored"],
+  ["counted O", "  abc", 2, "2OX<Esc>", "open-line count ignored"],
+  ["insert checkpoints", "abc", 1, ["i", "XY", "<Esc>"], undefined],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, typeof keys === "string" ? keys : [...keys], gap))
+
+// Visual-mode editing is distinct from Normal-mode aliases.
+for (const [name, text, cursor, keys] of [
+  ["Visual P", "abcdef", 1, "yiwvlP"],
+  ["Visual character x", "abcdef", 1, "vllx"],
+  ["Visual D", "one\ntwo\nthree", 1, "vjD"],
+  ["Visual C", "one\ntwo\nthree", 1, "vjCX<Esc>"],
+  ["Visual replacement", "abcdef", 1, "vllrX"],
+  ["Visual uppercase", "one two", 0, "viwU"],
+  ["Visual lowercase", "ONE two", 0, "viwu"],
+  ["Visual toggle", "One two", 0, "viw~"],
+  ["Visual indent", "one\ntwo\nthree", 0, "Vj>"],
+  ["Visual unindent", "\tone\n\ttwo", 0, "Vj<lt>"],
+  ["Visual join", "one\ntwo\nthree", 0, "VjJ"],
+  ["Visual join no space", "one\n two\nthree", 0, "VjgJ"],
+  ["Visual line endpoint", "one\ntwo\nthree", 1, ["Vj", "o", "y"]],
+  ["Visual reselect after edit", "abcdef", 1, ["vlld", "gv"]],
+] as const)
+  neovimCases.push(
+    scenario(
+      name,
+      text,
+      cursor,
+      typeof keys === "string" ? keys : [...keys],
+      "Visual editing feature missing"
+    )
+  )
+
+// Dot must replay semantic edits, not stored byte ranges or keystrokes from another input.
+for (const [name, text, cursor, keys] of [
+  ["dot insert", "one two", 0, ["iX<Esc>", "w", "."]],
+  ["dot change", "one two three", 0, ["cwX<Esc>", "w", "."]],
+  ["dot replacement", "abc def", 0, ["rX", "w", "."]],
+  ["dot put", "one two", 0, ["yiw", "p", "w", "."]],
+  ["dot count override", "one two three four five", 0, ["dw", "2."]],
+  ["dot change count", "one two three four", 0, ["2cwX<Esc>", "w", "."]],
+  ["dot named register", "one two three", 0, ['"ayiw', '"ap', "w", "."]],
+  ["dot repeat undo redo", "one two three", 0, ["dw", ".", "u", "<C-r>"]],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, [...keys], "dot repeat missing"))
+
+// Mark/jump and section motions; keep the jumplist local to each fixture case.
+for (const [name, text, cursor, keys] of [
+  ["mark exact position", "one two\nthree", 2, ["ma", "G", "`a"]],
+  ["mark line position", "  one\n  two", 4, ["ma", "G", "'a"]],
+  ["jump back", "one\ntwo\nthree", 0, ["G", "<C-o>"]],
+  ["jump forward", "one\ntwo\nthree", 0, ["G", "<C-o>", "<C-i>"]],
+  ["next section", "one\n{\ntwo\n}\n{\nthree\n}", 0, "]]"],
+  ["previous section", "one\n{\ntwo\n}\n{\nthree\n}", 14, "[["],
+] as const)
+  neovimCases.push(
+    scenario(
+      name,
+      text,
+      cursor,
+      typeof keys === "string" ? keys : [...keys],
+      "mark/jump or section motion missing"
+    )
+  )
+
+// Block selections record virtual columns and blockwise register width, not a fake contiguous range.
+for (const [name, keys] of [
+  ["block selection", ["<C-v>jl", "y"]],
+  ["block delete", ["<C-v>jld"]],
+  ["block change", ["<C-v>jlcX<Esc>"]],
+  ["block insert", ["<C-v>jI!<Esc>"]],
+  ["block append", ["<C-v>jA!<Esc>"]],
+] as const)
+  neovimCases.push(scenario(name, "abcd\nefgh\nijkl", 1, [...keys], "Visual block mode missing"))
+
+const wrapped = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+for (const [name, cursor, keys, gap] of [
+  ["screen row down", 2, "gj", undefined],
+  ["screen row up", 25, "gk", undefined],
+  ["screen row start", 25, "g0", "screen row boundary motions missing"],
+  ["screen row first nonblank", 25, "g^", "screen row boundary motions missing"],
+  ["screen row end", 25, "g$", "screen row boundary motions missing"],
+] as const)
+  neovimCases.push({
+    ...scenario(name, wrapped, cursor, keys, gap),
+    layout: { width: 20, height: 8 },
+  })
+
+const viewportText = Array.from(
+  { length: 40 },
+  (_, i) => `line${String(i + 1).padStart(2, "0")}`
+).join("\n")
+for (const keys of ["H", "M", "L", "<C-d>", "<C-u>", "<C-f>", "<C-b>", "zz", "zt", "zb"]) {
+  neovimCases.push({
+    ...scenario(
+      `viewport ${keys}`,
+      viewportText,
+      viewportText.indexOf("line20"),
+      keys,
+      "viewport motion missing"
+    ),
+    layout: { width: 20, height: 8 },
+  })
+}
