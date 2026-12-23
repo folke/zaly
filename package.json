@@ -39,7 +39,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/core": "^0.18.5",
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/node": "22.18.0",
     "@vitest/coverage-v8": "5.1.2",
     "@zaly/dev": "workspace:*",
