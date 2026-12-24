@@ -1,7 +1,7 @@
 import type { VimContext, VimMotionResult } from "../types.ts"
 import type { Motion, OffsetContext } from "./adapters.ts"
 
-import { before, after, kind, emptyLine, lineRange } from "../positions.ts"
+import { before, after, kind, emptyLine, lineRange, cursorColumn } from "../positions.ts"
 import { motion } from "./adapters.ts"
 import { change, yank } from "./operators.ts"
 
@@ -112,7 +112,13 @@ export function lineBoundary(
 }
 
 function vertical(ctx: OffsetContext, delta: -1 | 1) {
-  return { ...ctx.view.logicalMotion(ctx.cursor, delta * ctx.count, ctx.column), linewise: true }
+  const target = ctx.view.logicalMotion(ctx.cursor, delta * ctx.count, cursorColumn(ctx))
+  const row = ctx.buf.positionAt(ctx.cursor).line + delta * ctx.count
+  if (ctx.replaying && (row < 0 || row >= ctx.buf.lines.length)) {
+    ctx.api.cancel(ctx.view)
+    ctx.api.move(ctx.view, ctx.buf.positionAt(target.position))
+  }
+  return { ...target, linewise: true }
 }
 export const motions: Record<string, Motion> = {
   bigWordBack: (ctx) => word(ctx, "back", true),

@@ -53,6 +53,8 @@ export type VimMotionResult = {
 }
 
 export type VimOperatorResult = {
+  /** Override whether this operation is recorded for dot-repeat, including valid no-op transforms. */
+  record?: boolean
   mode?: "normal" | "insert" | "visual"
   position?: VimPosition
 } | void
@@ -105,6 +107,11 @@ export type VimOptionValues = {
   leader: string
   wrap: "word" | "char" | "none"
   tabWidth: number
+  /** Indentation columns; zero uses the target view's tab width. */
+  shiftWidth: number
+  expandTab: boolean
+  shiftRound: boolean
+  joinSpaces: boolean
   timeoutlen: number
 }
 

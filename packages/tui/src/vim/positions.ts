@@ -1,7 +1,17 @@
 import type { TextBuffer } from "../input/buffer.ts"
 import type { OffsetRange } from "./core/state.ts"
+import type { VimContext } from "./types.ts"
 
 import { graphemes } from "../input/buffer.ts"
+
+/** Vim's caret on a tab occupies its last display cell, unless a motion retains another column. */
+export function cursorColumn(ctx: Pick<VimContext, "buf" | "view" | "offset" | "column">): number {
+  if (ctx.column !== undefined) return ctx.column
+  const column = ctx.view.logicalMotion(ctx.offset, 0).column
+  return ctx.buf.text[ctx.offset] === "\t"
+    ? column + ctx.view.tabWidth - (column % ctx.view.tabWidth) - 1
+    : column
+}
 
 export function before(value: string, offset: number): number {
   return graphemes.segment(value).containing(offset - 1)?.index ?? 0

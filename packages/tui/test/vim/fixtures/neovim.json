@@ -11,11 +11,16 @@
       "clipboard": "",
       "comments": "s1:/*,mb:*,ex:*/,://,b:#,:%,:XCOMM,n:>,fb:-,fb:•",
       "cpoptions": "aABceFs_",
+      "expandtab": false,
+      "formatoptions": "tcqj",
       "iskeyword": "@,48-57,_,192-255",
+      "joinspaces": false,
       "matchpairs": "(:),{:},[:]",
       "paragraphs": "IPLPPPQPP TPHPLIPpLpItpplpipbp",
       "sections": "SHNHH HUnhsh",
       "selection": "inclusive",
+      "shiftround": false,
+      "shiftwidth": 8,
       "startofline": false,
       "tabstop": 8,
       "virtualedit": "",
@@ -17083,6 +17088,1780 @@
           "mode": "normal",
           "registers": {
             "\"": { "text": "One", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "shift word motion": {
+      "input": { "text": "one two\nthree", "cursor": 4, "keys": [">w"] },
+      "states": [
+        {
+          "text": "\tone two\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "shift backward motion": {
+      "input": { "text": "one two\nthree", "cursor": 4, "keys": [">0"] },
+      "states": [
+        {
+          "text": "\tone two\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "shift counted motion": {
+      "input": { "text": "one\ntwo\nthree\nfour", "cursor": 1, "keys": ["2>j"] },
+      "states": [
+        {
+          "text": "\tone\n\ttwo\n\tthree\nfour",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "shift doubled count": {
+      "input": { "text": "one\ntwo\nthree\nfour", "cursor": 1, "keys": ["2>2>"] },
+      "states": [
+        {
+          "text": "\tone\n\ttwo\n\tthree\n\tfour",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "shift paragraph": {
+      "input": { "text": "one\ntwo\n\nthree", "cursor": 0, "keys": [">ip"] },
+      "states": [
+        {
+          "text": "\tone\n\ttwo\n\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "shift whole buffer": {
+      "input": { "text": "one\n\ntwo\n", "cursor": 1, "keys": [">G"] },
+      "states": [
+        {
+          "text": "\tone\n\n\ttwo\n",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "shift empty buffer": {
+      "input": { "text": "", "cursor": 0, "keys": [">>"] },
+      "states": [
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "shift whitespace line": {
+      "input": { "text": "  \n\t\none", "cursor": 0, "keys": [">>"] },
+      "states": [
+        {
+          "text": "\t  \n\t\none",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "unshift short indent": {
+      "input": { "text": "   one\n next", "cursor": 4, "keys": ["<lt><lt>"] },
+      "states": [
+        {
+          "text": "one\n next",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "unshift mixed indent": {
+      "input": { "text": " \t  one\n next", "cursor": 4, "keys": ["<lt><lt>"] },
+      "states": [
+        {
+          "text": "  one\n next",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "unshift no indent redo": {
+      "input": { "text": "one\n\ttwo", "cursor": 0, "keys": ["<lt><lt>", "j."] },
+      "states": [
+        {
+          "text": "one\n\ttwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "shift undo redo": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 1, "keys": ["2>>", "u", "<C-r>"] },
+      "states": [
+        {
+          "text": "\tone\n\ttwo\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "\tone\n\ttwo\nthree",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "shift dot": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 1, "keys": [">>", "j."] },
+      "states": [
+        {
+          "text": "\tone\ntwo\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "\tone\n\ttwo\nthree",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "shift dot override": {
+      "input": { "text": "one\ntwo\nthree\nfour", "cursor": 0, "keys": [">>", "j2."] },
+      "states": [
+        {
+          "text": "\tone\ntwo\nthree\nfour",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "\tone\n\ttwo\n\tthree\nfour",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "shift reversed Visual": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 5, "keys": ["vkh>", "gv"] },
+      "states": [
+        {
+          "text": "\tone\n\ttwo\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "\tone\n\ttwo\nthree",
+          "cursor": 0,
+          "mode": "visual",
+          "selection": { "anchor": 7, "head": 0 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "shift counted Visual": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 0, "keys": ["Vj3>", "gv", "<lt>"] },
+      "states": [
+        {
+          "text": "\t\t\tone\n\t\t\ttwo\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "\t\t\tone\n\t\t\ttwo\nthree",
+          "cursor": 7,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 14 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "\t\tone\n\t\ttwo\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "shift Visual dot": {
+      "input": { "text": "one\ntwo\nthree\nfour", "cursor": 0, "keys": ["Vj>", "jj."] },
+      "states": [
+        {
+          "text": "\tone\n\ttwo\nthree\nfour",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "\tone\n\ttwo\n\tthree\n\tfour",
+          "cursor": 10,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "shift Visual dot count": {
+      "input": { "text": "one\ntwo\nthree\nfour", "cursor": 0, "keys": ["Vj>", "jj2."] },
+      "states": [
+        {
+          "text": "\tone\n\ttwo\nthree\nfour",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "\tone\n\ttwo\nthree\nfour",
+          "cursor": 19,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "shift tab cursor column": {
+      "input": { "text": "\tone\nabcdefghijk", "cursor": 0, "keys": [">>", "j"] },
+      "states": [
+        {
+          "text": "\t\tone\nabcdefghijk",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "\t\tone\nabcdefghijk",
+          "cursor": 13,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "unshift tab Visual cursor": {
+      "input": { "text": "\tone\n\ttwo", "cursor": 0, "keys": ["Vj<lt>", "j"] },
+      "states": [
+        {
+          "text": "one\ntwo",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "unshift desired cell in tab": {
+      "input": { "text": "  one\n\ttwo", "cursor": 2, "keys": ["j<lt><lt>"] },
+      "states": [
+        {
+          "text": "  one\ntwo",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join leading indentation": {
+      "input": { "text": "  one\n  two\nthree", "cursor": 3, "keys": ["J"] },
+      "states": [
+        {
+          "text": "  one two\nthree",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join existing trailing space": {
+      "input": { "text": "one \n two", "cursor": 0, "keys": ["J"] },
+      "states": [
+        {
+          "text": "one two",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join existing trailing tab": {
+      "input": { "text": "one\t\n two", "cursor": 0, "keys": ["J"] },
+      "states": [
+        {
+          "text": "one\ttwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join closing parenthesis": {
+      "input": { "text": "one\n) two", "cursor": 0, "keys": ["J"] },
+      "states": [
+        {
+          "text": "one) two",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join closing bracket": {
+      "input": { "text": "one\n] two", "cursor": 0, "keys": ["J"] },
+      "states": [
+        {
+          "text": "one ] two",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join empty first line": {
+      "input": { "text": "\none", "cursor": 0, "keys": ["J"] },
+      "states": [
+        {
+          "text": "one",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join empty next line": {
+      "input": { "text": "one\n\ntwo", "cursor": 0, "keys": ["J"] },
+      "states": [
+        {
+          "text": "one\ntwo",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join through empty line": {
+      "input": { "text": "one\n\ntwo", "cursor": 0, "keys": ["3J"] },
+      "states": [
+        {
+          "text": "one two",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join whitespace-only line": {
+      "input": { "text": "one\n  \ntwo", "cursor": 0, "keys": ["3J"] },
+      "states": [
+        {
+          "text": "one two",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join sentence punctuation": {
+      "input": { "text": "one.\ntwo!\nthree?", "cursor": 0, "keys": ["3J"] },
+      "states": [
+        {
+          "text": "one. two! three?",
+          "cursor": 9,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join wide text": {
+      "input": { "text": "世界\n你好", "cursor": 0, "keys": ["J"] },
+      "states": [
+        {
+          "text": "世界 你好",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join oversized count": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 1, "keys": ["99J"] },
+      "states": [
+        {
+          "text": "one two three",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join last line no-op": {
+      "input": { "text": "one\ntwo", "cursor": 5, "keys": ["J"] },
+      "states": [
+        {
+          "text": "one\ntwo",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join oversized last line": {
+      "input": { "text": "one\ntwo", "cursor": 5, "keys": ["99J"] },
+      "states": [
+        {
+          "text": "one\ntwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join terminal empty row": {
+      "input": { "text": "one\n", "cursor": 0, "keys": ["J"] },
+      "states": [
+        {
+          "text": "one",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join Visual one row": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 1, "keys": ["vlJ"] },
+      "states": [
+        {
+          "text": "one two\nthree",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join Visual reversed": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 5, "keys": ["vkJ"] },
+      "states": [
+        {
+          "text": "one two\nthree",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join Visual explicit count": {
+      "input": { "text": "one\ntwo\nthree\nfour", "cursor": 0, "keys": ["Vj3J"] },
+      "states": [
+        {
+          "text": "one two\nthree\nfour",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join dot": {
+      "input": { "text": "one\ntwo\nthree\nfour", "cursor": 0, "keys": ["J", "."] },
+      "states": [
+        {
+          "text": "one two\nthree\nfour",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three\nfour",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join dot count": {
+      "input": { "text": "one\ntwo\nthree\nfour", "cursor": 0, "keys": ["J", "3."] },
+      "states": [
+        {
+          "text": "one two\nthree\nfour",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three four",
+          "cursor": 13,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join Visual dot": {
+      "input": { "text": "one\ntwo\nthree\nfour", "cursor": 0, "keys": ["VjJ", "."] },
+      "states": [
+        {
+          "text": "one two\nthree\nfour",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three\nfour",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join undo redo": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 0, "keys": ["3J", "u", "<C-r>"] },
+      "states": [
+        {
+          "text": "one two three",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join raw indentation": {
+      "input": { "text": "one\n  two\n three", "cursor": 1, "keys": ["3gJ"] },
+      "states": [
+        {
+          "text": "one  two three",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join raw Visual one row": {
+      "input": { "text": "one\n two\nthree", "cursor": 1, "keys": ["vlgJ"] },
+      "states": [
+        {
+          "text": "one two\nthree",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join raw dot": {
+      "input": { "text": "one\n two\nthree", "cursor": 0, "keys": ["gJ", "."] },
+      "states": [
+        {
+          "text": "one two\nthree",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one twothree",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "uppercase short doubled": {
+      "input": { "text": "one two\nthree", "cursor": 3, "keys": ["gUU"] },
+      "states": [
+        {
+          "text": "ONE TWO\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "lowercase short doubled": {
+      "input": { "text": "ONE TWO\nTHREE", "cursor": 3, "keys": ["guu"] },
+      "states": [
+        {
+          "text": "one two\nTHREE",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "toggle short doubled": {
+      "input": { "text": "One Two\nThree", "cursor": 3, "keys": ["g~~"] },
+      "states": [
+        {
+          "text": "oNE tWO\nThree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "uppercase full doubled": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 1, "keys": ["2gUgU"] },
+      "states": [
+        {
+          "text": "ONE\nTWO\nthree",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "lowercase full doubled": {
+      "input": { "text": "ONE\nTWO\nTHREE", "cursor": 1, "keys": ["2gugu"] },
+      "states": [
+        {
+          "text": "one\ntwo\nTHREE",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "uppercase short count": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 1, "keys": ["gU2U"] },
+      "states": [
+        {
+          "text": "ONE\nTWO\nthree",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "case backward motion": {
+      "input": { "text": "one two\nthree", "cursor": 5, "keys": ["gU0"] },
+      "states": [
+        {
+          "text": "ONE Two\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "case multiline motion": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 1, "keys": ["gUj"] },
+      "states": [
+        {
+          "text": "ONE\nTWO\nthree",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "case empty buffer": {
+      "input": { "text": "", "cursor": 0, "keys": ["gUU"] },
+      "states": [
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "tilde punctuation": {
+      "input": { "text": "a!2B?", "cursor": 0, "keys": ["5~"] },
+      "states": [
+        {
+          "text": "A!2b?",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "tilde newline boundary": {
+      "input": { "text": "abc\ndef", "cursor": 1, "keys": ["99~"] },
+      "states": [
+        {
+          "text": "aBC\ndef",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "tilde empty line": {
+      "input": { "text": "\none", "cursor": 0, "keys": ["~"] },
+      "states": [
+        {
+          "text": "\none",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "tilde dot": {
+      "input": { "text": "aBcDe", "cursor": 0, "keys": ["2~", "."] },
+      "states": [
+        {
+          "text": "AbcDe",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "AbCde",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "case dot word": {
+      "input": { "text": "one two three", "cursor": 0, "keys": ["gUiw", "w."] },
+      "states": [
+        {
+          "text": "ONE two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "ONE TWO three",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "case no-op dot": {
+      "input": { "text": "ONE two", "cursor": 0, "keys": ["gUiw", "w."] },
+      "states": [
+        {
+          "text": "ONE two",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "ONE TWO",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "case counted dot": {
+      "input": { "text": "one two three", "cursor": 0, "keys": ["gUiw", "w2."] },
+      "states": [
+        {
+          "text": "ONE two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "ONE TWO three",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "case Visual dot": {
+      "input": { "text": "one two three", "cursor": 0, "keys": ["viwU", "w."] },
+      "states": [
+        {
+          "text": "ONE two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "ONE TWO three",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "case Visual line dot": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 1, "keys": ["VjU", "jj."] },
+      "states": [
+        {
+          "text": "ONE\nTWO\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "ONE\nTWO\nthree",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "case Visual reversed": {
+      "input": { "text": "one two", "cursor": 5, "keys": ["vhhhU"] },
+      "states": [
+        {
+          "text": "onE TWo",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "case Visual operator": {
+      "input": { "text": "one two", "cursor": 0, "keys": ["viwgU"] },
+      "states": [
+        {
+          "text": "ONE two",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "case Visual undo redo": {
+      "input": { "text": "One two", "cursor": 0, "keys": ["viw~", "u", "<C-r>"] },
+      "states": [
+        {
+          "text": "oNE two",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One two",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "oNE two",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "case Unicode Latin": {
+      "input": { "text": "éÉ øØ åÅ ñÑ", "cursor": 0, "keys": ["g~~"] },
+      "states": [
+        {
+          "text": "Éé Øø Åå Ññ",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "case Unicode sharp s": {
+      "input": { "text": "straße ß ẞ", "cursor": 0, "keys": ["gUU"] },
+      "states": [
+        {
+          "text": "STRAẞE ẞ ẞ",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "case Unicode dotted i": {
+      "input": { "text": "İ ı i I", "cursor": 0, "keys": ["guu", "gUU"] },
+      "states": [
+        {
+          "text": "i ı i i",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "I I I I",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "case Unicode Greek": {
+      "input": { "text": "αΑ σΣ ς ǅǆ", "cursor": 0, "keys": ["g~~"] },
+      "states": [
+        {
+          "text": "Αα Σσ Σ ǄǄ",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "case combining grapheme": {
+      "input": { "text": "é É aͅ", "cursor": 0, "keys": ["g~~"] },
+      "states": [
+        {
+          "text": "É é Aͅ",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "case Unicode length change": {
+      "input": { "text": "Ⱥⱥ 😀 abc", "cursor": 0, "keys": ["2~", "u"] },
+      "states": [
+        {
+          "text": "ⱥȺ 😀 abc",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "Ⱥⱥ 😀 abc",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "case emoji skip": {
+      "input": { "text": "a😀b👩‍💻C", "cursor": 0, "keys": ["5~"] },
+      "states": [
+        {
+          "text": "A😀B👩‍💻c",
+          "cursor": 9,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join clean comments slash": {
+      "input": { "text": "// one\n// two\n// three", "cursor": 0, "keys": ["3J"] },
+      "states": [
+        {
+          "text": "// one two three",
+          "cursor": 10,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join clean comments hash": {
+      "input": { "text": "# one\n# two", "cursor": 0, "keys": ["J"] },
+      "states": [
+        {
+          "text": "# one two",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join clean comments percent": {
+      "input": { "text": "% one\n% two", "cursor": 0, "keys": ["J"] },
+      "states": [
+        {
+          "text": "% one two",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join clean comments quote": {
+      "input": { "text": "> one\n> two", "cursor": 0, "keys": ["J"] },
+      "states": [
+        {
+          "text": "> one two",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join clean comments nested quote": {
+      "input": { "text": ">> one\n>> two", "cursor": 0, "keys": ["J"] },
+      "states": [
+        {
+          "text": ">> one two",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join clean comments dash": {
+      "input": { "text": "- one\n- two", "cursor": 0, "keys": ["J"] },
+      "states": [
+        {
+          "text": "- one - two",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join clean comments raw slash": {
+      "input": { "text": "// one\n// two", "cursor": 0, "keys": ["gJ"] },
+      "states": [
+        {
+          "text": "// one two",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join clean comments different leaders": {
+      "input": { "text": "// one\n# two", "cursor": 0, "keys": ["J"] },
+      "states": [
+        {
+          "text": "// one two",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join clean comments block": {
+      "input": { "text": "/* one\n * two\n */", "cursor": 0, "keys": ["3J"] },
+      "states": [
+        {
+          "text": "/* one two */",
+          "cursor": 10,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join clean comments no leader": {
+      "input": { "text": "one\n// two", "cursor": 0, "keys": ["J"] },
+      "states": [
+        {
+          "text": "one // two",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join clean comments closed block": {
+      "input": { "text": "/* one */\n/* two */", "cursor": 0, "keys": ["J"] },
+      "states": [
+        {
+          "text": "/* one */ /* two */",
+          "cursor": 9,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "shift spaces": {
+      "input": {
+        "text": "one\ntwo",
+        "cursor": 0,
+        "keys": ["2>>"],
+        "options": { "expandtab": true, "shiftwidth": 2 }
+      },
+      "states": [
+        {
+          "text": "  one\n  two",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "shift tabs and remainder": {
+      "input": {
+        "text": "   one\n two",
+        "cursor": 0,
+        "keys": [">>"],
+        "options": { "shiftwidth": 2, "tabstop": 4 }
+      },
+      "states": [
+        {
+          "text": "\t one\n two",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "unshift partial tab": {
+      "input": {
+        "text": "\tone",
+        "cursor": 0,
+        "keys": ["<lt><lt>"],
+        "options": { "shiftwidth": 2, "tabstop": 8 }
+      },
+      "states": [
+        {
+          "text": "      one",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "shift round up": {
+      "input": {
+        "text": "   one",
+        "cursor": 0,
+        "keys": [">>"],
+        "options": { "shiftwidth": 4, "shiftround": true }
+      },
+      "states": [
+        {
+          "text": "    one",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "shift round down": {
+      "input": {
+        "text": "   one",
+        "cursor": 0,
+        "keys": ["<lt><lt>"],
+        "options": { "shiftwidth": 4, "shiftround": true }
+      },
+      "states": [
+        {
+          "text": "one",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "shift round multiple": {
+      "input": {
+        "text": "   one\ntwo",
+        "cursor": 0,
+        "keys": ["Vj2<lt>"],
+        "options": { "shiftwidth": 2, "shiftround": true }
+      },
+      "states": [
+        {
+          "text": "one\ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "shift zero width": {
+      "input": {
+        "text": "one",
+        "cursor": 0,
+        "keys": [">>"],
+        "options": { "shiftwidth": 0, "tabstop": 4 }
+      },
+      "states": [
+        {
+          "text": "\tone",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join double sentences": {
+      "input": {
+        "text": "one.\ntwo!\nthree?",
+        "cursor": 0,
+        "keys": ["3J"],
+        "options": { "joinspaces": true }
+      },
+      "states": [
+        {
+          "text": "one.  two!  three?",
+          "cursor": 10,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join sentence trailing space": {
+      "input": {
+        "text": "one. \ntwo",
+        "cursor": 0,
+        "keys": ["J"],
+        "options": { "joinspaces": true }
+      },
+      "states": [
+        {
+          "text": "one.  two",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join raw double sentences": {
+      "input": {
+        "text": "one.\n two",
+        "cursor": 0,
+        "keys": ["gJ"],
+        "options": { "joinspaces": true }
+      },
+      "states": [
+        {
+          "text": "one. two",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join clean comments raw quote": {
+      "input": { "text": "> one\n> two", "cursor": 0, "keys": ["3gJ"] },
+      "states": [
+        {
+          "text": "> one two",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join clean comments raw nested quote": {
+      "input": { "text": "> > one\n> > two", "cursor": 0, "keys": ["3gJ"] },
+      "states": [
+        {
+          "text": "> > one two",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join clean comments raw hash": {
+      "input": { "text": "# one\n# two", "cursor": 0, "keys": ["3gJ"] },
+      "states": [
+        {
+          "text": "# one two",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join clean comments raw indented slash": {
+      "input": { "text": "  // one\n  // two", "cursor": 0, "keys": ["3gJ"] },
+      "states": [
+        {
+          "text": "  // one two",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join clean comments raw block": {
+      "input": { "text": "/* one\n * two\n */", "cursor": 0, "keys": ["3gJ"] },
+      "states": [
+        {
+          "text": "/* one two */",
+          "cursor": 10,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join clean comments XCOMM": {
+      "input": { "text": "XCOMM one\nXCOMM two", "cursor": 0, "keys": ["J"] },
+      "states": [
+        {
+          "text": "XCOMM one two",
+          "cursor": 9,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join clean comments asterisk": {
+      "input": { "text": " * one\n * two", "cursor": 0, "keys": ["J"] },
+      "states": [
+        {
+          "text": " * one two",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "join clean comments text before leader": {
+      "input": { "text": "one // comment\n// two", "cursor": 0, "keys": ["J"] },
+      "states": [
+        {
+          "text": "one // comment two",
+          "cursor": 14,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "case Unicode Greek simple uppercase": {
+      "input": { "text": "ᾀ ᾐ ᾠ ᾳ ῃ ῳ ΐ", "cursor": 0, "keys": ["gUU"] },
+      "states": [
+        {
+          "text": "ᾈ ᾘ ᾨ ᾼ ῌ ῼ ΐ",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "case Unicode Greek simple lowercase": {
+      "input": { "text": "ᾈ ᾘ ᾨ ᾼ ῌ ῼ", "cursor": 0, "keys": ["guu"] },
+      "states": [
+        {
+          "text": "ᾀ ᾐ ᾠ ᾳ ῃ ῳ",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
             "a": { "text": "", "linewise": false }
           }
         }

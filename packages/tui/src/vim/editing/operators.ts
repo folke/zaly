@@ -62,7 +62,7 @@ export function applyOperator(
           scope.state.endInsert = end
           if (recipe) scope.engine.startInsertion(scope, recipe, buffer, buffer.lines !== before)
         } else {
-          if (recipe && buffer.lines !== before && !scope.session.replaying)
+          if (recipe && (result?.record ?? buffer.lines !== before) && !scope.session.replaying)
             scope.shared.changes.last = recipe
           end()
           buffer.cursor = normalPosition(buffer, buffer.cursor)

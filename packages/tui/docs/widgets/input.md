@@ -239,7 +239,7 @@ application shortcuts remain available to the surrounding UI.
 operator: `{ keys: string, desc?: string }`, or `undefined` when none is pending.
 `keys` is the originating mapping notation (such as `"d"` or `"<leader>d"`),
 without counts or subsequent motion keys. `desc` comes from `vim.map()`;
-built-in operators use `"Delete"`, `"Change"`, and `"Yank"`.
+built-in descriptions include `"Delete"`, `"Change"`, `"Yank"`, `"Indent"`, and `"Uppercase"`.
 
 Normal and Visual modes use a native block cursor; Insert mode uses a native
 bar cursor over the existing text. The controller's reactive `cursorStyle`
@@ -256,6 +256,16 @@ The initial bindings include:
   the last character find and `,` repeats it in the opposite direction.
 - `i/a/I/A`, `o/O`, `v/V`, `d/c/y`, `dd/cc/yy`, `x/X`, `D/C`, `s/S`, `Y`, `u`,
   `Ctrl+R`, `r{char}`, `.`, and `p/P`.
+- `>`/`<` shift the lines touched by a motion or text object; `>>`/`<<` shift
+  counted whole lines. Visual `>`/`<` shift selected lines, with a count controlling
+  the number of shifts. Empty lines stay empty; registers and attachments are preserved.
+- `J` joins lines with clean Vim spacing and comment-leader handling; `gJ` joins
+  without adding spaces or removing ordinary indentation. A Normal count is the
+  number of lines to join (minimum two); Visual joins use the selected lines.
+- `gu`/`gU`/`g~` lowercase, uppercase, or toggle a motion/text object. `guu`, `gUU`,
+  and `g~~` operate on whole lines. Normal `~` toggles counted graphemes on the
+  current line and advances the cursor; Visual `u`, `U`, and `~` transform the
+  selection. Case edits use simple Unicode mappings and leave attachment objects intact.
 - Visual `o`/`O` swap the active endpoint; `gv` restores the previous Visual area.
 - `zo` expands the text paste marker under the cursor; `zO` expands all text paste
   markers in the draft. Both stay in Normal mode, preserve the cursor's logical
@@ -266,6 +276,16 @@ The initial bindings include:
 - Sentence motions `(`/`)` and inner/around sentence objects (`is/as`).
 - `%` matches `()[]{}` pairs; `N%` jumps to a percentage of the document.
 - Counts before operators and motions; `2d3w` applies six word motions.
+
+Indentation, joining, and case edits participate in undo and semantic `.` replay.
+Their indentation/spacing options are shared through `vim.opt`:
+
+| Option | Default | Behavior |
+| --- | --- | --- |
+| `shiftWidth` | `0` | Columns per shift; zero uses the target view's `tabWidth`. |
+| `expandTab` | `false` | Use spaces for indentation instead of tabs plus a remainder of spaces. |
+| `shiftRound` | `false` | Round shifts to `shiftWidth` boundaries. |
+| `joinSpaces` | `false` | Add a second space after `.`, `!`, or `?` when using `J`. |
 
 Sentence boundaries follow Neovim's clean rules: `.`, `!`, or `?` followed
 by whitespace or a line ending, optionally after closing `)`, `]`, `"`, or `'`
@@ -473,7 +493,12 @@ selection also supplies that movement/range to a pending operator. Counts,
 undo, and semantic `.` replay use the same completion path as returned motions;
 character answers are recorded and supplied when the callback is replayed.
 
-Other explicit operations include `operator(view, fn)`, `setMode(view, mode,
+`operator(view, fn, motion?)` starts an operator; supplying a motion callback
+applies it immediately using that semantic target. The target receives the
+combined count and is recorded for `.` just like an ordinary operator motion.
+Visual mode uses the active selection instead.
+
+Other explicit operations include `operator(view, fn, motion?)`, `setMode(view, mode,
 options)`, `put(view, following?)`, `replace(view, character)`, `repeat(view)`,
 `swapSelection(view)`, `restoreSelection(view)`, and `cancel(view)`. Buffer edits
 include `insert(buffer, text)`, `insertFragment(buffer, fragment)`, and
@@ -504,7 +529,11 @@ Callbacks can also return one unambiguous structural result:
 - `undefined` completes the action; cursor/selection effects are interpreted as
   described above.
 
-Operators receive `(range, ctx)` and may return `{ mode, position }`. The
+Operators receive `(range, ctx)` and may return `{ mode, position, record }`.
+`record` overrides whether the operation becomes the dot-repeat recipe; by
+default it is recorded when the document changes. Valid no-op transforms such
+as uppercasing an already-uppercase word can set `record: true`.
+The
 controller owns counts, repeated operators, mode transitions, and undo.
 Functions such as `nextWord`, `innerWord`, `deleteText`, `change`, `yank`,
 `characterFind`, `repeatFind`, and `replaceCharacter` are exported from

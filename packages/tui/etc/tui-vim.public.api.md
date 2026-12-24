@@ -16,9 +16,27 @@ export function characterFind(ctx: VimContext, direction: 1 | -1, till: boolean)
 export const deleteText: VimOperator;
 
 // @public (undocumented)
+export const indentLeft: VimOperator;
+
+// @public (undocumented)
+export const indentRight: VimOperator;
+
+// @public (undocumented)
 export const innerWord: (ctx: VimContext) => {
     range: VimRange;
 } | undefined;
+
+// @public (undocumented)
+export function join(ctx: VimContext, spaces?: boolean): void;
+
+// @public (undocumented)
+export const joinLines: VimOperator;
+
+// @public (undocumented)
+export const joinRaw: VimOperator;
+
+// @public (undocumented)
+export const lowerCase: VimOperator;
 
 // @public (undocumented)
 export const nextWord: (ctx: VimContext) => VimMotionResult;
@@ -31,6 +49,15 @@ export function repeatFind(ctx: VimContext, reverse?: boolean): void;
 
 // @public (undocumented)
 export function replaceCharacter(ctx: VimContext): Promise<void>;
+
+// @public (undocumented)
+export function tilde(ctx: VimContext): VimResult;
+
+// @public (undocumented)
+export const toggleCase: VimOperator;
+
+// @public (undocumented)
+export const upperCase: VimOperator;
 
 // @public
 export class Vim {
@@ -93,7 +120,7 @@ export interface VimApi {
     // (undocumented)
     move: (view: BufferView, position: BufferPosition, opts?: Omit<VimMotionResult, "position">) => void;
     // (undocumented)
-    operator: (view: BufferView, operator: VimOperator) => void;
+    operator: (view: BufferView, operator: VimOperator, motion?: Exclude<VimMapping, string>) => void;
     // (undocumented)
     pasteText: typeof pasteText;
     // (undocumented)
@@ -199,6 +226,7 @@ export type VimOperator = (range: VimRange, ctx: VimContext) => VimOperatorResul
 
 // @public (undocumented)
 export type VimOperatorResult = {
+    record?: boolean;
     mode?: "normal" | "insert" | "visual";
     position?: VimPosition;
 } | void;
@@ -213,6 +241,10 @@ export type VimOptionValues = {
     leader: string;
     wrap: "word" | "char" | "none";
     tabWidth: number;
+    shiftWidth: number;
+    expandTab: boolean;
+    shiftRound: boolean;
+    joinSpaces: boolean;
     timeoutlen: number;
 };
 

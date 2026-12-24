@@ -13,6 +13,13 @@ export type NeovimCase = {
   text: string
   cursor: number
   keys: string[]
+  options?: {
+    tabstop?: number
+    shiftwidth?: number
+    expandtab?: boolean
+    shiftround?: boolean
+    joinspaces?: boolean
+  }
   seed?: Record<string, NeovimRegister>
   /** Controlled geometry for wrapped-row and viewport motions. */
   layout?: { width: number; height: number }
@@ -28,7 +35,7 @@ export type NeovimFixture = {
   cases: Record<
     string,
     {
-      input: Pick<NeovimCase, "text" | "cursor" | "keys" | "seed" | "layout">
+      input: Pick<NeovimCase, "text" | "cursor" | "keys" | "seed" | "layout" | "options">
       states: NeovimState[]
     }
   >
@@ -178,10 +185,10 @@ export const neovimCases: NeovimCase[] = [
   scenario("Neovim Y default", "one two", 4, "Y"),
   scenario("replace character", "abc", 1, "rX"),
   scenario("replace mode", "abc", 0, "RXY<Esc>", "R missing"),
-  scenario("join lines", "one\ntwo", 0, "J", "J missing"),
-  scenario("join without space", "one\ntwo", 0, "gJ", "gJ missing"),
-  scenario("toggle case", "Abc", 0, "~", "case operators missing"),
-  scenario("uppercase word", "one two", 0, "gUiw", "case operators missing"),
+  scenario("join lines", "one\ntwo", 0, "J"),
+  scenario("join without space", "one\ntwo", 0, "gJ"),
+  scenario("toggle case", "Abc", 0, "~"),
+  scenario("uppercase word", "one two", 0, "gUiw"),
   scenario("dot repeat", "one two three", 0, ["dw", "."]),
   scenario("swap Visual endpoint", "abcdef", 1, "vllo"),
   scenario("reselect Visual", "abcdef", 1, ["vll<Esc>", "gv"]),
@@ -280,14 +287,14 @@ for (const [name, text, cursor, keys, gap] of [
   ["replace newline", "abcd", 1, "r<CR>"],
   ["replace mode checkpoints", "abcdef", 1, ["R", "XY", "<BS>", "<Esc>"], "R missing"],
   ["counted replace mode", "abcdef", 0, "2RXY<Esc>", "R missing"],
-  ["lowercase operator", "ONE Two", 0, "guiw", "case operators missing"],
-  ["toggle-case operator", "One Two", 0, "g~iw", "case operators missing"],
-  ["uppercase line", "one two\nthree", 1, "gUU", "case operators missing"],
-  ["counted toggle case", "AbCd", 0, "3~", "case operators missing"],
-  ["indent operator", "one\ntwo\nthree", 0, ">j", "indent operators missing"],
-  ["indent line", "one\ntwo", 0, ">>", "indent operators missing"],
-  ["unindent line", "\tone\n\ttwo", 1, "<lt><lt>", "indent operators missing"],
-  ["counted indent", "one\ntwo\nthree", 0, "2>>", "indent operators missing"],
+  ["lowercase operator", "ONE Two", 0, "guiw"],
+  ["toggle-case operator", "One Two", 0, "g~iw"],
+  ["uppercase line", "one two\nthree", 1, "gUU"],
+  ["counted toggle case", "AbCd", 0, "3~"],
+  ["indent operator", "one\ntwo\nthree", 0, ">j"],
+  ["indent line", "one\ntwo", 0, ">>"],
+  ["unindent line", "\tone\n\ttwo", 1, "<lt><lt>"],
+  ["counted indent", "one\ntwo\nthree", 0, "2>>"],
   ["reindent operator", "if (x) {\nvalue();\n}", 0, "=G", "reindent operator missing"],
   ["reindent line", "if (x) {\nvalue();\n}", 9, "==", "reindent operator missing"],
   [
@@ -304,8 +311,8 @@ for (const [name, text, cursor, keys, gap] of [
     "gwip",
     "format operators missing",
   ],
-  ["counted join", "one\n two\nthree\nfour", 0, "3J", "join commands missing"],
-  ["counted join no space", "one\n two\nthree\nfour", 0, "3gJ", "join commands missing"],
+  ["counted join", "one\n two\nthree\nfour", 0, "3J"],
+  ["counted join no space", "one\n two\nthree\nfour", 0, "3gJ"],
   ["counted append", "abc", 0, "2aX<Esc>"],
   ["counted I", "  abc", 3, "2IX<Esc>"],
   ["counted A", "abc", 0, "2AX<Esc>"],
@@ -340,6 +347,15 @@ for (const [name, text, cursor, keys] of [
       name === "Visual P" ||
         name === "Visual character x" ||
         name === "Visual replacement" ||
+        [
+          "Visual uppercase",
+          "Visual lowercase",
+          "Visual toggle",
+          "Visual indent",
+          "Visual unindent",
+          "Visual join",
+          "Visual join no space",
+        ].includes(name) ||
         name === "Visual reselect after edit"
         ? undefined
         : "Visual editing feature missing"
@@ -1319,3 +1335,128 @@ for (const [name, text, cursor, keys] of [
   ["sentence delete yank preservation", "One. Two.", 1, ["yiw", "9d)"]],
 ] as const)
   neovimCases.push(scenario(name, text, cursor, keys))
+
+// Composable line transforms: counts, selection direction, redo, and register preservation.
+for (const [name, text, cursor, keys] of [
+  ["shift word motion", "one two\nthree", 4, ">w"],
+  ["shift backward motion", "one two\nthree", 4, ">0"],
+  ["shift counted motion", "one\ntwo\nthree\nfour", 1, "2>j"],
+  ["shift doubled count", "one\ntwo\nthree\nfour", 1, "2>2>"],
+  ["shift paragraph", "one\ntwo\n\nthree", 0, ">ip"],
+  ["shift whole buffer", "one\n\ntwo\n", 1, ">G"],
+  ["shift empty buffer", "", 0, ">>"],
+  ["shift whitespace line", "  \n\t\none", 0, ">>"],
+  ["unshift short indent", "   one\n next", 4, "<lt><lt>"],
+  ["unshift mixed indent", " \t  one\n next", 4, "<lt><lt>"],
+  ["unshift no indent redo", "one\n\ttwo", 0, ["<lt><lt>", "j."]],
+  ["shift undo redo", "one\ntwo\nthree", 1, ["2>>", "u", "<C-r>"]],
+  ["shift dot", "one\ntwo\nthree", 1, [">>", "j."]],
+  ["shift dot override", "one\ntwo\nthree\nfour", 0, [">>", "j2."]],
+  ["shift reversed Visual", "one\ntwo\nthree", 5, ["vkh>", "gv"]],
+  ["shift counted Visual", "one\ntwo\nthree", 0, ["Vj3>", "gv", "<lt>"]],
+  ["shift Visual dot", "one\ntwo\nthree\nfour", 0, ["Vj>", "jj."]],
+  ["shift Visual dot count", "one\ntwo\nthree\nfour", 0, ["Vj>", "jj2."]],
+  ["shift tab cursor column", "\tone\nabcdefghijk", 0, [">>", "j"]],
+  ["unshift tab Visual cursor", "\tone\n\ttwo", 0, ["Vj<lt>", "j"]],
+  ["unshift desired cell in tab", "  one\n\ttwo", 2, ["j<lt><lt>"]],
+  ["join leading indentation", "  one\n  two\nthree", 3, "J"],
+  ["join existing trailing space", "one \n two", 0, "J"],
+  ["join existing trailing tab", "one\t\n two", 0, "J"],
+  ["join closing parenthesis", "one\n) two", 0, "J"],
+  ["join closing bracket", "one\n] two", 0, "J"],
+  ["join empty first line", "\none", 0, "J"],
+  ["join empty next line", "one\n\ntwo", 0, "J"],
+  ["join through empty line", "one\n\ntwo", 0, "3J"],
+  ["join whitespace-only line", "one\n  \ntwo", 0, "3J"],
+  ["join sentence punctuation", "one.\ntwo!\nthree?", 0, "3J"],
+  ["join wide text", "世界\n你好", 0, "J"],
+  ["join oversized count", "one\ntwo\nthree", 1, "99J"],
+  ["join last line no-op", "one\ntwo", 5, "J"],
+  ["join oversized last line", "one\ntwo", 5, "99J"],
+  ["join terminal empty row", "one\n", 0, "J"],
+  ["join Visual one row", "one\ntwo\nthree", 1, "vlJ"],
+  ["join Visual reversed", "one\ntwo\nthree", 5, "vkJ"],
+  ["join Visual explicit count", "one\ntwo\nthree\nfour", 0, "Vj3J"],
+  ["join dot", "one\ntwo\nthree\nfour", 0, ["J", "."]],
+  ["join dot count", "one\ntwo\nthree\nfour", 0, ["J", "3."]],
+  ["join Visual dot", "one\ntwo\nthree\nfour", 0, ["VjJ", "."]],
+  ["join undo redo", "one\ntwo\nthree", 0, ["3J", "u", "<C-r>"]],
+  ["join raw indentation", "one\n  two\n three", 1, "3gJ"],
+  ["join raw Visual one row", "one\n two\nthree", 1, "vlgJ"],
+  ["join raw dot", "one\n two\nthree", 0, ["gJ", "."]],
+  ["uppercase short doubled", "one two\nthree", 3, "gUU"],
+  ["lowercase short doubled", "ONE TWO\nTHREE", 3, "guu"],
+  ["toggle short doubled", "One Two\nThree", 3, "g~~"],
+  ["uppercase full doubled", "one\ntwo\nthree", 1, "2gUgU"],
+  ["lowercase full doubled", "ONE\nTWO\nTHREE", 1, "2gugu"],
+  ["uppercase short count", "one\ntwo\nthree", 1, "gU2U"],
+  ["case backward motion", "one two\nthree", 5, "gU0"],
+  ["case multiline motion", "one\ntwo\nthree", 1, "gUj"],
+  ["case empty buffer", "", 0, "gUU"],
+  ["tilde punctuation", "a!2B?", 0, "5~"],
+  ["tilde newline boundary", "abc\ndef", 1, "99~"],
+  ["tilde empty line", "\none", 0, "~"],
+  ["tilde dot", "aBcDe", 0, ["2~", "."]],
+  ["case dot word", "one two three", 0, ["gUiw", "w."]],
+  ["case no-op dot", "ONE two", 0, ["gUiw", "w."]],
+  ["case counted dot", "one two three", 0, ["gUiw", "w2."]],
+  ["case Visual dot", "one two three", 0, ["viwU", "w."]],
+  ["case Visual line dot", "one\ntwo\nthree", 1, ["VjU", "jj."]],
+  ["case Visual reversed", "one two", 5, "vhhhU"],
+  ["case Visual operator", "one two", 0, "viwgU"],
+  ["case Visual undo redo", "One two", 0, ["viw~", "u", "<C-r>"]],
+  ["case Unicode Latin", "éÉ øØ åÅ ñÑ", 0, "g~~"],
+  ["case Unicode sharp s", "straße ß ẞ", 0, "gUU"],
+  ["case Unicode dotted i", "İ ı i I", 0, ["guu", "gUU"]],
+  ["case Unicode Greek", "αΑ σΣ ς ǅǆ", 0, "g~~"],
+  ["case combining grapheme", "é É aͅ", 0, "g~~"],
+  ["case Unicode length change", "Ⱥⱥ 😀 abc", 0, ["2~", "u"]],
+  ["case emoji skip", "a😀b👩‍💻C", 0, "5~"],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, keys))
+
+for (const [name, text, keys] of [
+  ["slash", "// one\n// two\n// three", "3J"],
+  ["hash", "# one\n# two", "J"],
+  ["percent", "% one\n% two", "J"],
+  ["quote", "> one\n> two", "J"],
+  ["nested quote", ">> one\n>> two", "J"],
+  ["dash", "- one\n- two", "J"],
+  ["raw slash", "// one\n// two", "gJ"],
+  ["different leaders", "// one\n# two", "J"],
+  ["block", "/* one\n * two\n */", "3J"],
+  ["no leader", "one\n// two", "J"],
+  ["closed block", "/* one */\n/* two */", "J"],
+] as const)
+  neovimCases.push(scenario(`join clean comments ${name}`, text, 0, keys))
+
+for (const [name, text, keys, options] of [
+  ["shift spaces", "one\ntwo", "2>>", { expandtab: true, shiftwidth: 2 }],
+  ["shift tabs and remainder", "   one\n two", ">>", { shiftwidth: 2, tabstop: 4 }],
+  ["unshift partial tab", "\tone", "<lt><lt>", { shiftwidth: 2, tabstop: 8 }],
+  ["shift round up", "   one", ">>", { shiftwidth: 4, shiftround: true }],
+  ["shift round down", "   one", "<lt><lt>", { shiftwidth: 4, shiftround: true }],
+  ["shift round multiple", "   one\ntwo", "Vj2<lt>", { shiftwidth: 2, shiftround: true }],
+  ["shift zero width", "one", ">>", { shiftwidth: 0, tabstop: 4 }],
+  ["join double sentences", "one.\ntwo!\nthree?", "3J", { joinspaces: true }],
+  ["join sentence trailing space", "one. \ntwo", "J", { joinspaces: true }],
+  ["join raw double sentences", "one.\n two", "gJ", { joinspaces: true }],
+] as const)
+  neovimCases.push({ ...scenario(name, text, 0, keys), options })
+
+for (const [name, text] of [
+  ["raw quote", "> one\n> two"],
+  ["raw nested quote", "> > one\n> > two"],
+  ["raw hash", "# one\n# two"],
+  ["raw indented slash", "  // one\n  // two"],
+  ["raw block", "/* one\n * two\n */"],
+  ["XCOMM", "XCOMM one\nXCOMM two"],
+  ["asterisk", " * one\n * two"],
+  ["text before leader", "one // comment\n// two"],
+] as const)
+  neovimCases.push(
+    scenario(`join clean comments ${name}`, text, 0, name.startsWith("raw") ? "3gJ" : "J")
+  )
+
+neovimCases.push(scenario("case Unicode Greek simple uppercase", "ᾀ ᾐ ᾠ ᾳ ῃ ῳ ΐ", 0, "gUU"))
+neovimCases.push(scenario("case Unicode Greek simple lowercase", "ᾈ ᾘ ᾨ ᾼ ῌ ῼ", 0, "guu"))

@@ -16,10 +16,17 @@ const registers = ['"', "a"]
 async function replay(c: NeovimCase) {
   const buffer = new TextBuffer({ text: c.text, cursor: c.cursor })
   const view = new BufferView(buffer, {
-    tabWidth: Number(fixture.neovim.options.tabstop),
+    tabWidth: c.options?.tabstop ?? Number(fixture.neovim.options.tabstop),
     ...(c.layout ? { width: c.layout.width } : {}),
   })
-  const vim = new Vim({ initialMode: "normal", tabWidth: Number(fixture.neovim.options.tabstop) })
+  const vim = new Vim({
+    initialMode: "normal",
+    tabWidth: c.options?.tabstop ?? Number(fixture.neovim.options.tabstop),
+    shiftWidth: c.options?.shiftwidth ?? Number(fixture.neovim.options.shiftwidth),
+    expandTab: c.options?.expandtab ?? Boolean(fixture.neovim.options.expandtab),
+    shiftRound: c.options?.shiftround ?? Boolean(fixture.neovim.options.shiftround),
+    joinSpaces: c.options?.joinspaces ?? Boolean(fixture.neovim.options.joinspaces),
+  })
   const controller = vim.controller()
   controller.focus!(view)
   function send(keys: string) {
@@ -88,6 +95,7 @@ test("Neovim fixtures cover every declared case and checkpoint", () => {
       text: c.text,
       cursor: c.cursor,
       keys: c.keys,
+      ...(c.options ? { options: c.options } : {}),
       ...(c.seed ? { seed: c.seed } : {}),
       ...(c.layout ? { layout: c.layout } : {}),
     })

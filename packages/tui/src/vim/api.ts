@@ -2,7 +2,7 @@ import type { BufferPosition, TextBuffer } from "../input/buffer.ts"
 import type { BufferFragment } from "../input/document.ts"
 import type { BufferView } from "../input/view.ts"
 import type { VimTarget } from "./core/state.ts"
-import type { VimMode, VimMotionResult, VimOperator, VimRange } from "./types.ts"
+import type { VimMode, VimMotionResult, VimOperator, VimRange, VimMapping } from "./types.ts"
 import type { Vim } from "./vim.ts"
 
 import { prepareAttachment, preparePaste, readClipboard, pasteText } from "../input/edit.ts"
@@ -33,7 +33,7 @@ export interface VimApi {
     position: BufferPosition,
     opts?: Omit<VimMotionResult, "position">
   ) => void
-  operator: (view: BufferView, operator: VimOperator) => void
+  operator: (view: BufferView, operator: VimOperator, motion?: Exclude<VimMapping, string>) => void
   pasteText: typeof pasteText
   prepareAttachment: typeof prepareAttachment
   preparePaste: typeof preparePaste
@@ -108,13 +108,25 @@ export function createVimApi(vim: Vim, target: (view: BufferView) => VimTarget):
       else view.buffer.cursor = at
       view.preferredColumn = opts.column
     },
-    operator(view: BufferView, operator: VimOperator): void {
+    operator(view: BufferView, operator: VimOperator, motion?: Exclude<VimMapping, string>): void {
       const scope = active(view)
       if (!scope) return
       const command = scope.session.command
       if (!command) throw new Error("An operator requires an active Vim command")
       command.operated = true
       scope.engine.startOperator(scope, operator, command)
+      if (motion && scope.session.operator)
+        scope.engine.runMapping(
+          scope,
+          {
+            id: 0,
+            keys: "",
+            mapping: motion,
+            mode: "operator",
+            remap: false,
+          },
+          view.buffer
+        )
     },
     pasteText,
     prepareAttachment,

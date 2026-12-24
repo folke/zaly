@@ -3,6 +3,9 @@ export type { VimClipboard, VimRegister, VimRegisterOptions } from "./registers.
 export type * from "./types.ts"
 export type { VimVariables } from "./variables.ts"
 
+export { indentLeft, indentRight } from "./builtin/indent.ts"
+export { lowerCase, upperCase, toggleCase, tilde } from "./builtin/case.ts"
+export { join, joinLines, joinRaw } from "./builtin/join.ts"
 export { registerDefaults } from "./builtin/builtin.ts"
 export { characterFind, repeatFind } from "./builtin/find.ts"
 export { nextWord } from "./builtin/motions.ts"

@@ -38,7 +38,16 @@ test("a cached VimApi follows replacement of the host Vim instance", () => {
 
 test("opt supplies defaults without an active Vim and still checks plugin lifetime", () => {
   const { api, assertActive } = setup()
-  expect(api.opt).toEqual({ leader: " ", tabWidth: 4, timeoutlen: 1000, wrap: "word" })
+  expect(api.opt).toEqual({
+    expandTab: false,
+    joinSpaces: false,
+    leader: " ",
+    shiftRound: false,
+    shiftWidth: 0,
+    tabWidth: 4,
+    timeoutlen: 1000,
+    wrap: "word",
+  })
   assertActive.mockImplementation(() => {
     throw new Error("Plugin is inactive")
   })

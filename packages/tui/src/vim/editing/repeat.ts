@@ -21,6 +21,15 @@ export function repeatVisual(
     scope.session.replaying = true
     const end = buffer.beginUndoGroup()
     try {
+      if (
+        override !== undefined &&
+        (target.extent.linewise || target.extent.rows > 1) &&
+        ctx.cursor.line + target.extent.rows * override > buffer.lines.length
+      ) {
+        buffer.cursor = buffer.length
+        scope.engine.cancel(scope, buffer)
+        return
+      }
       if (override !== undefined)
         scope.engine.selectExtent(
           scope,
@@ -55,7 +64,7 @@ export function repeatVisual(
           // Motion callbacks depend on the selection produced by the previous step.
           // oxlint-disable-next-line eslint/no-await-in-loop
           result = value instanceof Promise ? await value : value
-          if (generation !== scope.session.generation) return
+          if (generation !== scope.session.generation || scope.state.mode.get() !== "visual") return
         } else continue
         scope.engine.applyResult(scope, result, {
           ctx: current,

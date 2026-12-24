@@ -173,6 +173,7 @@ try {
             text: c.text,
             cursor: c.cursor,
             keys: c.keys,
+            ...(c.options ? { options: c.options } : {}),
             ...(c.seed ? { seed: c.seed } : {}),
             ...(c.layout ? { layout: c.layout } : {}),
           },

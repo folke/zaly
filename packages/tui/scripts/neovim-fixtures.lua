@@ -1,4 +1,4 @@
--- Invoked by neovim-fixtures.ts under nvim --clean; editing options retain clean defaults.
+-- Invoked by neovim-fixtures.ts under nvim --clean; editing options retain clean defaults unless a case declares overrides.
 local request = vim.json.decode(io.read("*a"))
 local results = {}
 local case_index, key_index = 0, 1
@@ -75,6 +75,11 @@ for _, name in ipairs({
 	"clipboard",
 	"iskeyword",
 	"tabstop",
+	"shiftwidth",
+	"expandtab",
+	"shiftround",
+	"joinspaces",
+	"formatoptions",
 	"cpoptions",
 	"matchpairs",
 	"comments",
@@ -140,6 +145,11 @@ _G.zaly_fixture_next_case = checked(function()
 	if case.layout then
 		vim.o.columns = case.layout.width
 		vim.o.lines = case.layout.height + 2
+	end
+	for _, name in ipairs({ "tabstop", "shiftwidth", "expandtab", "shiftround", "joinspaces" }) do
+		local value = case.options and case.options[name]
+		if value == nil then value = options[name] end
+		vim.o[name] = value
 	end
 	vim.cmd("clearjumps")
 	vim.fn.setcharsearch({ char = "", forward = 1, ["until"] = 0 })

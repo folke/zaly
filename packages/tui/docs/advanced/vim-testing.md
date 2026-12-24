@@ -61,6 +61,9 @@ Cases live in `test/vim/fixtures/neovim-cases.ts`. Each declares:
 - One or more key sequences, with a checkpoint after each sequence. Use notation
   such as `<Esc>`, `<C-r>`, and `<lt>` for a literal `<`.
 - Optional initial register contents and controlled window dimensions.
+- Optional `options` overrides for `tabstop`, `shiftwidth`, `expandtab`,
+  `shiftround`, and `joinspaces`; each case resets these to the recorded clean
+  baseline before applying its explicit overrides.
 - An optional `gap` describing an outstanding incompatibility.
 
 Checkpoints support Normal, Insert, Replace, characterwise/linewise Visual, and
@@ -71,8 +74,9 @@ Insert/Replace sessions can span checkpoints and should finish with `<Esc>`.
 Cursor and selection offsets in the cases and generated output use UTF-16,
 matching `TextBuffer`. The generator converts Neovim's byte columns and inclusive
 Visual selections into Zaly's offsets and half-open selection representation.
-The replayer applies the recorded clean Neovim tabstop to its view so cell-column
-motions are compared under the same layout policy; application defaults are unchanged.
+The replayer applies the recorded tabstop and indentation/join options (or a
+case's explicit overrides) so cell columns, shifts, and joins use the same policy
+as the oracle; application defaults are unchanged.
 Each checkpoint compares text, cursor, mode, selection, and the unnamed and `a`
 registers, including linewise type and blockwise width. Block selections record
 their endpoints and virtual-column bounds instead of a misleading contiguous

@@ -25,7 +25,11 @@ export class VimApi {
   get opt(): VimOptionValues {
     return (
       this.#vim?.opts ?? {
+        expandTab: false,
+        joinSpaces: false,
         leader: " ",
+        shiftRound: false,
+        shiftWidth: 0,
         tabWidth: 4,
         timeoutlen: 1000,
         wrap: "word",

@@ -2,7 +2,11 @@ import type { Vim } from "../vim.ts"
 
 import { lineRange } from "../positions.ts"
 import { motion, object } from "./adapters.ts"
+import { lowerCase, upperCase, toggleCase, tilde, caseLine } from "./case.ts"
 import { characterFind, repeatFind } from "./find.ts"
+import { redo } from "./history.ts"
+import { indentLeft, indentRight } from "./indent.ts"
+import { join } from "./join.ts"
 import { matchPercent } from "./match.ts"
 import { motions, nextWord, previousWordEnd, lineBoundary } from "./motions.ts"
 import { textObjects, innerWord } from "./objects.ts"
@@ -86,8 +90,28 @@ export function registerDefaults(vim: Vim): void {
     ["c", change, "Change"],
     ["d", deleteText, "Delete"],
     ["y", yank, "Yank"],
+    [">", indentRight, "Indent"],
+    ["<lt>", indentLeft, "Unindent"],
+    ["gu", lowerCase, "Lowercase"],
+    ["gU", upperCase, "Uppercase"],
+    ["g~", toggleCase, "Toggle case"],
   ] as const)
     vim.map(keys, (ctx) => ctx.api.operator(ctx.view, op), { desc, mode: movement })
+  vim.map("~", tilde, { mode: movement })
+  for (const [key, op] of [
+    ["u", lowerCase],
+    ["U", upperCase],
+  ] as const)
+    vim.map(
+      key,
+      (ctx) => {
+        if (ctx.mode === "visual") ctx.api.operator(ctx.view, op)
+        else return caseLine(ctx, op)
+      },
+      { mode: ["v", "o"] }
+    )
+  vim.map("J", (ctx) => join(ctx), { desc: "Join lines", mode: ["n", "v"] })
+  vim.map("gJ", (ctx) => join(ctx, false), { desc: "Join without spaces", mode: ["n", "v"] })
   for (const [key, name] of [
     ["w", "Word"],
     ["W", "BigWord"],
@@ -183,10 +207,7 @@ export function registerDefaults(vim: Vim): void {
     for (let i = 0; i < ctx.count; i++) ctx.buf.undo()
     ctx.api.setMode(ctx.view, "normal")
   })
-  vim.map("<ctrl-r>", (ctx) => {
-    for (let i = 0; i < ctx.count; i++) ctx.buf.redo()
-    ctx.api.setMode(ctx.view, "normal")
-  })
+  vim.map("<ctrl-r>", redo)
   vim.map("p", (ctx) => ctx.api.put(ctx.view), { mode: ["n", "v"] })
   vim.map("P", (ctx) => ctx.api.put(ctx.view, false), { mode: ["n", "v"] })
   vim.map("x", (ctx) => ctx.api.operator(ctx.view, deleteText), { mode: "v" })

@@ -46,7 +46,7 @@ export function adjustVisualRows(
   const adjust = (point: VisualPoint): VisualPoint => {
     let line = point.line
     if (line >= first + removed) line += inserted - removed
-    else if (line >= first) line = first
+    else if (line >= first) line = first + Math.min(line - first, Math.max(0, inserted - 1))
     return { ...point, line }
   }
   return { ...selection, anchor: adjust(selection.anchor), head: adjust(selection.head) }

@@ -29,6 +29,16 @@ import { scopedVariables } from "./variables.ts"
 export { vimKeys } from "./core/keys.ts"
 
 type Entry = VimMap & { builtin: boolean; sequence: readonly string[] }
+const optionKeys = new Set([
+  "leader",
+  "wrap",
+  "tabWidth",
+  "timeoutlen",
+  "shiftWidth",
+  "expandTab",
+  "shiftRound",
+  "joinSpaces",
+])
 const modes: Record<VimModeName, VimMode> = {
   i: "insert",
   insert: "insert",
@@ -87,24 +97,34 @@ export class Vim {
       },
     }
     const state = createStore<VimOptionValues>({
+      expandTab: false,
+      joinSpaces: false,
       leader: " ",
+      shiftRound: false,
+      shiftWidth: 0,
       tabWidth: 4,
       timeoutlen: 1000,
       wrap: "word",
     })
     this.opts = new Proxy(state, {
       get: (target, key) => {
-        if (!["leader", "wrap", "tabWidth", "timeoutlen"].includes(String(key))) return undefined
+        if (!optionKeys.has(String(key))) return undefined
         return Reflect.get(target, key)
       },
       set: (target, key, value) => {
-        if (!["leader", "wrap", "tabWidth", "timeoutlen"].includes(String(key)))
-          throw new Error(`Unknown Vim option: ${String(key)}`)
+        if (!optionKeys.has(String(key))) throw new Error(`Unknown Vim option: ${String(key)}`)
         if (
           key === "leader" &&
           (typeof value !== "string" || !value || value.toLowerCase().includes("<leader>"))
         )
           throw new Error("Invalid Vim leader")
+        if (key === "shiftWidth" && (!Number.isSafeInteger(value) || value < 0))
+          throw new Error("Invalid Vim shiftWidth")
+        if (
+          ["expandTab", "shiftRound", "joinSpaces"].includes(String(key)) &&
+          typeof value !== "boolean"
+        )
+          throw new Error(`Invalid Vim ${String(key)}`)
         if (key === "wrap" && !["word", "char", "none"].includes(value))
           throw new Error("Invalid Vim wrap mode")
         if (
