@@ -2,7 +2,13 @@ import type { Emitter } from "@zaly/shared"
 import type { TextBuffer, BufferFragment } from "../buffer.ts"
 import type { RoutedKey } from "../router.ts"
 import type { BufferView } from "../view.ts"
-import type { VimChanges } from "./change.ts"
+import type {
+  VimChanges,
+  ChangeTarget,
+  InsertChange,
+  OperatorChange,
+  VisualExtent,
+} from "./change.ts"
 import type { VimRegister, VimRegisters } from "./registers.ts"
 import type {
   VimContext,
@@ -26,12 +32,19 @@ import {
   sliceFragment,
   textFragment,
 } from "../document.ts"
-import { replaceCharacters } from "./change.ts"
+import {
+  replaceCharacters,
+  insertionEdit,
+  applyInsertion,
+  moveUnits,
+  visualExtent,
+} from "./change.ts"
 import { lineRange, normalPosition } from "./defaults.ts"
 import { vimKey, vimKeys } from "./keys.ts"
 
 type OffsetRange = { start: number; end: number; linewise?: boolean; finalEmpty?: boolean }
 type Find = { character: string; direction: 1 | -1; till: boolean }
+type CommandInput = { count: number; explicit: boolean; target?: ChangeTarget }
 /** Character-find memory is shared by views of one Vim instance. */
 export type VimFindState = { last?: Find }
 type ClipboardPutBatch = {
@@ -56,7 +69,7 @@ export class VimRuntime {
     command: "f" | "F" | "t" | "T" | "replace"
     map: VimMap
     ctx: VimContext
-    input: { count: number; explicit: boolean }
+    input: CommandInput
     revision: number
   }
   readonly #onError?: VimOptions["onError"]
@@ -84,8 +97,19 @@ export class VimRuntime {
   #timer?: ReturnType<typeof setTimeout>
   #visualAnchor?: number
   #visualLine = false
+  #visualProgram?: {
+    entry: Exclude<VimMap["mapping"], string>
+    steps: { target: ChangeTarget; count: number; explicit: boolean }[]
+  }
   readonly #view: BufferView
   #endInsert?: () => void
+  #insertion?: {
+    recipe: InsertChange | OperatorChange
+    before: ReturnType<TextBuffer["snapshot"]>
+    anchor: number
+    modified: boolean
+  }
+  #replaying = false
   #feedDepth = 0
 
   constructor(
@@ -136,6 +160,7 @@ export class VimRuntime {
     this.#generation++
     this.#target = undefined
     this.#flushPrefix()
+    this.#finishInsertion()
     this.#endInsert?.()
     this.#endInsert = undefined
     this.#operator = undefined
@@ -195,8 +220,12 @@ export class VimRuntime {
         return true
       }
       if (pending.command === "replace") {
+        const target = this.#visualTarget(pending.ctx)
         const change = replaceCharacters(pending.ctx, character, this.#visualAnchor)
-        if (change) this.#changes.last = change
+        if (change) {
+          this.#changes.last =
+            target?.kind === "visual-program" ? { ...change, program: target } : change
+        }
         this.#cancel(buffer)
         return true
       }
@@ -206,19 +235,20 @@ export class VimRuntime {
         till: pending.command === "t" || pending.command === "T",
       }
       this.#findState.last = find
-      this.#result(
-        this.#findCharacter(pending.ctx, find, false),
-        pending.map,
-        pending.ctx,
-        pending.input
-      )
+      this.#result(this.#findCharacter(pending.ctx, find, false), pending.map, pending.ctx, {
+        ...pending.input,
+        target: { kind: "find", ...find, repeat: false },
+      })
       return true
     }
     if (this.#mode.get() !== "insert" && this.#mode.get() !== "visual") {
       const position = normalPosition(buffer, buffer.cursor)
       if (buffer.cursor !== position || buffer.selection) buffer.cursor = position
     }
-    if (this.#mode.get() === "insert") this.#endInsert ??= buffer.beginUndoGroup()
+    if (this.#mode.get() === "insert") {
+      this.#endInsert ??= buffer.beginUndoGroup()
+      this.#startInsertion({ count: 1, kind: "insert" }, buffer, false)
+    }
     if (this.#mode.get() !== "insert" && !this.#sequence.length) {
       if (this.#awaitingRegister) {
         this.#awaitingRegister = false
@@ -244,7 +274,9 @@ export class VimRuntime {
         const count = Math.min(MAX_COUNT, Number(this.#count || "1") * operator.count)
         const ctx = this.#context(buffer, count, !!this.#count || operator.explicitCount)
         this.#clearPrefix()
-        this.#apply(operator.apply, lineRange(buffer.text, operator.anchor, count), ctx)
+        this.#apply(operator.apply, lineRange(buffer.text, operator.anchor, count), ctx, {
+          kind: "lines",
+        })
       } else {
         this.#sequence = sequence
         this.#prefix = { buffer, builtin }
@@ -377,12 +409,29 @@ export class VimRuntime {
     try {
       const generation = this.#generation
       const revision = buffer.revision
+      const before = buffer.lines
+      const last = this.#changes.last
+      const history = buffer.saveHistory()
+      const undo = history.undo.length
+      const redo = history.redo.length
+      const complete = (value: VimResult) => {
+        this.#result(value, map, ctx, { count, explicit })
+        if (
+          buffer.lines !== before &&
+          this.#changes.last === last &&
+          !this.#insertion &&
+          !this.#replaying
+        ) {
+          const after = buffer.saveHistory()
+          const historyMove = after.undo.length < undo || (redo > 0 && after.redo.length < redo)
+          if (!historyMove) this.#changes.last = undefined
+        }
+      }
       const result = map.mapping(ctx)
       if (result instanceof Promise) {
         const pending = result
           .then((value) => {
-            if (generation === this.#generation && buffer.revision === revision)
-              this.#result(value, map, ctx, { count, explicit })
+            if (generation === this.#generation && buffer.revision === revision) complete(value)
           })
           .catch((error: unknown) => {
             if (generation === this.#generation) this.#cancel(buffer)
@@ -391,7 +440,7 @@ export class VimRuntime {
           .finally(() => this.#pendingOperations.delete(pending))
         this.#pendingOperations.add(pending)
         this.#track(pending)
-      } else this.#result(result, map, ctx, { count, explicit })
+      } else complete(result)
     } catch (error) {
       this.#cancel(buffer)
       throw error
@@ -412,12 +461,7 @@ export class VimRuntime {
       yank: (value) => this.#registers.write(this.#registerName(), value),
     }
   }
-  #result(
-    result: VimResult,
-    map: VimMap,
-    ctx: VimContext,
-    input: { count: number; explicit: boolean }
-  ): void {
+  #result(result: VimResult, map: VimMap, ctx: VimContext, input: CommandInput): void {
     const buffer = ctx.buf
     const { count, explicit } = input
     if (typeof result === "string") {
@@ -432,12 +476,25 @@ export class VimRuntime {
     }
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- Validate results from JavaScript extensions.
     if (!result || typeof result !== "object") throw new Error("Invalid Vim mapping result")
-    const shapes = ["position", "range", "operator", "mode", "put", "find", "replace"].filter(
-      (key) => key in result
-    )
+    const shapes = [
+      "position",
+      "range",
+      "operator",
+      "mode",
+      "put",
+      "find",
+      "replace",
+      "repeat",
+    ].filter((key) => key in result)
     // Mode transitions may carry a position; all composing result shapes are exclusive.
     if (shapes.filter((key) => !(key === "position" && "mode" in result)).length !== 1)
       throw new Error("Ambiguous Vim mapping result")
+    if ("repeat" in result) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- Validate JavaScript extensions.
+      if (result.repeat !== "change") throw new Error("Invalid Vim change repeat")
+      void this.#repeat(ctx)
+      return
+    }
     if ("replace" in result) {
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- Validate results from JavaScript extensions.
       if (result.replace !== "character") throw new Error("Invalid Vim replacement")
@@ -452,7 +509,10 @@ export class VimRuntime {
           ...last,
           direction: (result.find === "previous" ? -last.direction : last.direction) as 1 | -1,
         }
-        this.#result(find ? this.#findCharacter(ctx, find, true) : undefined, map, ctx, input)
+        this.#result(find ? this.#findCharacter(ctx, find, true) : undefined, map, ctx, {
+          ...input,
+          target: { kind: "find-repeat", reverse: result.find === "previous" },
+        })
       } else if (["f", "F", "t", "T"].includes(result.find)) {
         this.#target = { command: result.find, ctx, input, map, revision: buffer.revision }
       } else throw new Error("Invalid Vim character find")
@@ -474,14 +534,16 @@ export class VimRuntime {
               linewise: this.#visualLine,
               start: Math.min(selection.anchor, selection.head),
             },
-            ctx
+            ctx,
+            this.#visualTarget(ctx)
           )
       } else if (this.#operator) {
         if (this.#operator.origin === map.mapping)
           this.#apply(
             this.#operator.apply,
             lineRange(buffer.text, this.#operator.anchor, ctx.count),
-            ctx
+            ctx,
+            { kind: "lines" }
           )
         else this.#cancel(buffer)
       } else {
@@ -502,8 +564,15 @@ export class VimRuntime {
       }
     } else if ("range" in result) {
       const range = this.#offsetRange(buffer, result.range)
-      if (this.#operator) this.#apply(this.#operator.apply, range, ctx)
-      else
+      if (this.#operator)
+        this.#apply(this.#operator.apply, range, ctx, input.target ?? this.#mappedTarget(map))
+      else {
+        if (this.#mode.get() === "visual" && !this.#replaying)
+          this.#visualProgram?.steps.push({
+            count: ctx.count,
+            explicit: ctx.explicitCount,
+            target: this.#mappedTarget(map),
+          })
         this.#select(
           buffer,
           range,
@@ -511,12 +580,19 @@ export class VimRuntime {
             !!buffer.selection &&
             buffer.selection.anchor > buffer.selection.head
         )
+      }
     } else if ("mode" in result) {
       if (!validMode(result.mode)) throw new Error("Invalid Vim mode transition")
       if (result.mode === "visual") {
         if (this.#mode.get() === "visual" && this.#visualLine === !!result.linewise)
           this.#cancel(buffer)
         else {
+          if (
+            this.#mode.get() !== "visual" &&
+            typeof map.mapping === "function" &&
+            !this.#replaying
+          )
+            this.#visualProgram = { entry: map.mapping, steps: [] }
           this.#visualLine = result.linewise ?? false
           this.#visualAnchor ??= buffer.cursor
           this.#mode.set("visual")
@@ -531,8 +607,20 @@ export class VimRuntime {
         }
         if (result.position) buffer.cursor = buffer.offsetAt(result.position)
         this.#mode.set("insert")
+        this.#startInsertion(
+          {
+            above: !!result.insert && result.position?.line === ctx.cursor.line,
+            count,
+            entry: typeof map.mapping === "function" ? map.mapping : undefined,
+            kind: "insert",
+            separate: !!result.insert,
+          },
+          buffer,
+          !!result.insert?.text
+        )
       } else {
         if (this.#mode.get() === "insert") {
+          this.#finishInsertion()
           this.#endInsert?.()
           this.#endInsert = undefined
           if (buffer.positionAt(buffer.cursor).column > 0)
@@ -575,11 +663,18 @@ export class VimRuntime {
         this.#apply(
           this.#operator.apply,
           range,
-          !result.inclusive && range.start === range.end ? { ...ctx, yank() {} } : ctx
+          !result.inclusive && range.start === range.end ? { ...ctx, yank() {} } : ctx,
+          input.target ?? this.#mappedTarget(map)
         )
-      } else if (this.#mode.get() === "visual")
+      } else if (this.#mode.get() === "visual") {
+        if (!this.#replaying)
+          this.#visualProgram?.steps.push({
+            count: ctx.count,
+            explicit: ctx.explicitCount,
+            target: input.target ?? this.#mappedTarget(map),
+          })
         this.#extendSelection(buffer, normalPosition(buffer, position))
-      else buffer.cursor = normalPosition(buffer, position)
+      } else buffer.cursor = normalPosition(buffer, position)
     }
     if (this.#mode.get() !== "operator") this.#selectedRegister = undefined
   }
@@ -597,8 +692,17 @@ export class VimRuntime {
       throw new Error("Invalid Vim final empty line")
     return { end, finalEmpty: range.finalEmpty, linewise: range.linewise, start }
   }
-  #apply(operator: VimOperator, range: OffsetRange, ctx: VimContext): void {
+  #apply(operator: VimOperator, range: OffsetRange, ctx: VimContext, target?: ChangeTarget): void {
     const buffer = ctx.buf
+    const before = buffer.lines
+    const recipe: OperatorChange | undefined = target && {
+      apply: operator,
+      count: ctx.count,
+      explicit: ctx.explicitCount,
+      kind: "operator",
+      register: this.#registerName(),
+      target,
+    }
     const end = buffer.beginUndoGroup()
     try {
       buffer.transaction(() => {
@@ -624,8 +728,11 @@ export class VimRuntime {
           buffer.state.selection = undefined
           this.#mode.set(result?.mode ?? "normal")
           if (result?.position) buffer.cursor = buffer.offsetAt(result.position)
-          if (this.#mode.get() === "insert") this.#endInsert = end
-          else {
+          if (this.#mode.get() === "insert") {
+            this.#endInsert = end
+            if (recipe) this.#startInsertion(recipe, buffer, buffer.lines !== before)
+          } else {
+            if (recipe && buffer.lines !== before && !this.#replaying) this.#changes.last = recipe
             end()
             buffer.cursor = normalPosition(buffer, buffer.cursor)
           }
@@ -683,6 +790,7 @@ export class VimRuntime {
     this.#resetColumn()
     this.#visualAnchor = undefined
     this.#visualLine = false
+    this.#visualProgram = undefined
     this.#mode.set("normal")
     buffer.cursor = normalPosition(buffer, buffer.cursor)
   }
@@ -713,11 +821,366 @@ export class VimRuntime {
     }
   }
 
+  #mappedTarget(map: VimMap): ChangeTarget {
+    if (typeof map.mapping !== "function") throw new Error("A semantic motion needs a callback")
+    return { apply: map.mapping, kind: "mapped" }
+  }
+
+  #startInsertion(
+    recipe: InsertChange | OperatorChange,
+    buffer: TextBuffer,
+    modified: boolean
+  ): void {
+    if (this.#replaying || this.#insertion) return
+    this.#insertion = { anchor: buffer.cursor, before: buffer.snapshot(), modified, recipe }
+  }
+
+  #finishInsertion(): void {
+    const capture = this.#insertion
+    this.#insertion = undefined
+    if (!capture) return
+    const buffer = this.#view.buffer
+    const edit = insertionEdit(capture.before, buffer.snapshot(), capture.anchor)
+    if (!edit && !capture.modified && buffer.lines === capture.before.lines) return
+    if (edit) capture.recipe.insertion = edit
+    if (capture.recipe.kind === "insert" && !buffer.signal.aborted) {
+      const length = buffer.length
+      const cursor = buffer.cursor
+      for (let n = 1; n < capture.recipe.count; n++) {
+        if (capture.recipe.separate && !this.#entryAgain(capture.recipe, buffer)) break
+        if (edit) applyInsertion(buffer, edit)
+      }
+      if (capture.recipe.above) buffer.cursor = cursor + buffer.length - length
+    }
+    this.#changes.last = capture.recipe
+  }
+
+  #entryAgain(change: InsertChange, buffer: TextBuffer): boolean {
+    if (!change.entry) return false
+    const result = change.entry(this.#context(buffer, 1, false))
+    if (
+      !result ||
+      typeof result !== "object" ||
+      result instanceof Promise ||
+      !("mode" in result) ||
+      result.mode !== "insert"
+    )
+      return false
+    if (result.insert) {
+      const at = buffer.offsetAt(result.insert.position)
+      buffer.replaceRange(at, at, result.insert.text)
+    }
+    if (result.position) buffer.cursor = buffer.offsetAt(result.position)
+    return true
+  }
+
+  #visualTarget(
+    ctx: VimContext
+  ): Extract<ChangeTarget, { kind: "visual" | "visual-program" }> | undefined {
+    const extent = visualExtent(ctx, this.#visualAnchor)
+    if (!extent || !this.#visualProgram) return extent
+    return {
+      entry: this.#visualProgram.entry,
+      extent,
+      kind: "visual-program",
+      steps: [...this.#visualProgram.steps],
+    }
+  }
+
+  #selectExtent(extent: VisualExtent, ctx: VimContext, override?: number): void {
+    const buffer = ctx.buf
+    const row = ctx.cursor.line
+    const rows =
+      override !== undefined && (extent.linewise || extent.rows > 1) ? override : extent.rows
+    const last = Math.min(buffer.lines.length - 1, row + rows - 1)
+    const start = extent.linewise ? buffer.offsetAt({ column: 0, line: row }) : ctx.offset
+    let end: number
+    let finalEmpty = false
+    if (extent.linewise) {
+      end =
+        last + 1 < buffer.lines.length
+          ? buffer.offsetAt({ column: 0, line: last + 1 })
+          : buffer.length
+      finalEmpty = last === buffer.lines.length - 1 && buffer.text.endsWith("\n")
+    } else {
+      const from = rows === 1 ? start : buffer.offsetAt({ column: 0, line: last })
+      const columns = rows === 1 && override !== undefined ? override : extent.columns
+      const newline = buffer.text.indexOf("\n", from)
+      const limit = newline === -1 ? buffer.length : newline
+      end =
+        row + rows - 1 >= buffer.lines.length
+          ? buffer.length
+          : Math.min(limit, moveUnits(buffer, from, columns))
+    }
+    this.#select(buffer, { end, finalEmpty, linewise: extent.linewise, start })
+  }
+
+  #repeatVisual(
+    target: Extract<ChangeTarget, { kind: "visual-program" }>,
+    ctx: VimContext,
+    override: number | undefined,
+    apply: () => void
+  ): void {
+    const buffer = ctx.buf
+    this.#operator = undefined
+    this.#mode.set("normal")
+    const generation = this.#generation
+    const map: VimMap = { id: 0, keys: "", mapping() {}, mode: "normal", remap: false }
+    const execute = async () => {
+      this.#replaying = true
+      const end = buffer.beginUndoGroup()
+      try {
+        if (override !== undefined)
+          this.#selectExtent(
+            {
+              ...target.extent,
+              columns:
+                target.extent.rows === 1 ? target.extent.columns * override : target.extent.columns,
+              rows:
+                target.extent.linewise || target.extent.rows > 1
+                  ? target.extent.rows * override
+                  : 1,
+            },
+            ctx
+          )
+        else {
+          const result = target.entry(ctx)
+          const revision = buffer.revision
+          const value = result instanceof Promise ? await result : result
+          if (generation !== this.#generation || revision !== buffer.revision) return
+          this.#result(value, map, ctx, { count: 1, explicit: false })
+        }
+        for (const step of target.steps) {
+          const current = this.#context(buffer, step.count, step.explicit)
+          let result: VimResult
+          if (step.target.kind === "mapped") {
+            const value = step.target.apply(current)
+            const revision = buffer.revision
+            // Motion callbacks depend on the selection produced by the previous step.
+            // oxlint-disable-next-line eslint/no-await-in-loop
+            result = value instanceof Promise ? await value : value
+            if (generation !== this.#generation || revision !== buffer.revision) return
+          } else {
+            const last = this.#findState.last
+            const find =
+              step.target.kind === "find"
+                ? step.target
+                : step.target.kind === "find-repeat" &&
+                  last && {
+                    ...last,
+                    direction: (step.target.reverse ? -last.direction : last.direction) as 1 | -1,
+                  }
+            result = find
+              ? this.#findCharacter(current, find, step.target.kind === "find-repeat")
+              : undefined
+          }
+          this.#result(result, map, current, {
+            count: step.count,
+            explicit: step.explicit,
+            target: step.target,
+          })
+        }
+        this.#visualProgram = { entry: target.entry, steps: [...target.steps] }
+        apply()
+      } finally {
+        end()
+        this.#replaying = false
+      }
+    }
+    const pending = execute()
+      .catch((error: unknown) => {
+        if (generation === this.#generation) this.#cancel(buffer)
+        this.#report(error)
+      })
+      .finally(() => this.#pendingOperations.delete(pending))
+    this.#pendingOperations.add(pending)
+    this.#track(pending)
+  }
+
+  #repeat(ctx: VimContext): void {
+    const change = this.#changes.last
+    if (!change || this.#replaying) return
+    const buffer = ctx.buf
+    const override = ctx.explicitCount ? ctx.count : undefined
+    let savedCount = change.kind === "replace" ? 1 : change.count
+    if (change.kind === "replace" && change.target.kind === "characters")
+      savedCount = change.target.count
+    const count = override ?? savedCount
+    const next = () =>
+      this.#context(
+        buffer,
+        count,
+        override !== undefined || (change.kind === "operator" && change.explicit)
+      )
+    let map: VimMap = { id: 0, keys: "", mapping() {}, mode: "normal", remap: false }
+    const finish = (result?: VimResult, target?: ChangeTarget) => {
+      this.#replaying = true
+      const end = buffer.beginUndoGroup()
+      try {
+        if (result !== undefined)
+          this.#result(result, map, next(), { count, explicit: override !== undefined, target })
+        else if (this.#operator) this.#cancel(buffer)
+        if ((change.kind === "operator" || change.kind === "insert") && this.mode === "insert") {
+          const copies = change.kind === "insert" ? count : 1
+          let above: { cursor: number; length: number } | undefined
+          for (let n = 0; n < copies; n++) {
+            if (
+              n &&
+              change.kind === "insert" &&
+              change.separate &&
+              !this.#entryAgain(change, buffer)
+            )
+              break
+            if (change.insertion) applyInsertion(buffer, change.insertion)
+            if (!n && change.kind === "insert" && change.above)
+              above = { cursor: buffer.cursor, length: buffer.length }
+          }
+          if (above) buffer.cursor = above.cursor + buffer.length - above.length
+          this.#endInsert?.()
+          this.#endInsert = undefined
+          if (buffer.positionAt(buffer.cursor).column > 0)
+            buffer.cursor = buffer.before(buffer.cursor)
+          this.#cancel(buffer)
+        }
+        if (change.kind !== "replace") this.#changes.last = { ...change, count }
+      } finally {
+        end()
+        this.#replaying = false
+      }
+    }
+    const resolve = (
+      result: ReturnType<Exclude<VimMap["mapping"], string>>,
+      target?: ChangeTarget
+    ) => {
+      if (result instanceof Promise) {
+        const generation = this.#generation
+        const revision = buffer.revision
+        const pending = result
+          .then((value) => {
+            if (generation === this.#generation && buffer.revision === revision)
+              finish(value, target)
+          })
+          .catch((error: unknown) => {
+            if (generation === this.#generation) this.#cancel(buffer)
+            this.#report(error)
+          })
+          .finally(() => this.#pendingOperations.delete(pending))
+        this.#pendingOperations.add(pending)
+        this.#track(pending)
+      } else finish(result, target)
+    }
+    if (change.kind === "replace") {
+      const apply = () => {
+        const recipe = replaceCharacters(
+          this.#context(buffer, count, override !== undefined),
+          change.character,
+          this.#visualAnchor
+        )
+        if (recipe) this.#changes.last = { ...recipe, program: change.program }
+        this.#cancel(buffer)
+      }
+      if (change.program) this.#repeatVisual(change.program, ctx, override, apply)
+      else {
+        if (change.target.kind === "visual") this.#selectExtent(change.target, ctx, override)
+        apply()
+      }
+    } else if (change.kind === "put") {
+      if (change.visual?.kind === "visual-program")
+        this.#repeatVisual(change.visual, ctx, override, () => {
+          this.#changes.last = { ...change, count }
+          this.#paste(next(), change.following, change.register)
+        })
+      else {
+        if (change.visual) this.#selectExtent(change.visual, ctx, override)
+        this.#paste(next(), change.following, change.register)
+      }
+    } else if (change.kind === "insert") {
+      const entry = change.entry ?? (() => ({ mode: "insert" as const }))
+      map = { ...map, mapping: entry }
+      resolve(entry(next()))
+    } else {
+      this.#selectedRegister = change.register
+      this.#operator = {
+        anchor: buffer.cursor,
+        apply: change.apply,
+        count: 1,
+        explicitCount: false,
+        keys: [],
+        lines: buffer.lines,
+        notation: "",
+        origin: map.mapping,
+      }
+      this.#mode.set("operator")
+      const target = change.target
+      if (target.kind === "lines") {
+        this.#replaying = true
+        try {
+          this.#apply(change.apply, lineRange(buffer.text, buffer.cursor, count), next(), target)
+        } finally {
+          this.#replaying = false
+        }
+        finish()
+      } else if (target.kind === "visual") {
+        this.#operator = undefined
+        this.#selectExtent(target, ctx, override)
+        this.#replaying = true
+        try {
+          const selection = buffer.selection!
+          this.#apply(
+            change.apply,
+            {
+              end: Math.max(selection.anchor, selection.head),
+              linewise: target.linewise,
+              start: Math.min(selection.anchor, selection.head),
+            },
+            next(),
+            target
+          )
+        } finally {
+          this.#replaying = false
+        }
+        finish()
+      } else if (target.kind === "visual-program") {
+        this.#repeatVisual(target, ctx, override, () => {
+          const selection = buffer.selection
+          if (selection)
+            this.#apply(
+              change.apply,
+              {
+                end: Math.max(selection.anchor, selection.head),
+                linewise: this.#visualLine,
+                start: Math.min(selection.anchor, selection.head),
+              },
+              next(),
+              target
+            )
+          finish()
+        })
+      } else if (target.kind === "mapped") {
+        map = { ...map, mapping: target.apply }
+        resolve(target.apply(next()), target)
+      } else {
+        const last = this.#findState.last
+        const find =
+          target.kind === "find"
+            ? target
+            : last && {
+                ...last,
+                direction: (target.reverse ? -last.direction : last.direction) as 1 | -1,
+              }
+        const result =
+          find && this.#findCharacter(next(), find, target.kind === "find-repeat" || target.repeat)
+        finish(result, target)
+        if (!result) this.#cancel(buffer)
+      }
+    }
+  }
+
   #paste(ctx: VimContext, following: boolean, name: string): void {
     const { buf: buffer } = ctx
     if (name !== "+") {
       const register = this.#registers.get(name)
-      if (register) this.#put(ctx, following, register)
+      if (register) this.#put(ctx, following, register, name)
       return
     }
     let batch = this.#putBatch
@@ -752,7 +1215,8 @@ export class VimRuntime {
         this.#put(
           { ...ctx, cursor: buffer.positionAt(buffer.cursor), offset: buffer.cursor },
           following,
-          register
+          register,
+          name
         )
         target.revision = buffer.revision
         target.snapshot = buffer.snapshot()
@@ -824,17 +1288,21 @@ export class VimRuntime {
     })
   }
 
-  #put(
-    { buf: buffer, count, offset: cursor }: VimContext,
-    following: boolean,
-    register: Readonly<VimRegister>
-  ): void {
+  #put(ctx: VimContext, following: boolean, register: Readonly<VimRegister>, name: string): void {
+    const { buf: buffer, count, offset: cursor } = ctx
+    const before = buffer.lines
+    const visual = this.mode === "visual" ? this.#visualTarget(ctx) : undefined
+    const record = () => {
+      if (!this.#replaying && buffer.lines !== before)
+        this.#changes.last = { count, following, kind: "put", register: name, visual }
+    }
     let payload = register.fragment ?? textFragment(register.text)
     if (register.linewise && !documentText(payload.lines).endsWith("\n"))
       payload = joinFragments(payload, textFragment("\n"))
     let fragment = joinFragments(...Array.from({ length: count }, () => payload))
     if (this.mode === "visual") {
       this.#replaceSelection(buffer, fragment, following, register.linewise)
+      record()
       return
     }
     if (!fragmentLength(payload)) return
@@ -855,5 +1323,6 @@ export class VimRuntime {
       buffer,
       register.linewise ? at + Number(leadingNewline) : buffer.before(at + length)
     )
+    record()
   }
 }

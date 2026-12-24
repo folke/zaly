@@ -11150,6 +11150,1761 @@
           }
         }
       ]
+    },
+    "dot repeated delete": {
+      "input": { "text": "one two three four", "cursor": 0, "keys": ["dw", ".", "."] },
+      "states": [
+        {
+          "text": "two three four",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "three four",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "four",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "three ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot x": {
+      "input": { "text": "abcdef", "cursor": 1, "keys": ["x", "."] },
+      "states": [
+        {
+          "text": "acdef",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "b", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "adef",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "c", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot line delete": {
+      "input": { "text": "one\ntwo\nthree\nfour", "cursor": 1, "keys": ["dd", "."] },
+      "states": [
+        {
+          "text": "two\nthree\nfour",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "three\nfour",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot change inner word": {
+      "input": { "text": "one two three", "cursor": 0, "keys": ["ciwX<Esc>", "w", "."] },
+      "states": [
+        {
+          "text": "X two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "X two three",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "X X three",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot change line": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 1, "keys": ["ccX<Esc>", "j", "."] },
+      "states": [
+        {
+          "text": "X\ntwo\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "X\ntwo\nthree",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "X\nX\nthree",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot find delete": {
+      "input": { "text": "a,b,c,d", "cursor": 0, "keys": ["df,", "."] },
+      "states": [
+        {
+          "text": "b,c,d",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "a,", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "c,d",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "b,", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot find memory not overwritten": {
+      "input": { "text": "a,b,c,d", "cursor": 0, "keys": ["df,", "fc", "0", ".", ";"] },
+      "states": [
+        {
+          "text": "b,c,d",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "a,", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "b,c,d",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "a,", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "b,c,d",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "a,", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "c,d",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "b,", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "c,d",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "b,", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot reverse find operator": {
+      "input": { "text": "a,b,c,d,e", "cursor": 0, "keys": ["f,", "d;", "."] },
+      "states": [
+        {
+          "text": "a,b,c,d,e",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "ac,d,e",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": ",b,", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "ad,e",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "c,", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot object delete recalculates bounds": {
+      "input": { "text": "call(one) other(two, three)", "cursor": 6, "keys": ["di(", "f(", "."] },
+      "states": [
+        {
+          "text": "call() other(two, three)",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "call() other(two, three)",
+          "cursor": 12,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "call() other()",
+          "cursor": 13,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two, three", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot insert append": {
+      "input": { "text": "one two", "cursor": 0, "keys": ["aXY<Esc>", "w", "."] },
+      "states": [
+        {
+          "text": "oXYne two",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "oXYne two",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "oXYne tXYwo",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot insert first nonblank": {
+      "input": { "text": " one\n  two", "cursor": 2, "keys": ["IX<Esc>", "j", "."] },
+      "states": [
+        {
+          "text": " Xone\n  two",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": " Xone\n  two",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": " Xone\n  Xtwo",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot insert line end": {
+      "input": { "text": "one\ntwo", "cursor": 1, "keys": ["AX<Esc>", "j", "."] },
+      "states": [
+        {
+          "text": "oneX\ntwo",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "oneX\ntwo",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "oneX\ntwoX",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot insert open below": {
+      "input": { "text": "one\ntwo", "cursor": 0, "keys": ["oX<Esc>", "."] },
+      "states": [
+        {
+          "text": "one\nX\ntwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\nX\nX\ntwo",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot insert open above": {
+      "input": { "text": "one\ntwo", "cursor": 0, "keys": ["OX<Esc>", "."] },
+      "states": [
+        {
+          "text": "X\none\ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "X\nX\none\ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot open with no typing": {
+      "input": { "text": "one\ntwo", "cursor": 0, "keys": ["o<Esc>", "."] },
+      "states": [
+        {
+          "text": "one\n\ntwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\n\n\ntwo",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot insert count override": {
+      "input": { "text": "one two", "cursor": 0, "keys": ["iX<Esc>", "w", "3."] },
+      "states": [
+        {
+          "text": "Xone two",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "Xone two",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "Xone XXXtwo",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot insert original count": {
+      "input": { "text": "one two", "cursor": 0, "keys": ["2iX<Esc>", "w", "."] },
+      "states": [
+        {
+          "text": "XXone two",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "XXone two",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "XXone XXtwo",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot count override persists": {
+      "input": { "text": "one two three four five six", "cursor": 0, "keys": ["dw", "2.", "."] },
+      "states": [
+        {
+          "text": "two three four five six",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "four five six",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two three ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "six",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "four five ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot operator multiplied count override": {
+      "input": {
+        "text": "one two three four five six seven eight",
+        "cursor": 0,
+        "keys": ["2d2w", "2."]
+      },
+      "states": [
+        {
+          "text": "five six seven eight",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one two three four ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "seven eight",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "five six ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot replacement count override": {
+      "input": { "text": "abcdefghi", "cursor": 0, "keys": ["2rX", "w", "3."] },
+      "states": [
+        {
+          "text": "XXcdefghi",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "XXcdefghi",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "XXcdefghi",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot Visual delete": {
+      "input": { "text": "abcdefghi", "cursor": 1, "keys": ["vlld", "."] },
+      "states": [
+        {
+          "text": "aefghi",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "ahi",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "efg", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot Visual line delete": {
+      "input": { "text": "one\ntwo\nthree\nfour\nfive", "cursor": 0, "keys": ["Vjd", "."] },
+      "states": [
+        {
+          "text": "three\nfour\nfive",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "five",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "three\nfour\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot Visual change": {
+      "input": { "text": "abcdefghi", "cursor": 1, "keys": ["vllcX<Esc>", "l", "."] },
+      "states": [
+        {
+          "text": "aXefghi",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "aXefghi",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "aXXhi",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "efg", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot Visual replace": {
+      "input": { "text": "abcdefghi", "cursor": 1, "keys": ["vllrX", "l", "."] },
+      "states": [
+        {
+          "text": "aXXXefghi",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "aXXXefghi",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "aXXXXfghi",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot Visual put": {
+      "input": { "text": "abcdefghi", "cursor": 1, "keys": ["yl", "vllp", "."] },
+      "states": [
+        {
+          "text": "abcdefghi",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "b", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abefghi",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdghi",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bef", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot Visual put before": {
+      "input": { "text": "abcdefghi", "cursor": 1, "keys": ["yl", "vllP", "."] },
+      "states": [
+        {
+          "text": "abcdefghi",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "b", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abefghi",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "b", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abghi",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "b", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot put reads updated unnamed register": {
+      "input": { "text": "one two three", "cursor": 0, "keys": ["yiw", "p", "w", "yiw", "."] },
+      "states": [
+        {
+          "text": "one two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "oonene two three",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "oonene two three",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "oonene two three",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "oonene ttwowo three",
+          "cursor": 10,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot named put reads updated register": {
+      "input": {
+        "text": "one two three",
+        "cursor": 0,
+        "keys": ["\"ayiw", "\"ap", "w", "\"ayiw", "."]
+      },
+      "states": [
+        {
+          "text": "one two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "one", "linewise": false }
+          }
+        },
+        {
+          "text": "oonene two three",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "one", "linewise": false }
+          }
+        },
+        {
+          "text": "oonene two three",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "one", "linewise": false }
+          }
+        },
+        {
+          "text": "oonene two three",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "two", "linewise": false }
+          }
+        },
+        {
+          "text": "oonene ttwowo three",
+          "cursor": 10,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "two", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot black hole delete": {
+      "input": { "text": "one two three", "cursor": 0, "keys": ["yiw", "\"_dw", "."] },
+      "states": [
+        {
+          "text": "one two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot failed motion leaves last edit": {
+      "input": { "text": "one two three", "cursor": 0, "keys": ["dw", "dfz", "."] },
+      "states": [
+        {
+          "text": "two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot canceled replacement leaves last edit": {
+      "input": { "text": "one two three", "cursor": 0, "keys": ["dw", "r<Esc>", "."] },
+      "states": [
+        {
+          "text": "two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot yank leaves last edit": {
+      "input": { "text": "one two three", "cursor": 0, "keys": ["dw", "yiw", "."] },
+      "states": [
+        {
+          "text": "two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot undo leaves last edit": {
+      "input": { "text": "one two three", "cursor": 0, "keys": ["dw", "u", "."] },
+      "states": [
+        {
+          "text": "two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot open below count override": {
+      "input": { "text": "one\ntwo", "cursor": 0, "keys": ["oX<Esc>", "3."] },
+      "states": [
+        {
+          "text": "one\nX\ntwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\nX\nX\nX\nX\ntwo",
+          "cursor": 10,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot open above count override": {
+      "input": { "text": "one\ntwo", "cursor": 0, "keys": ["OX<Esc>", "3."] },
+      "states": [
+        {
+          "text": "X\none\ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "X\nX\nX\nX\none\ntwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot counted open": {
+      "input": { "text": "one\ntwo", "cursor": 0, "keys": ["2oX<Esc>", "."] },
+      "states": [
+        {
+          "text": "one\nX\nX\ntwo",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\nX\nX\nX\nX\ntwo",
+          "cursor": 10,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot open above with no typing": {
+      "input": { "text": "one\ntwo", "cursor": 0, "keys": ["O<Esc>", "."] },
+      "states": [
+        {
+          "text": "\none\ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "\n\none\ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot change and undo one edit": {
+      "input": { "text": "one two three four", "cursor": 0, "keys": ["cwX<Esc>", "w", ".", "u"] },
+      "states": [
+        {
+          "text": "X two three four",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "X two three four",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "X X three four",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "X two three four",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot insert and undo one edit": {
+      "input": { "text": "one two", "cursor": 0, "keys": ["iXY<Esc>", "w", ".", "u"] },
+      "states": [
+        {
+          "text": "XYone two",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "XYone two",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "XYone XYtwo",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "XYone two",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot put count": {
+      "input": { "text": "one two", "cursor": 0, "keys": ["yiw", "p", "w", "2."] },
+      "states": [
+        {
+          "text": "one two",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "oonene two",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "oonene two",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "oonene toneonewo",
+          "cursor": 13,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot linewise put": {
+      "input": { "text": "one\ntwo", "cursor": 0, "keys": ["yy", "p", "G", "."] },
+      "states": [
+        {
+          "text": "one\ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\none\ntwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\none\ntwo",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\none\ntwo\none",
+          "cursor": 12,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot Visual count override": {
+      "input": { "text": "abcdefghijkl", "cursor": 1, "keys": ["vlld", "2."] },
+      "states": [
+        {
+          "text": "aefghijkl",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "efghijkl", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot Visual multiline": {
+      "input": { "text": "one\ntwo\nthree\nfour\nfive", "cursor": 1, "keys": ["vjd", "."] },
+      "states": [
+        {
+          "text": "oo\nthree\nfour\nfive",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "ne\ntw", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "oree\nfour\nfive",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "o\nth", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot substitute preserves later find": {
+      "input": { "text": "abc def ghi", "cursor": 0, "keys": ["rX", "fg", ".", ";"] },
+      "states": [
+        {
+          "text": "Xbc def ghi",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "Xbc def ghi",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "Xbc def Xhi",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "Xbc def Xhi",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot Visual inner word uses new word size": {
+      "input": { "text": "one lengthy end", "cursor": 0, "keys": ["viwd", "."] },
+      "states": [
+        {
+          "text": " lengthy end",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "lengthy end",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": " ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot Visual around word uses new word size": {
+      "input": { "text": "one lengthy end", "cursor": 0, "keys": ["vawd", "."] },
+      "states": [
+        {
+          "text": "lengthy end",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "end",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "lengthy ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot Visual change word uses new word size": {
+      "input": { "text": "one lengthy end", "cursor": 0, "keys": ["viwcX<Esc>", "w", "."] },
+      "states": [
+        {
+          "text": "X lengthy end",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "X lengthy end",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "X X end",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "lengthy", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot Visual replacement uses new word size": {
+      "input": { "text": "one lengthy end", "cursor": 0, "keys": ["viwrX", "w", "."] },
+      "states": [
+        {
+          "text": "XXX lengthy end",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "XXX lengthy end",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "XXX XXXXXXX end",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot Visual put uses new word size": {
+      "input": { "text": "one lengthy end", "cursor": 0, "keys": ["yl", "viwP", "w", "."] },
+      "states": [
+        {
+          "text": "one lengthy end",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "o", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "o lengthy end",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "o", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "o lengthy end",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "o", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "o o end",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "o", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot Visual find uses current line": {
+      "input": { "text": "a,b,c,d", "cursor": 0, "keys": ["vf,d", "."] },
+      "states": [
+        {
+          "text": "b,c,d",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "a,", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "c,d",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "b,", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot Visual count with more lines": {
+      "input": { "text": "abcdefghijkl\nmnopqrstuvwx\nyz", "cursor": 1, "keys": ["vlld", "2."] },
+      "states": [
+        {
+          "text": "aefghijkl\nmnopqrstuvwx\nyz",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a\nmnopqrstuvwx\nyz",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "efghijkl", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot Visual reverse selection": {
+      "input": { "text": "abcdefghijkl", "cursor": 5, "keys": ["vhhd", "."] },
+      "states": [
+        {
+          "text": "abcghijkl",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "def", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "ahijkl",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bcg", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot Visual paragraph": {
+      "input": { "text": "one\n\ntwo\n\nthree", "cursor": 0, "keys": ["vipd", "."] },
+      "states": [
+        {
+          "text": "\ntwo\n\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "two\n\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot explicit register overrides delete register": {
+      "input": { "text": "one two three", "cursor": 0, "keys": ["\"adw", "\"b."] },
+      "states": [
+        {
+          "text": "two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one ", "linewise": false },
+            "a": { "text": "one ", "linewise": false }
+          }
+        },
+        {
+          "text": "three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two ", "linewise": false },
+            "a": { "text": "two ", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot explicit register overrides put register": {
+      "input": {
+        "text": "one two three",
+        "cursor": 0,
+        "keys": ["\"ayiw", "\"ap", "w", "\"byiw", "\"b."]
+      },
+      "states": [
+        {
+          "text": "one two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "one", "linewise": false }
+          }
+        },
+        {
+          "text": "oonene two three",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "one", "linewise": false }
+          }
+        },
+        {
+          "text": "oonene two three",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "one", "linewise": false }
+          }
+        },
+        {
+          "text": "oonene two three",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "one", "linewise": false }
+          }
+        },
+        {
+          "text": "oonene tonewo three",
+          "cursor": 10,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "one", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot Visual repeated count persists": {
+      "input": { "text": "abcdefghijklmnopqrstuvwx", "cursor": 1, "keys": ["vlld", "2.", "."] },
+      "states": [
+        {
+          "text": "aefghijklmnopqrstuvwx",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "amnopqrstuvwx",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "efghijkl", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "amnopqrstuvwx",
+          "cursor": 12,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "efghijkl", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot counted O original": {
+      "input": { "text": "one\ntwo", "cursor": 0, "keys": ["2OX<Esc>", "."] },
+      "states": [
+        {
+          "text": "X\nX\none\ntwo",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "X\nX\nX\nX\none\ntwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
     }
   }
 }

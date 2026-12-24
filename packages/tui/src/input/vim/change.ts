@@ -1,18 +1,146 @@
-import type { VimContext } from "./types.ts"
+import type { BufferFragment, BufferSnapshot, TextBuffer } from "../buffer.ts"
+import type { VimContext, VimMap, VimOperator } from "./types.ts"
 
 import { graphemes } from "../buffer.ts"
+import { documentText, sliceFragment } from "../document.ts"
 
 /** A semantic recipe: counts/selection extent and payload, never keystrokes or buffer offsets. */
 export type ReplacementChange = {
   kind: "replace"
   character: string
+  program?: Extract<ChangeTarget, { kind: "visual-program" }>
   target:
     | { kind: "characters"; count: number }
     | { kind: "visual"; linewise: boolean; rows: number; columns: number }
 }
 
-/** Shared by the views of one Vim instance; extended as more edit kinds become repeatable. */
-export type VimChanges = { last?: ReplacementChange }
+type Action = Exclude<VimMap["mapping"], string>
+export type VisualExtent = Extract<ReplacementChange["target"], { kind: "visual" }>
+export type ChangeTarget =
+  | { kind: "lines" }
+  | { kind: "mapped"; apply: Action }
+  | { kind: "find-repeat"; reverse: boolean }
+  | { kind: "find"; character: string; direction: 1 | -1; till: boolean; repeat: boolean }
+  | VisualExtent
+  | {
+      kind: "visual-program"
+      extent: VisualExtent
+      entry: Action
+      steps: { target: ChangeTarget; count: number; explicit: boolean }[]
+    }
+export type InsertEdit = {
+  before: number
+  remove: number
+  fragment: BufferFragment
+  cursor: number
+}
+export type OperatorChange = {
+  kind: "operator"
+  apply: VimOperator
+  target: ChangeTarget
+  count: number
+  explicit: boolean
+  register: string
+  insertion?: InsertEdit
+}
+export type InsertChange = {
+  kind: "insert"
+  entry?: Action
+  separate?: boolean
+  above?: boolean
+  count: number
+  insertion?: InsertEdit
+}
+export type PutChange = {
+  kind: "put"
+  following: boolean
+  register: string
+  count: number
+  visual?: Extract<ChangeTarget, { kind: "visual" | "visual-program" }>
+}
+export type VimChange = ReplacementChange | OperatorChange | InsertChange | PutChange
+/** Semantic changes are shared by views of one Vim instance. */
+export type VimChanges = { last?: VimChange }
+
+function units(snapshot: Pick<BufferSnapshot, "lines">) {
+  const result: { at: number; end: number; value: unknown; id?: number }[] = []
+  let at = 0
+  for (const [row, line] of snapshot.lines.entries()) {
+    if (row) result.push({ at, end: ++at, value: "\n" })
+    for (const part of line) {
+      if (part.type === "object") result.push({ at, end: ++at, id: part.id, value: part.data })
+      else
+        for (const piece of graphemes.segment(part.text)) {
+          const end = at + piece.segment.length
+          result.push({ at, end, value: piece.segment })
+          at = end
+        }
+    }
+  }
+  return result
+}
+
+export function insertionEdit(
+  before: BufferSnapshot,
+  after: BufferSnapshot,
+  anchor: number
+): InsertEdit | undefined {
+  const a = units(before)
+  const b = units(after)
+  const same = (i: number, j: number) => a[i].value === b[j].value && a[i].id === b[j].id
+  let first = 0
+  while (first < a.length && first < b.length && same(first, first)) first++
+  let tail = 0
+  while (
+    tail < a.length - first &&
+    tail < b.length - first &&
+    same(a.length - 1 - tail, b.length - 1 - tail)
+  )
+    tail++
+  if (first === a.length && first === b.length) return
+  const start = a.at(first)?.at ?? documentText(before.lines).length
+  const finish = b.at(b.length - tail)?.at ?? documentText(after.lines).length
+  const anchorUnits = a.filter((u) => u.end <= anchor).length
+  return {
+    before: first - anchorUnits,
+    cursor: b.filter((u) => u.end <= after.cursor).length - first,
+    fragment: sliceFragment(after.lines, start, finish),
+    remove: a.length - first - tail,
+  }
+}
+
+export function moveUnits(buffer: TextBuffer, from: number, count: number): number {
+  for (let n = 0; n < Math.abs(count); n++)
+    from = count < 0 ? buffer.before(from) : buffer.after(from)
+  return from
+}
+
+export function applyInsertion(buffer: TextBuffer, edit: InsertEdit, anchor = buffer.cursor): void {
+  const start = moveUnits(buffer, anchor, edit.before)
+  const end = moveUnits(buffer, start, edit.remove)
+  buffer.replaceFragment(start, end, edit.fragment)
+  buffer.cursor = moveUnits(buffer, start, edit.cursor)
+}
+
+export function visualExtent(ctx: VimContext, anchor = ctx.offset): VisualExtent | undefined {
+  const selection = ctx.buf.selection
+  if (!selection) return
+  const start = Math.min(selection.anchor, selection.head)
+  const end = Math.max(selection.anchor, selection.head)
+  const first = ctx.buf.positionAt(start).line
+  const last = ctx.linewise
+    ? Math.max(ctx.cursor.line, ctx.buf.positionAt(anchor).line)
+    : ctx.buf.positionAt(ctx.buf.before(end)).line
+  const rows = last - first + 1
+  const from = rows === 1 ? start : ctx.buf.offsetAt({ column: 0, line: last })
+  const to = end > from && ctx.buf.text[end - 1] === "\n" ? end - 1 : end
+  return {
+    columns: ctx.linewise ? 0 : [...graphemes.segment(ctx.buf.text.slice(from, to))].length,
+    kind: "visual",
+    linewise: ctx.linewise,
+    rows,
+  }
+}
 
 export function replaceCharacters(
   ctx: VimContext,
@@ -27,19 +155,7 @@ export function replaceCharacters(
   let cursor = start
   let target: ReplacementChange["target"]
   if (selection) {
-    const first = buffer.positionAt(start).line
-    const last = ctx.linewise
-      ? Math.max(ctx.cursor.line, buffer.positionAt(visualAnchor ?? start).line)
-      : buffer.positionAt(buffer.before(end)).line
-    const rows = last - first + 1
-    const from = rows === 1 ? start : buffer.offsetAt({ column: 0, line: last })
-    const to = end > from && buffer.text[end - 1] === "\n" ? end - 1 : end
-    target = {
-      columns: ctx.linewise ? 0 : [...graphemes.segment(buffer.text.slice(from, to))].length,
-      kind: "visual",
-      linewise: ctx.linewise,
-      rows,
-    }
+    target = visualExtent(ctx, visualAnchor)!
     const replacement = character === "\n" ? "\r" : character
     for (let at = start; at < end; at = buffer.after(at))
       text += buffer.text[at] === "\n" ? "\n" : replacement

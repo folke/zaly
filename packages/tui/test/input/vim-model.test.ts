@@ -347,3 +347,68 @@ test("function mappings can request counted replacements", () => {
   expect(a.buf.text).toBe("XXXdef")
   a.buf.remove()
 })
+
+test("dot changes are shared by views but isolated between Vim instances", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim, "one two")
+  const b = surface(vim, "longer ending")
+  vim.focus = a.view
+  a.send("dw")
+  vim.focus = b.view
+  b.send(".")
+  expect(b.buf.text).toBe("ending")
+  expect(a.buf.text).toBe("two")
+  const other = new Vim({ initialMode: "normal" })
+  const c = surface(other, "untouched value")
+  other.focus = c.view
+  c.send(".")
+  expect(c.buf.text).toBe("untouched value")
+})
+
+test("dot uses resolved semantic motions rather than remapping original keys", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim, "one two three")
+  vim.focus = a.view
+  a.send("dw")
+  vim.map("w", () => ({ position: a.buf.positionAt(a.buf.length) }))
+  a.send(".")
+  expect(a.buf.text).toBe("three")
+})
+
+test("unrecorded custom edits invalidate dot rather than repeating an older change", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim, "one two three")
+  vim.focus = a.view
+  a.send("dw")
+  vim.map("Q", (ctx) => {
+    ctx.buf.insert("Q")
+  })
+  a.send("Q")
+  const text = a.buf.text
+  a.send(".")
+  expect(a.buf.text).toBe(text)
+})
+
+test("a net-zero Insert edit replaces stale dot data", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim, "one two")
+  vim.focus = a.view
+  a.send("dwiX")
+  a.buf.deleteRange(a.buf.before(a.buf.cursor), a.buf.cursor)
+  a.send("<Esc>")
+  const text = a.buf.text
+  a.send(".")
+  expect(a.buf.text).toBe(text)
+})
+
+test("focus loss finishes Insert capture without retaining the source view", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim, "one")
+  const b = surface(vim, "two")
+  vim.focus = a.view
+  a.send("iXY")
+  vim.focus = b.view
+  b.send(".")
+  expect(b.buf.text).toBe("XYtwo")
+  expect(a.buf.text).toBe("XYone")
+})

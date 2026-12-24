@@ -648,3 +648,13 @@ test("invalid and ambiguous replacement results fail without editing", () => {
   expect(buffer.text).toBe("safe")
   expect(vim.mode).toBe("normal")
 })
+
+test("invalid and ambiguous repeat requests fail before editing", () => {
+  const { buffer, send, vim } = setup("one two")
+  vim.map("Q", () => ({ repeat: "invalid" }) as never)
+  expect(() => send("Q")).toThrow("Invalid Vim change repeat")
+  expect(buffer.text).toBe("one two")
+  vim.map("Q", () => ({ repeat: "change", mode: "normal" }))
+  expect(() => send("Q")).toThrow("Ambiguous Vim mapping result")
+  expect(buffer.text).toBe("one two")
+})

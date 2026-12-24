@@ -47,23 +47,22 @@ const controller = vim.controller()
 field.controller = controller
 field.replace("one two", 0)
 function vimKeys(adapter, keys) {
-  for (const token of keys) {
-    adapter.capture(
-      {
-        alt: false,
-        ctrl: false,
-        meta: false,
-        name: token,
-        pattern: token,
-        shift: false,
-        stopped: false,
-        text: token,
-        stop() {
-          this.stopped = true
-        },
+  for (const token of Array.isArray(keys) ? keys : parseVimKeys(keys)) {
+    const event = {
+      alt: false,
+      ctrl: false,
+      meta: false,
+      name: token,
+      pattern: token,
+      shift: false,
+      stopped: false,
+      text: token.length === 1 ? token : undefined,
+      stop() {
+        this.stopped = true
       },
-      field.view
-    )
+    }
+    adapter.capture(event, field.view)
+    if (!event.stopped) adapter.key?.(event, field.view)
   }
 }
 vimKeys(controller, "dw")
@@ -136,6 +135,12 @@ vimKeys(controller, "3rX")
 assert.equal(field.text, "aXXXef")
 vimKeys(controller, "u")
 assert.equal(field.text, "abcdef")
+field.replace("one two three", 0)
+vimKeys(controller, "dw.")
+assert.equal(field.text, "three")
+field.replace("one two", 0)
+vimKeys(controller, "iX<esc>w.")
+assert.equal(field.text, "Xone Xtwo")
 field.replace("one two", 5)
 vimKeys(controller, "ge")
 assert.equal(field.buffer.cursor, 2)

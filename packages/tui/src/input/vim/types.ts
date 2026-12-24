@@ -69,6 +69,8 @@ export type VimResult =
   | { find: "f" | "F" | "t" | "T" | "next" | "previous" }
   /** Replace the next count graphemes, or the Visual selection, with a following target key. */
   | { replace: "character" }
+  /** Repeat the last recorded semantic edit at the current cursor. */
+  | { repeat: "change" }
   | void
 
 export type VimMapping = string | ((ctx: VimContext) => MaybePromise<VimResult>)

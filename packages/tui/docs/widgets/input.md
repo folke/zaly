@@ -215,7 +215,7 @@ The initial bindings include:
 - `f/F/t/T` find or stop adjacent to a character on the current line; `;` repeats
   the last character find and `,` repeats it in the opposite direction.
 - `i/a/I/A`, `o/O`, `v/V`, `d/c/y`, `dd/cc/yy`, `x/X`, `D/C`, `s/S`, `Y`, `u`,
-  `Ctrl+R`, `r{char}`, and `p/P`.
+  `Ctrl+R`, `r{char}`, `.`, and `p/P`.
 - `zo` expands the text paste marker under the cursor; `zO` expands all text paste
   markers in the draft. Both stay in Normal mode, preserve the cursor's logical
   location, leave image/file attachments untouched, and undo as one edit.
@@ -246,7 +246,7 @@ focus loss cancels incomplete finds and operators.
 
 `o` opens a line below the current line; `O` opens one above it. Both enter
 Insert mode and preserve the current line's indentation. Opening the line and
-subsequent typing undo together.
+subsequent typing undo together. Counts repeat the inserted text or opened lines.
 
 `|` is one-based and respects the input's configured tab width, Unicode display
 width, and atomic attachment markers. Enter remains available to the host
@@ -262,6 +262,15 @@ replaced text. It validates the full count before editing and undoes as one edit
 In Visual mode, `r{char}` replaces selected characters while preserving line
 breaks. Escape cancels an awaited replacement target, retaining an active Visual
 selection; focus loss or an intervening edit also cancels it.
+
+`.` repeats the last recorded change at the current cursor. It supports operators,
+text insertion, replacements, and register puts, including rich fragments. A count
+overrides the recorded count. Visual repeats reevaluate their recorded motions and
+text objects, so the selection can adapt to different text. Each repeat is one
+undoable edit. Puts read their recorded register again, including fresh system
+clipboard contents. The change is shared across views of one `Vim` instance and
+survives undo and yank operations. Custom mapping edits without a recordable
+semantic result invalidate the previous change rather than replaying stale data.
 
 Visual mode updates the buffer selection, which the input highlights. `x` deletes
 the selection. `p` and `P` replace it with the chosen register and return to Normal
@@ -318,8 +327,8 @@ work across all registered views.
 Delayed puts are discarded after intervening editing/navigation, focus loss,
 or controller replacement; consecutive `p/P` commands stay ordered.
 
-Search, macros, numbered registers, uppercase register append, blockwise
-selection, and dot-repeat are not implemented.
+Search, macros, numbered registers, uppercase register append, and blockwise
+selection are not implemented.
 
 ### Shared options and function mappings
 
@@ -378,6 +387,7 @@ Callbacks return one unambiguous structural result:
   `{ find: "next" | "previous" }` repeats the remembered character find.
 - `{ replace: "character" }` waits for a character to replace the counted
   graphemes or active Visual selection.
+- `{ repeat: "change" }` repeats the last recorded change.
 - `{ mode: "insert", insert?: { position, text }, position? }` enters Insert mode.
   The optional insertion runs before the final caret positioning, in the same
   undo group as subsequent typing. Both positions use logical coordinates.

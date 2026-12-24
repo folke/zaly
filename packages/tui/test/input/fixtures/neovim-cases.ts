@@ -150,8 +150,8 @@ export const neovimCases: NeovimCase[] = [
   scenario("around quote whitespace", 'a "hello" next', 4, 'da"'),
   scenario("counted inner word", "one two three", 0, "2yiw"),
   scenario("counted quote", 'a "hello" next', 4, '2yi"'),
-  scenario("counted insert", "abc", 0, "2iX<Esc>", "insert count ignored"),
-  scenario("counted open", "abc", 0, "2o<Esc>", "open-line count ignored"),
+  scenario("counted insert", "abc", 0, "2iX<Esc>"),
+  scenario("counted open", "abc", 0, "2o<Esc>"),
   scenario("visual x", "abc\ndef\nghi", 1, "Vx"),
   scenario("visual put", "abcdef", 1, "yiwvlp"),
   scenario("find forward", "a,b,c", 0, "2f,"),
@@ -178,7 +178,7 @@ export const neovimCases: NeovimCase[] = [
   scenario("join without space", "one\ntwo", 0, "gJ", "gJ missing"),
   scenario("toggle case", "Abc", 0, "~", "case operators missing"),
   scenario("uppercase word", "one two", 0, "gUiw", "case operators missing"),
-  scenario("dot repeat", "one two three", 0, ["dw", "."], "dot repeat missing"),
+  scenario("dot repeat", "one two three", 0, ["dw", "."]),
   scenario("swap Visual endpoint", "abcdef", 1, "vllo", "Visual endpoint swap missing"),
   scenario("reselect Visual", "abcdef", 1, ["vll<Esc>", "gv"], "Visual reselection missing"),
   {
@@ -326,10 +326,10 @@ for (const [name, text, cursor, keys, gap] of [
   ],
   ["counted join", "one\n two\nthree\nfour", 0, "3J", "join commands missing"],
   ["counted join no space", "one\n two\nthree\nfour", 0, "3gJ", "join commands missing"],
-  ["counted append", "abc", 0, "2aX<Esc>", "insert count ignored"],
-  ["counted I", "  abc", 3, "2IX<Esc>", "insert count ignored"],
-  ["counted A", "abc", 0, "2AX<Esc>", "insert count ignored"],
-  ["counted O", "  abc", 2, "2OX<Esc>", "open-line count ignored"],
+  ["counted append", "abc", 0, "2aX<Esc>"],
+  ["counted I", "  abc", 3, "2IX<Esc>"],
+  ["counted A", "abc", 0, "2AX<Esc>"],
+  ["counted O", "  abc", 2, "2OX<Esc>"],
   ["insert checkpoints", "abc", 1, ["i", "XY", "<Esc>"], undefined],
 ] as const)
   neovimCases.push(scenario(name, text, cursor, typeof keys === "string" ? keys : [...keys], gap))
@@ -374,7 +374,7 @@ for (const [name, text, cursor, keys] of [
   ["dot named register", "one two three", 0, ['"ayiw', '"ap', "w", "."]],
   ["dot repeat undo redo", "one two three", 0, ["dw", ".", "u", "<C-r>"]],
 ] as const)
-  neovimCases.push(scenario(name, text, cursor, [...keys], "dot repeat missing"))
+  neovimCases.push(scenario(name, text, cursor, [...keys]))
 
 // Mark/jump and section motions; keep the jumplist local to each fixture case.
 for (const [name, text, cursor, keys] of [
@@ -985,3 +985,93 @@ for (const [name, text, cursor, keys] of [
   ["replace negative count not a motion", "abc", 0, "drX"],
 ] as const)
   neovimCases.push(scenario(name, text, cursor, typeof keys === "string" ? keys : [...keys]))
+
+for (const [name, text, cursor, keys] of [
+  ["dot repeated delete", "one two three four", 0, ["dw", ".", "."]],
+  ["dot x", "abcdef", 1, ["x", "."]],
+  ["dot line delete", "one\ntwo\nthree\nfour", 1, ["dd", "."]],
+  ["dot change inner word", "one two three", 0, ["ciwX<Esc>", "w", "."]],
+  ["dot change line", "one\ntwo\nthree", 1, ["ccX<Esc>", "j", "."]],
+  ["dot find delete", "a,b,c,d", 0, ["df,", "."]],
+  ["dot find memory not overwritten", "a,b,c,d", 0, ["df,", "fc", "0", ".", ";"]],
+  ["dot reverse find operator", "a,b,c,d,e", 0, ["f,", "d;", "."]],
+  ["dot object delete recalculates bounds", "call(one) other(two, three)", 6, ["di(", "f(", "."]],
+  ["dot insert append", "one two", 0, ["aXY<Esc>", "w", "."]],
+  ["dot insert first nonblank", " one\n  two", 2, ["IX<Esc>", "j", "."]],
+  ["dot insert line end", "one\ntwo", 1, ["AX<Esc>", "j", "."]],
+  ["dot insert open below", "one\ntwo", 0, ["oX<Esc>", "."]],
+  ["dot insert open above", "one\ntwo", 0, ["OX<Esc>", "."]],
+  ["dot open with no typing", "one\ntwo", 0, ["o<Esc>", "."]],
+  ["dot insert count override", "one two", 0, ["iX<Esc>", "w", "3."]],
+  ["dot insert original count", "one two", 0, ["2iX<Esc>", "w", "."]],
+  ["dot count override persists", "one two three four five six", 0, ["dw", "2.", "."]],
+  [
+    "dot operator multiplied count override",
+    "one two three four five six seven eight",
+    0,
+    ["2d2w", "2."],
+  ],
+  ["dot replacement count override", "abcdefghi", 0, ["2rX", "w", "3."]],
+  ["dot Visual delete", "abcdefghi", 1, ["vlld", "."]],
+  ["dot Visual line delete", "one\ntwo\nthree\nfour\nfive", 0, ["Vjd", "."]],
+  ["dot Visual change", "abcdefghi", 1, ["vllcX<Esc>", "l", "."]],
+  ["dot Visual replace", "abcdefghi", 1, ["vllrX", "l", "."]],
+  ["dot Visual put", "abcdefghi", 1, ["yl", "vllp", "."]],
+  ["dot Visual put before", "abcdefghi", 1, ["yl", "vllP", "."]],
+  ["dot put reads updated unnamed register", "one two three", 0, ["yiw", "p", "w", "yiw", "."]],
+  ["dot named put reads updated register", "one two three", 0, ['"ayiw', '"ap', "w", '"ayiw', "."]],
+  ["dot black hole delete", "one two three", 0, ["yiw", '"_dw', "."]],
+  ["dot failed motion leaves last edit", "one two three", 0, ["dw", "dfz", "."]],
+  ["dot canceled replacement leaves last edit", "one two three", 0, ["dw", "r<Esc>", "."]],
+  ["dot yank leaves last edit", "one two three", 0, ["dw", "yiw", "."]],
+  ["dot undo leaves last edit", "one two three", 0, ["dw", "u", "."]],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, [...keys]))
+for (const [name, text, cursor, keys] of [
+  ["dot open below count override", "one\ntwo", 0, ["oX<Esc>", "3."]],
+  ["dot open above count override", "one\ntwo", 0, ["OX<Esc>", "3."]],
+  ["dot counted open", "one\ntwo", 0, ["2oX<Esc>", "."]],
+  ["dot open above with no typing", "one\ntwo", 0, ["O<Esc>", "."]],
+  ["dot change and undo one edit", "one two three four", 0, ["cwX<Esc>", "w", ".", "u"]],
+  ["dot insert and undo one edit", "one two", 0, ["iXY<Esc>", "w", ".", "u"]],
+  ["dot put count", "one two", 0, ["yiw", "p", "w", "2."]],
+  ["dot linewise put", "one\ntwo", 0, ["yy", "p", "G", "."]],
+  ["dot Visual count override", "abcdefghijkl", 1, ["vlld", "2."]],
+  ["dot Visual multiline", "one\ntwo\nthree\nfour\nfive", 1, ["vjd", "."]],
+  ["dot substitute preserves later find", "abc def ghi", 0, ["rX", "fg", ".", ";"]],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, [...keys]))
+for (const [name, text, cursor, keys] of [
+  ["dot Visual inner word uses new word size", "one lengthy end", 0, ["viwd", "."]],
+  ["dot Visual around word uses new word size", "one lengthy end", 0, ["vawd", "."]],
+  ["dot Visual change word uses new word size", "one lengthy end", 0, ["viwcX<Esc>", "w", "."]],
+  ["dot Visual replacement uses new word size", "one lengthy end", 0, ["viwrX", "w", "."]],
+  ["dot Visual put uses new word size", "one lengthy end", 0, ["yl", "viwP", "w", "."]],
+  ["dot Visual find uses current line", "a,b,c,d", 0, ["vf,d", "."]],
+  ["dot Visual count with more lines", "abcdefghijkl\nmnopqrstuvwx\nyz", 1, ["vlld", "2."]],
+  ["dot Visual reverse selection", "abcdefghijkl", 5, ["vhhd", "."]],
+  ["dot Visual paragraph", "one\n\ntwo\n\nthree", 0, ["vipd", "."]],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, [...keys]))
+for (const [name, text, cursor, keys] of [
+  ["dot explicit register overrides delete register", "one two three", 0, ['"adw', '"b.']],
+  [
+    "dot explicit register overrides put register",
+    "one two three",
+    0,
+    ['"ayiw', '"ap', "w", '"byiw', '"b.'],
+  ],
+  ["dot Visual repeated count persists", "abcdefghijklmnopqrstuvwx", 1, ["vlld", "2.", "."]],
+  ["dot counted O original", "one\ntwo", 0, ["2OX<Esc>", "."]],
+] as const)
+  neovimCases.push(
+    scenario(
+      name,
+      text,
+      cursor,
+      [...keys],
+      name === "dot Visual repeated count persists"
+        ? "Visual repeat count and overflow state"
+        : undefined
+    )
+  )

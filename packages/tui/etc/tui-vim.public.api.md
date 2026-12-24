@@ -185,6 +185,10 @@ export type VimResult = string | VimMotionResult | {
 /** Replace the next count graphemes, or the Visual selection, with a following target key. */
     {
     replace: "character";
+} |
+/** Repeat the last recorded semantic edit at the current cursor. */
+    {
+    repeat: "change";
 } | void;
 
 // @public (undocumented)

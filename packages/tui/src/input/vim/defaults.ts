@@ -736,14 +736,8 @@ export function registerDefaults(vim: Vim): void {
       { desc: keys === "zo" ? "Expand pasted text" : "Expand all pasted text" }
     )
   }
-  vim.map("x", (ctx) => {
-    let end = ctx.offset
-    for (let i = 0; i < ctx.count && end < ctx.buf.length && ctx.buf.text[end] !== "\n"; i++)
-      end = ctx.buf.after(end)
-    const value = publicRange(ctx.buf, { end, start: ctx.offset })
-    const result = deleteText(value, ctx)
-    if (result?.position) return { position: result.position }
-  })
+  vim.map("x", "dl")
+  vim.map(".", () => ({ repeat: "change" }))
   vim.map("<esc>", () => ({ mode: "normal" }), { mode: ["i", "v", "o"] })
   vim.map("<ctrl-[>", "<esc>", { mode: ["i", "v", "o"] })
 }

@@ -1816,3 +1816,83 @@ test("r replaces an attachment atomically without overwriting registers", async 
     n.buffer.remove()
   }
 })
+
+test("dot repeats rich insertion as one undoable edit with fresh object IDs", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const { n, router } = mount({ controller: vim.controller(), value: "ab cd" })
+  const decoder = new Decoder()
+  const send = (keys: string) => {
+    for (const event of decoder.feed(keys)) router.dispatch(event)
+  }
+  const payload = "one\ntwo\nthree\nfour\nfive\nsix"
+  send("i")
+  n.paste(payload)
+  router.dispatch({ event: key("esc"), type: "key" })
+  send("w.")
+  expect(n.buffer.objects).toHaveLength(2)
+  expect(n.buffer.objects.map(({ object }) => object.data)).toEqual([
+    { text: payload, type: "paste" },
+    { text: payload, type: "paste" },
+  ])
+  expect(new Set(n.buffer.objects.map(({ object }) => object.id)).size).toBe(2)
+  send("u")
+  expect(n.buffer.objects).toHaveLength(1)
+})
+
+test("dot repeats named rich puts without capturing the source view", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const { n, router } = mount({ controller: vim.controller() })
+  const image = {
+    data: new Uint8Array([1, 2, 3]),
+    format: "png" as const,
+    path: "/tmp/image.png",
+    type: "image" as const,
+  }
+  n.attach(image)
+  n.insert(" x")
+  n.buffer.cursor = 0
+  const decoder = new Decoder()
+  const send = (keys: string) => {
+    for (const event of decoder.feed(keys)) router.dispatch(event)
+  }
+  send('"ayl$"ap.')
+  expect(n.buffer.objects).toHaveLength(3)
+  expect(new Set(n.buffer.objects.map(({ object }) => object.id)).size).toBe(3)
+  expect(n.buffer.objects.map(({ object }) => object.data)).toEqual([image, image, image])
+  send("u")
+  expect(n.buffer.objects).toHaveLength(2)
+})
+
+test("dot clipboard puts refresh rich content and discard stale reads", async () => {
+  const a = { data: new Uint8Array([1]), format: "png", type: "image" as const }
+  const b = { data: new Uint8Array([2]), format: "png", type: "image" as const }
+  let image = a
+  const pending = Promise.withResolvers<string>()
+  let deferred = false
+  const read = vi.fn(() =>
+    deferred ? pending.promise : { lines: [[{ data: image, id: 0, type: "object" as const }]] }
+  )
+  const vim = new Vim({
+    initialMode: "normal",
+    defaultRegister: "+",
+    clipboard: { read, write() {} },
+  })
+  const { n, router } = mount({ controller: vim.controller(), value: "a" })
+  const decoder = new Decoder()
+  const send = (keys: string) => {
+    for (const event of decoder.feed(keys)) router.dispatch(event)
+  }
+  send("p")
+  await vim.waitForIdle()
+  image = b
+  send(".")
+  await vim.waitForIdle()
+  expect(n.buffer.objects.map(({ object }) => object.data)).toEqual([a, b])
+  deferred = true
+  send(".")
+  n.replace("new draft")
+  pending.resolve("stale")
+  await vim.waitForIdle()
+  expect(n.text).toBe("new draft")
+  expect(n.buffer.objects).toHaveLength(0)
+})
