@@ -65,6 +65,7 @@ export type VimContext = {
     readonly view: BufferView;
     count: number;
     cursor: VimPosition;
+    readonly anchor?: VimPosition;
     offset: number;
     explicitCount: boolean;
     mode: VimMode;

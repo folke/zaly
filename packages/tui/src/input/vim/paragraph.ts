@@ -2,7 +2,7 @@ import type { VimContext, VimMotionResult, VimRange } from "./types.ts"
 
 // Neovim --clean 'paragraphs' and 'sections' defaults. Braces are not paragraph boundaries.
 const macros = new Set("IPLPPPQPP TPHPLIPpLpItpplpipbpSHNHH HUnhsh".match(/../g))
-const macro = (line: string) =>
+export const paragraphMacro = (line: string) =>
   line.startsWith("\f") || (line.startsWith(".") && macros.has(line.slice(1, 3).padEnd(2)))
 
 export function paragraphMotion(ctx: VimContext, direction: 1 | -1): VimMotionResult | undefined {
@@ -12,7 +12,7 @@ export function paragraphMotion(ctx: VimContext, direction: 1 | -1): VimMotionRe
     let text = false
     for (let first = true; ; first = false) {
       if (lines[row] !== "") text = true
-      if (!first && text && (lines[row] === "" || macro(lines[row]))) break
+      if (!first && text && (lines[row] === "" || paragraphMacro(lines[row]))) break
       const next = row + direction
       if (next < 0 || next >= lines.length) {
         if (n + 1 < ctx.count) return
@@ -36,7 +36,7 @@ export function paragraphObject(ctx: VimContext, around: boolean): VimRange | un
   for (const [row, line] of lines.entries()) {
     const blank = /^[ \t]*$/.test(line)
     const previous = groups.at(-1)
-    if (!previous || previous.blank !== blank || (!blank && macro(line)))
+    if (!previous || previous.blank !== blank || (!blank && paragraphMacro(line)))
       groups.push({ blank, first: row, last: row })
     else previous.last = row
   }

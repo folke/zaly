@@ -6,6 +6,7 @@ import { graphemes } from "../buffer.ts"
 import { joinFragments, textFragment } from "../document.ts"
 import { matchPercent } from "./match.ts"
 import { paragraphMotion, paragraphObject } from "./paragraph.ts"
+import { sentenceMotion, sentenceObject } from "./sentence.ts"
 
 type OffsetRange = { start: number; end: number; linewise?: boolean; finalEmpty?: boolean }
 type OffsetContext = Omit<VimContext, "cursor"> & { cursor: number }
@@ -698,6 +699,13 @@ export function registerDefaults(vim: Vim): void {
     ["Y", "y$", "Yank to end of line"],
   ])
     vim.map(keys, mapping, { desc })
+  vim.map("(", (ctx) => sentenceMotion(ctx, -1), { mode: movement })
+  vim.map(")", (ctx) => sentenceMotion(ctx, 1), { mode: movement })
+  for (const [key, around] of [
+    ["is", false],
+    ["as", true],
+  ] as const)
+    vim.map(key, (ctx) => ({ range: sentenceObject(ctx, around) }), { mode: ["v", "o"] })
   vim.map("%", matchPercent, { mode: movement })
   vim.map("gv", () => ({ visual: "restore" }), { mode: ["n", "v"] })
   for (const key of ["o", "O"]) vim.map(key, () => ({ visual: "swap" }), { mode: "v" })

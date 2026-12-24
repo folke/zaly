@@ -15287,6 +15287,1806 @@
           }
         }
       ]
+    },
+    "sentence forward simple": {
+      "input": { "text": "One. Two! Three? End", "cursor": 0, "keys": [")", ")", ")"] },
+      "states": [
+        {
+          "text": "One. Two! Three? End",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One. Two! Three? End",
+          "cursor": 10,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One. Two! Three? End",
+          "cursor": 17,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence backward simple": {
+      "input": { "text": "One. Two! Three? End", "cursor": 14, "keys": ["(", "(", "("] },
+      "states": [
+        {
+          "text": "One. Two! Three? End",
+          "cursor": 10,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One. Two! Three? End",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One. Two! Three? End",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence forward in middle": {
+      "input": { "text": "First sentence. Next sentence.", "cursor": 4, "keys": [")"] },
+      "states": [
+        {
+          "text": "First sentence. Next sentence.",
+          "cursor": 16,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence backward in middle": {
+      "input": { "text": "First sentence. Next sentence.", "cursor": 21, "keys": ["("] },
+      "states": [
+        {
+          "text": "First sentence. Next sentence.",
+          "cursor": 16,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence initial indentation": {
+      "input": { "text": "  First. Next.", "cursor": 0, "keys": [")", "(", "("] },
+      "states": [
+        {
+          "text": "  First. Next.",
+          "cursor": 9,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  First. Next.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  First. Next.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence trailing spaces": {
+      "input": { "text": "One.  Two.  ", "cursor": 0, "keys": [")", ")"] },
+      "states": [
+        {
+          "text": "One.  Two.  ",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One.  Two.  ",
+          "cursor": 11,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence period without whitespace": {
+      "input": { "text": "one.two Next", "cursor": 0, "keys": [")"] },
+      "states": [
+        {
+          "text": "one.two Next",
+          "cursor": 11,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence closing punctuation": {
+      "input": { "text": "One.)]\"'  Two.", "cursor": 0, "keys": [")"] },
+      "states": [
+        {
+          "text": "One.)]\"'  Two.",
+          "cursor": 10,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence brace is not closing punctuation": {
+      "input": { "text": "One.} Two. End", "cursor": 0, "keys": [")"] },
+      "states": [
+        {
+          "text": "One.} Two. End",
+          "cursor": 11,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence tab separator": {
+      "input": { "text": "One.\tTwo.", "cursor": 0, "keys": [")"] },
+      "states": [
+        {
+          "text": "One.\tTwo.",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence wrapped newline": {
+      "input": { "text": "One line\ncontinues.\nNext.", "cursor": 0, "keys": [")", "("] },
+      "states": [
+        {
+          "text": "One line\ncontinues.\nNext.",
+          "cursor": 20,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One line\ncontinues.\nNext.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence empty line": {
+      "input": { "text": "One\n\nTwo", "cursor": 0, "keys": [")", ")", "("] },
+      "states": [
+        {
+          "text": "One\n\nTwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One\n\nTwo",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One\n\nTwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence repeated empty lines": {
+      "input": { "text": "One\n\n\nTwo", "cursor": 0, "keys": [")", ")", "("] },
+      "states": [
+        {
+          "text": "One\n\n\nTwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One\n\n\nTwo",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One\n\n\nTwo",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence whitespace line": {
+      "input": { "text": "One\n \nTwo", "cursor": 0, "keys": [")", "("] },
+      "states": [
+        {
+          "text": "One\n \nTwo",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One\n \nTwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence paragraph macro": {
+      "input": { "text": "One\n.PP\nTwo", "cursor": 0, "keys": [")", ")"] },
+      "states": [
+        {
+          "text": "One\n.PP\nTwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One\n.PP\nTwo",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence forward EOF": {
+      "input": { "text": "One", "cursor": 0, "keys": [")"] },
+      "states": [
+        {
+          "text": "One",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence backward BOF": {
+      "input": { "text": "One", "cursor": 0, "keys": ["("] },
+      "states": [
+        {
+          "text": "One",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence empty": {
+      "input": { "text": "", "cursor": 0, "keys": [")", "("] },
+      "states": [
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence terminal empty": {
+      "input": { "text": "One.\n", "cursor": 0, "keys": [")", "("] },
+      "states": [
+        {
+          "text": "One.\n",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One.\n",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence forward count": {
+      "input": { "text": "One. Two. Three. Four.", "cursor": 0, "keys": ["2)"] },
+      "states": [
+        {
+          "text": "One. Two. Three. Four.",
+          "cursor": 10,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence backward count": {
+      "input": { "text": "One. Two. Three. Four.", "cursor": 17, "keys": ["2("] },
+      "states": [
+        {
+          "text": "One. Two. Three. Four.",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence count beyond end": {
+      "input": { "text": "One. Two.", "cursor": 0, "keys": ["9)"] },
+      "states": [
+        {
+          "text": "One. Two.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence delete forward": {
+      "input": { "text": "One. Two. Three.", "cursor": 0, "keys": ["d)"] },
+      "states": [
+        {
+          "text": "Two. Three.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One. ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence delete backward": {
+      "input": { "text": "One. Two. Three.", "cursor": 7, "keys": ["d("] },
+      "states": [
+        {
+          "text": "One. o. Three.",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "Tw", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence yank forward": {
+      "input": { "text": "One. Two. Three.", "cursor": 2, "keys": ["y)"] },
+      "states": [
+        {
+          "text": "One. Two. Three.",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "e. ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence change forward": {
+      "input": { "text": "One. Two. Three.", "cursor": 2, "keys": ["c)X<Esc>"] },
+      "states": [
+        {
+          "text": "OnXTwo. Three.",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "e. ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence Visual forward": {
+      "input": { "text": "One. Two. Three.", "cursor": 0, "keys": ["v)", "y"] },
+      "states": [
+        {
+          "text": "One. Two. Three.",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 6 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One. Two. Three.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One. T", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence Visual backward": {
+      "input": { "text": "One. Two. Three.", "cursor": 7, "keys": ["v(", "y"] },
+      "states": [
+        {
+          "text": "One. Two. Three.",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 8, "head": 5 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One. Two. Three.",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "Two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence dot new size": {
+      "input": { "text": "One. A longer second. Last.", "cursor": 0, "keys": ["d)", "."] },
+      "states": [
+        {
+          "text": "A longer second. Last.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One. ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "Last.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "A longer second. ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner sentence basic": {
+      "input": { "text": "One.  Two. Three.", "cursor": 1, "keys": ["yis"] },
+      "states": [
+        {
+          "text": "One.  Two. Three.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One.", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "around sentence basic": {
+      "input": { "text": "One.  Two. Three.", "cursor": 1, "keys": ["yas"] },
+      "states": [
+        {
+          "text": "One.  Two. Three.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One.  ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner sentence whitespace": {
+      "input": { "text": "One.  Two. Three.", "cursor": 4, "keys": ["yis"] },
+      "states": [
+        {
+          "text": "One.  Two. Three.",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "around sentence whitespace": {
+      "input": { "text": "One.  Two. Three.", "cursor": 4, "keys": ["yas"] },
+      "states": [
+        {
+          "text": "One.  Two. Three.",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  Two.", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner sentence final": {
+      "input": { "text": "One.  Two.", "cursor": 8, "keys": ["yis"] },
+      "states": [
+        {
+          "text": "One.  Two.",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "Two.", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "around sentence final": {
+      "input": { "text": "One.  Two.", "cursor": 8, "keys": ["yas"] },
+      "states": [
+        {
+          "text": "One.  Two.",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  Two.", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner sentence counted": {
+      "input": { "text": "One.  Two. Three.", "cursor": 1, "keys": ["2yis"] },
+      "states": [
+        {
+          "text": "One.  Two. Three.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One.  ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "around sentence counted": {
+      "input": { "text": "One.  Two. Three.", "cursor": 1, "keys": ["2yas"] },
+      "states": [
+        {
+          "text": "One.  Two. Three.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One.  Two. ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner sentence counted whitespace": {
+      "input": { "text": "One.  Two. Three.", "cursor": 4, "keys": ["2yis"] },
+      "states": [
+        {
+          "text": "One.  Two. Three.",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  Two.", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner sentence multiline": {
+      "input": { "text": "One\ncontinues.\nTwo.", "cursor": 3, "keys": ["yis"] },
+      "states": [
+        {
+          "text": "One\ncontinues.\nTwo.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One\ncontinues.\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner sentence empty lines": {
+      "input": { "text": "One\n\nTwo", "cursor": 4, "keys": ["yis"] },
+      "states": [
+        {
+          "text": "One\n\nTwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "around sentence empty lines": {
+      "input": { "text": "One\n\nTwo", "cursor": 4, "keys": ["yas"] },
+      "states": [
+        {
+          "text": "One\n\nTwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner sentence delete": {
+      "input": { "text": "One.  Two. Three.", "cursor": 1, "keys": ["dis"] },
+      "states": [
+        {
+          "text": "  Two. Three.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One.", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "around sentence delete": {
+      "input": { "text": "One.  Two. Three.", "cursor": 1, "keys": ["das"] },
+      "states": [
+        {
+          "text": "Two. Three.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One.  ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence change inner": {
+      "input": { "text": "One.  Two. Three.", "cursor": 1, "keys": ["cisX<Esc>"] },
+      "states": [
+        {
+          "text": "X  Two. Three.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One.", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence Visual inner": {
+      "input": { "text": "One.  Two. Three.", "cursor": 1, "keys": ["vis", "y"] },
+      "states": [
+        {
+          "text": "One.  Two. Three.",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One.  Two. Three.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One.", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence Visual around": {
+      "input": { "text": "One.  Two. Three.", "cursor": 1, "keys": ["vas", "y"] },
+      "states": [
+        {
+          "text": "One.  Two. Three.",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 6 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One.  Two. Three.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One.  ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence Visual repeated inner": {
+      "input": { "text": "One.  Two. Three.", "cursor": 1, "keys": ["vis", "is", "is"] },
+      "states": [
+        {
+          "text": "One.  Two. Three.",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One.  Two. Three.",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 6 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One.  Two. Three.",
+          "cursor": 9,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 10 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence Visual repeated around": {
+      "input": { "text": "One.  Two. Three.", "cursor": 1, "keys": ["vas", "as"] },
+      "states": [
+        {
+          "text": "One.  Two. Three.",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 6 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One.  Two. Three.",
+          "cursor": 10,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 11 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence Visual backwards": {
+      "input": { "text": "One.  Two. Three.", "cursor": 7, "keys": ["vhh", "is"] },
+      "states": [
+        {
+          "text": "One.  Two. Three.",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 8, "head": 5 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One.  Two. Three.",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 8, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence object dot new size": {
+      "input": { "text": "One.  A longer second. Last.", "cursor": 1, "keys": ["das", "."] },
+      "states": [
+        {
+          "text": "A longer second. Last.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One.  ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "Last.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "A longer second. ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence object indentation": {
+      "input": { "text": "  One. Next.", "cursor": 3, "keys": ["yis"] },
+      "states": [
+        {
+          "text": "  One. Next.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  One.", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence object leading blanks": {
+      "input": { "text": "  One. Next.", "cursor": 0, "keys": ["yis"] },
+      "states": [
+        {
+          "text": "  One. Next.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  One.", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence object leading blanks around": {
+      "input": { "text": "  One. Next.", "cursor": 0, "keys": ["yas"] },
+      "states": [
+        {
+          "text": "  One. Next.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  One. ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence object no punctuation": {
+      "input": { "text": "one\ntwo", "cursor": 1, "keys": ["yis"] },
+      "states": [
+        {
+          "text": "one\ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence object final newline": {
+      "input": { "text": "One.\n", "cursor": 1, "keys": ["yis"] },
+      "states": [
+        {
+          "text": "One.\n",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One.\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence object multiline Visual": {
+      "input": { "text": "One\ncontinues.\nTwo.", "cursor": 2, "keys": ["vis", "y"] },
+      "states": [
+        {
+          "text": "One\ncontinues.\nTwo.",
+          "cursor": 13,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 14 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One\ncontinues.\nTwo.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One\ncontinues.", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence object newline with indent": {
+      "input": { "text": "One.\n  Two.", "cursor": 1, "keys": ["2yis"] },
+      "states": [
+        {
+          "text": "One.\n  Two.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One.\n  ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence object trailing space before newline": {
+      "input": { "text": "One. \nTwo.", "cursor": 1, "keys": ["yis"] },
+      "states": [
+        {
+          "text": "One. \nTwo.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One.", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence object empty document": {
+      "input": { "text": "", "cursor": 0, "keys": ["yis"] },
+      "states": [
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence inner newline count": {
+      "input": { "text": "One.\nTwo.", "cursor": 1, "keys": ["2yis"] },
+      "states": [
+        {
+          "text": "One.\nTwo.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One.\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence inner newline body": {
+      "input": { "text": "One.\nTwo.", "cursor": 1, "keys": ["yis"] },
+      "states": [
+        {
+          "text": "One.\nTwo.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One.\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence object no terminator trailing spaces": {
+      "input": { "text": "One  ", "cursor": 1, "keys": ["yis"] },
+      "states": [
+        {
+          "text": "One  ",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence object final separator": {
+      "input": { "text": "One.  ", "cursor": 1, "keys": ["yis"] },
+      "states": [
+        {
+          "text": "One.  ",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One.", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence object repeated empty lines": {
+      "input": { "text": "One\n\n\nTwo", "cursor": 4, "keys": ["yis"] },
+      "states": [
+        {
+          "text": "One\n\n\nTwo",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence Visual single separator": {
+      "input": { "text": "One. Two. Three.", "cursor": 4, "keys": ["vis", "is"] },
+      "states": [
+        {
+          "text": "One. Two. Three.",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 4, "head": 5 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One. Two. Three.",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 4, "head": 5 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence Visual empty line": {
+      "input": { "text": "One\n\nTwo.", "cursor": 4, "keys": ["vis", "is"] },
+      "states": [
+        {
+          "text": "One\n\nTwo.",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 4, "head": 5 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One\n\nTwo.",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 4, "head": 5 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence Visual reversed repeated": {
+      "input": { "text": "One.  Two. Three.", "cursor": 14, "keys": ["vhhis", "is", "as"] },
+      "states": [
+        {
+          "text": "One.  Two. Three.",
+          "cursor": 11,
+          "mode": "visual",
+          "selection": { "anchor": 15, "head": 11 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One.  Two. Three.",
+          "cursor": 10,
+          "mode": "visual",
+          "selection": { "anchor": 15, "head": 10 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One.  Two. Three.",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 15, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence Visual line converts": {
+      "input": { "text": "One\ncontinues. Two.", "cursor": 2, "keys": ["Vjis", "y"] },
+      "states": [
+        {
+          "text": "One\ncontinues. Two.",
+          "cursor": 13,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 19 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One\ncontinues. Two.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One\ncontinues. Two.\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence Visual sentence converts": {
+      "input": { "text": "One. Two.", "cursor": 1, "keys": ["Vas", "y"] },
+      "states": [
+        {
+          "text": "One. Two.",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 5 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One. Two.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One. ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence inner count beyond end": {
+      "input": { "text": "One. Two.", "cursor": 1, "keys": ["9yis"] },
+      "states": [
+        {
+          "text": "One. Two.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One. Two.", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence around count beyond end": {
+      "input": { "text": "One. Two.", "cursor": 1, "keys": ["9yas"] },
+      "states": [
+        {
+          "text": "One. Two.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One. Two.", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence Unicode punctuation": {
+      "input": { "text": "😀 café. 中 next! End.", "cursor": 0, "keys": [")", ")", "("] },
+      "states": [
+        {
+          "text": "😀 café. 中 next! End.",
+          "cursor": 9,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "😀 café. 中 next! End.",
+          "cursor": 17,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "😀 café. 中 next! End.",
+          "cursor": 9,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence Unicode object": {
+      "input": { "text": "😀 café. 中 next!", "cursor": 4, "keys": ["yis"] },
+      "states": [
+        {
+          "text": "😀 café. 中 next!",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "😀 café.", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence Unicode delete undo": {
+      "input": { "text": "😀 café. 中 next!", "cursor": 0, "keys": ["d)", "u"] },
+      "states": [
+        {
+          "text": "中 next!",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "😀 café. ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "😀 café. 中 next!",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "😀 café. ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence Unicode closing marks": {
+      "input": { "text": "One.\" 中. End.", "cursor": 0, "keys": [")"] },
+      "states": [
+        {
+          "text": "One.\" 中. End.",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence forward count to EOF": {
+      "input": { "text": "One. Two.", "cursor": 0, "keys": ["2)"] },
+      "states": [
+        {
+          "text": "One. Two.",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence backward count to BOF": {
+      "input": { "text": "One. Two.", "cursor": 7, "keys": ["2("] },
+      "states": [
+        {
+          "text": "One. Two.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence backward inside first": {
+      "input": { "text": "  One. Two.", "cursor": 4, "keys": ["("] },
+      "states": [
+        {
+          "text": "  One. Two.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence delete last": {
+      "input": { "text": "One. Two", "cursor": 5, "keys": ["d)"] },
+      "states": [
+        {
+          "text": "One. ",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "Two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence delete empty paragraph": {
+      "input": { "text": "One\n\nTwo", "cursor": 4, "keys": ["d)"] },
+      "states": [
+        {
+          "text": "One\nTwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence macro object": {
+      "input": { "text": "One\n.PP\nTwo. Next.", "cursor": 9, "keys": ["yis"] },
+      "states": [
+        {
+          "text": "One\n.PP\nTwo. Next.",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "Two.", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence Visual line endpoints": {
+      "input": { "text": "One\ncontinues. Two.", "cursor": 2, "keys": ["Vjis", "o", "O"] },
+      "states": [
+        {
+          "text": "One\ncontinues. Two.",
+          "cursor": 13,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 19 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One\ncontinues. Two.",
+          "cursor": 2,
+          "mode": "visual",
+          "selection": { "anchor": 19, "head": 0 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One\ncontinues. Two.",
+          "cursor": 13,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 19 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence Visual line backwards": {
+      "input": { "text": "One\ncontinues. Two.", "cursor": 8, "keys": ["Vkisas", "o"] },
+      "states": [
+        {
+          "text": "One\ncontinues. Two.",
+          "cursor": 0,
+          "mode": "visual",
+          "selection": { "anchor": 19, "head": 0 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One\ncontinues. Two.",
+          "cursor": 8,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 19 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence Visual count growth": {
+      "input": { "text": "One.  Two. Three. Four.", "cursor": 1, "keys": ["vis", "2is", "2as"] },
+      "states": [
+        {
+          "text": "One.  Two. Three. Four.",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One.  Two. Three. Four.",
+          "cursor": 9,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 10 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One.  Two. Three. Four.",
+          "cursor": 22,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 23 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence inner count three": {
+      "input": { "text": "One.  Two. Three.", "cursor": 1, "keys": ["3yis"] },
+      "states": [
+        {
+          "text": "One.  Two. Three.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One.  Two.", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence around counted whitespace": {
+      "input": { "text": "One.  Two. Three.", "cursor": 4, "keys": ["2yas"] },
+      "states": [
+        {
+          "text": "One.  Two. Three.",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  Two. Three.", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence punctuation run": {
+      "input": { "text": "Really?! Yes... Next.", "cursor": 1, "keys": [")", ")", "("] },
+      "states": [
+        {
+          "text": "Really?! Yes... Next.",
+          "cursor": 9,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "Really?! Yes... Next.",
+          "cursor": 16,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "Really?! Yes... Next.",
+          "cursor": 9,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence punctuation at cursor": {
+      "input": { "text": "One. Two. Three.", "cursor": 3, "keys": [")", "("] },
+      "states": [
+        {
+          "text": "One. Two. Three.",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One. Two. Three.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence form-feed boundary": {
+      "input": { "text": "One\n\fTwo\nThree", "cursor": 0, "keys": [")", ")", "("] },
+      "states": [
+        {
+          "text": "One\n\fTwo\nThree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One\n\fTwo\nThree",
+          "cursor": 9,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One\n\fTwo\nThree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence whitespace only": {
+      "input": { "text": "  \t ", "cursor": 0, "keys": [")", "("] },
+      "states": [
+        {
+          "text": "  \t ",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  \t ",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence around whitespace only": {
+      "input": { "text": "  \t ", "cursor": 0, "keys": ["yas"] },
+      "states": [
+        {
+          "text": "  \t ",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": " ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence combining letters": {
+      "input": { "text": "café. 中. End.", "cursor": 0, "keys": [")", "("] },
+      "states": [
+        {
+          "text": "café. 中. End.",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "café. 中. End.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence combining punctuation": {
+      "input": { "text": "One.́ Two.", "cursor": 0, "keys": [")"] },
+      "states": [
+        {
+          "text": "One.́ Two.",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence object combining punctuation": {
+      "input": { "text": "One.́ Two.", "cursor": 1, "keys": ["yis"] },
+      "states": [
+        {
+          "text": "One.́ Two.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One.́", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "sentence delete yank preservation": {
+      "input": { "text": "One. Two.", "cursor": 1, "keys": ["yiw", "9d)"] },
+      "states": [
+        {
+          "text": "One. Two.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "One. Two.",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "One", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
     }
   }
 }

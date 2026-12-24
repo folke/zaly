@@ -19,6 +19,8 @@ export type VimContext = {
   readonly view: BufferView
   count: number
   cursor: VimPosition
+  /** Original Visual anchor, before linewise selection normalization. */
+  readonly anchor?: VimPosition
   /** Flat logical offset, for searches and buffer operations. */
   offset: number
   explicitCount: boolean

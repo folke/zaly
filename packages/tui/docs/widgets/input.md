@@ -250,8 +250,15 @@ The initial bindings include:
 - Word objects (`iw/aw`, `iW/aW`) and inner/around parentheses, brackets,
   braces, quotes, and backticks. Bracket objects support nesting.
 - Paragraph motions `{`/`}` and inner/around paragraph objects (`ip/ap`).
+- Sentence motions `(`/`)` and inner/around sentence objects (`is/as`).
 - `%` matches `()[]{}` pairs; `N%` jumps to a percentage of the document.
 - Counts before operators and motions; `2d3w` applies six word motions.
+
+Sentence boundaries follow Neovim's clean rules: `.`, `!`, or `?` followed
+by whitespace or a line ending, optionally after closing `)`, `]`, `"`, or `'`
+characters. Paragraph/section boundaries also end sentences; a plain wrapped
+newline does not. Inner sentence counts include separating whitespace as
+objects; around sentence counts include the adjacent separators.
 
 Paragraph motions stop at empty lines and Neovim's clean macro/form-feed
 boundaries. Paragraph objects also treat whitespace-only lines as separators;
@@ -414,6 +421,8 @@ state. Input-level `wrap`/`tabWidth` override shared view defaults.
 
 Mapping callbacks receive `VimContext`: `buf`, `view`, `cursor` (logical
 `{ line, column }`), `offset`, `count`, `mode`, pending `operator`, and `yank`.
+In Visual mode, `anchor` identifies the original anchor before linewise
+selection bounds expand to whole rows.
 Positions are zero-based, with UTF-16 columns and one unit per inline object;
 ranges are half-open. `buf.positionAt(offset)` and `buf.offsetAt(position)`
 convert between coordinate systems. A linewise range ending at EOF can set

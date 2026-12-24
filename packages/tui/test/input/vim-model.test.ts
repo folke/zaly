@@ -451,3 +451,12 @@ test("yank flashes its document range for 200ms without changing history", () =>
   a.view.remove()
   vi.useRealTimers()
 })
+
+test("large sentence-object counts terminate at EOF without replaying identical scans", async () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim, "One. Two.")
+  vim.focus = a.view
+  a.send("1000000yis")
+  expect(await vim.getRegister('"')).toMatchObject({ text: "One. Two.", linewise: false })
+  a.view.remove()
+})

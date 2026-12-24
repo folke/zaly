@@ -1934,3 +1934,35 @@ test("percent skips attachment labels and collapsed payload delimiters", () => {
   expect(n.buffer.objects).toHaveLength(1)
   expect(n.buffer.objects[0]!.object.data).toEqual({ text: payload, type: "paste" })
 })
+
+test("sentence objects keep attachments atomic and ignore hidden paste punctuation", async () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const { n, router } = mount({ controller: vim.controller(), pasteMaxLines: 1 })
+  const payload = "Hidden. sentence\nSecond! sentence"
+  n.paste(payload)
+  n.insert(" First. Second.")
+  n.buffer.cursor = 0
+  const decoder = new Decoder()
+  for (const event of decoder.feed("yis")) router.dispatch(event)
+  const reg = await vim.getRegister('"')
+  expect(reg?.text).toBe("[Pasted text #1 +2 lines] First.")
+  expect(reg?.fragment?.lines[0]?.[0]).toMatchObject({
+    type: "object",
+    data: { type: "paste", text: payload },
+  })
+  expect(n.buffer.objects).toHaveLength(1)
+  n.view.remove()
+})
+
+test("sentence motion skips collapsed payloads and finds the visible sentence boundary", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const { n, router } = mount({ controller: vim.controller(), pasteMaxLines: 1 })
+  n.paste("Hidden. sentence\nAnother! sentence")
+  n.insert(" First. Second.")
+  n.buffer.cursor = 0
+  const decoder = new Decoder()
+  for (const event of decoder.feed(")")) router.dispatch(event)
+  expect(n.buffer.text.slice(n.buffer.cursor)).toBe("Second.")
+  expect(n.buffer.objects).toHaveLength(1)
+  n.view.remove()
+})

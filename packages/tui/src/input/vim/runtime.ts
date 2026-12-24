@@ -454,7 +454,9 @@ export class VimRuntime {
     }
   }
   #context(buffer: TextBuffer, count: number, explicitCount: boolean): VimContext {
+    const anchor = this.mode === "visual" ? this.#visualAnchor : undefined
     return {
+      anchor: anchor === undefined ? undefined : buffer.positionAt(Math.min(anchor, buffer.length)),
       buf: buffer,
       column: this.#view.preferredColumn,
       count,
@@ -616,7 +618,8 @@ export class VimRuntime {
           range,
           this.#mode.get() === "visual" &&
             !!buffer.selection &&
-            buffer.selection.anchor > buffer.selection.head
+            buffer.selection.anchor > buffer.selection.head,
+          ctx
         )
       }
     } else if ("mode" in result) {
@@ -809,13 +812,20 @@ export class VimRuntime {
       console.error("Vim mapping failed:", error)
     }
   }
-  #select(buffer: TextBuffer, range: OffsetRange, backward = false): void {
+  #select(buffer: TextBuffer, range: OffsetRange, backward = false, ctx?: VimContext): void {
+    const column = ctx?.column ?? 0
+    const anchorColumn = ctx?.anchor?.column ?? 0
     this.#mode.set("visual")
     this.#visualLine = range.linewise ?? false
     let end = range.start
     if (range.finalEmpty) end = range.end
     else if (range.end > range.start) end = buffer.before(range.end)
-    const last = range.linewise ? lineRange(buffer.text, end).start : normalPosition(buffer, end)
+    const line = lineRange(buffer.text, end)
+    const lineEnd = line.end - Number(line.end > line.start && buffer.text[line.end - 1] === "\n")
+    const last = normalPosition(
+      buffer,
+      range.linewise ? Math.min(line.start + (backward ? anchorColumn : column), lineEnd) : end
+    )
     this.#visualAnchor = backward ? last : range.start
     this.#visualAnchorByte = undefined
     this.#extendSelection(buffer, backward ? range.start : last)
