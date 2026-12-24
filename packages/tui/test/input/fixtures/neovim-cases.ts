@@ -20,7 +20,11 @@ export type NeovimCase = {
   gap?: string
 }
 export type NeovimFixture = {
-  neovim: { version: string; options: Record<string, string | boolean | number> }
+  neovim: {
+    version: string
+    options: Record<string, string | boolean | number>
+    mappings: Record<string, string>
+  }
   cases: Record<
     string,
     {
@@ -35,14 +39,14 @@ function scenario(
   name: string,
   text: string,
   cursor: number,
-  keys: string | string[],
+  keys: string | readonly string[],
   gap?: string
 ): NeovimCase {
   return {
     name,
     text,
     cursor,
-    keys: typeof keys === "string" ? [keys] : keys,
+    keys: typeof keys === "string" ? [keys] : [...keys],
     ...(gap ? { gap } : {}),
   }
 }
@@ -164,7 +168,7 @@ export const neovimCases: NeovimCase[] = [
   scenario("paragraph motion", "first\n\nsecond", 0, "}"),
   scenario("paragraph object", "first\nline\n\nsecond", 0, "dip"),
   scenario("around paragraph", "first\nline\n\nsecond", 0, "dap"),
-  scenario("match delimiter", "call(one)", 4, "%", "delimiter motion missing"),
+  scenario("match delimiter", "call(one)", 4, "%"),
   scenario("previous word end", "one two", 4, "ge"),
   scenario("delete end shortcut", "one two", 4, "D"),
   scenario("change end shortcut", "one two", 4, "CX<Esc>"),
@@ -219,8 +223,8 @@ for (const [name, text, cursor, keys, gap] of [
   ],
   ["delete paragraph motion", "first\nline\n\nsecond", 0, "d}"],
   ["yank previous word end", "one two", 5, "yge"],
-  ["delete matching delimiter", "call(one)", 4, "d%", "delimiter operator motion missing"],
-  ["counted percent line", "one\ntwo\nthree\nfour", 0, "50%", "percentage line motion missing"],
+  ["delete matching delimiter", "call(one)", 4, "d%"],
+  ["counted percent line", "one\ntwo\nthree\nfour", 0, "50%"],
 ] as const)
   neovimCases.push(scenario(name, text, cursor, keys, gap))
 
@@ -1147,3 +1151,81 @@ for (const [name, text, cursor, keys] of [
   ["gv original byte positions after emoji typing", "abcde", 1, ["vll<Esc>", "0i😀<Esc>", "gv"]],
 ] as const)
   neovimCases.push(scenario(name, text, cursor, [...keys]))
+
+for (const [name, text, cursor, keys] of [
+  ["percent forward nested", "a(b(c)d)e", 1, "%"],
+  ["percent backward nested", "a(b(c)d)e", 7, "%"],
+  ["percent square pair", "a[b[c]d]e", 1, "%"],
+  ["percent brace pair", "a{b{c}d}e", 1, "%"],
+  ["percent scans forward on current line", "call (one) next", 0, "%"],
+  ["percent does not scan next line", "one\n(two)", 0, "%"],
+  ["percent multiline pair", "call(\none\ntwo\n)", 4, "%"],
+  ["percent unmatched", "a(b", 1, "%"],
+  ["percent mixed unmatched nesting", "([)]", 0, "%"],
+  ["percent closing ahead", "one) two(", 0, "%"],
+  ["percent empty document", "", 0, "%"],
+  ["percent EOF", "one", 2, "%"],
+  ["percent delete pair", "a(one)z", 1, "d%"],
+  ["percent delete backward pair", "a(one)z", 5, "d%"],
+  ["percent yank pair", "a(one)z", 1, "y%"],
+  ["percent change pair", "a(one)z", 1, "c%X<Esc>"],
+  ["percent failed operator", "a(b", 1, "d%"],
+  ["percent Visual selection", "a(one)z", 1, ["v%", "y"]],
+  ["percent Visual backward", "a(one)z", 5, ["v%", "y"]],
+  ["percent dot resolves next pair", "(one) longer(two)", 0, ["d%", "f(", "."]],
+  ["percent skips double quoted bracket", '( "(" one )', 0, "%"],
+  ["percent inside double quotes", '"(one)" outside', 1, "%"],
+  ["percent quote before pair", '"one" (two)', 0, "%"],
+  ["percent quote with odd quotes", '( " one )', 0, "%"],
+  ["percent skips single char literal", "( '(' one )", 0, "%"],
+  ["percent single quoted string not C char", "( 'one(' two )", 0, "%"],
+  ["percent inside char literal", "'(' (one)", 1, "%"],
+  ["percent quoted closing only", '( "one)" two )', 0, "%"],
+  ["percent escaped closing", String.raw`( \) )`, 0, "%"],
+  ["percent escaped opening", String.raw`\( ( \)`, 1, "%"],
+  ["percent skips line comment bracket", "( // )\n one )", 0, "%"],
+  ["percent skips block comment bracket", "( /* ) */ one )", 0, "%"],
+  ["percent inside block comment", "/* ( one ) */", 3, "%"],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, keys))
+const percentLines = Array.from({ length: 10 }, (_, n) => `  line${n + 1}`).join("\n")
+for (const keys of [
+  "1%",
+  "10%",
+  "25%",
+  "50%",
+  "99%",
+  "100%",
+  "101%",
+  "d50%",
+  "y50%",
+  "v50%",
+  "2d25%",
+])
+  neovimCases.push(scenario(`percent line jump ${keys}`, percentLines, 3, keys))
+neovimCases.push(scenario("percent line jump terminal empty", "one\ntwo\n", 1, "100%"))
+for (const [name, text, cursor, keys] of [
+  ["percent operator with no candidate", "abc", 1, "d%"],
+  ["percent yank with no match", "a(b", 1, "y%"],
+  ["percent change with no match", "a(b", 1, "c%X<Esc>"],
+  ["percent operator invalid count", "one\ntwo", 1, "d101%"],
+  ["percent operator empty line", "one\n\ntwo", 4, "d%"],
+  ["percent operator before unmatched closing", "abc) tail", 0, "d%"],
+  ["percent explicit one", "one\ntwo\nthree", 6, "1%"],
+  ["percent explicit backward operator", "one\ntwo\nthree", 6, "y1%"],
+  ["percent Visual line selection", "a(one)z", 1, ["V%", "y"]],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, keys))
+for (const [name, text, cursor] of [
+  ["percent comment delimiter", "/* comment */", 0],
+  ["percent conditional directive", "#if X\nbody\n#endif", 0],
+  ["percent conditional reverse", "#if X\nbody\n#endif", 11],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, "%", "percent comment/conditional matching"))
+for (const [name, text, cursor, keys] of [
+  ["percent line jump keeps wide display column", "a中x\n123456", 2, "100%"],
+  ["percent line jump keeps tab display column", "\tX\nabcdefghijk", 1, "100%"],
+  ["percent line jump keeps wanted column after short line", "abcdef\nx\n123456", 5, ["j", "100%"]],
+  ["percent byte safe delimiter after emoji", "😀(one)", 2, "%"],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, keys))

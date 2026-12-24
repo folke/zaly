@@ -1,10 +1,18 @@
 {
   "neovim": {
     "version": "NVIM v0.14.0-dev-100+g27b9b65f1c",
+    "mappings": {
+      "n%": "<Plug>(MatchitNormalForward)",
+      "o%": "<Plug>(MatchitOperationForward)",
+      "x%": "<Plug>(MatchitVisualForward)"
+    },
     "options": {
       "autoindent": true,
       "clipboard": "",
+      "comments": "s1:/*,mb:*,ex:*/,://,b:#,:%,:XCOMM,n:>,fb:-,fb:•",
+      "cpoptions": "aABceFs_",
       "iskeyword": "@,48-57,_,192-255",
+      "matchpairs": "(:),{:},[:]",
       "paragraphs": "IPLPPPQPP TPHPLIPpLpItpplpipbp",
       "sections": "SHNHH HUnhsh",
       "selection": "inclusive",
@@ -14317,6 +14325,962 @@
           "cursor": 0,
           "mode": "visual",
           "selection": { "anchor": 2, "head": 0 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent forward nested": {
+      "input": { "text": "a(b(c)d)e", "cursor": 1, "keys": ["%"] },
+      "states": [
+        {
+          "text": "a(b(c)d)e",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent backward nested": {
+      "input": { "text": "a(b(c)d)e", "cursor": 7, "keys": ["%"] },
+      "states": [
+        {
+          "text": "a(b(c)d)e",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent square pair": {
+      "input": { "text": "a[b[c]d]e", "cursor": 1, "keys": ["%"] },
+      "states": [
+        {
+          "text": "a[b[c]d]e",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent brace pair": {
+      "input": { "text": "a{b{c}d}e", "cursor": 1, "keys": ["%"] },
+      "states": [
+        {
+          "text": "a{b{c}d}e",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent scans forward on current line": {
+      "input": { "text": "call (one) next", "cursor": 0, "keys": ["%"] },
+      "states": [
+        {
+          "text": "call (one) next",
+          "cursor": 9,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent does not scan next line": {
+      "input": { "text": "one\n(two)", "cursor": 0, "keys": ["%"] },
+      "states": [
+        {
+          "text": "one\n(two)",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent multiline pair": {
+      "input": { "text": "call(\none\ntwo\n)", "cursor": 4, "keys": ["%"] },
+      "states": [
+        {
+          "text": "call(\none\ntwo\n)",
+          "cursor": 14,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent unmatched": {
+      "input": { "text": "a(b", "cursor": 1, "keys": ["%"] },
+      "states": [
+        {
+          "text": "a(b",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent mixed unmatched nesting": {
+      "input": { "text": "([)]", "cursor": 0, "keys": ["%"] },
+      "states": [
+        {
+          "text": "([)]",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent closing ahead": {
+      "input": { "text": "one) two(", "cursor": 0, "keys": ["%"] },
+      "states": [
+        {
+          "text": "one) two(",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent empty document": {
+      "input": { "text": "", "cursor": 0, "keys": ["%"] },
+      "states": [
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent EOF": {
+      "input": { "text": "one", "cursor": 2, "keys": ["%"] },
+      "states": [
+        {
+          "text": "one",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent delete pair": {
+      "input": { "text": "a(one)z", "cursor": 1, "keys": ["d%"] },
+      "states": [
+        {
+          "text": "az",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "(one)", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent delete backward pair": {
+      "input": { "text": "a(one)z", "cursor": 5, "keys": ["d%"] },
+      "states": [
+        {
+          "text": "az",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "(one)", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent yank pair": {
+      "input": { "text": "a(one)z", "cursor": 1, "keys": ["y%"] },
+      "states": [
+        {
+          "text": "a(one)z",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "(one)", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent change pair": {
+      "input": { "text": "a(one)z", "cursor": 1, "keys": ["c%X<Esc>"] },
+      "states": [
+        {
+          "text": "aXz",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "(one)", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent failed operator": {
+      "input": { "text": "a(b", "cursor": 1, "keys": ["d%"] },
+      "states": [
+        {
+          "text": "ab",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "(", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent Visual selection": {
+      "input": { "text": "a(one)z", "cursor": 1, "keys": ["v%", "y"] },
+      "states": [
+        {
+          "text": "a(one)z",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 6 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a(one)z",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "(one)", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent Visual backward": {
+      "input": { "text": "a(one)z", "cursor": 5, "keys": ["v%", "y"] },
+      "states": [
+        {
+          "text": "a(one)z",
+          "cursor": 1,
+          "mode": "visual",
+          "selection": { "anchor": 6, "head": 1 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a(one)z",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "(one)", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent dot resolves next pair": {
+      "input": { "text": "(one) longer(two)", "cursor": 0, "keys": ["d%", "f(", "."] },
+      "states": [
+        {
+          "text": " longer(two)",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "(one)", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": " longer(two)",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "(one)", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": " longer",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "(two)", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent skips double quoted bracket": {
+      "input": { "text": "( \"(\" one )", "cursor": 0, "keys": ["%"] },
+      "states": [
+        {
+          "text": "( \"(\" one )",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent inside double quotes": {
+      "input": { "text": "\"(one)\" outside", "cursor": 1, "keys": ["%"] },
+      "states": [
+        {
+          "text": "\"(one)\" outside",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent quote before pair": {
+      "input": { "text": "\"one\" (two)", "cursor": 0, "keys": ["%"] },
+      "states": [
+        {
+          "text": "\"one\" (two)",
+          "cursor": 10,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent quote with odd quotes": {
+      "input": { "text": "( \" one )", "cursor": 0, "keys": ["%"] },
+      "states": [
+        {
+          "text": "( \" one )",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent skips single char literal": {
+      "input": { "text": "( '(' one )", "cursor": 0, "keys": ["%"] },
+      "states": [
+        {
+          "text": "( '(' one )",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent single quoted string not C char": {
+      "input": { "text": "( 'one(' two )", "cursor": 0, "keys": ["%"] },
+      "states": [
+        {
+          "text": "( 'one(' two )",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent inside char literal": {
+      "input": { "text": "'(' (one)", "cursor": 1, "keys": ["%"] },
+      "states": [
+        {
+          "text": "'(' (one)",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent quoted closing only": {
+      "input": { "text": "( \"one)\" two )", "cursor": 0, "keys": ["%"] },
+      "states": [
+        {
+          "text": "( \"one)\" two )",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent escaped closing": {
+      "input": { "text": "( \\) )", "cursor": 0, "keys": ["%"] },
+      "states": [
+        {
+          "text": "( \\) )",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent escaped opening": {
+      "input": { "text": "\\( ( \\)", "cursor": 1, "keys": ["%"] },
+      "states": [
+        {
+          "text": "\\( ( \\)",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent skips line comment bracket": {
+      "input": { "text": "( // )\n one )", "cursor": 0, "keys": ["%"] },
+      "states": [
+        {
+          "text": "( // )\n one )",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent skips block comment bracket": {
+      "input": { "text": "( /* ) */ one )", "cursor": 0, "keys": ["%"] },
+      "states": [
+        {
+          "text": "( /* ) */ one )",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent inside block comment": {
+      "input": { "text": "/* ( one ) */", "cursor": 3, "keys": ["%"] },
+      "states": [
+        {
+          "text": "/* ( one ) */",
+          "cursor": 9,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent line jump 1%": {
+      "input": {
+        "text": "  line1\n  line2\n  line3\n  line4\n  line5\n  line6\n  line7\n  line8\n  line9\n  line10",
+        "cursor": 3,
+        "keys": ["1%"]
+      },
+      "states": [
+        {
+          "text": "  line1\n  line2\n  line3\n  line4\n  line5\n  line6\n  line7\n  line8\n  line9\n  line10",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent line jump 10%": {
+      "input": {
+        "text": "  line1\n  line2\n  line3\n  line4\n  line5\n  line6\n  line7\n  line8\n  line9\n  line10",
+        "cursor": 3,
+        "keys": ["10%"]
+      },
+      "states": [
+        {
+          "text": "  line1\n  line2\n  line3\n  line4\n  line5\n  line6\n  line7\n  line8\n  line9\n  line10",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent line jump 25%": {
+      "input": {
+        "text": "  line1\n  line2\n  line3\n  line4\n  line5\n  line6\n  line7\n  line8\n  line9\n  line10",
+        "cursor": 3,
+        "keys": ["25%"]
+      },
+      "states": [
+        {
+          "text": "  line1\n  line2\n  line3\n  line4\n  line5\n  line6\n  line7\n  line8\n  line9\n  line10",
+          "cursor": 19,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent line jump 50%": {
+      "input": {
+        "text": "  line1\n  line2\n  line3\n  line4\n  line5\n  line6\n  line7\n  line8\n  line9\n  line10",
+        "cursor": 3,
+        "keys": ["50%"]
+      },
+      "states": [
+        {
+          "text": "  line1\n  line2\n  line3\n  line4\n  line5\n  line6\n  line7\n  line8\n  line9\n  line10",
+          "cursor": 35,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent line jump 99%": {
+      "input": {
+        "text": "  line1\n  line2\n  line3\n  line4\n  line5\n  line6\n  line7\n  line8\n  line9\n  line10",
+        "cursor": 3,
+        "keys": ["99%"]
+      },
+      "states": [
+        {
+          "text": "  line1\n  line2\n  line3\n  line4\n  line5\n  line6\n  line7\n  line8\n  line9\n  line10",
+          "cursor": 75,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent line jump 100%": {
+      "input": {
+        "text": "  line1\n  line2\n  line3\n  line4\n  line5\n  line6\n  line7\n  line8\n  line9\n  line10",
+        "cursor": 3,
+        "keys": ["100%"]
+      },
+      "states": [
+        {
+          "text": "  line1\n  line2\n  line3\n  line4\n  line5\n  line6\n  line7\n  line8\n  line9\n  line10",
+          "cursor": 75,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent line jump 101%": {
+      "input": {
+        "text": "  line1\n  line2\n  line3\n  line4\n  line5\n  line6\n  line7\n  line8\n  line9\n  line10",
+        "cursor": 3,
+        "keys": ["101%"]
+      },
+      "states": [
+        {
+          "text": "  line1\n  line2\n  line3\n  line4\n  line5\n  line6\n  line7\n  line8\n  line9\n  line10",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent line jump d50%": {
+      "input": {
+        "text": "  line1\n  line2\n  line3\n  line4\n  line5\n  line6\n  line7\n  line8\n  line9\n  line10",
+        "cursor": 3,
+        "keys": ["d50%"]
+      },
+      "states": [
+        {
+          "text": "  line5\n  line6\n  line7\n  line8\n  line9\n  line10",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "ine1\n  line2\n  line3\n  line4\n  l", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent line jump y50%": {
+      "input": {
+        "text": "  line1\n  line2\n  line3\n  line4\n  line5\n  line6\n  line7\n  line8\n  line9\n  line10",
+        "cursor": 3,
+        "keys": ["y50%"]
+      },
+      "states": [
+        {
+          "text": "  line1\n  line2\n  line3\n  line4\n  line5\n  line6\n  line7\n  line8\n  line9\n  line10",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "ine1\n  line2\n  line3\n  line4\n  l", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent line jump v50%": {
+      "input": {
+        "text": "  line1\n  line2\n  line3\n  line4\n  line5\n  line6\n  line7\n  line8\n  line9\n  line10",
+        "cursor": 3,
+        "keys": ["v50%"]
+      },
+      "states": [
+        {
+          "text": "  line1\n  line2\n  line3\n  line4\n  line5\n  line6\n  line7\n  line8\n  line9\n  line10",
+          "cursor": 35,
+          "mode": "visual",
+          "selection": { "anchor": 3, "head": 36 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent line jump 2d25%": {
+      "input": {
+        "text": "  line1\n  line2\n  line3\n  line4\n  line5\n  line6\n  line7\n  line8\n  line9\n  line10",
+        "cursor": 3,
+        "keys": ["2d25%"]
+      },
+      "states": [
+        {
+          "text": "  line5\n  line6\n  line7\n  line8\n  line9\n  line10",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "ine1\n  line2\n  line3\n  line4\n  l", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent line jump terminal empty": {
+      "input": { "text": "one\ntwo\n", "cursor": 1, "keys": ["100%"] },
+      "states": [
+        {
+          "text": "one\ntwo\n",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent operator with no candidate": {
+      "input": { "text": "abc", "cursor": 1, "keys": ["d%"] },
+      "states": [
+        {
+          "text": "ac",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "b", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent yank with no match": {
+      "input": { "text": "a(b", "cursor": 1, "keys": ["y%"] },
+      "states": [
+        {
+          "text": "a(b",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "(", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent change with no match": {
+      "input": { "text": "a(b", "cursor": 1, "keys": ["c%X<Esc>"] },
+      "states": [
+        {
+          "text": "aXb",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "(", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent operator invalid count": {
+      "input": { "text": "one\ntwo", "cursor": 1, "keys": ["d101%"] },
+      "states": [
+        {
+          "text": "one\ntwo",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent operator empty line": {
+      "input": { "text": "one\n\ntwo", "cursor": 4, "keys": ["d%"] },
+      "states": [
+        {
+          "text": "one\ntwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\n", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent operator before unmatched closing": {
+      "input": { "text": "abc) tail", "cursor": 0, "keys": ["d%"] },
+      "states": [
+        {
+          "text": "bc) tail",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "a", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent explicit one": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 6, "keys": ["1%"] },
+      "states": [
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent explicit backward operator": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 6, "keys": ["y1%"] },
+      "states": [
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "e\ntw", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent Visual line selection": {
+      "input": { "text": "a(one)z", "cursor": 1, "keys": ["V%", "y"] },
+      "states": [
+        {
+          "text": "a(one)z",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 7 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a(one)z",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "a(one)z\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent comment delimiter": {
+      "input": { "text": "/* comment */", "cursor": 0, "keys": ["%"] },
+      "states": [
+        {
+          "text": "/* comment */",
+          "cursor": 11,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent conditional directive": {
+      "input": { "text": "#if X\nbody\n#endif", "cursor": 0, "keys": ["%"] },
+      "states": [
+        {
+          "text": "#if X\nbody\n#endif",
+          "cursor": 11,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent conditional reverse": {
+      "input": { "text": "#if X\nbody\n#endif", "cursor": 11, "keys": ["%"] },
+      "states": [
+        {
+          "text": "#if X\nbody\n#endif",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent line jump keeps wide display column": {
+      "input": { "text": "a中x\n123456", "cursor": 2, "keys": ["100%"] },
+      "states": [
+        {
+          "text": "a中x\n123456",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent line jump keeps tab display column": {
+      "input": { "text": "\tX\nabcdefghijk", "cursor": 1, "keys": ["100%"] },
+      "states": [
+        {
+          "text": "\tX\nabcdefghijk",
+          "cursor": 11,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent line jump keeps wanted column after short line": {
+      "input": { "text": "abcdef\nx\n123456", "cursor": 5, "keys": ["j", "100%"] },
+      "states": [
+        {
+          "text": "abcdef\nx\n123456",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef\nx\n123456",
+          "cursor": 14,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "percent byte safe delimiter after emoji": {
+      "input": { "text": "😀(one)", "cursor": 2, "keys": ["%"] },
+      "states": [
+        {
+          "text": "😀(one)",
+          "cursor": 6,
+          "mode": "normal",
           "registers": {
             "\"": { "text": "", "linewise": false },
             "a": { "text": "", "linewise": false }

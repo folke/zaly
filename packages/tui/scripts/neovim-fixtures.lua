@@ -75,14 +75,25 @@ for _, name in ipairs({
 	"clipboard",
 	"iskeyword",
 	"tabstop",
+	"cpoptions",
+	"matchpairs",
+	"comments",
 	"paragraphs",
 	"sections",
 }) do
 	options[name] = vim.o[name]
 end
 
+local mappings = {}
+for _, mode in ipairs({ "n", "o", "x" }) do
+	mappings[mode .. "%"] = vim.fn.maparg("%", mode)
+end
+
 local function finish()
-	vim.fn.writefile({ vim.json.encode({ neovim = { options = options }, cases = results }) }, request.output)
+	vim.fn.writefile(
+		{ vim.json.encode({ neovim = { options = options, mappings = mappings }, cases = results }) },
+		request.output
+	)
 	vim.cmd("qa!")
 end
 

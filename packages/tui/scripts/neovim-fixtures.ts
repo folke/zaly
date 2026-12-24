@@ -158,6 +158,9 @@ try {
       version: execFileSync(nvim, ["--version"], { encoding: "utf8", timeout: 5000 }).split(
         "\n"
       )[0]!,
+      mappings: Object.fromEntries(
+        Object.entries(raw.neovim.mappings).toSorted(([a], [b]) => a.localeCompare(b))
+      ),
       options: Object.fromEntries(
         Object.entries(raw.neovim.options).toSorted(([a], [b]) => a.localeCompare(b))
       ),

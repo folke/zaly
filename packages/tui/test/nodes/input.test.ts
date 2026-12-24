@@ -1920,3 +1920,17 @@ test("gv and endpoint swapping keep attachment markers atomic", async () => {
   expect(register!.fragment!.lines[0]![0]!.type).toBe("object")
   expect(n.buffer.objects).toHaveLength(1)
 })
+
+test("percent skips attachment labels and collapsed payload delimiters", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const { n, router } = mount({ controller: vim.controller() })
+  const payload = "(hidden)\none\ntwo\nthree\nfour\nfive"
+  n.paste(payload)
+  n.insert(" [real]")
+  n.buffer.cursor = 0
+  const decoder = new Decoder()
+  for (const event of decoder.feed("%")) router.dispatch(event)
+  expect(n.buffer.cursor).toBe(7)
+  expect(n.buffer.objects).toHaveLength(1)
+  expect(n.buffer.objects[0]!.object.data).toEqual({ text: payload, type: "paste" })
+})

@@ -25,9 +25,9 @@ bun packages/tui/scripts/neovim-fixtures.ts
 
 Use `NVIM_BIN=/path/to/nvim` to select a particular executable. The generator runs
 Neovim with `--clean --headless -i NONE -n`, avoiding user configuration, ShaDa,
-and swap files. It records the exact version and relevant clean defaults in
-`test/input/fixtures/neovim.json`. Command execution respects Neovim's built-in
-mappings, including its `Y` default. It sends keys with `nvim_input()` and appends
+and swap files. It records the exact version, relevant clean options, and selected
+built-in mapping targets in `test/input/fixtures/neovim.json`. Command execution
+respects Neovim's default mappings, including `Y` and Matchit's `%` mappings. It sends keys with `nvim_input()` and appends
 a `<Cmd>` checkpoint, capturing state after the queued keys execute without
 leaving Visual mode. There are no timing sleeps. Initial buffer contents are
 excluded from undo history.

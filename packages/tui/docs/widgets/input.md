@@ -223,6 +223,7 @@ The initial bindings include:
 - Word objects (`iw/aw`, `iW/aW`) and inner/around parentheses, brackets,
   braces, quotes, and backticks. Bracket objects support nesting.
 - Paragraph motions `{`/`}` and inner/around paragraph objects (`ip/ap`).
+- `%` matches `()[]{}` pairs; `N%` jumps to a percentage of the document.
 - Counts before operators and motions; `2d3w` applies six word motions.
 
 Paragraph motions stop at empty lines and Neovim's clean macro/form-feed
@@ -248,6 +249,13 @@ focus loss cancels incomplete finds and operators.
 `o` opens a line below the current line; `O` opens one above it. Both enter
 Insert mode and preserve the current line's indentation. Opening the line and
 subsequent typing undo together. Counts repeat the inserted text or opened lines.
+
+`%` scans at or after the cursor on the current line for a delimiter, then finds
+its nested match. It ignores attachment labels and collapsed payloads. Matching
+in plaintext follows clean Neovim's Matchit defaults: quotes, comments, and
+backslashes do not filter paired delimiters. `N%` accepts percentages from 1 to
+100, preserving the desired display column. Operator and Visual compositions
+follow the same clean mappings.
 
 `|` is one-based and respects the input's configured tab width, Unicode display
 width, and atomic attachment markers. Enter remains available to the host
@@ -334,8 +342,9 @@ work across all registered views.
 Delayed puts are discarded after intervening editing/navigation, focus loss,
 or controller replacement; consecutive `p/P` commands stay ordered.
 
-Search, macros, numbered registers, uppercase register append, and blockwise
-selection are not implemented.
+Search, macros, numbered registers, uppercase register append, blockwise
+selection, and `%` matching for comment delimiters/preprocessor directives are
+not implemented.
 
 ### Shared options and function mappings
 
