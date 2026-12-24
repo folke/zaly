@@ -20,7 +20,7 @@ export type NeovimCase = {
   gap?: string
 }
 export type NeovimFixture = {
-  neovim: { version: string; options: Record<string, string | boolean> }
+  neovim: { version: string; options: Record<string, string | boolean | number> }
   cases: Record<
     string,
     {
@@ -165,7 +165,7 @@ export const neovimCases: NeovimCase[] = [
   scenario("paragraph object", "first\nline\n\nsecond", 0, "dip"),
   scenario("around paragraph", "first\nline\n\nsecond", 0, "dap"),
   scenario("match delimiter", "call(one)", 4, "%", "delimiter motion missing"),
-  scenario("previous word end", "one two", 4, "ge", "previous word-end motion missing"),
+  scenario("previous word end", "one two", 4, "ge"),
   scenario("delete end shortcut", "one two", 4, "D"),
   scenario("change end shortcut", "one two", 4, "CX<Esc>"),
   scenario("delete backward shortcut", "abc", 1, "X"),
@@ -196,13 +196,13 @@ export const neovimCases: NeovimCase[] = [
 // Remaining motions from the review, including their ordinary operator compositions.
 for (const [name, text, cursor, keys, gap] of [
   ["paragraph backward", "first\n\nsecond", 10, "{"],
-  ["previous WORD end", "one,two three", 8, "gE", "previous word-end motion missing"],
-  ["next nonblank line", "  one\n    two\n three", 3, "+", "nonblank line motions missing"],
-  ["previous nonblank line", "  one\n    two\n three", 12, "-", "nonblank line motions missing"],
+  ["previous WORD end", "one,two three", 8, "gE"],
+  ["next nonblank line", "  one\n    two\n three", 3, "+"],
+  ["previous nonblank line", "  one\n    two\n three", 12, "-"],
   ["Enter motion", "  one\n    two", 3, "<CR>", "Enter nonblank motion missing"],
-  ["counted nonblank line", "  one\n    two\n three", 3, "2_", "underscore motion missing"],
-  ["last nonblank", "one two   ", 0, "g_", "last nonblank motion missing"],
-  ["column motion", "abcdef", 0, "4|", "column motion missing"],
+  ["counted nonblank line", "  one\n    two\n three", 3, "2_"],
+  ["last nonblank", "one two   ", 0, "g_"],
+  ["column motion", "abcdef", 0, "4|"],
   [
     "sentence forward",
     "First sentence.  Second sentence!  Third.",
@@ -218,7 +218,7 @@ for (const [name, text, cursor, keys, gap] of [
     "sentence motions missing",
   ],
   ["delete paragraph motion", "first\nline\n\nsecond", 0, "d}"],
-  ["yank previous word end", "one two", 5, "yge", "previous word-end operator motions missing"],
+  ["yank previous word end", "one two", 5, "yge"],
   ["delete matching delimiter", "call(one)", 4, "d%", "delimiter operator motion missing"],
   ["counted percent line", "one\ntwo\nthree\nfour", 0, "50%", "percentage line motion missing"],
 ] as const)
@@ -866,3 +866,80 @@ for (const [name, text, cursor, keys] of [
   ["paragraph Visual saturates count backward", "one\ntwo\n\nthree\nfour", 17, ["vkk", "9ap", "y"]],
 ] as const)
   neovimCases.push(scenario(name, text, cursor, [...keys]))
+
+for (const [name, text, cursor, keys] of [
+  ["previous word end from middle", "one two three", 5, "ge"],
+  ["previous word end from boundary", "one two three", 4, "ge"],
+  ["previous word end from space", "one two three", 3, "ge"],
+  ["previous word end counted", "one two three", 10, "2ge"],
+  ["previous WORD end punctuation", "one,two three", 10, "gE"],
+  ["previous word end punctuation", "one,two three", 10, "ge"],
+  ["previous word end blank line", "one\n\ntwo", 5, "ge"],
+  ["previous word end second blank", "one\n\n\ntwo", 6, "2ge"],
+  ["previous word end at BOF", "abc", 0, "ge"],
+  ["delete previous word end", "one two", 5, "dge"],
+  ["delete previous word end BOF", "abc", 0, "dge"],
+  ["yank previous WORD end", "one,two three", 10, "ygE"],
+  ["change previous word end", "one two", 5, "cgeX<Esc>"],
+  ["Visual previous word end", "one two three", 10, ["vge", "y"]],
+  ["next first nonblank", "  one\n\ttwo\n three", 4, "+"],
+  ["previous first nonblank", "  one\n\ttwo\n three", 9, "-"],
+  ["counted first nonblank", "one\n two\n  three", 1, "2+"],
+  ["underscore current line", "  one\n two\nthree", 4, "_"],
+  ["underscore counted line", "  one\n two\n  three", 4, "3_"],
+  ["next first nonblank empty line", "one\n\n two", 0, "+"],
+  ["next first nonblank at EOF", "one", 2, "+"],
+  ["previous first nonblank at BOF", "one", 2, "-"],
+  ["counted first nonblank beyond EOF", "one\n  two", 0, "9+"],
+  ["delete next first nonblank", "one\n two\nthree", 1, "d+"],
+  ["delete next first nonblank at EOF", "one", 1, "d+"],
+  ["delete underscore", "one\n two", 1, "d_"],
+  ["yank previous first nonblank", " one\n  two", 7, "y-"],
+  ["last nonblank trims spaces", "one   \nnext", 0, "g_"],
+  ["last nonblank trims tabs", "one\t \nnext", 0, "g_"],
+  ["last nonblank all blanks", " \t \nnext", 2, "g_"],
+  ["last nonblank empty line", "one\n\nnext", 4, "g_"],
+  ["last nonblank counted", "one\n two  \n three  ", 0, "3g_"],
+  ["delete last nonblank", "one   ", 0, "dg_"],
+  ["bar default first column", "one two", 5, "<Bar>"],
+  ["bar counted column", "one two", 0, "5<Bar>"],
+  ["bar clamps end of line", "one\nnext", 0, "99<Bar>"],
+  ["bar tab cells", "a\tbcd", 0, "5<Bar>"],
+  ["bar beyond tab", "a\tbcd", 0, "9<Bar>"],
+  ["bar wide cells", "a界b", 0, "3<Bar>"],
+  ["bar beyond wide character", "a界b", 0, "4<Bar>"],
+  ["bar emoji cells", "a😀b", 0, "4<Bar>"],
+  ["bar combining cells", "ae\u0301b", 0, "3<Bar>"],
+  ["bar preferred column", "abcde\nx\nabcde", 0, ["4<Bar>", "j", "j"]],
+  ["delete to bar column", "abcdef", 1, "d4<Bar>"],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, typeof keys === "string" ? keys : [...keys]))
+for (const [name, text, cursor, keys] of [
+  ["yank underscore keeps column", "one\n two", 1, "y_"],
+  ["delete previous nonblank column", " one\n  two\nabcdefgh", 8, "d-"],
+  ["yank current underscore from indent", "  one\n two", 4, "y_"],
+  ["yank counted underscore", "  one\n two\nthree", 4, "y2_"],
+  [
+    "bar after screen motion",
+    "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz",
+    0,
+    ["gj", "3<Bar>"],
+  ],
+] as const)
+  neovimCases.push({
+    ...scenario(name, text, cursor, typeof keys === "string" ? keys : [...keys]),
+    ...(name === "bar after screen motion" ? { layout: { width: 20, height: 8 } } : {}),
+  })
+for (const [name, text, cursor, keys] of [
+  ["previous word end punctuation boundary", "one,two", 5, "ge"],
+  ["previous WORD end skips punctuation", "one,two", 5, "gE"],
+  ["previous word end count from first word", "abc def", 1, "9ge"],
+  ["delete previous word end count at single character", "x y", 2, "d9ge"],
+  ["delete previous word end from blank boundary", "one\n\ntwo", 5, "dge"],
+  ["last nonblank count beyond end", "  one", 4, "9g_"],
+  ["underscore count beyond end", "  one", 4, "9_"],
+  ["delete underscore count beyond end", "  one", 4, "d9_"],
+  ["last nonblank final empty line", "one\n", 0, "2g_"],
+  ["bar backwards inclusive boundary", "abcdef", 4, "d2<Bar>"],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, keys))

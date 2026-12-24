@@ -1738,3 +1738,51 @@ test("paragraph objects preserve attachment payloads across yank, delete and und
     n.buffer.remove()
   }
 })
+
+test("absolute column motions keep attachment markers atomic", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const { n, router } = mount({ controller: vim.controller() })
+  const image = {
+    data: new Uint8Array([1]),
+    format: "png",
+    path: "/tmp/image.png",
+    type: "image",
+  } as const
+  try {
+    n.insert("a")
+    n.attach(image)
+    n.insert(" tail")
+    n.buffer.cursor = 0
+    for (const event of new Decoder().feed("5|")) router.dispatch(event)
+    expect(n.buffer.cursor).toBe(1)
+    expect(n.buffer.objectAt(n.buffer.cursor)?.data).toBe(image)
+  } finally {
+    n.unmount()
+    n.buffer.remove()
+  }
+})
+
+test("previous word-end operators retain rich attachment fragments", async () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const { n, router } = mount({ controller: vim.controller() })
+  const image = {
+    data: new Uint8Array([1]),
+    format: "png",
+    path: "/tmp/image.png",
+    type: "image",
+  } as const
+  try {
+    n.insert("one ")
+    n.attach(image)
+    n.insert(" tail")
+    n.buffer.cursor = n.buffer.before(n.buffer.length)
+    for (const event of new Decoder().feed("yge")) router.dispatch(event)
+    const register = await vim.getRegister()
+    expect(register?.text).toBe("[Image #1] tail")
+    expect(register?.fragment?.lines[0][0]).toMatchObject({ type: "object", data: image })
+    expect(n.buffer.cursor).toBe(4)
+  } finally {
+    n.unmount()
+    n.buffer.remove()
+  }
+})

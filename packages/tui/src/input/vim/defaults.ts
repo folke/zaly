@@ -112,6 +112,59 @@ function word(
   return { inclusive: direction === "end", position: pos }
 }
 
+function previousWordEnd(ctx: VimContext, big = false): VimMotionResult | undefined {
+  const value = ctx.buf.text
+  let position = ctx.offset
+  search: for (let n = 0; n < ctx.count; n++) {
+    if (!position) {
+      if (ctx.operator) {
+        ctx.buf.cursor = position
+        return
+      }
+      break
+    }
+    const type = kind(value, position, big)
+    position = ctx.buf.before(position)
+    if (type)
+      while (kind(value, position, big) === type) {
+        if (!position) break search
+        position = ctx.buf.before(position)
+      }
+    while (!kind(value, position, big) && !emptyLine(value, position)) {
+      if (!position) break search
+      position = ctx.buf.before(position)
+    }
+  }
+  return { inclusive: true, position: ctx.buf.positionAt(position) }
+}
+
+function lineBoundary(
+  ctx: VimContext,
+  step: "next" | "previous" | "first" | "last"
+): VimMotionResult | undefined {
+  const current = ctx.cursor.line
+  let delta = ctx.count - 1
+  if (step === "next") delta = ctx.count
+  else if (step === "previous") delta = -ctx.count
+  const row = Math.max(0, Math.min(ctx.buf.lines.length - 1, current + delta))
+  if (step !== "last" && delta !== 0 && row === current) return
+  const start = ctx.buf.offsetAt({ column: 0, line: row })
+  const newline = ctx.buf.text.indexOf("\n", start)
+  const end = newline === -1 ? ctx.buf.length : newline
+  const text = ctx.buf.text.slice(start, end)
+  if (step === "last") {
+    const length = text.replace(/[ \t]+$/, "").length
+    return {
+      inclusive: true,
+      position: ctx.buf.positionAt(length ? ctx.buf.before(start + length) : start),
+    }
+  }
+  const indent = text.match(/^[ \t]*/)?.[0].length ?? 0
+  const position = ctx.buf.positionAt(start + indent)
+  if (ctx.operator === yank && row < current) ctx.column = indent
+  return { linewise: true, position }
+}
+
 function vertical(ctx: OffsetContext, delta: -1 | 1) {
   return { ...ctx.view.logicalMotion(ctx.cursor, delta * ctx.count, ctx.column), linewise: true }
 }
@@ -518,6 +571,23 @@ export function registerDefaults(vim: Vim): void {
     w: "wordForward",
   }))
     vim.map(keys, name === "wordForward" ? nextWord : motion(motions[name]), { mode: movement })
+  vim.map("ge", (ctx) => previousWordEnd(ctx), { mode: movement })
+  vim.map("gE", (ctx) => previousWordEnd(ctx, true), { mode: movement })
+  for (const [keys, step] of [
+    ["+", "next"],
+    ["-", "previous"],
+    ["_", "first"],
+    ["g_", "last"],
+  ] as const)
+    vim.map(keys, (ctx) => lineBoundary(ctx, step), { mode: movement })
+  vim.map(
+    "|",
+    (ctx) => {
+      const target = ctx.view.logicalMotion(ctx.offset, 0, ctx.count - 1)
+      return { ...target, position: ctx.buf.positionAt(target.position) }
+    },
+    { mode: movement }
+  )
   vim.map("{", (ctx) => paragraphMotion(ctx, -1), { mode: movement })
   vim.map("}", (ctx) => paragraphMotion(ctx, 1), { mode: movement })
   for (const [keys, around] of [

@@ -59,6 +59,8 @@ Insert/Replace sessions can span checkpoints and should finish with `<Esc>`.
 Cursor and selection offsets in the cases and generated output use UTF-16,
 matching `TextBuffer`. The generator converts Neovim's byte columns and inclusive
 Visual selections into Zaly's offsets and half-open selection representation.
+The replayer applies the recorded clean Neovim tabstop to its view so cell-column
+motions are compared under the same layout policy; application defaults are unchanged.
 Each checkpoint compares text, cursor, mode, selection, and the unnamed and `a`
 registers, including linewise type and blockwise width. Block selections record
 their endpoints and virtual-column bounds instead of a misleading contiguous

@@ -207,7 +207,9 @@ updates the shape even when the text does not change.
 
 The initial bindings include:
 
-- `h/j/k/l`, arrow keys, `0`, `^`, `$`, `w/b/e`, `W/B/E`, `gg`, and `G`.
+- `h/j/k/l`, arrow keys, `0`, `^`, `$`, `w/b/e`, `W/B/E`, `ge/gE`, `gg`, and `G`.
+  `+/-` move to the first nonblank on another line; `_` targets the current or a
+  counted line, `g_` finds the last nonblank, and `|` targets a terminal-cell column.
   `j/k` use logical lines; `gj/gk` use wrapped visual rows when the host supplies
   a view. Counts and operators compose with both.
 - `f/F/t/T` find or stop adjacent to a character on the current line; `;` repeats
@@ -245,6 +247,10 @@ focus loss cancels incomplete finds and operators.
 `o` opens a line below the current line; `O` opens one above it. Both enter
 Insert mode and preserve the current line's indentation. Opening the line and
 subsequent typing undo together.
+
+`|` is one-based and respects the input's configured tab width, Unicode display
+width, and atomic attachment markers. Enter remains available to the host
+application, such as the composer's submit action.
 
 In Normal mode, `D` and `C` delete/change through the end of the line, `X`
 deletes backward, `s` substitutes characters, and `S` substitutes whole lines

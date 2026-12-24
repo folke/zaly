@@ -220,7 +220,8 @@ export class BufferView<T = unknown> {
 
   /** Resolve a logical-line motion using terminal-cell columns, independent of wrapping. */
   logicalMotion(position: number, delta: number, column?: number): BufferViewMotion {
-    if (this.#columnSpace === "visual") column = undefined
+    // A zero-delta request can specify an absolute logical cell column (Vim |).
+    if (this.#columnSpace === "visual" && delta !== 0) column = undefined
     this.#columnSpace = "logical"
     const value = this.buffer.text
     position = Math.max(0, Math.min(value.length, position))

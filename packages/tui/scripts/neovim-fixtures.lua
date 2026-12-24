@@ -74,6 +74,7 @@ for _, name in ipairs({
 	"autoindent",
 	"clipboard",
 	"iskeyword",
+	"tabstop",
 	"paragraphs",
 	"sections",
 }) do

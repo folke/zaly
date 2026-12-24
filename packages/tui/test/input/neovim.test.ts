@@ -15,8 +15,11 @@ const registers = ['"', "a"]
 
 async function replay(c: NeovimCase) {
   const buffer = new TextBuffer({ text: c.text, cursor: c.cursor })
-  const view = new BufferView(buffer, c.layout ? { width: c.layout.width } : {})
-  const vim = new Vim({ initialMode: "normal" })
+  const view = new BufferView(buffer, {
+    tabWidth: Number(fixture.neovim.options.tabstop),
+    ...(c.layout ? { width: c.layout.width } : {}),
+  })
+  const vim = new Vim({ initialMode: "normal", tabWidth: Number(fixture.neovim.options.tabstop) })
   const controller = vim.controller()
   controller.focus!(view)
   function send(keys: string) {

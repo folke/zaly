@@ -109,3 +109,11 @@ test("viewport reveals the caret and resets when content fits", () => {
   expect(view.visible(rows, 0, 1).viewport.indicator).toBe(false)
   expect(view.visible(["one"], 0, 3).viewport.top).toBe(0)
 })
+
+test("an absolute logical column is honored after visual movement", () => {
+  const { buffer, view } = setup("abcdefgh\n12345678", 4)
+  const visual = view.visualMotion(1, 1)
+  expect(visual).toEqual({ column: 1, position: 5 })
+  expect(view.logicalMotion(visual.position, 0, 2)).toEqual({ column: 2, position: 2 })
+  expect(buffer.cursor).toBe(0)
+})
