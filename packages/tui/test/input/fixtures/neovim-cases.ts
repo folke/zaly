@@ -172,7 +172,7 @@ export const neovimCases: NeovimCase[] = [
   scenario("substitute character", "abc", 1, "sX<Esc>"),
   scenario("substitute line", "one\ntwo", 0, "SX<Esc>"),
   scenario("Neovim Y default", "one two", 4, "Y"),
-  scenario("replace character", "abc", 1, "rX", "r missing"),
+  scenario("replace character", "abc", 1, "rX"),
   scenario("replace mode", "abc", 0, "RXY<Esc>", "R missing"),
   scenario("join lines", "one\ntwo", 0, "J", "J missing"),
   scenario("join without space", "one\ntwo", 0, "gJ", "gJ missing"),
@@ -294,10 +294,10 @@ for (const [name, text, cursor, keys, gap] of [
   ["counted substitute", "abcdef", 1, "3sX<Esc>"],
   ["counted substitute line", "one\ntwo\nthree", 0, "2SX<Esc>"],
   ["counted Neovim Y", "one\ntwo\nthree", 1, "2Y"],
-  ["counted replacement", "abcdef", 1, "3rX", "r missing"],
-  ["replace with space", "abc", 1, "r<Space>", "r missing"],
-  ["replace Unicode", "a😀b", 1, "ré", "r missing"],
-  ["replace newline", "abcd", 1, "r<CR>", "r missing"],
+  ["counted replacement", "abcdef", 1, "3rX"],
+  ["replace with space", "abc", 1, "r<Space>"],
+  ["replace Unicode", "a😀b", 1, "ré"],
+  ["replace newline", "abcd", 1, "r<CR>"],
   ["replace mode checkpoints", "abcdef", 1, ["R", "XY", "<BS>", "<Esc>"], "R missing"],
   ["counted replace mode", "abcdef", 0, "2RXY<Esc>", "R missing"],
   ["lowercase operator", "ONE Two", 0, "guiw", "case operators missing"],
@@ -357,7 +357,7 @@ for (const [name, text, cursor, keys] of [
       text,
       cursor,
       typeof keys === "string" ? keys : [...keys],
-      name === "Visual P" || name === "Visual character x"
+      name === "Visual P" || name === "Visual character x" || name === "Visual replacement"
         ? undefined
         : "Visual editing feature missing"
     )
@@ -943,3 +943,45 @@ for (const [name, text, cursor, keys] of [
   ["bar backwards inclusive boundary", "abcdef", 4, "d2<Bar>"],
 ] as const)
   neovimCases.push(scenario(name, text, cursor, keys))
+
+for (const [name, text, cursor, keys] of [
+  ["replace character count", "abcdef", 1, "3rX"],
+  ["replace last character", "abc", 2, "rX"],
+  ["replace count cannot cross newline", "abc\ndef", 1, "3rX"],
+  ["replace count cannot exceed EOF", "abc", 1, "3rX"],
+  ["replace on empty line", "one\n\nnext", 4, "rX"],
+  ["replace on empty buffer", "", 0, "rX"],
+  ["replace middle with space", "abc", 1, "r<Space>"],
+  ["replace with tab", "abc", 1, "r<Tab>"],
+  ["replace with punctuation target", "abc", 1, "r;"],
+  ["replace with digit", "abc", 1, "r0"],
+  ["replace with emoji", "abcd", 1, "2r😀"],
+  ["replace over emoji", "a😀b", 1, "rX"],
+  ["replace over composing character", "ae\u0301b", 1, "rX"],
+  ["replace with composing character", "abcd", 1, "2re\u0301"],
+  ["replace Escape cancels", "abc", 1, "r<Esc>"],
+  ["replace Enter", "abcdef", 2, "r<CR>"],
+  ["replace Enter count", "abcdef", 2, "3r<CR>"],
+  ["replace Enter preserves indentation", "  abcdef", 3, "r<CR>"],
+  ["replace undo", "abcdef", 1, ["3rX", "u"]],
+  ["replace count too large preserves register", "abc", 0, "yiw4rX"],
+  ["Visual replace preserves line breaks", "one\ntwo\nthree", 1, "vjrX"],
+  ["Visual replace reverse", "abcdef", 4, "vhhrX"],
+  ["Visual replace linewise", "one\ntwo\nthree", 1, "VjrX"],
+  ["Visual replace tab", "abc", 0, "vlr<Tab>"],
+  ["Visual replace Enter", "abc", 0, "vlr<CR>"],
+  ["Visual replace Enter across lines", "one\ntwo", 0, "vjr<CR>"],
+  ["Visual replace Escape retains selection", "abcdef", 1, ["vll", "r<Esc>"]],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, typeof keys === "string" ? keys : [...keys]))
+for (const [name, text, cursor, keys] of [
+  ["replace Visual count ignored", "abcdef", 1, "vll9rX"],
+  ["replace Visual undo cursor", "abcdef", 1, ["vllrX", "u"]],
+  ["replace newline tab indentation", "\tabc", 2, "r<CR>"],
+  ["replace newline count validates first", "abc", 1, "3r<CR>"],
+  ["replace selected newline only", "one\n\nnext", 4, "vrX"],
+  ["replace Visual on empty buffer", "", 0, "vrX"],
+  ["replace register prefix does not yank", "abcdef", 1, 'yiw"arX'],
+  ["replace negative count not a motion", "abc", 0, "drX"],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, typeof keys === "string" ? keys : [...keys]))

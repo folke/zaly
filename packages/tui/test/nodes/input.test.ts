@@ -1786,3 +1786,33 @@ test("previous word-end operators retain rich attachment fragments", async () =>
     n.buffer.remove()
   }
 })
+
+test("r replaces an attachment atomically without overwriting registers", async () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const { n, router } = mount({ controller: vim.controller() })
+  const image = {
+    data: new Uint8Array([1]),
+    format: "png",
+    path: "/tmp/image.png",
+    type: "image",
+  } as const
+  const send = (keys: string) => {
+    for (const event of new Decoder().feed(keys)) router.dispatch(event)
+  }
+  try {
+    n.attach(image)
+    n.insert("tail")
+    n.buffer.cursor = 0
+    send("ylrX")
+    expect(n.text).toBe("Xtail")
+    expect(n.buffer.objects).toHaveLength(0)
+    const register = await vim.getRegister()
+    expect(register?.fragment?.lines[0][0]).toMatchObject({ type: "object", data: image })
+    send("u")
+    expect(n.text).toBe("[Image #1]tail")
+    expect(n.buffer.objects[0].object.data).toBe(image)
+  } finally {
+    n.unmount()
+    n.buffer.remove()
+  }
+})

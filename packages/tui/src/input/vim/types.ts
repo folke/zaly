@@ -67,6 +67,8 @@ export type VimResult =
   | { put: "before" | "after" }
   /** Find a following target key, or repeat the Vim instance's last character find. */
   | { find: "f" | "F" | "t" | "T" | "next" | "previous" }
+  /** Replace the next count graphemes, or the Visual selection, with a following target key. */
+  | { replace: "character" }
   | void
 
 export type VimMapping = string | ((ctx: VimContext) => MaybePromise<VimResult>)

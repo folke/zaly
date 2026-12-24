@@ -2,6 +2,7 @@ import type { Emitter } from "@zaly/shared"
 import type { TextBuffer, BufferFragment } from "../buffer.ts"
 import type { RoutedKey } from "../router.ts"
 import type { BufferView } from "../view.ts"
+import type { VimChanges } from "./change.ts"
 import type { VimRegister, VimRegisters } from "./registers.ts"
 import type {
   VimContext,
@@ -25,6 +26,7 @@ import {
   sliceFragment,
   textFragment,
 } from "../document.ts"
+import { replaceCharacters } from "./change.ts"
 import { lineRange, normalPosition } from "./defaults.ts"
 import { vimKey, vimKeys } from "./keys.ts"
 
@@ -49,8 +51,9 @@ export class VimRuntime {
   readonly vim: Vim
   readonly #registers: VimRegisters
   readonly #findState: VimFindState
-  #find?: {
-    motion: "f" | "F" | "t" | "T"
+  readonly #changes: VimChanges
+  #target?: {
+    command: "f" | "F" | "t" | "T" | "replace"
     map: VimMap
     ctx: VimContext
     input: { count: number; explicit: boolean }
@@ -92,6 +95,7 @@ export class VimRuntime {
     opts: {
       events: Emitter<{ change: Record<string, never> }>
       find: VimFindState
+      changes: VimChanges
       initialMode: "normal" | "insert"
       onError?: VimOptions["onError"]
       track: (pending: Promise<void>) => void
@@ -102,12 +106,16 @@ export class VimRuntime {
     this.#mode.set(opts.initialMode)
     this.#registers = registers
     this.#findState = opts.find
+    this.#changes = opts.changes
     this.#onError = opts.onError
     this.#track = opts.track
     const changed = () => {
       this.#generation++
-      if (this.#find && this.#operator) this.#cancel(this.#view.buffer)
-      this.#find = undefined
+      if (this.#target) {
+        if (this.mode !== "visual") this.#cancel(this.#view.buffer)
+        this.#selectedRegister = undefined
+      }
+      this.#target = undefined
       this.#flushPrefix()
     }
     opts.events.on("change", changed, { signal: view.signal })
@@ -126,7 +134,7 @@ export class VimRuntime {
   /** Deactivate commands/IO and finish undo groups while retaining this view's editing mode. */
   deactivate(): void {
     this.#generation++
-    this.#find = undefined
+    this.#target = undefined
     this.#flushPrefix()
     this.#endInsert?.()
     this.#endInsert = undefined
@@ -143,6 +151,7 @@ export class VimRuntime {
       this.#pendingOperations.size > 0 &&
       this.#mode.get() === "normal" &&
       !this.#operator &&
+      !this.#target &&
       !this.#sequence.length &&
       !this.#count &&
       !this.#awaitingRegister &&
@@ -164,7 +173,7 @@ export class VimRuntime {
     // Prefer explicitly mapped physical chords, while retaining literal punctuation
     // commands (such as $) when an extended report supplies Shift plus a base key.
     const match =
-      !this.#find && literal && literal !== pattern
+      !this.#target && literal && literal !== pattern
         ? this.vim.resolve([...this.#sequence, pattern], this.mode, this.#prefix?.builtin ?? false)
         : undefined
     const token = match?.exact || match?.prefix ? pattern : (literal ?? pattern)
@@ -175,18 +184,26 @@ export class VimRuntime {
     else if (!key.ctrl && !key.alt && !key.meta && key.text !== undefined) key.stop()
   }
   #token(token: string, buffer: TextBuffer, builtin: boolean): boolean {
-    if (this.#find) {
-      const pending = this.#find
-      this.#find = undefined
-      const character = token === "tab" || token === "ctrl-i" ? "\t" : token
+    if (this.#target) {
+      const pending = this.#target
+      this.#target = undefined
+      let character = token === "tab" || token === "ctrl-i" ? "\t" : token
+      if (pending.command === "replace" && ["enter", "ctrl-m", "ctrl-j"].includes(token))
+        character = "\n"
       if (buffer.revision !== pending.revision || [...graphemes.segment(character)].length !== 1) {
         if (this.mode !== "visual") this.#cancel(buffer)
         return true
       }
+      if (pending.command === "replace") {
+        const change = replaceCharacters(pending.ctx, character, this.#visualAnchor)
+        if (change) this.#changes.last = change
+        this.#cancel(buffer)
+        return true
+      }
       const find: Find = {
         character,
-        direction: pending.motion === "f" || pending.motion === "t" ? 1 : -1,
-        till: pending.motion === "t" || pending.motion === "T",
+        direction: pending.command === "f" || pending.command === "t" ? 1 : -1,
+        till: pending.command === "t" || pending.command === "T",
       }
       this.#findState.last = find
       this.#result(
@@ -415,12 +432,19 @@ export class VimRuntime {
     }
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- Validate results from JavaScript extensions.
     if (!result || typeof result !== "object") throw new Error("Invalid Vim mapping result")
-    const shapes = ["position", "range", "operator", "mode", "put", "find"].filter(
+    const shapes = ["position", "range", "operator", "mode", "put", "find", "replace"].filter(
       (key) => key in result
     )
     // Mode transitions may carry a position; all composing result shapes are exclusive.
     if (shapes.filter((key) => !(key === "position" && "mode" in result)).length !== 1)
       throw new Error("Ambiguous Vim mapping result")
+    if ("replace" in result) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- Validate results from JavaScript extensions.
+      if (result.replace !== "character") throw new Error("Invalid Vim replacement")
+      if (this.#operator) this.#cancel(buffer)
+      else this.#target = { command: "replace", ctx, input, map, revision: buffer.revision }
+      return
+    }
     if ("find" in result) {
       if (result.find === "next" || result.find === "previous") {
         const last = this.#findState.last
@@ -430,7 +454,7 @@ export class VimRuntime {
         }
         this.#result(find ? this.#findCharacter(ctx, find, true) : undefined, map, ctx, input)
       } else if (["f", "F", "t", "T"].includes(result.find)) {
-        this.#find = { ctx, input, map, motion: result.find, revision: buffer.revision }
+        this.#target = { command: result.find, ctx, input, map, revision: buffer.revision }
       } else throw new Error("Invalid Vim character find")
       return
     }
@@ -650,7 +674,7 @@ export class VimRuntime {
   }
 
   #cancel(buffer: TextBuffer): void {
-    this.#find = undefined
+    this.#target = undefined
     this.#awaitingRegister = false
     this.#selectedRegister = undefined
     this.#operator = undefined

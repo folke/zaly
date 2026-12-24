@@ -10631,6 +10631,525 @@
           }
         }
       ]
+    },
+    "replace character count": {
+      "input": { "text": "abcdef", "cursor": 1, "keys": ["3rX"] },
+      "states": [
+        {
+          "text": "aXXXef",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace last character": {
+      "input": { "text": "abc", "cursor": 2, "keys": ["rX"] },
+      "states": [
+        {
+          "text": "abX",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace count cannot cross newline": {
+      "input": { "text": "abc\ndef", "cursor": 1, "keys": ["3rX"] },
+      "states": [
+        {
+          "text": "abc\ndef",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace count cannot exceed EOF": {
+      "input": { "text": "abc", "cursor": 1, "keys": ["3rX"] },
+      "states": [
+        {
+          "text": "abc",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace on empty line": {
+      "input": { "text": "one\n\nnext", "cursor": 4, "keys": ["rX"] },
+      "states": [
+        {
+          "text": "one\n\nnext",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace on empty buffer": {
+      "input": { "text": "", "cursor": 0, "keys": ["rX"] },
+      "states": [
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace middle with space": {
+      "input": { "text": "abc", "cursor": 1, "keys": ["r<Space>"] },
+      "states": [
+        {
+          "text": "a c",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace with tab": {
+      "input": { "text": "abc", "cursor": 1, "keys": ["r<Tab>"] },
+      "states": [
+        {
+          "text": "a\tc",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace with punctuation target": {
+      "input": { "text": "abc", "cursor": 1, "keys": ["r;"] },
+      "states": [
+        {
+          "text": "a;c",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace with digit": {
+      "input": { "text": "abc", "cursor": 1, "keys": ["r0"] },
+      "states": [
+        {
+          "text": "a0c",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace with emoji": {
+      "input": { "text": "abcd", "cursor": 1, "keys": ["2r😀"] },
+      "states": [
+        {
+          "text": "a😀😀d",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace over emoji": {
+      "input": { "text": "a😀b", "cursor": 1, "keys": ["rX"] },
+      "states": [
+        {
+          "text": "aXb",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace over composing character": {
+      "input": { "text": "aéb", "cursor": 1, "keys": ["rX"] },
+      "states": [
+        {
+          "text": "aXb",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace with composing character": {
+      "input": { "text": "abcd", "cursor": 1, "keys": ["2ré"] },
+      "states": [
+        {
+          "text": "aééd",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace Escape cancels": {
+      "input": { "text": "abc", "cursor": 1, "keys": ["r<Esc>"] },
+      "states": [
+        {
+          "text": "abc",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace Enter": {
+      "input": { "text": "abcdef", "cursor": 2, "keys": ["r<CR>"] },
+      "states": [
+        {
+          "text": "ab\ndef",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace Enter count": {
+      "input": { "text": "abcdef", "cursor": 2, "keys": ["3r<CR>"] },
+      "states": [
+        {
+          "text": "ab\nf",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace Enter preserves indentation": {
+      "input": { "text": "  abcdef", "cursor": 3, "keys": ["r<CR>"] },
+      "states": [
+        {
+          "text": "  a\n  cdef",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace undo": {
+      "input": { "text": "abcdef", "cursor": 1, "keys": ["3rX", "u"] },
+      "states": [
+        {
+          "text": "aXXXef",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace count too large preserves register": {
+      "input": { "text": "abc", "cursor": 0, "keys": ["yiw4rX"] },
+      "states": [
+        {
+          "text": "abc",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "abc", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual replace preserves line breaks": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 1, "keys": ["vjrX"] },
+      "states": [
+        {
+          "text": "oXX\nXXo\nthree",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual replace reverse": {
+      "input": { "text": "abcdef", "cursor": 4, "keys": ["vhhrX"] },
+      "states": [
+        {
+          "text": "abXXXf",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual replace linewise": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 1, "keys": ["VjrX"] },
+      "states": [
+        {
+          "text": "XXX\nXXX\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual replace tab": {
+      "input": { "text": "abc", "cursor": 0, "keys": ["vlr<Tab>"] },
+      "states": [
+        {
+          "text": "\t\tc",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual replace Enter": {
+      "input": { "text": "abc", "cursor": 0, "keys": ["vlr<CR>"] },
+      "states": [
+        {
+          "text": "\r\rc",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual replace Enter across lines": {
+      "input": { "text": "one\ntwo", "cursor": 0, "keys": ["vjr<CR>"] },
+      "states": [
+        {
+          "text": "\r\r\r\n\rwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual replace Escape retains selection": {
+      "input": { "text": "abcdef", "cursor": 1, "keys": ["vll", "r<Esc>"] },
+      "states": [
+        {
+          "text": "abcdef",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace Visual count ignored": {
+      "input": { "text": "abcdef", "cursor": 1, "keys": ["vll9rX"] },
+      "states": [
+        {
+          "text": "aXXXef",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace Visual undo cursor": {
+      "input": { "text": "abcdef", "cursor": 1, "keys": ["vllrX", "u"] },
+      "states": [
+        {
+          "text": "aXXXef",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace newline tab indentation": {
+      "input": { "text": "\tabc", "cursor": 2, "keys": ["r<CR>"] },
+      "states": [
+        {
+          "text": "\ta\n\tc",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace newline count validates first": {
+      "input": { "text": "abc", "cursor": 1, "keys": ["3r<CR>"] },
+      "states": [
+        {
+          "text": "abc",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace selected newline only": {
+      "input": { "text": "one\n\nnext", "cursor": 4, "keys": ["vrX"] },
+      "states": [
+        {
+          "text": "one\n\nnext",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace Visual on empty buffer": {
+      "input": { "text": "", "cursor": 0, "keys": ["vrX"] },
+      "states": [
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace register prefix does not yank": {
+      "input": { "text": "abcdef", "cursor": 1, "keys": ["yiw\"arX"] },
+      "states": [
+        {
+          "text": "Xbcdef",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "abcdef", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "replace negative count not a motion": {
+      "input": { "text": "abc", "cursor": 0, "keys": ["drX"] },
+      "states": [
+        {
+          "text": "abc",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
     }
   }
 }

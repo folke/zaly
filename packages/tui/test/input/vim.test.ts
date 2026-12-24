@@ -637,3 +637,14 @@ test("custom operators receive terminal empty-line metadata from paragraph objec
   )
   expect(buffer.text).toBe("one\n")
 })
+
+test("invalid and ambiguous replacement results fail without editing", () => {
+  const registry = new Vim({ initialMode: "normal" })
+  registry.map("q", () => ({ replace: "invalid" }) as never)
+  registry.map("Q", () => ({ replace: "character", find: "f" }))
+  const { buffer, send, vim } = setup("safe", 0, {}, registry)
+  expect(() => send("q")).toThrow("Invalid Vim replacement")
+  expect(() => send("Q")).toThrow("Ambiguous Vim mapping result")
+  expect(buffer.text).toBe("safe")
+  expect(vim.mode).toBe("normal")
+})

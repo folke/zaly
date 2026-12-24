@@ -215,7 +215,7 @@ The initial bindings include:
 - `f/F/t/T` find or stop adjacent to a character on the current line; `;` repeats
   the last character find and `,` repeats it in the opposite direction.
 - `i/a/I/A`, `o/O`, `v/V`, `d/c/y`, `dd/cc/yy`, `x/X`, `D/C`, `s/S`, `Y`, `u`,
-  `Ctrl+R`, and `p/P`.
+  `Ctrl+R`, `r{char}`, and `p/P`.
 - `zo` expands the text paste marker under the cursor; `zO` expands all text paste
   markers in the draft. Both stay in Normal mode, preserve the cursor's logical
   location, leave image/file attachments untouched, and undo as one edit.
@@ -256,6 +256,12 @@ In Normal mode, `D` and `C` delete/change through the end of the line, `X`
 deletes backward, `s` substitutes characters, and `S` substitutes whole lines
 while retaining indentation. `Y` yanks through the end of the line (`y$`),
 matching Neovim's clean default. These commands accept counts and register prefixes.
+
+`r{char}` replaces counted graphemes on the current line without yanking the
+replaced text. It validates the full count before editing and undoes as one edit.
+In Visual mode, `r{char}` replaces selected characters while preserving line
+breaks. Escape cancels an awaited replacement target, retaining an active Visual
+selection; focus loss or an intervening edit also cancels it.
 
 Visual mode updates the buffer selection, which the input highlights. `x` deletes
 the selection. `p` and `P` replace it with the chosen register and return to Normal
@@ -370,6 +376,8 @@ Callbacks return one unambiguous structural result:
 - `{ operator }` begins an operator or applies it to the active selection.
 - `{ find: "f" | "F" | "t" | "T" }` waits for a literal target character;
   `{ find: "next" | "previous" }` repeats the remembered character find.
+- `{ replace: "character" }` waits for a character to replace the counted
+  graphemes or active Visual selection.
 - `{ mode: "insert", insert?: { position, text }, position? }` enters Insert mode.
   The optional insertion runs before the final caret positioning, in the same
   undo group as subsequent typing. Both positions use logical coordinates.

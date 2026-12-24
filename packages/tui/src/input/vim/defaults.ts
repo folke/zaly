@@ -607,6 +607,7 @@ export function registerDefaults(vim: Vim): void {
     vim.map(keys, () => ({ find: keys }), { mode: movement })
   vim.map(";", () => ({ find: "next" }), { mode: movement })
   vim.map(",", () => ({ find: "previous" }), { mode: movement })
+  vim.map("r", () => ({ replace: "character" }), { mode: ["n", "v"] })
   for (const [keys, op, desc] of [
     ["c", change, "Change"],
     ["d", deleteText, "Delete"],

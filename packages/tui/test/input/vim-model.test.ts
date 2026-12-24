@@ -308,3 +308,42 @@ test("function mappings can request a find and nonrecursive RHSs use built-in fi
   expect(a.buf.text).toBe("def")
   a.buf.remove()
 })
+
+test("replacement targets cancel on focus loss without overwriting the next input", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim, "abc")
+  const b = surface(vim, "other")
+  vim.focus = a.view
+  a.send("r")
+  vim.focus = b.view
+  b.send("l")
+  expect(b.buf.text).toBe("other")
+  expect(b.buf.cursor).toBe(1)
+  vim.focus = a.view
+  a.send("l")
+  expect(a.buf.text).toBe("abc")
+  expect(a.buf.cursor).toBe(1)
+  a.buf.remove()
+  b.buf.remove()
+})
+
+test("external edits invalidate a replacement target", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim, "abc")
+  vim.focus = a.view
+  a.send("r")
+  a.buf.replace("new draft", 0)
+  a.send("X")
+  expect(a.buf.text).toBe("new draft")
+  a.buf.remove()
+})
+
+test("function mappings can request counted replacements", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim, "abcdef")
+  vim.focus = a.view
+  vim.map("Q", () => ({ replace: "character" }))
+  a.send("3QX")
+  expect(a.buf.text).toBe("XXXdef")
+  a.buf.remove()
+})
