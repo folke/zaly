@@ -1706,3 +1706,35 @@ test("character-find motions skip marker labels and preserve atomic attachments 
     n.buffer.remove()
   }
 })
+
+test("paragraph objects preserve attachment payloads across yank, delete and undo", async () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const { n, router } = mount({ controller: vim.controller() })
+  const image = {
+    data: new Uint8Array([1]),
+    format: "png",
+    path: "/tmp/image.png",
+    type: "image",
+  } as const
+  const send = (keys: string) => {
+    for (const event of new Decoder().feed(keys)) router.dispatch(event)
+  }
+  try {
+    n.insert("one\n")
+    n.attach(image)
+    n.insert("\n\nnext")
+    n.buffer.cursor = 4
+    send("yip")
+    const register = await vim.getRegister()
+    expect(register?.linewise).toBe(true)
+    expect(register?.fragment?.lines[1][0]).toMatchObject({ type: "object", data: image })
+    send("dip")
+    expect(n.text).toBe("\nnext")
+    send("u")
+    expect(n.text).toBe("one\n[Image #1]\n\nnext")
+    expect(n.buffer.objects[0].object.data).toBe(image)
+  } finally {
+    n.unmount()
+    n.buffer.remove()
+  }
+})

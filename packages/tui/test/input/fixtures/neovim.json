@@ -5,6 +5,8 @@
       "autoindent": true,
       "clipboard": "",
       "iskeyword": "@,48-57,_,192-255",
+      "paragraphs": "IPLPPPQPP TPHPLIPpLpItpplpipbp",
+      "sections": "SHNHH HUnhsh",
       "selection": "inclusive",
       "startofline": false,
       "virtualedit": "",
@@ -8382,6 +8384,1378 @@
           "mode": "normal",
           "registers": {
             "\"": { "text": "abc", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph forward from middle": {
+      "input": { "text": "one\ntwo\n\nthree\nfour\n\nfive", "cursor": 5, "keys": ["}"] },
+      "states": [
+        {
+          "text": "one\ntwo\n\nthree\nfour\n\nfive",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph forward from separator": {
+      "input": { "text": "one\n\n\nthree\nfour\n\nfive", "cursor": 4, "keys": ["}"] },
+      "states": [
+        {
+          "text": "one\n\n\nthree\nfour\n\nfive",
+          "cursor": 17,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph backward from middle": {
+      "input": { "text": "one\ntwo\n\nthree\nfour\n\nfive", "cursor": 12, "keys": ["{"] },
+      "states": [
+        {
+          "text": "one\ntwo\n\nthree\nfour\n\nfive",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph backward from separator": {
+      "input": { "text": "one\n\n\nthree\nfour\n\nfive", "cursor": 5, "keys": ["{"] },
+      "states": [
+        {
+          "text": "one\n\n\nthree\nfour\n\nfive",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph forward at start of line": {
+      "input": { "text": "one\ntwo\n\nthree", "cursor": 0, "keys": ["}"] },
+      "states": [
+        {
+          "text": "one\ntwo\n\nthree",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph backward at first line": {
+      "input": { "text": "one\ntwo", "cursor": 2, "keys": ["{"] },
+      "states": [
+        {
+          "text": "one\ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph forward to EOF": {
+      "input": { "text": "one\ntwo", "cursor": 0, "keys": ["}"] },
+      "states": [
+        {
+          "text": "one\ntwo",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph forward at EOF": {
+      "input": { "text": "one\ntwo", "cursor": 6, "keys": ["}"] },
+      "states": [
+        {
+          "text": "one\ntwo",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph backward from final text": {
+      "input": { "text": "one\ntwo", "cursor": 6, "keys": ["{"] },
+      "states": [
+        {
+          "text": "one\ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph whitespace line is not a boundary": {
+      "input": { "text": "one\n \nthree\n\nfour", "cursor": 0, "keys": ["}"] },
+      "states": [
+        {
+          "text": "one\n \nthree\n\nfour",
+          "cursor": 12,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph at terminal newline": {
+      "input": { "text": "one\n", "cursor": 0, "keys": ["}"] },
+      "states": [
+        {
+          "text": "one\n",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph counted forward": {
+      "input": { "text": "one\n\ntwo\n\nthree", "cursor": 0, "keys": ["2}"] },
+      "states": [
+        {
+          "text": "one\n\ntwo\n\nthree",
+          "cursor": 9,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph counted backward": {
+      "input": { "text": "one\n\ntwo\n\nthree", "cursor": 12, "keys": ["2{"] },
+      "states": [
+        {
+          "text": "one\n\ntwo\n\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "delete paragraph forward": {
+      "input": { "text": "one\ntwo\n\nthree", "cursor": 0, "keys": ["d}"] },
+      "states": [
+        {
+          "text": "\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "delete partial paragraph forward": {
+      "input": { "text": "one\ntwo\n\nthree", "cursor": 1, "keys": ["d}"] },
+      "states": [
+        {
+          "text": "o\n\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "ne\ntwo", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "delete paragraph backward": {
+      "input": { "text": "one\ntwo\n\nthree", "cursor": 12, "keys": ["d{"] },
+      "states": [
+        {
+          "text": "one\ntwo\nee",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\nthr", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "delete paragraph to EOF": {
+      "input": { "text": "one\ntwo", "cursor": 1, "keys": ["d}"] },
+      "states": [
+        {
+          "text": "o",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "ne\ntwo", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "yank paragraph to EOF": {
+      "input": { "text": "one\ntwo", "cursor": 0, "keys": ["y}"] },
+      "states": [
+        {
+          "text": "one\ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph change": {
+      "input": { "text": "one\ntwo\n\nthree", "cursor": 0, "keys": ["c}X<Esc>"] },
+      "states": [
+        {
+          "text": "X\n\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph Visual motion": {
+      "input": { "text": "one\ntwo\n\nthree", "cursor": 0, "keys": ["v}", "y"] },
+      "states": [
+        {
+          "text": "one\ntwo\n\nthree",
+          "cursor": 8,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 9 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\n\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo\n\n", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph Visual backward": {
+      "input": { "text": "one\ntwo\n\nthree", "cursor": 12, "keys": ["v{", "y"] },
+      "states": [
+        {
+          "text": "one\ntwo\n\nthree",
+          "cursor": 8,
+          "mode": "visual",
+          "selection": { "anchor": 13, "head": 8 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\n\nthree",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\nthre", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph macro boundary": {
+      "input": { "text": "one\n.IP item\ntwo\n\nthree", "cursor": 0, "keys": ["}"] },
+      "states": [
+        {
+          "text": "one\n.IP item\ntwo\n\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph section boundary": {
+      "input": { "text": "one\n.SH title\ntwo\n\nthree", "cursor": 0, "keys": ["}"] },
+      "states": [
+        {
+          "text": "one\n.SH title\ntwo\n\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph ignores brace section": {
+      "input": { "text": "one\n{\ntwo\n\nthree", "cursor": 0, "keys": ["}"] },
+      "states": [
+        {
+          "text": "one\n{\ntwo\n\nthree",
+          "cursor": 10,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph form feed boundary": {
+      "input": { "text": "one\n\fheading\ntwo\n\nthree", "cursor": 0, "keys": ["}"] },
+      "states": [
+        {
+          "text": "one\n\fheading\ntwo\n\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner paragraph yank": {
+      "input": { "text": "one\ntwo\n\nthree", "cursor": 5, "keys": ["yip"] },
+      "states": [
+        {
+          "text": "one\ntwo\n\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "around paragraph yank": {
+      "input": { "text": "one\ntwo\n\nthree", "cursor": 5, "keys": ["yap"] },
+      "states": [
+        {
+          "text": "one\ntwo\n\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner paragraph blank separator": {
+      "input": { "text": "one\n\n\nthree", "cursor": 4, "keys": ["yip"] },
+      "states": [
+        {
+          "text": "one\n\n\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "around paragraph blank separator": {
+      "input": { "text": "one\n\n\nthree", "cursor": 4, "keys": ["yap"] },
+      "states": [
+        {
+          "text": "one\n\n\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\n\nthree\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "counted inner paragraph": {
+      "input": { "text": "one\n\ntwo\n\nthree", "cursor": 0, "keys": ["2yip"] },
+      "states": [
+        {
+          "text": "one\n\ntwo\n\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "counted around paragraph": {
+      "input": { "text": "one\n\ntwo\n\nthree", "cursor": 0, "keys": ["2yap"] },
+      "states": [
+        {
+          "text": "one\n\ntwo\n\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n\ntwo\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "counted inner paragraph blank": {
+      "input": { "text": "one\n\ntwo\n\nthree", "cursor": 4, "keys": ["2yip"] },
+      "states": [
+        {
+          "text": "one\n\ntwo\n\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\ntwo\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "counted around paragraph blank": {
+      "input": { "text": "one\n\ntwo\n\nthree", "cursor": 4, "keys": ["2yap"] },
+      "states": [
+        {
+          "text": "one\n\ntwo\n\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\ntwo\n\nthree\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner paragraph whitespace separator": {
+      "input": { "text": "one\n \n\t\nthree", "cursor": 5, "keys": ["yip"] },
+      "states": [
+        {
+          "text": "one\n \n\t\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": " \n\t\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "around paragraph whitespace separator": {
+      "input": { "text": "one\n \n\t\nthree", "cursor": 5, "keys": ["yap"] },
+      "states": [
+        {
+          "text": "one\n \n\t\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": " \n\t\nthree\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "around last paragraph leading blanks": {
+      "input": { "text": "one\n\nthree", "cursor": 6, "keys": ["yap"] },
+      "states": [
+        {
+          "text": "one\n\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\nthree\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "around last paragraph at buffer start": {
+      "input": { "text": "one\ntwo", "cursor": 1, "keys": ["yap"] },
+      "states": [
+        {
+          "text": "one\ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner paragraph delete EOF": {
+      "input": { "text": "one\n\nthree", "cursor": 6, "keys": ["dip"] },
+      "states": [
+        {
+          "text": "one\n",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "three\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "around paragraph delete EOF": {
+      "input": { "text": "one\n\nthree", "cursor": 6, "keys": ["dap"] },
+      "states": [
+        {
+          "text": "one",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\nthree\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner paragraph change indent": {
+      "input": { "text": "  one\n  two\n\nthree", "cursor": 3, "keys": ["cipX<Esc>"] },
+      "states": [
+        {
+          "text": "  X\n\nthree",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  one\n  two\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "around paragraph change": {
+      "input": { "text": "one\ntwo\n\nthree", "cursor": 3, "keys": ["capX<Esc>"] },
+      "states": [
+        {
+          "text": "X\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph Visual inner": {
+      "input": { "text": "one\ntwo\n\nthree", "cursor": 5, "keys": ["vip", "y"] },
+      "states": [
+        {
+          "text": "one\ntwo\n\nthree",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 8 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\n\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph Visual around": {
+      "input": { "text": "one\ntwo\n\nthree", "cursor": 5, "keys": ["vap", "y"] },
+      "states": [
+        {
+          "text": "one\ntwo\n\nthree",
+          "cursor": 8,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 9 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\n\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph Visual repeated inner": {
+      "input": {
+        "text": "one\ntwo\n\nthree\nfour\n\nfive",
+        "cursor": 0,
+        "keys": ["vip", "ip", "y"]
+      },
+      "states": [
+        {
+          "text": "one\ntwo\n\nthree\nfour\n\nfive",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 8 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\n\nthree\nfour\n\nfive",
+          "cursor": 8,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 9 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\n\nthree\nfour\n\nfive",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph Visual repeated around": {
+      "input": {
+        "text": "one\ntwo\n\nthree\nfour\n\nfive",
+        "cursor": 0,
+        "keys": ["vap", "ap", "y"]
+      },
+      "states": [
+        {
+          "text": "one\ntwo\n\nthree\nfour\n\nfive",
+          "cursor": 8,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 9 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\n\nthree\nfour\n\nfive",
+          "cursor": 20,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 21 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\n\nthree\nfour\n\nfive",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo\n\nthree\nfour\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph Visual extends backward": {
+      "input": {
+        "text": "one\ntwo\n\nthree\nfour\n\nfive",
+        "cursor": 20,
+        "keys": ["vkk", "ip", "y"]
+      },
+      "states": [
+        {
+          "text": "one\ntwo\n\nthree\nfour\n\nfive",
+          "cursor": 9,
+          "mode": "visual",
+          "selection": { "anchor": 21, "head": 9 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\n\nthree\nfour\n\nfive",
+          "cursor": 8,
+          "mode": "visual",
+          "selection": { "anchor": 21, "head": 8 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\n\nthree\nfour\n\nfive",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\nthree\nfour\n\n", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph macro inner object": {
+      "input": { "text": "one\n.IP item\ntwo\n\nthree", "cursor": 14, "keys": ["yip"] },
+      "states": [
+        {
+          "text": "one\n.IP item\ntwo\n\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": ".IP item\ntwo\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph macro around object": {
+      "input": { "text": "one\n.IP item\ntwo\n\nthree", "cursor": 14, "keys": ["yap"] },
+      "states": [
+        {
+          "text": "one\n.IP item\ntwo\n\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": ".IP item\ntwo\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph inner empty buffer": {
+      "input": { "text": "", "cursor": 0, "keys": ["yip"] },
+      "states": [
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph around empty buffer": {
+      "input": { "text": "", "cursor": 0, "keys": ["yap"] },
+      "states": [
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph count beyond end": {
+      "input": { "text": "one\n\ntwo", "cursor": 0, "keys": ["9yap"] },
+      "states": [
+        {
+          "text": "one\n\ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph Visual partial anchor forward": {
+      "input": {
+        "text": "one\ntwo\n\nthree\nfour\n\nfive",
+        "cursor": 1,
+        "keys": ["vj", "ip", "y"]
+      },
+      "states": [
+        {
+          "text": "one\ntwo\n\nthree\nfour\n\nfive",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 6 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\n\nthree\nfour\n\nfive",
+          "cursor": 8,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 9 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\n\nthree\nfour\n\nfive",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "ne\ntwo\n\n", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph Visual partial anchor backward": {
+      "input": {
+        "text": "one\ntwo\n\nthree\nfour\n\nfive",
+        "cursor": 12,
+        "keys": ["vk", "ip", "y"]
+      },
+      "states": [
+        {
+          "text": "one\ntwo\n\nthree\nfour\n\nfive",
+          "cursor": 8,
+          "mode": "visual",
+          "selection": { "anchor": 13, "head": 8 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\n\nthree\nfour\n\nfive",
+          "cursor": 0,
+          "mode": "visual",
+          "selection": { "anchor": 13, "head": 0 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\n\nthree\nfour\n\nfive",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo\n\nthre", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph Visual around backward": {
+      "input": {
+        "text": "one\ntwo\n\nthree\nfour\n\nfive",
+        "cursor": 12,
+        "keys": ["vk", "ap", "y"]
+      },
+      "states": [
+        {
+          "text": "one\ntwo\n\nthree\nfour\n\nfive",
+          "cursor": 8,
+          "mode": "visual",
+          "selection": { "anchor": 13, "head": 8 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\n\nthree\nfour\n\nfive",
+          "cursor": 0,
+          "mode": "visual",
+          "selection": { "anchor": 13, "head": 0 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\n\nthree\nfour\n\nfive",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo\n\nthre", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph inner final empty line": {
+      "input": { "text": "one\n", "cursor": 4, "keys": ["yip"] },
+      "states": [
+        {
+          "text": "one\n",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph around final empty line": {
+      "input": { "text": "one\n", "cursor": 4, "keys": ["yap"] },
+      "states": [
+        {
+          "text": "one\n",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph inner before final empty line": {
+      "input": { "text": "one\n", "cursor": 0, "keys": ["yip"] },
+      "states": [
+        {
+          "text": "one\n",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph around before final empty line": {
+      "input": { "text": "one\n", "cursor": 0, "keys": ["yap"] },
+      "states": [
+        {
+          "text": "one\n",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph Visual around final empty": {
+      "input": { "text": "one\n", "cursor": 0, "keys": ["vap", "y"] },
+      "states": [
+        {
+          "text": "one\n",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\n",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph only blanks": {
+      "input": { "text": "\n\n", "cursor": 0, "keys": ["yip"] },
+      "states": [
+        {
+          "text": "\n\n",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\n\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph only blanks around": {
+      "input": { "text": "\n\n", "cursor": 0, "keys": ["yap"] },
+      "states": [
+        {
+          "text": "\n\n",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph Visual repeated blank": {
+      "input": { "text": "one\n\nthree", "cursor": 4, "keys": ["vip", "ip", "y"] },
+      "states": [
+        {
+          "text": "one\n\nthree",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 4, "head": 5 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\n\nthree",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 4, "head": 10 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\n\nthree",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\nthree\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph count too far motion": {
+      "input": { "text": "one\n\ntwo", "cursor": 0, "keys": ["9}"] },
+      "states": [
+        {
+          "text": "one\n\ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph backward macro boundary": {
+      "input": { "text": "one\n.IP item\ntwo", "cursor": 14, "keys": ["{"] },
+      "states": [
+        {
+          "text": "one\n.IP item\ntwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph short P macro": {
+      "input": { "text": "one\n.P\ntwo", "cursor": 0, "keys": ["}"] },
+      "states": [
+        {
+          "text": "one\n.P\ntwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph delete final empty line": {
+      "input": { "text": "one\n", "cursor": 4, "keys": ["dip"] },
+      "states": [
+        {
+          "text": "one",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph change final empty line": {
+      "input": { "text": "one\n", "cursor": 4, "keys": ["cipX<Esc>"] },
+      "states": [
+        {
+          "text": "one\nX",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph delete terminal blank group": {
+      "input": { "text": "one\n\n", "cursor": 4, "keys": ["dip"] },
+      "states": [
+        {
+          "text": "one",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph change terminal blank group": {
+      "input": { "text": "one\n\n", "cursor": 4, "keys": ["cipX<Esc>"] },
+      "states": [
+        {
+          "text": "one\nX",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph delete all terminal lines": {
+      "input": { "text": "one\n", "cursor": 0, "keys": ["dap"] },
+      "states": [
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph change all terminal lines": {
+      "input": { "text": "one\n", "cursor": 0, "keys": ["capX<Esc>"] },
+      "states": [
+        {
+          "text": "X",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph Visual terminal delete": {
+      "input": { "text": "one\n", "cursor": 0, "keys": ["vapd"] },
+      "states": [
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph whitespace-only boundary": {
+      "input": { "text": "one\n  \ntwo", "cursor": 0, "keys": ["yip"] },
+      "states": [
+        {
+          "text": "one\n  \ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph Visual counted inner": {
+      "input": { "text": "one\n\ntwo\n\nthree\n\nfour", "cursor": 0, "keys": ["vip", "2ip", "y"] },
+      "states": [
+        {
+          "text": "one\n\ntwo\n\nthree\n\nfour",
+          "cursor": 0,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\n\ntwo\n\nthree\n\nfour",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 9 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\n\ntwo\n\nthree\n\nfour",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n\ntwo\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph Visual counted backward": {
+      "input": { "text": "one\n\ntwo\n\nthree\n\nfour", "cursor": 17, "keys": ["vkk", "2ap", "y"] },
+      "states": [
+        {
+          "text": "one\n\ntwo\n\nthree\n\nfour",
+          "cursor": 10,
+          "mode": "visual",
+          "selection": { "anchor": 18, "head": 10 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\n\ntwo\n\nthree\n\nfour",
+          "cursor": 0,
+          "mode": "visual",
+          "selection": { "anchor": 18, "head": 0 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\n\ntwo\n\nthree\n\nfour",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n\ntwo\n\nthree\n\nf", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph Visual saturates count forward": {
+      "input": { "text": "one\ntwo\n\nthree\nfour", "cursor": 0, "keys": ["vip", "9ip", "y"] },
+      "states": [
+        {
+          "text": "one\ntwo\n\nthree\nfour",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 8 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\n\nthree\nfour",
+          "cursor": 15,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 19 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\n\nthree\nfour",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo\n\nthree\nfour\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paragraph Visual saturates count backward": {
+      "input": { "text": "one\ntwo\n\nthree\nfour", "cursor": 17, "keys": ["vkk", "9ap", "y"] },
+      "states": [
+        {
+          "text": "one\ntwo\n\nthree\nfour",
+          "cursor": 8,
+          "mode": "visual",
+          "selection": { "anchor": 18, "head": 8 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\n\nthree\nfour",
+          "cursor": 0,
+          "mode": "visual",
+          "selection": { "anchor": 18, "head": 0 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\n\nthree\nfour",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo\n\nthree\nfou", "linewise": false },
             "a": { "text": "", "linewise": false }
           }
         }

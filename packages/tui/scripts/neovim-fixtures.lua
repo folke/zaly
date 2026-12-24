@@ -44,7 +44,12 @@ local function observe()
 		local last = (a[1] > h[1] or (a[1] == h[1] and a[2] > h[2])) and a or h
 		local line = vim.api.nvim_buf_get_lines(0, last[1] - 1, last[1], false)[1]
 		local next_byte = vim.fn.byteidx(line, vim.fn.charidx(line, last[2]) + 1)
-		selected.last = { last[1], next_byte < 0 and #line or next_byte }
+		if #line == 0 and last[1] < vim.api.nvim_buf_line_count(0) then
+			-- A selected empty line includes its separator, just as a Visual yank does.
+			selected.last = { last[1] + 1, 0 }
+		else
+			selected.last = { last[1], next_byte < 0 and #line or next_byte }
+		end
 	end
 	return {
 		lines = vim.api.nvim_buf_get_lines(0, 0, -1, false),
@@ -61,7 +66,17 @@ local function observe()
 end
 
 local options = {}
-for _, name in ipairs({ "selection", "startofline", "virtualedit", "whichwrap", "autoindent", "clipboard", "iskeyword" }) do
+for _, name in ipairs({
+	"selection",
+	"startofline",
+	"virtualedit",
+	"whichwrap",
+	"autoindent",
+	"clipboard",
+	"iskeyword",
+	"paragraphs",
+	"sections",
+}) do
 	options[name] = vim.o[name]
 end
 

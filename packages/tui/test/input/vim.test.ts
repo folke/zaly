@@ -592,3 +592,48 @@ test("an awaited find target uses literal punctuation instead of physical chord 
   expect(event.stopped).toBe(true)
   expect(buffer.cursor).toBe(1)
 })
+
+test.each([
+  ["a\n", false, true],
+  ["abc", true, true],
+  ["a\nb", true, false],
+] as const)(
+  "invalid final-empty ranges fail before editing (%j, %s, %s)",
+  (value, linewise, eof) => {
+    const registry = new Vim({ initialMode: "normal" })
+    registry.map(
+      "iq",
+      (ctx) => ({
+        range: {
+          start: { line: 0, column: 0 },
+          end: ctx.buf.positionAt(eof ? ctx.buf.length : 1),
+          linewise,
+          finalEmpty: true,
+        },
+      }),
+      { mode: "o" }
+    )
+    const { buffer, send, vim } = setup(value, 0, {}, registry)
+    expect(() => send("diq")).toThrow("Invalid Vim final empty line")
+    expect(buffer.text).toBe(value)
+    expect(vim.mode).toBe("normal")
+  }
+)
+
+test("custom operators receive terminal empty-line metadata from paragraph objects", () => {
+  const registry = new Vim({ initialMode: "normal" })
+  const apply = vi.fn()
+  registry.map("q", () => ({ operator: apply }))
+  const { buffer, send } = setup("one\n", 0, {}, registry)
+  send("qap")
+  expect(apply).toHaveBeenCalledWith(
+    {
+      start: { line: 0, column: 0 },
+      end: { line: 1, column: 0 },
+      linewise: true,
+      finalEmpty: true,
+    },
+    expect.anything()
+  )
+  expect(buffer.text).toBe("one\n")
+})

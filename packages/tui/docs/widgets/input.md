@@ -219,7 +219,14 @@ The initial bindings include:
   location, leave image/file attachments untouched, and undo as one edit.
 - Word objects (`iw/aw`, `iW/aW`) and inner/around parentheses, brackets,
   braces, quotes, and backticks. Bracket objects support nesting.
+- Paragraph motions `{`/`}` and inner/around paragraph objects (`ip/ap`).
 - Counts before operators and motions; `2d3w` applies six word motions.
+
+Paragraph motions stop at empty lines and Neovim's clean macro/form-feed
+boundaries. Paragraph objects also treat whitespace-only lines as separators;
+`ip` selects paragraph text or the current run of separator lines, while `ap`
+also includes adjacent text/separators.
+They support counts and repeated Visual selection growth.
 
 Word text objects count intervening whitespace with `iw/iW`, but not with
 `aw/aW`. Quote objects stay on the current line and skip escaped quotes;
@@ -344,7 +351,9 @@ Mapping callbacks receive `VimContext`: `buf`, `view`, `cursor` (logical
 `{ line, column }`), `offset`, `count`, `mode`, pending `operator`, and `yank`.
 Positions are zero-based, with UTF-16 columns and one unit per inline object;
 ranges are half-open. `buf.positionAt(offset)` and `buf.offsetAt(position)`
-convert between coordinate systems.
+convert between coordinate systems. A linewise range ending at EOF can set
+`finalEmpty: true` to include the zero-width last line after a terminal newline;
+register capture then includes that line's separator as well.
 
 Callbacks return one unambiguous structural result:
 

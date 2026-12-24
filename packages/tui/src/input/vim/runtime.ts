@@ -28,7 +28,7 @@ import {
 import { lineRange, normalPosition } from "./defaults.ts"
 import { vimKey, vimKeys } from "./keys.ts"
 
-type OffsetRange = { start: number; end: number; linewise?: boolean }
+type OffsetRange = { start: number; end: number; linewise?: boolean; finalEmpty?: boolean }
 type Find = { character: string; direction: 1 | -1; till: boolean }
 /** Character-find memory is shared by views of one Vim instance. */
 export type VimFindState = { last?: Find }
@@ -443,6 +443,10 @@ export class VimRuntime {
             result.operator,
             {
               end: Math.max(selection.anchor, selection.head),
+              finalEmpty:
+                this.#visualLine &&
+                buffer.text.endsWith("\n") &&
+                Math.max(this.#visualAnchor ?? buffer.cursor, buffer.cursor) === buffer.length,
               linewise: this.#visualLine,
               start: Math.min(selection.anchor, selection.head),
             },
@@ -562,7 +566,12 @@ export class VimRuntime {
     const end = buffer.offsetAt(range.end)
     if (end < start || buffer.snap(start) !== start || buffer.snap(end) !== end)
       throw new Error("Invalid Vim range")
-    return { end, linewise: range.linewise, start }
+    if (
+      range.finalEmpty &&
+      (!range.linewise || end !== buffer.length || !buffer.text.endsWith("\n"))
+    )
+      throw new Error("Invalid Vim final empty line")
+    return { end, finalEmpty: range.finalEmpty, linewise: range.linewise, start }
   }
   #apply(operator: VimOperator, range: OffsetRange, ctx: VimContext): void {
     const buffer = ctx.buf
@@ -572,6 +581,7 @@ export class VimRuntime {
         const result = operator(
           {
             end: buffer.positionAt(range.end),
+            finalEmpty: range.finalEmpty,
             linewise: range.linewise,
             start: buffer.positionAt(range.start),
           },
@@ -620,8 +630,10 @@ export class VimRuntime {
   #select(buffer: TextBuffer, range: OffsetRange, backward = false): void {
     this.#mode.set("visual")
     this.#visualLine = range.linewise ?? false
-    const last =
-      range.end > range.start ? normalPosition(buffer, buffer.before(range.end)) : range.start
+    let end = range.start
+    if (range.finalEmpty) end = range.end
+    else if (range.end > range.start) end = buffer.before(range.end)
+    const last = range.linewise ? lineRange(buffer.text, end).start : normalPosition(buffer, end)
     this.#visualAnchor = backward ? last : range.start
     this.#extendSelection(buffer, backward ? range.start : last)
   }

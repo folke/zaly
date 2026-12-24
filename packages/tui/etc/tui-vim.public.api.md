@@ -141,6 +141,7 @@ export type VimRange = {
     start: VimPosition;
     end: VimPosition;
     linewise?: boolean;
+    finalEmpty?: boolean;
 };
 
 // @public (undocumented)

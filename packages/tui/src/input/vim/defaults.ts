@@ -4,8 +4,9 @@ import type { Vim } from "./vim.ts"
 
 import { graphemes } from "../buffer.ts"
 import { joinFragments, textFragment } from "../document.ts"
+import { paragraphMotion, paragraphObject } from "./paragraph.ts"
 
-type OffsetRange = { start: number; end: number; linewise?: boolean }
+type OffsetRange = { start: number; end: number; linewise?: boolean; finalEmpty?: boolean }
 type OffsetContext = Omit<VimContext, "cursor"> & { cursor: number }
 type Motion = (ctx: OffsetContext) => Omit<VimMotionResult, "position"> & { position: number }
 type TextObject = (ctx: OffsetContext) => OffsetRange | undefined
@@ -284,17 +285,20 @@ function delimited(open: string, close: string, around: boolean): TextObject {
   }
 }
 
+function captureRange(range: OffsetRange, ctx: OffsetContext): void {
+  let fragment = ctx.buf.extract(range.start, range.end)
+  if (range.linewise && range.finalEmpty) fragment = joinFragments(fragment, textFragment("\n"))
+  ctx.yank({ fragment, linewise: range.linewise ?? false, text: ctx.view.fragmentText(fragment) })
+}
+
 const operators: Record<string, Operator> = {
   change(range, ctx) {
-    ctx.yank({
-      fragment: ctx.buf.extract(range.start, range.end),
-      linewise: range.linewise ?? false,
-      text: ctx.view.fragmentText(ctx.buf.extract(range.start, range.end)),
-    })
+    captureRange(range, ctx)
     if (range.linewise) {
       const indent = ctx.buf.text.slice(range.start).match(/^[ \t]*/)?.[0] ?? ""
       const keepNewline =
-        range.end < ctx.buf.length || (range.end > range.start && ctx.buf.text.endsWith("\n"))
+        range.end < ctx.buf.length ||
+        (range.end > range.start && ctx.buf.text.endsWith("\n") && !range.finalEmpty)
       ctx.buf.replaceRange(range.start, range.end, indent + (keepNewline ? "\n" : ""))
       return { cursor: range.start + indent.length, mode: "insert" }
     }
@@ -312,44 +316,41 @@ const operators: Record<string, Operator> = {
       first.start !== last.start &&
       /^[ \t]*$/.test(ctx.buf.text.slice(first.start, range.start)) &&
       /^[ \t\n]*$/.test(ctx.buf.text.slice(range.end, last.end))
-    if (wholeLines) range = { end: last.end, linewise: true, start: first.start }
-    let fragment = ctx.buf.extract(range.start, range.end)
-    if (wholeLines && last.start === ctx.buf.length && ctx.buf.text.endsWith("\n"))
-      fragment = joinFragments(fragment, textFragment("\n"))
-    ctx.yank({
-      fragment,
-      linewise: range.linewise ?? false,
-      text: ctx.view.fragmentText(fragment),
-    })
+    if (wholeLines)
+      range = {
+        end: last.end,
+        finalEmpty: last.start === ctx.buf.length && ctx.buf.text.endsWith("\n"),
+        linewise: true,
+        start: first.start,
+      }
+    captureRange(range, ctx)
     // Deleting the final unterminated line also removes its preceding separator.
     const start =
       range.linewise &&
       range.end === ctx.buf.text.length &&
       range.start > 0 &&
-      !ctx.buf.text.endsWith("\n")
+      (!ctx.buf.text.endsWith("\n") || range.finalEmpty)
         ? range.start - 1
         : range.start
     ctx.buf.deleteRange(start, range.end)
     const cursor = Math.min(range.start, ctx.buf.text.length)
     return {
-      cursor: range.linewise
-        ? lineColumn(ctx.buf, Math.max(0, cursor - Number(cursor === ctx.buf.length)), column)
-        : cursor,
+      cursor:
+        range.linewise &&
+        (ctx.column !== 0 || (cursor === ctx.buf.length && ctx.buf.positionAt(cursor).column > 0))
+          ? lineColumn(ctx.buf, Math.max(0, cursor - Number(cursor === ctx.buf.length)), column)
+          : cursor,
     }
   },
   select() {
     return { mode: "visual" }
   },
   yank(range, ctx) {
-    ctx.yank({
-      fragment: ctx.buf.extract(range.start, range.end),
-      linewise: range.linewise ?? false,
-      text: ctx.view.fragmentText(ctx.buf.extract(range.start, range.end)),
-    })
+    captureRange(range, ctx)
     return {
       cursor:
         range.linewise && ctx.mode !== "visual"
-          ? lineColumn(ctx.buf, range.start, ctx.buf.positionAt(ctx.cursor).column)
+          ? lineColumn(ctx.buf, range.start, ctx.column ?? ctx.buf.positionAt(ctx.cursor).column)
           : range.start,
     }
   },
@@ -444,6 +445,7 @@ function context(ctx: VimContext): OffsetContext {
 function publicRange(buf: TextBuffer, value: OffsetRange): VimRange {
   return {
     end: buf.positionAt(value.end),
+    finalEmpty: value.finalEmpty,
     linewise: value.linewise,
     start: buf.positionAt(value.start),
   }
@@ -465,6 +467,7 @@ function operator(fn: Operator): VimOperator {
     const result = fn(
       {
         end: ctx.buf.offsetAt(value.end),
+        finalEmpty: value.finalEmpty,
         linewise: value.linewise,
         start: ctx.buf.offsetAt(value.start),
       },
@@ -515,6 +518,21 @@ export function registerDefaults(vim: Vim): void {
     w: "wordForward",
   }))
     vim.map(keys, name === "wordForward" ? nextWord : motion(motions[name]), { mode: movement })
+  vim.map("{", (ctx) => paragraphMotion(ctx, -1), { mode: movement })
+  vim.map("}", (ctx) => paragraphMotion(ctx, 1), { mode: movement })
+  for (const [keys, around] of [
+    ["ip", false],
+    ["ap", true],
+  ] as const) {
+    vim.map(
+      keys,
+      (ctx) => {
+        const range = paragraphObject(ctx, around)
+        return range ? { range } : undefined
+      },
+      { mode: ["v", "o"] }
+    )
+  }
   for (const keys of ["f", "F", "t", "T"] as const)
     vim.map(keys, () => ({ find: keys }), { mode: movement })
   vim.map(";", () => ({ find: "next" }), { mode: movement })

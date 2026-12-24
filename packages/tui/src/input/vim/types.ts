@@ -7,7 +7,13 @@ export type VimMode = "normal" | "insert" | "visual" | "operator"
 export type VimModeName = VimMode | "n" | "i" | "v" | "o"
 export type VimPosition = BufferPosition
 /** Half-open logical positions. Text columns use UTF-16; objects occupy one unit. */
-export type VimRange = { start: VimPosition; end: VimPosition; linewise?: boolean }
+export type VimRange = {
+  start: VimPosition
+  end: VimPosition
+  linewise?: boolean
+  /** Include the zero-width final empty line after a terminal newline. Linewise only. */
+  finalEmpty?: boolean
+}
 export type VimContext = {
   readonly buf: TextBuffer
   readonly view: BufferView
