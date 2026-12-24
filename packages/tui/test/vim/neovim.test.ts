@@ -45,6 +45,19 @@ async function replay(c: NeovimCase) {
         },
       }
       controller.capture!(event, view)
+      // Standalone replay has no Input widget to dispatch these ordinary editing actions.
+      if (!event.stopped && vim.mode === "insert") {
+        if (token === "backspace") {
+          buffer.deleteBack()
+          event.stop()
+        } else if (token === "left") {
+          buffer.moveLeft()
+          event.stop()
+        } else if (token === "right") {
+          buffer.moveRight()
+          event.stop()
+        }
+      }
       if (!event.stopped) controller.key(event, view)
     }
   }

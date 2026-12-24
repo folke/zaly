@@ -213,6 +213,7 @@ export function registerBuiltins(vim: Vim): void {
   vim.map("x", (ctx) => ctx.api.operator(ctx.view, deleteText), { mode: "v" })
   vim.map("x", "dl")
   vim.map(".", (ctx) => ctx.api.repeat(ctx.view))
+  vim.map("<ctrl-g>u", (ctx) => ctx.api.breakUndo(ctx.view), { desc: "Start undo step", mode: "i" })
   vim.map("<esc>", (ctx) => ctx.api.setMode(ctx.view, "normal"), { mode: ["i", "v", "o"] })
   vim.map("<ctrl-[>", "<esc>", { mode: ["i", "v", "o"] })
 }

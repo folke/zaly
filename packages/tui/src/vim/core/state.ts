@@ -35,6 +35,7 @@ export type VimViewState = {
     steps: { target: ChangeTarget; count: number; explicit: boolean }[]
   }
   endInsert?: () => void
+  insertUndo?: { at: number; cursor: number; lines: TextBuffer["lines"]; split: boolean }
   insertion?: {
     recipe: InsertChange | OperatorChange
     before: ReturnType<TextBuffer["snapshot"]>

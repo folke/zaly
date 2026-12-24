@@ -360,6 +360,27 @@ Named source registers remain unchanged, and attachment fragments retain their
 payloads with fresh object identities. Editing operators are one undo step;
 change plus its following Insert-mode text undo together. Insert sessions remain
 grouped until Escape, rather than using the default controller's short typing windows.
+Use `ctx.api.breakUndo(ctx.view)` to start a new undo step without moving the
+caret or leaving Insert mode. The builtin Insert-mode `<C-g>u` calls the same
+primitive. Empty/repeated breaks do not add empty undo entries. Undo splitting
+does not reset the semantic insertion: `.` and counted insertion still repeat
+the complete edit, while each undo block can be reverted independently.
+
+For example, punctuation can finish the current undo block:
+
+```ts
+for (const key of [",", ".", ";"]) {
+  vim.map(key, (ctx) => {
+    ctx.api.insert(ctx.buf, key)
+    ctx.api.breakUndo(ctx.view)
+  }, { mode: "i" })
+}
+```
+
+This keeps punctuation with the preceding text; subsequent typing starts a new
+undo block. Outside Insert mode, `breakUndo(view)` breaks the buffer's ordinary
+automatic typing group. `buffer.breakUndoGroup()` alone does not split an active
+explicit Insert group.
 
 Yank/delete/change update the unnamed register, except when using the
 black-hole register. Prefix commands with `"a` through `"z` for named registers,
@@ -529,7 +550,7 @@ applies it immediately using that semantic target. The target receives the
 combined count and is recorded for `.` just like an ordinary operator motion.
 Visual mode uses the active selection instead.
 
-Other explicit operations include `operator(view, fn, motion?)`, `setMode(view, mode,
+Other explicit operations include `breakUndo(view)`, `operator(view, fn, motion?)`, `setMode(view, mode,
 options)`, `put(view, following?)`, `replace(view, character)`, `repeat(view)`,
 `swapSelection(view)`, `restoreSelection(view)`, and `cancel(view)`. Buffer edits
 include `insert(buffer, text)`, `insertFragment(buffer, fragment)`, and

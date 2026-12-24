@@ -145,8 +145,7 @@ export function repeatChange(scope: VimTarget, ctx: VimContext): void {
             above = { cursor: buffer.cursor, length: buffer.length }
         }
         if (above) buffer.cursor = above.cursor + buffer.length - above.length
-        scope.state.endInsert?.()
-        scope.state.endInsert = undefined
+        scope.engine.finishUndo(scope)
         if (buffer.positionAt(buffer.cursor).column > 0)
           buffer.cursor = buffer.before(buffer.cursor)
         scope.engine.cancel(scope, buffer)

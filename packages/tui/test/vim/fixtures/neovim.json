@@ -18866,6 +18866,876 @@
           }
         }
       ]
+    },
+    "undo break insert checkpoints": {
+      "input": {
+        "text": "",
+        "cursor": 0,
+        "keys": ["iabc<C-g>u", "def<Esc>", "u", "u", "<C-r>", "<C-r>"]
+      },
+      "states": [
+        {
+          "text": "abc",
+          "cursor": 3,
+          "mode": "insert",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abc",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abc",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break repeated": {
+      "input": { "text": "", "cursor": 0, "keys": ["ia<C-g>u<C-g>ub<C-g>uc<Esc>", "u", "u", "u"] },
+      "states": [
+        {
+          "text": "abc",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "ab",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break at start": {
+      "input": { "text": "word", "cursor": 0, "keys": ["i<C-g>uabc<Esc>", "u"] },
+      "states": [
+        {
+          "text": "abcword",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "word",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break at end": {
+      "input": { "text": "word", "cursor": 0, "keys": ["iabc<C-g>u<Esc>", "u"] },
+      "states": [
+        {
+          "text": "abcword",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "word",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break empty insert": {
+      "input": { "text": "word", "cursor": 0, "keys": ["i<C-g>u<Esc>", "u"] },
+      "states": [
+        {
+          "text": "word",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "word",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break dot": {
+      "input": { "text": "word next", "cursor": 0, "keys": ["iabc<C-g>udef<Esc>", "w.", "u", "u"] },
+      "states": [
+        {
+          "text": "abcdefword next",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdefword abcdefnext",
+          "cursor": 16,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdefword next",
+          "cursor": 11,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcword next",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break dot after undo": {
+      "input": { "text": "word", "cursor": 0, "keys": ["iabc<C-g>udef<Esc>", "u", "."] },
+      "states": [
+        {
+          "text": "abcdefword",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcword",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcabcdefword",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break counted insert": {
+      "input": { "text": "end", "cursor": 0, "keys": ["3ia<C-g>ub<Esc>", "u", "u"] },
+      "states": [
+        {
+          "text": "abababend",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "aend",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "end",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break counted dot": {
+      "input": { "text": "end", "cursor": 0, "keys": ["2ia<C-g>ub<Esc>", ".", "u"] },
+      "states": [
+        {
+          "text": "ababend",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abaababbend",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "ababend",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break change word": {
+      "input": { "text": "word next", "cursor": 1, "keys": ["ciwabc<C-g>udef<Esc>", "u", "u"] },
+      "states": [
+        {
+          "text": "abcdef next",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "word", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abc next",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "word", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "word next",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "word", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break change dot": {
+      "input": {
+        "text": "word next last",
+        "cursor": 1,
+        "keys": ["ciwabc<C-g>udef<Esc>", "w.", "u"]
+      },
+      "states": [
+        {
+          "text": "abcdef next last",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "word", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef abcdef last",
+          "cursor": 12,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "next", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef next last",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "next", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break change no suffix": {
+      "input": { "text": "word next", "cursor": 1, "keys": ["ciwabc<C-g>u<Esc>", "u", "."] },
+      "states": [
+        {
+          "text": "abc next",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "word", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "word next",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "word", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abc next",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "word", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break append": {
+      "input": { "text": "word", "cursor": 1, "keys": ["aabc<C-g>udef<Esc>", "u", "u"] },
+      "states": [
+        {
+          "text": "woabcdefrd",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "woabcrd",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "word",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break open below": {
+      "input": { "text": "  word", "cursor": 3, "keys": ["oabc<C-g>udef<Esc>", "u", "u"] },
+      "states": [
+        {
+          "text": "  word\n  abcdef",
+          "cursor": 14,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  word\n  abc",
+          "cursor": 11,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  word",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break counted open": {
+      "input": { "text": "  word", "cursor": 3, "keys": ["2oabc<C-g>udef<Esc>", "u", "u"] },
+      "states": [
+        {
+          "text": "  word\n  abcdef\n  abcdef",
+          "cursor": 23,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  word\n  abc",
+          "cursor": 11,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  word",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break newline": {
+      "input": { "text": "", "cursor": 0, "keys": ["iabc\n<C-g>udef<Esc>", "u", "u"] },
+      "states": [
+        {
+          "text": "abc\ndef",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abc\n",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break backspace": {
+      "input": { "text": "", "cursor": 0, "keys": ["iabc<C-g>u<BS>x<Esc>", "u", "u"] },
+      "states": [
+        {
+          "text": "abx",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abc",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break join backspace": {
+      "input": { "text": "one\ntwo", "cursor": 4, "keys": ["i<C-g>u<BS>X<Esc>", "u"] },
+      "states": [
+        {
+          "text": "oneXtwo",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break Unicode": {
+      "input": { "text": "", "cursor": 0, "keys": ["i😀é<C-g>u界<Esc>", "u", "u"] },
+      "states": [
+        {
+          "text": "😀é界",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "😀é",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break prefix mapping form": {
+      "input": {
+        "text": "",
+        "cursor": 0,
+        "keys": ["ione,<C-g>utwo.<C-g>uthree;<C-g>ufour<Esc>", "u", "u", "u", "u"]
+      },
+      "states": [
+        {
+          "text": "one,two.three;four",
+          "cursor": 17,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one,two.three;",
+          "cursor": 13,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one,two.",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one,",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break append at start": {
+      "input": { "text": "word", "cursor": 1, "keys": ["a<C-g>uX<Esc>", "u", "<C-r>"] },
+      "states": [
+        {
+          "text": "woXrd",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "word",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "woXrd",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break open at start": {
+      "input": {
+        "text": "  word",
+        "cursor": 3,
+        "keys": ["o<C-g>uX<Esc>", "u", "u", "<C-r>", "<C-r>"]
+      },
+      "states": [
+        {
+          "text": "  word\n  X",
+          "cursor": 9,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  word\n  ",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  word",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  word\n  ",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  word\n  X",
+          "cursor": 9,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break counted no suffix": {
+      "input": { "text": "end", "cursor": 0, "keys": ["3ia<C-g>u<Esc>", "u", "u"] },
+      "states": [
+        {
+          "text": "aaaend",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "aend",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "end",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break counted multiple": {
+      "input": { "text": "end", "cursor": 0, "keys": ["3ia<C-g>ub<C-g>uc<Esc>", "u", "u", "u"] },
+      "states": [
+        {
+          "text": "abcabcabcend",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abend",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "aend",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "end",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "undo break with cursor motion": {
+      "input": { "text": "abcd", "cursor": 2, "keys": ["iX<C-g>u<Left>Y<Esc>", "u", "u"] },
+      "states": [
+        {
+          "text": "abYXcd",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abXcd",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcd",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
     }
   }
 }

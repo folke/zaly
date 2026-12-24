@@ -1,7 +1,7 @@
 import type { VimOperator } from "../types.ts"
 
+import { rememberRedo } from "../editing/history.ts"
 import { cursorColumn } from "../positions.ts"
-import { rememberRedo } from "./history.ts"
 
 function shift(right: boolean): VimOperator {
   return (range, ctx) => {

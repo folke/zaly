@@ -27,6 +27,8 @@ function invocation(scope: VimTarget) {
 
 /** Explicit buffer/view operations. A callback's API is bound to its command lifetime. */
 export interface VimApi {
+  /** Start a new undo step without leaving Insert mode or resetting the insertion recipe. */
+  breakUndo: (view: BufferView) => void
   cancel: (view: BufferView) => void
   getCursor: (buffer: TextBuffer) => BufferPosition
   getMode: (view: BufferView) => VimMode
@@ -71,6 +73,11 @@ export function createVimApi(vim: Vim, target: (view: BufferView) => VimTarget):
     return scope
   }
   return {
+    breakUndo(view: BufferView): void {
+      const scope = active(view)
+      if (!scope) return
+      scope.engine.breakUndo(scope)
+    },
     cancel(view: BufferView): void {
       const scope = active(view)
       if (!scope) return

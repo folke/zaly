@@ -102,6 +102,7 @@ export class Vim {
 
 // @public
 export interface VimApi {
+    breakUndo: (view: BufferView) => void;
     // (undocumented)
     cancel: (view: BufferView) => void;
     // (undocumented)

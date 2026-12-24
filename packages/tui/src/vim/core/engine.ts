@@ -1,3 +1,4 @@
+import { startUndo, finishUndo, breakUndo } from "../editing/history.ts"
 import { startInsertion, finishInsertion, entryAgain } from "../editing/insertion.ts"
 import { applyOperator } from "../editing/operators.ts"
 import { paste, replaceSelection, put } from "../editing/put.ts"
@@ -44,6 +45,7 @@ export const engine = {
   applyOperator,
   applyResult,
   armTimer,
+  breakUndo,
   cancel,
   captureKey,
   clearPrefix,
@@ -53,6 +55,7 @@ export const engine = {
   extendSelection,
   feed,
   finishInsertion,
+  finishUndo,
   flushPrefix,
   getCursorStyle,
   getMode,
@@ -78,6 +81,7 @@ export const engine = {
   setMode,
   startInsertion,
   startOperator,
+  startUndo,
   storeVisual,
   syncVisualHistory,
   visualAction,

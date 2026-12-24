@@ -341,6 +341,32 @@ assert.equal(field.text, "ONE two")
 field.replace("Abc", 0)
 vimKeys(mappedController, "3~")
 assert.equal(field.text, "aBC")
+field.replace("", 0)
+vimKeys(mappedController, "iabc")
+registry.api.breakUndo(field.view)
+assert.equal(registry.mode, "insert")
+assert.equal(field.buffer.cursor, 3)
+vimKeys(mappedController, "def<esc>u")
+assert.equal(field.text, "abc")
+vimKeys(mappedController, "u")
+assert.equal(field.text, "")
+vimKeys(mappedController, "<ctrl-r><ctrl-r>")
+assert.equal(field.text, "abcdef")
+assert.equal(field.buffer.cursor, 3)
+field.replace("", 0)
+vimKeys(mappedController, "iabc<ctrl-g>udef<esc>u")
+assert.equal(field.text, "abc")
+registry.map(
+  ",",
+  (ctx) => {
+    ctx.api.insert(ctx.buf, ",")
+    ctx.api.breakUndo(ctx.view)
+  },
+  { mode: "i" }
+)
+field.replace("", 0)
+vimKeys(mappedController, "ione,two<esc>u")
+assert.equal(field.text, "one,")
 mappedController.unmount(field.view)
 registry.focus = undefined
 const richBuffer = new TextBuffer()

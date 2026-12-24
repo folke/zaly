@@ -126,12 +126,14 @@ export function setMode(scope: VimTarget, result: VimModeResult, command: Comman
     }
   } else if (result.mode === "insert") {
     scope.view.resetColumn()
-    scope.state.endInsert ??= buffer.beginUndoGroup()
+    const entering = !scope.state.endInsert
+    scope.engine.startUndo(scope, ctx.offset)
     if (result.insert) {
       const at = buffer.offsetAt(result.insert.position)
       buffer.replaceRange(at, at, result.insert.text)
     }
     if (result.position) buffer.cursor = buffer.offsetAt(result.position)
+    if (entering && scope.state.insertUndo) scope.state.insertUndo.at = buffer.cursor
     scope.state.mode.set("insert")
     if (!ctx.replaying)
       scope.engine.startInsertion(
@@ -153,8 +155,7 @@ export function setMode(scope: VimTarget, result: VimModeResult, command: Comman
   } else {
     if (scope.state.mode.get() === "insert") {
       scope.engine.finishInsertion(scope)
-      scope.state.endInsert?.()
-      scope.state.endInsert = undefined
+      scope.engine.finishUndo(scope)
       if (buffer.positionAt(buffer.cursor).column > 0) buffer.cursor = buffer.before(buffer.cursor)
     }
     scope.engine.cancel(scope, buffer)

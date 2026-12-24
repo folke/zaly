@@ -1,6 +1,6 @@
 import type { VimContext, VimOperator, VimResult } from "../types.ts"
 
-import { rememberRedo } from "./history.ts"
+import { rememberRedo } from "../editing/history.ts"
 
 /** Comment leaders from Neovim's clean 'comments' setting. Closing leaders stay intact. */
 function comment(line: string, spaces: boolean): { end: number; open: boolean } {

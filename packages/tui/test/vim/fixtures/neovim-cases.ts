@@ -1460,3 +1460,41 @@ for (const [name, text] of [
 
 neovimCases.push(scenario("case Unicode Greek simple uppercase", "ᾀ ᾐ ᾠ ᾳ ῃ ῳ ΐ", 0, "gUU"))
 neovimCases.push(scenario("case Unicode Greek simple lowercase", "ᾈ ᾘ ᾨ ᾼ ῌ ῼ", 0, "guu"))
+
+// Insert-mode undo boundaries are independent of mode transitions and semantic redo.
+for (const [name, text, cursor, keys] of [
+  ["undo break insert checkpoints", "", 0, ["iabc<C-g>u", "def<Esc>", "u", "u", "<C-r>", "<C-r>"]],
+  ["undo break repeated", "", 0, ["ia<C-g>u<C-g>ub<C-g>uc<Esc>", "u", "u", "u"]],
+  ["undo break at start", "word", 0, ["i<C-g>uabc<Esc>", "u"]],
+  ["undo break at end", "word", 0, ["iabc<C-g>u<Esc>", "u"]],
+  ["undo break empty insert", "word", 0, ["i<C-g>u<Esc>", "u"]],
+  ["undo break dot", "word next", 0, ["iabc<C-g>udef<Esc>", "w.", "u", "u"]],
+  ["undo break dot after undo", "word", 0, ["iabc<C-g>udef<Esc>", "u", "."]],
+  ["undo break counted insert", "end", 0, ["3ia<C-g>ub<Esc>", "u", "u"]],
+  ["undo break counted dot", "end", 0, ["2ia<C-g>ub<Esc>", ".", "u"]],
+  ["undo break change word", "word next", 1, ["ciwabc<C-g>udef<Esc>", "u", "u"]],
+  ["undo break change dot", "word next last", 1, ["ciwabc<C-g>udef<Esc>", "w.", "u"]],
+  ["undo break change no suffix", "word next", 1, ["ciwabc<C-g>u<Esc>", "u", "."]],
+  ["undo break append", "word", 1, ["aabc<C-g>udef<Esc>", "u", "u"]],
+  ["undo break open below", "  word", 3, ["oabc<C-g>udef<Esc>", "u", "u"]],
+  ["undo break counted open", "  word", 3, ["2oabc<C-g>udef<Esc>", "u", "u"]],
+  ["undo break newline", "", 0, ["iabc\n<C-g>udef<Esc>", "u", "u"]],
+  ["undo break backspace", "", 0, ["iabc<C-g>u<BS>x<Esc>", "u", "u"]],
+  ["undo break join backspace", "one\ntwo", 4, ["i<C-g>u<BS>X<Esc>", "u"]],
+  ["undo break Unicode", "", 0, ["i😀é<C-g>u界<Esc>", "u", "u"]],
+  [
+    "undo break prefix mapping form",
+    "",
+    0,
+    ["ione,<C-g>utwo.<C-g>uthree;<C-g>ufour<Esc>", "u", "u", "u", "u"],
+  ],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, keys))
+for (const [name, text, cursor, keys] of [
+  ["undo break append at start", "word", 1, ["a<C-g>uX<Esc>", "u", "<C-r>"]],
+  ["undo break open at start", "  word", 3, ["o<C-g>uX<Esc>", "u", "u", "<C-r>", "<C-r>"]],
+  ["undo break counted no suffix", "end", 0, ["3ia<C-g>u<Esc>", "u", "u"]],
+  ["undo break counted multiple", "end", 0, ["3ia<C-g>ub<C-g>uc<Esc>", "u", "u", "u"]],
+  ["undo break with cursor motion", "abcd", 2, ["iX<C-g>u<Left>Y<Esc>", "u", "u"]],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, keys))

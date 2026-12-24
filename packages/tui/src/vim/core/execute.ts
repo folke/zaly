@@ -47,8 +47,7 @@ export function deactivate(scope: VimTarget): void {
   scope.session.generation++
   flushPrefix(scope)
   scope.engine.finishInsertion(scope)
-  scope.state.endInsert?.()
-  scope.state.endInsert = undefined
+  scope.engine.finishUndo(scope)
   scope.session.operator = undefined
   scope.session.count = ""
   scope.session.awaitingRegister = false
@@ -119,7 +118,7 @@ export function handleToken(
     if (buffer.cursor !== position || buffer.selection) buffer.cursor = position
   }
   if (scope.state.mode.get() === "insert") {
-    scope.state.endInsert ??= buffer.beginUndoGroup()
+    scope.engine.startUndo(scope)
     scope.engine.startInsertion(scope, { count: 1, kind: "insert" }, buffer, false)
   }
   if (scope.state.mode.get() !== "insert" && !scope.session.sequence.length) {
