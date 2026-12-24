@@ -18,9 +18,11 @@ function aligned(shift: -1 | 0 | 1): VimPutTransform {
     const tab = ctx.view.tabWidth
     const line = lineRange(ctx.buf.text, ctx.offset)
     const indent = ctx.buf.text.slice(line.start).match(/^[ \t]*/)![0]
-    const rows = documentText(source.lines).endsWith("\n")
-      ? source.lines.slice(0, -1)
-      : source.lines
+    const rows = (
+      documentText(source.lines).endsWith("\n") ? source.lines.slice(0, -1) : source.lines
+    ).map((row) =>
+      row.length === 1 && row[0].type === "text" && /^[ \t]*$/.test(row[0].text) ? [] : row
+    )
     const leading = rows.length && rows[0].length ? rows[0][0] : undefined
     const first = leading?.type === "text" ? leading.text.match(/^[ \t]*/)![0] : ""
     const difference = columns(indent, tab) - columns(first, tab)

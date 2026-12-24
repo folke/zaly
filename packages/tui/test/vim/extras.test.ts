@@ -406,3 +406,64 @@ test("a count moves the selected block upward as one unit", () => {
   expect(buffer.positionAt(buffer.cursor)).toEqual({ column: 1, line: 1 })
   expect(vim.mode).toBe("visual")
 })
+
+test.each([
+  ["]p", 4],
+  ["[p", 4],
+  [">p", 6],
+  [">P", 6],
+  ["<lt>p", 2],
+  ["<lt>P", 2],
+] as const)("%s normalizes whitespace-only pasted rows to empty rows", async (keys, width) => {
+  for (const expandTab of [true, false]) {
+    const { buffer, vim, seed, send } = setup("    target", { expandTab })
+    const text = "first\n   \n\t \t\n\nlast\n"
+    seed({ text, linewise: true }, "a")
+    send(`"a${keys}`)
+    const indent = expandTab
+      ? " ".repeat(width)
+      : "\t".repeat(Math.floor(width / 4)) + " ".repeat(width % 4)
+    const pasted = `${indent}first\n\n\n\n${indent}last`
+    expect(buffer.text).toBe(
+      keys === "[p" || keys.endsWith("P") ? `${pasted}\n    target` : `    target\n${pasted}`
+    )
+    expect(await vim.getRegister("a")).toMatchObject({ text, linewise: true })
+    send("u")
+    expect(buffer.text).toBe("    target")
+  }
+})
+
+test("whitespace before a pasted attachment is indentation, not an empty row", () => {
+  const { buffer, seed, send } = setup("    target")
+  const data = { type: "image", path: "/tmp/image.png" }
+  seed({
+    text: " \ufffc\n",
+    linewise: true,
+    fragment: {
+      lines: [
+        [
+          { text: " ", type: "text" },
+          { data, id: 1, type: "object" },
+        ],
+        [],
+      ],
+    },
+  })
+  send("]p")
+  expect(buffer.text).toBe("    target\n    \ufffc")
+  expect(buffer.objects).toHaveLength(1)
+  expect(buffer.objects[0].object.data).toBe(data)
+})
+
+test.each(["]p", "[p", ">p", ">P", "<lt>p", "<lt>P"])(
+  "%s treats a leading whitespace-only row exactly like a leading empty row",
+  (keys) => {
+    const whitespace = setup("    target")
+    whitespace.seed({ text: " \t \n  content\n", linewise: true })
+    whitespace.send(keys)
+    const empty = setup("    target")
+    empty.seed({ text: "\n  content\n", linewise: true })
+    empty.send(keys)
+    expect(whitespace.buffer.text).toBe(empty.buffer.text)
+  }
+)
