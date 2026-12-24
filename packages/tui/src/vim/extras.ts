@@ -98,8 +98,8 @@ function expand(ctx: VimContext, all: boolean): void {
 }
 
 /** Optional Zaly conveniences, separate from the clean Vim builtin mappings. */
-export function registerExtras(vim: Vim): () => void {
-  const cleanups: (() => void)[] = []
+export function registerExtras(vim: Vim) {
+  // Paste text above or below the current line, optionally indenting / deindenting
   for (const [below, above, shift] of [
     ["]p", "[p", 0],
     [">p", ">P", 1],
@@ -110,43 +110,57 @@ export function registerExtras(vim: Vim): () => void {
       [below, true],
       [above, false],
     ] as const)
-      cleanups.push(
-        vim.map(keys, (ctx) => ctx.api.put(ctx.view, { following, transform }), {
-          desc: "Put aligned lines",
-        })
-      )
+      vim.map(keys, (ctx) => ctx.api.put(ctx.view, { following, transform }), {
+        desc: "Put aligned lines",
+      })
   }
-  cleanups.push(
-    vim.map("]<space>", (ctx) => ctx.api.operator(ctx.view, blankBelow, point), {
-      desc: "Add blank line below",
+
+  // Add blank lines above or below the current line
+  vim.map("]<space>", (ctx) => ctx.api.operator(ctx.view, blankBelow, point), {
+    desc: "Add blank line below",
+  })
+  vim.map("[<space>", (ctx) => ctx.api.operator(ctx.view, blankAbove, point), {
+    desc: "Add blank line above",
+  })
+
+  // Expand paste markers into their original text
+  vim.map("zo", (ctx) => expand(ctx, false), { desc: "Expand pasted text" })
+  vim.map("zO", (ctx) => expand(ctx, true), { desc: "Expand all pasted text" })
+
+  // Add undo break-points for prose
+  for (const c of [",", ";", "."]) vim.map(c, `${c}<c-g>u`, { mode: "i" })
+
+  // Better up/down movement for wrapped lines, unless a count is provided
+  for (const key of ["j", "<Down>"]) {
+    vim.map(key, (ctx) => (ctx.explicitCount ? "j" : "gj"), {
+      desc: "Move down",
+      mode: ["n", "v"],
     })
-  )
-  cleanups.push(
-    vim.map("[<space>", (ctx) => ctx.api.operator(ctx.view, blankAbove, point), {
-      desc: "Add blank line above",
+  }
+  for (const key of ["k", "<Up>"]) {
+    vim.map(key, (ctx) => (ctx.explicitCount ? "k" : "gk"), {
+      desc: "Move up",
+      mode: ["n", "v"],
     })
-  )
-  cleanups.push(vim.map("zo", (ctx) => expand(ctx, false), { desc: "Expand pasted text" }))
-  cleanups.push(vim.map("zO", (ctx) => expand(ctx, true), { desc: "Expand all pasted text" }))
+  }
+
   // Move logical lines without reindenting, retaining any Visual selection
-  for (const [keys, delta] of [
-    ["<A-j>", 1],
-    ["<A-k>", -1],
-  ] as const) {
-    cleanups.push(
-      vim.map(
-        keys,
-        (ctx) => {
-          ctx.api.moveLines(ctx.view, delta * ctx.count)
-        },
-        {
-          desc: delta > 0 ? "Move lines down" : "Move lines up",
-          mode: ["n", "v"],
-        }
-      )
-    )
-  }
-  return () => {
-    for (const cleanup of cleanups.toReversed()) cleanup()
-  }
+  vim.map(
+    "<A-j>",
+    (ctx) => {
+      ctx.api.moveLines(ctx.view, ctx.count)
+    },
+    { desc: "Move lines down", mode: ["n", "v"] }
+  )
+  vim.map(
+    "<A-k>",
+    (ctx) => {
+      ctx.api.moveLines(ctx.view, -ctx.count)
+    },
+    { desc: "Move lines up", mode: ["n", "v"] }
+  )
+
+  // Keep visual selection after indenting/unindenting
+  vim.map(">", ">gv", { desc: "Indent and reselect", mode: "v" })
+  vim.map("<lt>", "<lt>gv", { desc: "Unindent and reselect", mode: "v" })
 }

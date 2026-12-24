@@ -14,7 +14,7 @@ function setup(text: string, opts: VimOptions = {}, extras = true) {
   const buffer = new TextBuffer({ text, cursor: 0 })
   buffers.push(buffer)
   const vim = new Vim({ initialMode: "normal", expandTab: true, shiftWidth: 2, ...opts })
-  const remove = extras ? registerExtras(vim) : () => {}
+  if (extras) registerExtras(vim)
   const view = new BufferView(buffer, { tabWidth: opts.tabWidth ?? 4 })
   const controller = vim.controller()
   controller.focus!(view)
@@ -42,10 +42,10 @@ function setup(text: string, opts: VimOptions = {}, extras = true) {
     send(`"${name}q`)
     off()
   }
-  return { buffer, vim, view, send, seed, remove }
+  return { buffer, vim, view, send, seed }
 }
 
-test("clean Vim has no extras and registration is reversible", () => {
+test("clean Vim has no extras and registration is opt-in", () => {
   const { vim, buffer, send } = setup("one", {}, false)
   const keys = [
     "]p",
@@ -62,10 +62,8 @@ test("clean Vim has no extras and registration is reversible", () => {
     "<A-k>",
   ]
   for (const key of keys) expect(vim.maps.some((map) => map.keys === key)).toBe(false)
-  const remove = registerExtras(vim)
+  registerExtras(vim)
   for (const key of keys) expect(vim.maps.some((map) => map.keys === key)).toBe(true)
-  remove()
-  for (const key of keys) expect(vim.maps.some((map) => map.keys === key)).toBe(false)
   send(">>")
   expect(buffer.text).toBe("  one")
 })

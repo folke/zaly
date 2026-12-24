@@ -446,8 +446,7 @@ mappings are opt-in for embedders and enabled by the Zaly CLI:
 import { Vim, registerExtras } from "@zaly/tui/vim"
 
 const vim = new Vim()
-const removeExtras = registerExtras(vim)
-// removeExtras() unregisters this set and reveals any underlying mappings.
+registerExtras(vim)
 ```
 
 The put, blank-line, and paste-expansion mappings below run in Normal mode:

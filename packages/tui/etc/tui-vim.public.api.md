@@ -45,7 +45,7 @@ export const nextWord: (ctx: VimContext) => VimMotionResult;
 export function registerBuiltins(vim: Vim): void;
 
 // @public
-export function registerExtras(vim: Vim): () => void;
+export function registerExtras(vim: Vim): void;
 
 // @public (undocumented)
 export function repeatFind(ctx: VimContext, reverse?: boolean): void;
