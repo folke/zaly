@@ -1,0 +1,86 @@
+import {
+  initialize,
+  getMode,
+  getOperator,
+  getCursorStyle,
+  deactivate,
+  captureKey,
+  handleKey,
+  handleToken,
+  armTimer,
+  flushPrefix,
+  clearPrefix,
+  replay,
+  feed,
+} from "./execute.ts"
+import { startInsertion, finishInsertion, entryAgain } from "./insertion.ts"
+import {
+  runMapping,
+  context,
+  applyResult,
+  offsetRange,
+  resetColumn,
+  registerName,
+  report,
+  cancel,
+  mappedTarget,
+} from "./mapping.ts"
+import { applyOperator } from "./operators.ts"
+import { paste, replaceSelection, put } from "./put.ts"
+import { repeatVisual, repeatChange } from "./repeat.ts"
+import {
+  select,
+  extendSelection,
+  storeVisual,
+  rememberVisual,
+  syncVisualHistory,
+  visualTarget,
+  selectExtent,
+} from "./selections.ts"
+import { startOperator, setMode, visualAction } from "./transitions.ts"
+
+/** One stateless operation table shared by every Vim instance and target. */
+export const engine = {
+  applyOperator,
+  applyResult,
+  armTimer,
+  cancel,
+  captureKey,
+  clearPrefix,
+  context,
+  deactivate,
+  entryAgain,
+  extendSelection,
+  feed,
+  finishInsertion,
+  flushPrefix,
+  getCursorStyle,
+  getMode,
+  getOperator,
+  handleKey,
+  handleToken,
+  initialize,
+  mappedTarget,
+  offsetRange,
+  paste,
+  put,
+  registerName,
+  rememberVisual,
+  repeatChange,
+  repeatVisual,
+  replaceSelection,
+  replay,
+  report,
+  resetColumn,
+  runMapping,
+  select,
+  selectExtent,
+  setMode,
+  startInsertion,
+  startOperator,
+  storeVisual,
+  syncVisualHistory,
+  visualAction,
+  visualTarget,
+}
+export type VimEngine = typeof engine

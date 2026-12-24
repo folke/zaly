@@ -1,3 +1,7 @@
+export { characterFind, repeatFind } from "./find.ts"
+export { replaceCharacter } from "./replace.ts"
+export type { VimApi } from "./api.ts"
+export type { VimVariables } from "./variables.ts"
 export { Vim, vimKeys } from "./vim.ts"
 export { change, deleteText, innerWord, nextWord, registerDefaults, yank } from "./defaults.ts"
 export type * from "./types.ts"

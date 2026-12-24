@@ -32,6 +32,8 @@ export interface RoutedKey extends KeyEvent {
   pattern: string
   stopped: boolean
   stop: () => void
+  /** Re-route this key once an input command finishes awaiting literal input. */
+  replay?: () => void
 }
 
 /** A routed paste event — the pasted text + the same propagation control. */
@@ -193,9 +195,13 @@ export class InputRouter extends Emitter<InputRouterEvents> {
     return { ...event, click: count }
   }
 
-  #dispatchKey(event: KeyEvent): boolean {
-    void this.emit("key", { event })
+  #dispatchKey(event: KeyEvent, notify = true): boolean {
+    if (notify) void this.emit("key", { event })
     const routed = makeRoutedKey(event)
+    const origin = this.focused
+    routed.replay = () => {
+      if (this.focused === origin) this.#dispatchKey(event, false)
+    }
 
     // Bound selects/autocomplete handle their own actions before input interpretation.
     if (this.#actions?.dispatchKey(routed, { global: false, node: false, targets: true }))

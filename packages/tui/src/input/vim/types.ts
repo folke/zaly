@@ -1,7 +1,9 @@
 import type { MaybePromise } from "@zaly/shared"
 import type { BufferPosition, TextBuffer } from "../buffer.ts"
 import type { BufferView } from "../view.ts"
+import type { VimApi } from "./api.ts"
 import type { VimRegister, VimRegisterOptions } from "./registers.ts"
+import type { Vim } from "./vim.ts"
 
 export type VimMode = "normal" | "insert" | "visual" | "operator"
 export type VimModeName = VimMode | "n" | "i" | "v" | "o"
@@ -15,6 +17,8 @@ export type VimRange = {
   finalEmpty?: boolean
 }
 export type VimContext = {
+  readonly vim: Vim
+  readonly api: VimApi
   readonly buf: TextBuffer
   readonly view: BufferView
   count: number
@@ -25,6 +29,7 @@ export type VimContext = {
   offset: number
   explicitCount: boolean
   mode: VimMode
+  readonly replaying?: boolean
   operator?: VimOperator
   column?: number
   linewise: boolean
@@ -76,6 +81,8 @@ export type VimResult =
   /** Restore the previous Visual selection or swap its active endpoint. */
   | { visual: "restore" | "swap" }
   | void
+
+export type VimModeResult = Extract<VimResult, { mode: string }>
 
 export type VimMapping = string | ((ctx: VimContext) => MaybePromise<VimResult>)
 

@@ -10,6 +10,9 @@ import { MaybePromise } from '@zaly/shared';
 export const change: VimOperator;
 
 // @public (undocumented)
+export function characterFind(ctx: VimContext, direction: 1 | -1, till: boolean): Promise<void>;
+
+// @public (undocumented)
 export const deleteText: VimOperator;
 
 // @public (undocumented)
@@ -23,14 +26,25 @@ export const nextWord: (ctx: VimContext) => VimMotionResult;
 // @public
 export function registerDefaults(vim: Vim): void;
 
+// @public (undocumented)
+export function repeatFind(ctx: VimContext, reverse?: boolean): void;
+
+// @public (undocumented)
+export function replaceCharacter(ctx: VimContext): Promise<void>;
+
 // @public
 export class Vim {
     constructor(input?: VimOptions);
+    // (undocumented)
+    readonly api: VimApi;
     attach(view: BufferView): void;
+    b(buffer: TextBuffer): VimVariables;
     controller(): InputController;
     // (undocumented)
     get focus(): BufferView | undefined;
     set focus(view: BufferView | undefined);
+    // (undocumented)
+    readonly g: VimVariables;
     getRegister(name?: string): Promise<Readonly<VimRegister> | undefined>;
     // (undocumented)
     map(keys: string, mapping: VimMapping, opts?: VimMapOptions): () => void;
@@ -41,6 +55,7 @@ export class Vim {
         keys: string;
         desc?: string;
     }> | undefined;
+    get opt(): VimOptionValues;
     // (undocumented)
     readonly opts: VimOptionValues;
     // (undocumented)
@@ -50,7 +65,66 @@ export class Vim {
         timeout: boolean;
     };
     // (undocumented)
+    w(view: BufferView): VimVariables;
+    // (undocumented)
     waitForIdle(): Promise<void>;
+}
+
+// @public
+export interface VimApi {
+    // (undocumented)
+    cancel: (view: BufferView) => void;
+    // (undocumented)
+    getchar: (view: BufferView, opts?: {
+        newline?: boolean;
+    }) => Promise<string | undefined>;
+    // (undocumented)
+    getCursor: (buffer: TextBuffer) => BufferPosition;
+    // (undocumented)
+    getMode: (view: BufferView) => VimMode;
+    // (undocumented)
+    getRegister: (name?: string) => ReturnType<Vim["getRegister"]>;
+    // (undocumented)
+    getSelection: (buffer: TextBuffer) => TextBuffer["selection"];
+    // (undocumented)
+    insert: (buffer: TextBuffer, text: string) => void;
+    // (undocumented)
+    insertFragment: (buffer: TextBuffer, fragment: BufferFragment) => void;
+    // (undocumented)
+    move: (view: BufferView, position: BufferPosition, opts?: Omit<VimMotionResult, "position">) => void;
+    // (undocumented)
+    operator: (view: BufferView, operator: VimOperator) => void;
+    // (undocumented)
+    pasteText: typeof pasteText;
+    // (undocumented)
+    prepareAttachment: typeof prepareAttachment;
+    // (undocumented)
+    preparePaste: typeof preparePaste;
+    // (undocumented)
+    put: (view: BufferView, following?: boolean) => void;
+    // (undocumented)
+    readClipboard: typeof readClipboard;
+    // (undocumented)
+    repeat: (view: BufferView) => void;
+    // (undocumented)
+    replace: (view: BufferView, character: string) => void;
+    // (undocumented)
+    restoreSelection: (view: BufferView) => void;
+    // (undocumented)
+    select: (view: BufferView, range: VimRange) => void;
+    // (undocumented)
+    setMode: (view: BufferView, mode: "normal" | "visual" | "insert", opts?: {
+        position?: BufferPosition;
+        linewise?: boolean;
+        insert?: {
+            position: BufferPosition;
+            text: string;
+        };
+    }) => void;
+    // (undocumented)
+    swapSelection: (view: BufferView) => void;
+    // (undocumented)
+    transaction: <T>(buffer: TextBuffer, fn: () => T) => T;
 }
 
 // @public (undocumented)
@@ -61,6 +135,8 @@ export type VimClipboard = {
 
 // @public (undocumented)
 export type VimContext = {
+    readonly vim: Vim;
+    readonly api: VimApi;
     readonly buf: TextBuffer;
     readonly view: BufferView;
     count: number;
@@ -69,6 +145,7 @@ export type VimContext = {
     offset: number;
     explicitCount: boolean;
     mode: VimMode;
+    readonly replaying?: boolean;
     operator?: VimOperator;
     column?: number;
     linewise: boolean;
@@ -103,6 +180,11 @@ export type VimMode = "normal" | "insert" | "visual" | "operator";
 
 // @public (undocumented)
 export type VimModeName = VimMode | "n" | "i" | "v" | "o";
+
+// @public (undocumented)
+export type VimModeResult = Extract<VimResult, {
+    mode: string;
+}>;
 
 // @public (undocumented)
 export type VimMotionResult = {
@@ -204,6 +286,9 @@ export type VimState = {
         readonly desc?: string;
     }>;
 };
+
+// @public (undocumented)
+export type VimVariables = Record<string | symbol, unknown>;
 
 // @public (undocumented)
 export const yank: VimOperator;

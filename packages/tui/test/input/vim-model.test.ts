@@ -235,12 +235,13 @@ test("operator metadata uses the originating mapping notation and optional descr
   expect(vim.operator).toBeUndefined()
 })
 
-test("character-find memory is shared across views and isolated between Vim instances", () => {
+test("character-find memory is shared across views and isolated between Vim instances", async () => {
   const vim = new Vim({ initialMode: "normal" })
   const a = surface(vim, "a,b,c")
   const b = surface(vim, "a,b,c")
   vim.focus = a.view
   a.send("f,")
+  await vim.waitForIdle()
   expect(a.buf.cursor).toBe(1)
   vim.focus = b.view
   b.send(";")
@@ -294,17 +295,19 @@ test("option changes cancel a pending operator find", () => {
   a.buf.remove()
 })
 
-test("function mappings can request a find and nonrecursive RHSs use built-in finds", () => {
+test("function mappings can request a find and nonrecursive RHSs use built-in finds", async () => {
   const vim = new Vim({ initialMode: "normal" })
   const a = surface(vim, "abc,def")
   vim.focus = a.view
   vim.map("q", () => ({ find: "t" }))
   a.send("q,")
+  await vim.waitForIdle()
   expect(a.buf.cursor).toBe(2)
   a.buf.cursor = 0
   vim.map("f", () => ({ position: { line: 0, column: 0 } }))
   vim.map("Q", "df,")
   a.send("Q")
+  await vim.waitForIdle()
   expect(a.buf.text).toBe("def")
   a.buf.remove()
 })
@@ -338,12 +341,13 @@ test("external edits invalidate a replacement target", () => {
   a.buf.remove()
 })
 
-test("function mappings can request counted replacements", () => {
+test("function mappings can request counted replacements", async () => {
   const vim = new Vim({ initialMode: "normal" })
   const a = surface(vim, "abcdef")
   vim.focus = a.view
   vim.map("Q", () => ({ replace: "character" }))
   a.send("3QX")
+  await vim.waitForIdle()
   expect(a.buf.text).toBe("XXXdef")
   a.buf.remove()
 })
@@ -459,4 +463,199 @@ test("large sentence-object counts terminate at EOF without replaying identical 
   a.send("1000000yis")
   expect(await vim.getRegister('"')).toMatchObject({ text: "One. Two.", linewise: false })
   a.view.remove()
+})
+
+test("side-effect cursor motions compose with operators, counts, and semantic dot", async () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim, "abcdefghij")
+  vim.map(
+    "q",
+    (ctx) => {
+      ctx.buf.cursor += ctx.count
+    },
+    { mode: ["n", "o"] }
+  )
+  vim.focus = a.view
+  a.send("d2q")
+  expect(a.buf.text).toBe("cdefghij")
+  a.send(".")
+  await vim.waitForIdle()
+  expect(a.buf.text).toBe("efghij")
+  a.send("u")
+  expect(a.buf.text).toBe("cdefghij")
+  a.buf.remove()
+})
+
+test("API selections supply a pending operator without entering Visual mode", async () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim, "one two three")
+  vim.map(
+    "q",
+    (ctx) =>
+      ctx.api.select(ctx.view, {
+        start: ctx.cursor,
+        end: ctx.buf.positionAt(ctx.offset + 4),
+      }),
+    { mode: ["n", "o"] }
+  )
+  vim.focus = a.view
+  a.send("dq")
+  expect(a.buf.text).toBe("two three")
+  expect(vim.mode).toBe("normal")
+  a.send(".")
+  await vim.waitForIdle()
+  expect(a.buf.text).toBe("three")
+  a.buf.remove()
+})
+
+test("custom getchar callbacks replay their recorded literal input on another view", async () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim, "a,b,c")
+  const b = surface(vim, "long,tail")
+  vim.map(
+    "q",
+    async (ctx) => {
+      const character = await ctx.api.getchar(ctx.view)
+      if (character === undefined) return
+      const at = ctx.buf.text.indexOf(character, ctx.offset + 1)
+      if (at !== -1) ctx.api.move(ctx.view, ctx.buf.positionAt(at), { inclusive: true })
+    },
+    { mode: ["n", "o"] }
+  )
+  vim.focus = a.view
+  a.send("dq,")
+  await vim.waitForIdle()
+  expect(a.buf.text).toBe("b,c")
+  vim.focus = b.view
+  b.send(".")
+  await vim.waitForIdle()
+  expect(b.buf.text).toBe("tail")
+  expect(a.buf.text).toBe("b,c")
+  a.buf.remove()
+  b.buf.remove()
+})
+
+test("getchar queues following input until its callback finishes", async () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim, "a,b")
+  vim.map("q", async (ctx) => {
+    const character = await ctx.api.getchar(ctx.view)
+    if (character === undefined) return
+    const at = ctx.buf.text.indexOf(character)
+    ctx.api.move(ctx.view, ctx.buf.positionAt(at))
+  })
+  vim.focus = a.view
+  a.send("q,ix<esc>")
+  await vim.waitForIdle()
+  expect(a.buf.text).toBe("ax,b")
+  expect(vim.mode).toBe("normal")
+  a.buf.remove()
+})
+
+test("cancelled command APIs cannot modify a newly focused view", async () => {
+  const onError = vi.fn()
+  const vim = new Vim({ initialMode: "normal", onError })
+  const a = surface(vim, "first")
+  const b = surface(vim, "second")
+  vim.map("q", async (ctx) => {
+    await ctx.api.getchar(ctx.view)
+    ctx.api.insert(ctx.buf, "wrong")
+  })
+  vim.focus = a.view
+  a.send("q")
+  await vim.waitForIdle()
+  vim.focus = b.view
+  await vim.waitForIdle()
+  expect(a.buf.text).toBe("first")
+  expect(b.buf.text).toBe("second")
+  expect(onError).not.toHaveBeenCalled()
+  a.buf.remove()
+  b.buf.remove()
+})
+
+test("plugin variables have global, buffer, and view scopes separate from editor state", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const other = new Vim()
+  const a = surface(vim)
+  const b = new BufferView(a.buf)
+  vim.g.example = { enabled: true }
+  vim.b(a.buf).example = 42
+  vim.w(a.view).example = "first view"
+  expect(vim.b(b.buffer).example).toBe(42)
+  expect(vim.w(b).example).toBeUndefined()
+  expect(other.g.example).toBeUndefined()
+  expect(other.b(a.buf).example).toBeUndefined()
+  expect(vim.opt).toBe(vim.opts)
+  a.buf.remove()
+})
+
+test("interactive Insert entries replay their setup once before the recorded typed edit", async () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim, "abc def")
+  vim.map("q", async (ctx) => {
+    const character = await ctx.api.getchar(ctx.view)
+    if (character === undefined) return
+    ctx.api.setMode(ctx.view, "insert")
+    ctx.api.insert(ctx.buf, character)
+  })
+  vim.focus = a.view
+  a.send("qXY<esc>w.")
+  await vim.waitForIdle()
+  expect(a.buf.text).toBe("XYabc XYdef")
+  expect(vim.mode).toBe("normal")
+  a.send("u")
+  expect(a.buf.text).toBe("XYabc def")
+  a.buf.remove()
+})
+
+test("async API motions compose with operators and dot without a returned motion", async () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim, "abcd")
+  vim.map(
+    "q",
+    async (ctx) => {
+      await Promise.resolve()
+      ctx.api.move(ctx.view, ctx.buf.positionAt(ctx.offset + ctx.count))
+    },
+    { mode: ["n", "o"] }
+  )
+  vim.focus = a.view
+  a.send("dq")
+  await vim.waitForIdle()
+  expect(a.buf.text).toBe("bcd")
+  a.send(".")
+  await vim.waitForIdle()
+  expect(a.buf.text).toBe("cd")
+  a.buf.remove()
+})
+
+test("async API operations do not overwrite externally edited drafts", async () => {
+  const onError = vi.fn()
+  const vim = new Vim({ initialMode: "normal", onError })
+  const a = surface(vim, "original")
+  let resume!: () => void
+  vim.map("q", async (ctx) => {
+    await new Promise<void>((resolve) => {
+      resume = resolve
+    })
+    ctx.api.insert(ctx.buf, "wrong")
+  })
+  vim.focus = a.view
+  a.send("q")
+  a.buf.replace("edited", 0)
+  resume()
+  await vim.waitForIdle()
+  expect(a.buf.text).toBe("edited")
+  expect(onError).not.toHaveBeenCalled()
+  a.buf.remove()
+})
+
+test("keyboard adapters retain a safe cursor-style fallback after view disposal", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim)
+  vim.focus = a.view
+  a.send("i")
+  expect(a.controller.cursorStyle).toBe("bar")
+  a.buf.remove()
+  expect(a.controller.cursorStyle).toBe("block")
 })

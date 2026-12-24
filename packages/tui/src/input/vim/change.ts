@@ -18,14 +18,13 @@ type Action = Exclude<VimMap["mapping"], string>
 export type VisualExtent = Extract<ReplacementChange["target"], { kind: "visual" }>
 export type ChangeTarget =
   | { kind: "lines" }
-  | { kind: "mapped"; apply: Action }
-  | { kind: "find-repeat"; reverse: boolean }
-  | { kind: "find"; character: string; direction: 1 | -1; till: boolean; repeat: boolean }
+  | { kind: "mapped"; apply: Action; answers?: string[] }
   | VisualExtent
   | {
       kind: "visual-program"
       extent: VisualExtent
       entry: Action
+      answers?: string[]
       steps: { target: ChangeTarget; count: number; explicit: boolean }[]
     }
 export type InsertEdit = {
@@ -45,7 +44,9 @@ export type OperatorChange = {
 }
 export type InsertChange = {
   kind: "insert"
+  explicit?: boolean
   entry?: Action
+  answers?: string[]
   separate?: boolean
   above?: boolean
   count: number

@@ -1693,8 +1693,10 @@ test("character-find motions skip marker labels and preserve atomic attachments 
     n.insert("b,c")
     n.buffer.cursor = 0
     send("fI")
+    await vim.waitForIdle()
     expect(n.buffer.cursor).toBe(0)
     send("df,")
+    await vim.waitForIdle()
     expect(n.text).toBe("c")
     const register = await vim.getRegister()
     expect(register?.fragment?.lines[0][1]).toMatchObject({ type: "object", data: image })
@@ -1804,6 +1806,7 @@ test("r replaces an attachment atomically without overwriting registers", async 
     n.insert("tail")
     n.buffer.cursor = 0
     send("ylrX")
+    await vim.waitForIdle()
     expect(n.text).toBe("Xtail")
     expect(n.buffer.objects).toHaveLength(0)
     const register = await vim.getRegister()

@@ -157,6 +157,7 @@ const finalParagraphRegister = await vim.getRegister('"')
 assert.equal(finalParagraphRegister.text, "one\n\n")
 field.replace("abcdef", 1)
 vimKeys(controller, "3rX")
+await vim.waitForIdle()
 assert.equal(field.text, "aXXXef")
 vimKeys(controller, "u")
 assert.equal(field.text, "abcdef")
@@ -199,10 +200,12 @@ vimKeys(controller, "3|")
 assert.equal(field.buffer.cursor, 8)
 field.replace("a,b,c", 0)
 vimKeys(controller, "f,;")
+await vim.waitForIdle()
 assert.equal(field.buffer.cursor, 3)
 vim.map("Q", () => ({ find: "t" }))
 field.replace("a,b,c", 0)
 vimKeys(controller, "Q,;")
+await vim.waitForIdle()
 assert.equal(field.buffer.cursor, 2)
 field.replace("abcdefgh\n12345678", 1)
 field.view.configure({ width: 4 })
@@ -233,6 +236,45 @@ vimKeys(mappedController, "u")
 assert.equal(field.buffer.text, "one two")
 const namedRegister = await vim.getRegister("a")
 assert.equal(namedRegister?.text, "one")
+assert.equal(registry.opt, registry.opts)
+registry.g.smoke = true
+registry.b(field.buffer).smoke = "buffer"
+registry.w(field.view).smoke = "view"
+assert.equal(registry.g.smoke, true)
+assert.equal(registry.b(field.buffer).smoke, "buffer")
+assert.equal(registry.w(field.view).smoke, "view")
+registry.map(
+  "q",
+  async (ctx) => {
+    const character = await ctx.api.getchar(ctx.view)
+    if (character === undefined) return
+    const at = ctx.buf.text.indexOf(character, ctx.offset + 1)
+    if (at !== -1) ctx.api.move(ctx.view, ctx.buf.positionAt(at), { inclusive: true })
+  },
+  { mode: ["n", "o"] }
+)
+field.replace("a,b,c", 0)
+vimKeys(mappedController, "dq,")
+await registry.waitForIdle()
+assert.equal(field.text, "b,c")
+vimKeys(mappedController, ".")
+await registry.waitForIdle()
+assert.equal(field.text, "c")
+registry.map(
+  "q",
+  async (ctx) => {
+    await Promise.resolve()
+    ctx.api.move(ctx.view, ctx.buf.positionAt(ctx.offset + ctx.count))
+  },
+  { mode: ["n", "o"] }
+)
+field.replace("abcd", 0)
+vimKeys(mappedController, "dq")
+await registry.waitForIdle()
+assert.equal(field.text, "bcd")
+vimKeys(mappedController, ".")
+await registry.waitForIdle()
+assert.equal(field.text, "cd")
 mappedController.unmount(field.view)
 registry.focus = undefined
 const richBuffer = new TextBuffer()

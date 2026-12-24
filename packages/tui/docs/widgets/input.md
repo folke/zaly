@@ -400,17 +400,19 @@ not implemented.
 
 ### Shared options and function mappings
 
-`Vim` owns options, mappings, registers, clipboard IO, and view-local editing
-runtimes. Create adapters from one instance to share configuration
-and register values between inputs. Each view retains its own mode, pending
-commands, Visual anchor, and insertion undo group; undo history belongs to its
-buffer. Separate `Vim` instances isolate registers and configuration. Built-ins
-are registered through the same `vim.map()` API as custom mappings.
+`Vim` owns options, mappings, registers, clipboard IO, and typed per-view editing
+state. One executor operates on explicitly targeted buffers and views. Create
+adapters from one instance to share configuration and registers between inputs.
+Each view retains its mode, Visual anchor, and insertion undo group; undo
+history belongs to its buffer. Pending input belongs to the active command and
+is cancelled on deactivation. Separate `Vim` instances isolate configuration
+and state. Built-ins use the same `vim.map()` and `vim.api` operations as custom
+mappings.
 
 ```ts
-vim.opts.wrap = "word"
-vim.opts.leader = " "
-vim.opts.timeoutlen = 1000
+vim.opt.wrap = "word"
+vim.opt.leader = " "
+vim.opt.timeoutlen = 1000
 
 vim.map("<leader>c", () => "ciw")
 vim.map("jj", "<esc>", { mode: "i" })
@@ -436,8 +438,9 @@ Mappings return cleanup functions. Removing an override reveals the underlying
 mapping, and changes apply to existing controllers without resetting editing
 state. Input-level `wrap`/`tabWidth` override shared view defaults.
 
-Mapping callbacks receive `VimContext`: `buf`, `view`, `cursor` (logical
-`{ line, column }`), `offset`, `count`, `mode`, pending `operator`, and `yank`.
+Mapping callbacks receive `VimContext`: `vim`, command-bound `api`, `buf`,
+`view`, `cursor` (logical `{ line, column }`), `offset`, `count`, `mode`, pending
+`operator`, and `yank`. `replaying` identifies a semantic change replay.
 In Visual mode, `anchor` identifies the original anchor before linewise
 selection bounds expand to whole rows.
 Positions are zero-based, with UTF-16 columns and one unit per inline object;
@@ -446,7 +449,42 @@ convert between coordinate systems. A linewise range ending at EOF can set
 `finalEmpty: true` to include the zero-width last line after a terminal newline;
 register capture then includes that line's separator as well.
 
-Callbacks return one unambiguous structural result:
+Callbacks can perform operations through `ctx.api` and return nothing:
+
+```ts
+vim.map("q", async (ctx) => {
+  const character = await ctx.api.getchar(ctx.view)
+  if (character === undefined) return
+  const offset = ctx.buf.text.indexOf(character, ctx.offset + 1)
+  if (offset !== -1)
+    ctx.api.move(ctx.view, ctx.buf.positionAt(offset), { inclusive: true })
+}, { mode: ["n", "v", "o"] })
+```
+
+`getchar(view, { newline?: boolean })` waits for one literal grapheme rather than
+running its mapping. Cancellation or an invalid target yields `undefined`.
+Subsequent keys wait until the callback settles. `waitForIdle()` waits for
+settling work, but not for a character the user has not supplied yet.
+
+`move(view, position, options)` moves, extends Visual selection, or supplies a
+pending operator. `select(view, range)` supplies an explicit selection/range.
+A callback that returns nothing after moving the buffer cursor or changing its
+selection also supplies that movement/range to a pending operator. Counts,
+undo, and semantic `.` replay use the same completion path as returned motions;
+character answers are recorded and supplied when the callback is replayed.
+
+Other explicit operations include `operator(view, fn)`, `setMode(view, mode,
+options)`, `put(view, following?)`, `replace(view, character)`, `repeat(view)`,
+`swapSelection(view)`, `restoreSelection(view)`, and `cancel(view)`. Buffer edits
+include `insert(buffer, text)`, `insertFragment(buffer, fragment)`, and
+`transaction(buffer, fn)`. Attachment/clipboard preparation is shared with the
+ordinary Input editing API and is not restricted to Vim mode.
+
+`vim.api` targets the supplied buffer/view; `ctx.api` additionally enforces the
+originating command's lifetime. Keep using `ctx.api` after awaiting: cancelled
+commands cannot apply late edits to another focused view.
+
+Callbacks can also return one unambiguous structural result:
 
 - A string executes keys, just like a string mapping RHS.
 - `{ position, inclusive?, linewise?, column? }` moves, extends Visual selection,
@@ -463,12 +501,21 @@ Callbacks return one unambiguous structural result:
 - `{ mode: "insert", insert?: { position, text }, position? }` enters Insert mode.
   The optional insertion runs before the final caret positioning, in the same
   undo group as subsequent typing. Both positions use logical coordinates.
-- `undefined` is an ordinary action with no further interpretation.
+- `undefined` completes the action; cursor/selection effects are interpreted as
+  described above.
 
 Operators receive `(range, ctx)` and may return `{ mode, position }`. The
 controller owns counts, repeated operators, mode transitions, and undo.
-Functions such as `nextWord`, `innerWord`, `deleteText`, `change`, and `yank`
-are exported from `@zaly/tui/vim` and can be mapped directly or composed.
+Functions such as `nextWord`, `innerWord`, `deleteText`, `change`, `yank`,
+`characterFind`, `repeatFind`, and `replaceCharacter` are exported from
+`@zaly/tui/vim` and can be mapped directly or composed. Character-find memory is
+owned by those helpers and shared by views of the same Vim instance.
+
+Plugin variables are separate from typed editor state: `vim.g` is
+instance-global, `vim.b(buffer)` is buffer-local, and `vim.w(view)` is view-local.
+Each is a mutable string-keyed dictionary; use a plugin-specific key to avoid
+collisions. Two views of one buffer share `b` variables but not `w` variables.
+`vim.opt` exposes shared options; `vim.opts` addresses the same object.
 
 String RHSs are nonrecursive by default; `{ remap: true }` permits user mapping
 expansion with a bounded recursion limit. Ambiguous prefixes wait for
@@ -477,15 +524,16 @@ replay held text on mismatch/timeout, focus loss, or mapping changes. Waiting
 for an operator's motion does not itself time out. Async mapping results are
 discarded if their originating target changes before completion.
 
-### Editing runtimes and focus
+### View state and focus
 
-`vim.attach(view)` initializes a view's editing runtime once for its lifetime. `vim.focus` is a reactive view getter/setter;
-set it to an attached view or `undefined` when keyboard focus changes. Changing
-focus deactivates the previous runtime, flushing held Insert text, cancelling
+`vim.attach(view)` initializes a view's typed editing state once for its lifetime.
+`vim.focus` is a reactive view getter/setter; set it to an attached view or
+`undefined` when keyboard focus changes. Changing focus deactivates the previous
+command session, flushing held Insert text, cancelling
 pending commands/async results, and finishing insertion undo groups. Blur,
 unmount, and adapter replacement use the same deactivation path. Retained views
 keep their Insert/Normal/Visual mode and Visual anchors; an incomplete operator
-returns to Normal mode. Removing a view permanently disposes its runtime.
+returns to Normal mode. Removing a view permanently disposes its editing state.
 Mapping callbacks should use their captured context rather than re-resolve
 focus after awaiting. Option/keymap changes invalidate pending prefixes
 immediately, replaying held Insert-mode text. Their internal subscriptions end

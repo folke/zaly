@@ -1,8 +1,10 @@
+import type { TextBuffer } from "../buffer.ts"
 import type { InputController } from "../controller.ts"
 import type { BufferView } from "../view.ts"
+import type { VimApi } from "./api.ts"
 import type { VimChanges } from "./change.ts"
 import type { VimRegister } from "./registers.ts"
-import type { VimFindState } from "./runtime.ts"
+import type { VimShared, VimTarget } from "./state.ts"
 import type {
   VimMap,
   VimMapping,
@@ -12,13 +14,17 @@ import type {
   VimOptionValues,
   VimOptions,
 } from "./types.ts"
+import type { VimVariables } from "./variables.ts"
 
 import { Emitter } from "@zaly/shared"
 import { createStore, signal } from "../../core/reactive.ts"
+import { createVimApi } from "./api.ts"
 import { registerDefaults } from "./defaults.ts"
+import { engine } from "./engine.ts"
 import { vimKeys } from "./keys.ts"
 import { VimRegisters } from "./registers.ts"
-import { VimRuntime } from "./runtime.ts"
+import { createTarget } from "./state.ts"
+import { scopedVariables } from "./variables.ts"
 
 export { vimKeys } from "./keys.ts"
 
@@ -34,20 +40,23 @@ const modes: Record<VimModeName, VimMode> = {
   visual: "visual",
 }
 
-/** Public Vim instance: shared configuration/registers and view-local editing runtimes. */
+/** Public Vim instance: shared configuration/registers and typed per-view editing state. */
 export class Vim {
   readonly #events = new Emitter<{ change: Record<string, never> }>()
   readonly opts: VimOptionValues
+  readonly api: VimApi
+  readonly g: VimVariables = Object.create(null) as VimVariables
+  readonly #bufferVariables = new WeakMap<object, VimVariables>()
+  readonly #viewVariables = new WeakMap<object, VimVariables>()
   readonly #maps: Entry[] = []
   readonly #focus = signal<BufferView | undefined>(undefined)
 
-  readonly #runtimes = new WeakMap<BufferView, VimRuntime>()
+  readonly #targets = new WeakMap<BufferView, VimTarget>()
+  readonly #shared: VimShared
   readonly #registers: VimRegisters
-  readonly #find: VimFindState = {}
   readonly #changes: VimChanges = {}
-  readonly #pending = new Set<Promise<void>>()
+  readonly #pending = new Map<Promise<void>, (() => boolean) | undefined>()
   readonly #initialMode: "normal" | "insert"
-  readonly #onError?: VimOptions["onError"]
 
   #id = 0
   #defaults = true
@@ -62,8 +71,21 @@ export class Vim {
   }: VimOptions = {}) {
     if (!["normal", "insert"].includes(initialMode)) throw new Error("Invalid Vim initial mode")
     this.#initialMode = initialMode
-    this.#onError = onError
     this.#registers = new VimRegisters({ clipboard, defaultRegister, onError, onYank })
+    this.#shared = {
+      changes: this.#changes,
+      events: this.#events,
+      initialMode,
+      onError,
+      registers: this.#registers,
+      track: (pending, waiting) => {
+        this.#pending.set(pending, waiting)
+        void pending.then(
+          () => this.#pending.delete(pending),
+          () => this.#pending.delete(pending)
+        )
+      },
+    }
     const state = createStore<VimOptionValues>({
       leader: " ",
       tabWidth: 4,
@@ -97,40 +119,59 @@ export class Vim {
       },
     })
     Object.assign(this.opts, opts)
+    this.api = createVimApi(this, (view) => {
+      this.attach(view)
+      return this.#targets.get(view)!
+    })
     registerDefaults(this)
     this.#defaults = false
+  }
+
+  /** Instance options; opts remains a compatibility alias. */
+  get opt(): VimOptionValues {
+    return this.opts
+  }
+
+  /** Plugin-owned variables, separate from typed editor state. */
+  b(buffer: TextBuffer): VimVariables {
+    return scopedVariables(this.#bufferVariables, buffer)
+  }
+  w(view: BufferView): VimVariables {
+    return scopedVariables(this.#viewVariables, view)
   }
 
   /** Keyboard adapter for one input. All configuration and state access stay on Vim. */
   controller(): InputController {
     let target: BufferView | undefined
-    const runtime = (view: BufferView) => {
+    const state = (view: BufferView) => {
       target = view
       this.attach(view)
-      return this.#runtimes.get(view)!
+      return this.#targets.get(view)!
     }
-    const cursorStyle = () =>
-      (target ? this.#runtimes.get(target)?.cursorStyle : undefined) ??
-      (this.#initialMode === "insert" ? "bar" : "block")
+    const cursorStyle = () => {
+      const current = target ? this.#targets.get(target) : undefined
+      if (current) return engine.getCursorStyle(current)
+      return this.#initialMode === "insert" ? "bar" : "block"
+    }
     const deactivate = (view: BufferView) => {
       if (this.focus === view) this.focus = undefined
-      else this.#runtimes.get(view)?.deactivate()
+      else if (this.#targets.has(view)) engine.deactivate(this.#targets.get(view)!)
     }
     return {
       attach: (view) => {
-        runtime(view)
+        state(view)
       },
       blur: deactivate,
-      capture: (key, view) => runtime(view).capture(key),
+      capture: (key, view) => engine.captureKey(state(view), key),
       get cursorStyle() {
         return cursorStyle()
       },
       detach: deactivate,
       focus: (view) => {
-        runtime(view)
+        state(view)
         this.focus = view
       },
-      key: (key, view) => runtime(view).key(key),
+      key: (key, view) => engine.handleKey(state(view), key),
       unmount: deactivate,
       viewOptions: this.opts,
     }
@@ -139,13 +180,13 @@ export class Vim {
   /** Reactive mode of the focused view; undefined when no Vim view has focus. */
   get mode(): VimMode | undefined {
     const view = this.focus
-    return view ? this.#runtimes.get(view)?.mode : undefined
+    return view ? this.#targets.get(view)?.state.mode.get() : undefined
   }
 
   /** Reactive description of the focused view's pending operator, without counts or motion keys. */
   get operator(): Readonly<{ keys: string; desc?: string }> | undefined {
     const view = this.focus
-    return view ? this.#runtimes.get(view)?.operator : undefined
+    return view ? engine.getOperator(this.#targets.get(view)!) : undefined
   }
 
   /** Read a register, consulting the clipboard provider for +. */
@@ -156,9 +197,12 @@ export class Vim {
   async waitForIdle(): Promise<void> {
     // oxlint-disable eslint/no-await-in-loop -- Drain work added while preceding operations complete.
     do {
-      await Promise.all(this.#pending)
+      const pending = [...this.#pending]
+        .filter(([, waiting]) => !waiting?.())
+        .map(([promise]) => promise)
+      await Promise.all(pending)
       await this.#registers.waitForIdle()
-    } while (this.#pending.size)
+    } while ([...this.#pending.values()].some((waiting) => !waiting?.()))
     // oxlint-enable eslint/no-await-in-loop
   }
 
@@ -233,30 +277,16 @@ export class Vim {
   attach(view: BufferView): void {
     if (view.buffer.signal.aborted || view.signal.aborted)
       throw new Error("Cannot attach a removed Vim surface")
-    if (this.#runtimes.has(view)) return
-    this.#runtimes.set(
-      view,
-      new VimRuntime(this, view, this.#registers, {
-        changes: this.#changes,
-        events: this.#events,
-        find: this.#find,
-        initialMode: this.#initialMode,
-        onError: this.#onError,
-        track: (pending) => {
-          this.#pending.add(pending)
-          void pending.then(
-            () => this.#pending.delete(pending),
-            () => this.#pending.delete(pending)
-          )
-        },
-      })
-    )
+    if (this.#targets.has(view)) return
+    const target = createTarget(this, view, this.#shared, engine)
+    this.#targets.set(view, target)
+    engine.initialize(target)
     view.signal.addEventListener(
       "abort",
       () => {
         if (this.focus === view) this.focus = undefined
-        else this.#runtimes.get(view)?.deactivate()
-        this.#runtimes.delete(view)
+        else if (this.#targets.has(view)) engine.deactivate(this.#targets.get(view)!)
+        this.#targets.delete(view)
       },
       { once: true }
     )
@@ -266,11 +296,11 @@ export class Vim {
     return this.#focus.get()
   }
   set focus(view: BufferView | undefined) {
-    if (view && (!this.#runtimes.has(view) || view.signal.aborted))
+    if (view && (!this.#targets.has(view) || view.signal.aborted))
       throw new Error("Vim view is not attached")
     if (view === this.focus) return
     const previous = this.focus
-    if (previous) this.#runtimes.get(previous)?.deactivate()
+    if (previous) engine.deactivate(this.#targets.get(previous)!)
     this.#focus.set(view)
   }
 

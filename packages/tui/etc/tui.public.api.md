@@ -957,6 +957,7 @@ export type RGB = [r: number, g: number, b: number];
 // @public
 export interface RoutedKey extends KeyEvent {
     pattern: string;
+    replay?: () => void;
     // (undocumented)
     stop: () => void;
     // (undocumented)

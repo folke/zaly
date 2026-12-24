@@ -1,0 +1,76 @@
+import type { ChangeTarget, OperatorChange } from "./change.ts"
+import type { VimTarget, OffsetRange } from "./state.ts"
+import type { VimContext, VimOperator } from "./types.ts"
+
+import { normalPosition } from "./positions.ts"
+
+export function applyOperator(
+  scope: VimTarget,
+  operator: VimOperator,
+  range: OffsetRange,
+  { ctx, target }: { ctx: VimContext; target?: ChangeTarget }
+): void {
+  const buffer = ctx.buf
+  scope.engine.rememberVisual(scope, buffer)
+  if (scope.state.mode.get() === "visual") {
+    let cursor = range.start
+    if (range.linewise) {
+      const end = buffer.text.indexOf("\n", range.start)
+      cursor = Math.min(
+        end === -1 ? buffer.length : end,
+        range.start + (ctx.column ?? ctx.cursor.column)
+      )
+    }
+    buffer.cursor = buffer.snap(cursor)
+  }
+  const before = buffer.lines
+  const recipe: OperatorChange | undefined = target && {
+    apply: operator,
+    count: ctx.count,
+    explicit: ctx.explicitCount,
+    kind: "operator",
+    register: scope.engine.registerName(scope),
+    target,
+  }
+  const end = buffer.beginUndoGroup()
+  try {
+    buffer.transaction(() => {
+      const result = operator(
+        {
+          end: buffer.positionAt(range.end),
+          finalEmpty: range.finalEmpty,
+          linewise: range.linewise,
+          start: buffer.positionAt(range.start),
+        },
+        { ...ctx, operator }
+      )
+      scope.session.operator = undefined
+      scope.session.count = ""
+      scope.engine.clearPrefix(scope)
+      scope.engine.resetColumn(scope)
+      if (result?.mode === "visual") {
+        end()
+        scope.engine.select(scope, buffer, range)
+      } else {
+        scope.state.visualAnchor = undefined
+        scope.state.visualAnchorByte = undefined
+        scope.state.visualLine = false
+        buffer.state.selection = undefined
+        scope.state.mode.set(result?.mode ?? "normal")
+        if (result?.position) buffer.cursor = buffer.offsetAt(result.position)
+        if (scope.state.mode.get() === "insert") {
+          scope.state.endInsert = end
+          if (recipe) scope.engine.startInsertion(scope, recipe, buffer, buffer.lines !== before)
+        } else {
+          if (recipe && buffer.lines !== before && !scope.session.replaying)
+            scope.shared.changes.last = recipe
+          end()
+          buffer.cursor = normalPosition(buffer, buffer.cursor)
+        }
+      }
+    })
+  } catch (error) {
+    end()
+    throw error
+  }
+}

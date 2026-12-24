@@ -4,9 +4,13 @@ import { expect, test, vi } from "vitest"
 import { TextBuffer } from "../../src/input/buffer.ts"
 import { BufferView } from "../../src/input/view.ts"
 import { replaceCharacters } from "../../src/input/vim/change.ts"
+import { Vim } from "../../src/input/vim/vim.ts"
 
 function context(buffer: TextBuffer, count = 1): VimContext {
+  const vim = new Vim()
   return {
+    vim,
+    api: vim.api,
     buf: buffer,
     view: new BufferView(buffer),
     count,

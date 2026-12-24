@@ -570,7 +570,7 @@ test("invalid and ambiguous character-find results fail without editing", () => 
   expect(vim.mode).toBe("normal")
 })
 
-test("an awaited find target uses literal punctuation instead of physical chord mappings", () => {
+test("an awaited find target uses literal punctuation instead of physical chord mappings", async () => {
   const registry = new Vim({ initialMode: "normal" })
   registry.map("<S-4>", () => ({ position: { line: 0, column: 0 } }))
   const { buffer, controller, send, view } = setup("a$b$c", 0, {}, registry)
@@ -590,6 +590,7 @@ test("an awaited find target uses literal punctuation instead of physical chord 
   }
   controller.capture!(event, view)
   expect(event.stopped).toBe(true)
+  await registry.waitForIdle()
   expect(buffer.cursor).toBe(1)
 })
 
