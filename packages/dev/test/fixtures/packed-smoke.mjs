@@ -34,6 +34,13 @@ assert.equal("emit" in field.buffer, false)
 assert.equal("on" in field.view, false)
 assert.equal("emit" in field.view, false)
 assert.equal(typeof defaultInputController.key, "function")
+const clearHighlight = field.view.highlight(
+  { start: { line: 0, column: 0 }, end: { line: 0, column: 3 } },
+  { style: (style) => style.primary.bold }
+)
+assert.equal(field.view.highlights.length, 1)
+clearHighlight()
+assert.equal(field.view.highlights.length, 0)
 field.buffer.insert("!")
 assert.equal(field.text, "draft!")
 field.undo()

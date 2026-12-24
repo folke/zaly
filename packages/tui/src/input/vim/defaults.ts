@@ -539,7 +539,12 @@ function operator(fn: Operator): VimOperator {
 }
 export const change = operator(operators.change)
 export const deleteText = operator(operators.delete)
-export const yank = operator(operators.yank)
+const yankOperator = operator(operators.yank)
+export const yank: VimOperator = (range, ctx) => {
+  const result = yankOperator(range, ctx)
+  ctx.view.highlight(range, { duration: 200 })
+  return result
+}
 export const nextWord = motion(motions.wordForward)
 export const innerWord = object(textObjects.innerWord)
 

@@ -432,3 +432,22 @@ test("Visual selection history is local to each view and survives focus changes"
   b.send("gv")
   expect(b.buf.selection).toEqual({ anchor: 0, head: 3 })
 })
+
+test("yank flashes its document range for 200ms without changing history", () => {
+  vi.useFakeTimers()
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim, "one two")
+  vim.focus = a.view
+  const undo = a.buf.saveHistory().undo.length
+  a.send("yiw")
+  expect(a.view.highlights.map(({ range }) => range)).toEqual([
+    { start: { line: 0, column: 0 }, end: { line: 0, column: 3 } },
+  ])
+  expect(a.buf.saveHistory().undo).toHaveLength(undo)
+  vi.advanceTimersByTime(199)
+  expect(a.view.highlights).toHaveLength(1)
+  vi.advanceTimersByTime(1)
+  expect(a.view.highlights).toHaveLength(0)
+  a.view.remove()
+  vi.useRealTimers()
+})

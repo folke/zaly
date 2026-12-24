@@ -30,6 +30,7 @@ import { TextBuffer } from "../input/buffer.ts"
 import { clipboard } from "../input/clipboard.ts"
 import { defaultInputController } from "../input/controller.ts"
 import { joinFragments, textFragment } from "../input/document.ts"
+import { highlightText } from "../input/highlight.ts"
 import { BufferView } from "../input/view.ts"
 import { stripAnsiBg } from "../style/ansi.ts"
 
@@ -648,11 +649,35 @@ export class Input extends Node<InputState, InputEvents> {
     const { column: col, row: index } = this.view.point(cursor)
     const rows = this.view.render(content)
     const selection = this.buffer.selection
+    const selected =
+      focused && selection ? this.view.selection(selection.anchor, selection.head) : []
+    for (const highlight of this.view.highlights) {
+      const style = highlight.style?.(ctx.style) ?? ctx.style.accent.inverse
+      const start = this.buffer.offsetAt(highlight.range.start)
+      const end = this.buffer.offsetAt(highlight.range.end)
+      for (const span of this.view.selection(start, end)) {
+        let ranges = [{ from: span.from, to: span.to }]
+        for (const mask of selected) {
+          if (mask.row !== span.row) continue
+          ranges = ranges.flatMap((part) => {
+            if (mask.to <= part.from || mask.from >= part.to) return [part]
+            return [
+              ...(mask.from > part.from ? [{ from: part.from, to: mask.from }] : []),
+              ...(mask.to < part.to ? [{ from: mask.to, to: part.to }] : []),
+            ]
+          })
+        }
+        for (const { from, to } of ranges) {
+          const text = rows[span.row] ?? ""
+          rows[span.row] =
+            sliceAnsi(text, 0, from) +
+            highlightText(span.empty ? " " : sliceAnsi(text, from, to), style) +
+            sliceAnsi(text, to)
+        }
+      }
+    }
     if (focused && selection) {
-      for (const { row, from, to, empty } of this.view.selection(
-        selection.anchor,
-        selection.head
-      )) {
+      for (const { row, from, to, empty } of selected) {
         if (empty) rows[row] = ctx.style.selection(" ")
         else {
           const text = rows[row] ?? ""

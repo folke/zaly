@@ -1,8 +1,10 @@
 import type { WrapMode } from "../layout/text.ts"
-import type { TextBuffer } from "./buffer.ts"
+import type { StyleBuilder } from "../style/builder.ts"
+import type { TextBuffer, BufferPosition } from "./buffer.ts"
 import type { BufferLine, BufferObject, BufferFragment } from "./document.ts"
 
 import { stringWidth, stripAnsi } from "@zaly/shared/ansi"
+import { createRoot, effect, signal } from "../core/reactive.ts"
 import { expandTabs, formatText } from "../layout/text.ts"
 import { graphemes } from "./buffer.ts"
 import { projectText } from "./document.ts"
@@ -40,6 +42,17 @@ export type BufferViewport = {
   indicator: boolean
 }
 export type BufferViewMotion = { position: number; column: number }
+export type BufferHighlightRange = {
+  readonly start: Readonly<BufferPosition>
+  readonly end: Readonly<BufferPosition>
+}
+export type BufferHighlightOptions = {
+  /** Resolve the overlay against the current render theme. Defaults to accent.inverse. */
+  style?: (style: StyleBuilder) => StyleBuilder
+  /** Expire after this many milliseconds; omitted highlights last until disposed or edited. */
+  duration?: number
+}
+export type BufferHighlight = Readonly<BufferHighlightOptions & { range: BufferHighlightRange }>
 
 /** Layout and navigation projection of a text buffer, independent of focus and terminal output. */
 export class BufferView<T = unknown> {
@@ -49,9 +62,13 @@ export class BufferView<T = unknown> {
   }
   remove(): void {
     if (this.signal.aborted) return
+    this.#clearHighlights()
     this.#lifetime.abort()
   }
   readonly buffer: TextBuffer<T>
+  readonly #highlights = signal<readonly BufferHighlight[]>([])
+  readonly #highlightDisposers = new Set<() => void>()
+  #highlightTracking = false
   #width = Infinity
   #wrap: WrapMode = "word"
   #tabWidth = 4
@@ -79,6 +96,65 @@ export class BufferView<T = unknown> {
     this.#objectText = (object) =>
       stripAnsi(opts.objectText?.(object) ?? "[object]").replace(/[\r\n]/g, " ")
     this.configure(opts)
+  }
+
+  /** Readonly reactive overlays for a renderer; selection remains a separate layer. */
+  get highlights(): readonly BufferHighlight[] {
+    return this.#highlights.get()
+  }
+
+  /** Add a document-range overlay. The returned disposer is idempotent. */
+  highlight(range: BufferHighlightRange, opts: BufferHighlightOptions = {}): () => void {
+    if (this.signal.aborted) throw new Error("View has been removed")
+    const start = this.buffer.offsetAt(range.start)
+    const end = this.buffer.offsetAt(range.end)
+    if (end < start || this.buffer.snap(start) !== start || this.buffer.snap(end) !== end)
+      throw new Error("Invalid highlight range")
+    if (opts.duration !== undefined && (!Number.isFinite(opts.duration) || opts.duration < 0))
+      throw new Error("Invalid highlight duration")
+    if (start === end || opts.duration === 0) return () => {}
+    if (!this.#highlightTracking) {
+      this.#highlightTracking = true
+      const dispose = createRoot((cleanup) => {
+        let lines = this.buffer.lines
+        effect(() => {
+          const next = this.buffer.lines
+          if (lines !== next) {
+            lines = next
+            this.#clearHighlights()
+          }
+        })
+        return cleanup
+      })
+      this.signal.addEventListener("abort", dispose, { once: true })
+    }
+    const item: BufferHighlight = Object.freeze({
+      ...opts,
+      range: Object.freeze({
+        end: Object.freeze({ ...range.end }),
+        start: Object.freeze({ ...range.start }),
+      }),
+    })
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let disposed = false
+    const dispose = () => {
+      if (disposed) return
+      disposed = true
+      if (timer !== undefined) clearTimeout(timer)
+      this.#highlightDisposers.delete(dispose)
+      this.#highlights.set((items) => items.filter((entry) => entry !== item))
+    }
+    this.#highlightDisposers.add(dispose)
+    this.#highlights.set((items) => [...items, item])
+    if (opts.duration !== undefined) {
+      timer = setTimeout(dispose, opts.duration)
+      timer.unref()
+    }
+    return dispose
+  }
+
+  #clearHighlights(): void {
+    for (const dispose of this.#highlightDisposers) dispose()
   }
 
   get width(): number {

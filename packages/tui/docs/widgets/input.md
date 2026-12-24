@@ -142,6 +142,33 @@ explicitly removed.
 With wrapping disabled, long rows remain single logical rows and are clipped
 by the parent; the view does not horizontally scroll them.
 
+### Transient highlights
+
+Commands can add view-local document-range overlays without changing the buffer
+selection, cursor, or history:
+
+```ts
+const editor = input({ value: "hello" })
+const clear = editor.view.highlight(
+  { start: { line: 0, column: 0 }, end: { line: 0, column: 3 } },
+  { style: (style) => style.primary.bold, duration: 200 }
+)
+clear() // Optional early removal; safe to call more than once.
+```
+
+Ranges use zero-based logical positions and an exclusive end at grapheme
+boundaries. The style callback receives the current render's theme-bound
+`StyleBuilder`; omit it to use `style.accent.inverse`. Styles overlay
+syntax formatting, and Visual selection takes precedence. Wrapping, tabs,
+Unicode, and complete inline-object labels use the normal view projection.
+
+Omit `duration` for a persistent highlight, retaining the disposer to replace
+live matching-paren highlights as the cursor moves. Document edits, undo/redo
+or loads that change the document, and view disposal clear highlights and cancel
+their timers. Cursor/selection changes do not clear them. Empty ranges and a
+zero duration are no-ops. `view.highlights` is a readonly reactive list for
+custom renderers; highlight state belongs to the view, not the document.
+
 ## Input events
 
 Editing notifications belong to the renderer's `InputRouter`, independently of
@@ -265,6 +292,7 @@ In Normal mode, `D` and `C` delete/change through the end of the line, `X`
 deletes backward, `s` substitutes characters, and `S` substitutes whole lines
 while retaining indentation. `Y` yanks through the end of the line (`y$`),
 matching Neovim's clean default. These commands accept counts and register prefixes.
+Yanks flash the captured range for 200 ms using `style.accent.inverse`.
 
 `r{char}` replaces counted graphemes on the current line without yanking the
 replaced text. It validates the full count before editing and undoes as one edit.

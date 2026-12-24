@@ -185,6 +185,23 @@ export type BufferFragment<T = unknown> = {
 };
 
 // @public (undocumented)
+export type BufferHighlight = Readonly<BufferHighlightOptions & {
+    range: BufferHighlightRange;
+}>;
+
+// @public (undocumented)
+export type BufferHighlightOptions = {
+    style?: (style: StyleBuilder) => StyleBuilder;
+    duration?: number;
+};
+
+// @public (undocumented)
+export type BufferHighlightRange = {
+    readonly start: Readonly<BufferPosition>;
+    readonly end: Readonly<BufferPosition>;
+};
+
+// @public (undocumented)
 export type BufferHistory<T = unknown> = {
     snapshot: BufferSnapshot<T>;
     undo: BufferSnapshot<T>[];
@@ -265,6 +282,8 @@ export class BufferView<T = unknown> {
     formatObjects(format: (label: string) => string): string;
     // (undocumented)
     fragmentText(fragment: BufferFragment<T>): string;
+    highlight(range: BufferHighlightRange, opts?: BufferHighlightOptions): () => void;
+    get highlights(): readonly BufferHighlight[];
     logicalMotion(position: number, delta: number, column?: number): BufferViewMotion;
     moveVertical(delta: -1 | 1): boolean;
     point(position?: number): BufferPoint;
