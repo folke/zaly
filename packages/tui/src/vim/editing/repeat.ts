@@ -198,13 +198,19 @@ export function repeatChange(scope: VimTarget, ctx: VimContext): void {
       repeatVisual(scope, change.visual, ctx, {
         apply: () => {
           scope.shared.changes.last = { ...change, count }
-          scope.engine.paste(scope, next(), change.following, change.register)
+          scope.engine.paste(scope, next(), change.register, {
+            following: change.following,
+            transform: change.transform,
+          })
         },
         override,
       })
     else {
       if (change.visual) scope.engine.selectExtent(scope, change.visual, ctx, override)
-      scope.engine.paste(scope, next(), change.following, change.register)
+      scope.engine.paste(scope, next(), change.register, {
+        following: change.following,
+        transform: change.transform,
+      })
     }
   } else if (change.kind === "insert") {
     const entry = change.entry ?? (() => ({ mode: "insert" as const }))

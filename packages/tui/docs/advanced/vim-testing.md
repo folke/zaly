@@ -1,8 +1,9 @@
 # Testing Vim against Neovim
 
 The Vim compatibility baseline is Neovim's `--clean` behavior, including its
-built-in default mappings. Zaly-specific attachment and paste-marker behavior
-is tested separately in the input widget tests.
+built-in default mappings. Zaly-specific attachment behavior is tested separately in the input widget
+tests. Optional QOL mappings from `src/vim/extras.ts` are tested in
+`test/vim/extras.test.ts`; the clean replayer never registers those extras.
 
 ## Implementation layout
 
@@ -10,7 +11,7 @@ Vim lives in `src/vim/`, with its public facade and API at the top level:
 
 - `core/` handles command execution, mappings, and typed state.
 - `editing/` applies edits and manages selections, undo groups, and repeat recipes.
-- `builtin/` implements standard Vim commands; `builtin/builtin.ts` registers their mappings.
+- `builtin/` implements standard Vim commands; `builtin/builtin.ts` exposes `registerBuiltins` to register their mappings.
 
 Generic buffer, view, clipboard, and editing APIs live separately in `src/input/`.
 Vim-specific tests and oracle fixtures live in `test/vim/`; Input-widget integration

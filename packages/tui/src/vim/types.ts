@@ -37,6 +37,13 @@ export type VimContext = {
   yank: (value: VimRegister) => void
 }
 
+/** Register transformation evaluated at the put's target, including semantic replay. */
+export type VimPutTransform = (register: Readonly<VimRegister>, ctx: VimContext) => VimRegister
+export type VimPutOptions = {
+  following?: boolean
+  transform?: VimPutTransform
+}
+
 export type VimState = {
   readonly mode?: VimMode
   readonly operator?: Readonly<{

@@ -267,9 +267,6 @@ The initial bindings include:
   current line and advances the cursor; Visual `u`, `U`, and `~` transform the
   selection. Case edits use simple Unicode mappings and leave attachment objects intact.
 - Visual `o`/`O` swap the active endpoint; `gv` restores the previous Visual area.
-- `zo` expands the text paste marker under the cursor; `zO` expands all text paste
-  markers in the draft. Both stay in Normal mode, preserve the cursor's logical
-  location, leave image/file attachments untouched, and undo as one edit.
 - Word objects (`iw/aw`, `iW/aW`) and inner/around parentheses, brackets,
   braces, quotes, and backticks. Bracket objects support nesting.
 - Paragraph motions `{`/`}` and inner/around paragraph objects (`ip/ap`).
@@ -405,7 +402,8 @@ before queued IO starts. `readClipboard(view)` prepares content using that view'
 attachment policy and text-collapse thresholds without consulting widget focus.
 Without a view, it reads text only. `input.readClipboard()` is a convenience
 wrapper over the same shared function. Repeated Vim puts insert separate
-markers; `zo` expands one under the cursor and `zO` expands all. Pass `{ collapseText: false }` to
+markers; with `registerExtras(vim)`, `zo` expands one under the cursor and `zO`
+expands all. Pass `{ collapseText: false }` to
 `input.readClipboard()` to leave text uncollapsed for the caller to handle.
 Plain text infers linewise puts from a trailing newline; reads matching the Vim
 instance's last clipboard write preserve that write's kind. IO is ordered so a put waits
@@ -417,6 +415,39 @@ or controller replacement; consecutive `p/P` commands stay ordered.
 Search, macros, numbered registers, uppercase register append, blockwise
 selection, and `%` matching for comment delimiters/preprocessor directives are
 not implemented.
+
+### Optional extras
+
+`new Vim()` registers standard mappings through `registerBuiltins`. Zaly's QOL
+mappings are opt-in for embedders and enabled by the Zaly CLI:
+
+```ts
+import { Vim, registerExtras } from "@zaly/tui/vim"
+
+const vim = new Vim()
+const removeExtras = registerExtras(vim)
+// removeExtras() unregisters this set and reveals any underlying mappings.
+```
+
+All extra mappings below run in Normal mode:
+
+| Mapping | Placement | Behavior |
+| --- | --- | --- |
+| `]p` / `[p` | Below / above | Put linewise, matching the first pasted line's indentation to the current line. |
+| `>p` / `>P` | Below / above | Put aligned lines, then shift the pasted lines one level right. |
+| `<p` / `<P` | Below / above | Put aligned lines, then shift the pasted lines one level left. |
+| `]<space>` / `[<space>` | Below / above | Add blank lines, retaining the caret on its current character. |
+| `zo` / `zO` | Current marker / all markers | Expand collapsed text pastes without expanding image/file attachments. |
+
+Aligned puts preserve relative indentation and empty lines, use the target
+view's tab width and `vim.opt` indentation settings, and do not modify their
+source register. They accept register prefixes and counts, preserve rich
+attachment fragments, and repeat semantically with `.` at the new target's
+indentation. Blank-line mappings also accept counts and `.`. Each edit undoes
+as one operation. Paste-marker expansion preserves the cursor's logical
+location and leaves registers unchanged.
+
+Extras are excluded from Neovim-clean conformance tests and have separate tests.
 
 ### Shared options and function mappings
 
@@ -502,7 +533,11 @@ Other explicit operations include `operator(view, fn, motion?)`, `setMode(view, 
 options)`, `put(view, following?)`, `replace(view, character)`, `repeat(view)`,
 `swapSelection(view)`, `restoreSelection(view)`, and `cancel(view)`. Buffer edits
 include `insert(buffer, text)`, `insertFragment(buffer, fragment)`, and
-`transaction(buffer, fn)`. Attachment/clipboard preparation is shared with the
+`transaction(buffer, fn)`. `put` also accepts `{ following?, transform? }`: a
+pure `transform(register, ctx)` callback prepares a derived register without
+changing the stored register or the buffer. It runs at the actual target,
+including deferred clipboard reads and dot replay.
+Attachment/clipboard preparation is shared with the
 ordinary Input editing API and is not restricted to Vim mode.
 
 `vim.api` targets the supplied buffer/view; `ctx.api` additionally enforces the

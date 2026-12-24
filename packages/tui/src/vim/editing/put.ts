@@ -1,7 +1,7 @@
 import type { TextBuffer, BufferFragment } from "../../input/buffer.ts"
 import type { VimTarget } from "../core/state.ts"
 import type { VimRegister } from "../registers.ts"
-import type { VimContext } from "../types.ts"
+import type { VimContext, VimPutOptions } from "../types.ts"
 
 import {
   documentText,
@@ -13,11 +13,16 @@ import {
 import { lineRange, normalPosition } from "../positions.ts"
 import { visualPoint } from "./visual.ts"
 
-export function paste(scope: VimTarget, ctx: VimContext, following: boolean, name: string): void {
+export function paste(
+  scope: VimTarget,
+  ctx: VimContext,
+  name: string,
+  { following = true, transform }: VimPutOptions = {}
+): void {
   const { buf: buffer } = ctx
   if (name !== "+") {
     const register = scope.shared.registers.get(name)
-    if (register) put(scope, ctx, { following, name, register })
+    if (register) put(scope, ctx, { following, name, register, transform })
     return
   }
   let batch = scope.session.putBatch
@@ -52,7 +57,7 @@ export function paste(scope: VimTarget, ctx: VimContext, following: boolean, nam
       put(
         scope,
         { ...ctx, cursor: buffer.positionAt(buffer.cursor), offset: buffer.cursor },
-        { following, name, register }
+        { following, name, register, transform }
       )
       target.revision = buffer.revision
       target.snapshot = buffer.snapshot()
@@ -143,7 +148,13 @@ export function put(
     following,
     register,
     name,
-  }: { following: boolean; register: Readonly<VimRegister>; name: string }
+    transform,
+  }: {
+    following: boolean
+    register: Readonly<VimRegister>
+    name: string
+    transform?: VimPutOptions["transform"]
+  }
 ): void {
   const { buf: buffer, count, offset: cursor } = ctx
   const before = buffer.lines
@@ -151,15 +162,23 @@ export function put(
     scope.state.mode.get() === "visual" ? scope.engine.visualTarget(scope, ctx) : undefined
   const record = () => {
     if (!scope.session.replaying && buffer.lines !== before)
-      scope.shared.changes.last = { count, following, kind: "put", register: name, visual }
+      scope.shared.changes.last = {
+        count,
+        following,
+        kind: "put",
+        register: name,
+        transform,
+        visual,
+      }
   }
-  let payload = register.fragment ?? textFragment(register.text)
-  if (register.linewise && !documentText(payload.lines).endsWith("\n"))
+  const value = transform ? transform(register, ctx) : register
+  let payload = value.fragment ?? textFragment(value.text)
+  if (value.linewise && !documentText(payload.lines).endsWith("\n"))
     payload = joinFragments(payload, textFragment("\n"))
   let fragment = joinFragments(...Array.from({ length: count }, () => payload))
   if (scope.state.mode.get() === "visual") {
     replaceSelection(scope, buffer, fragment, {
-      linewise: register.linewise,
+      linewise: value.linewise,
       saveReplaced: following,
     })
     record()
@@ -167,7 +186,7 @@ export function put(
   }
   if (!fragmentLength(payload)) return
   let at = following ? buffer.after(cursor) : cursor
-  if (register.linewise) {
+  if (value.linewise) {
     const line = lineRange(buffer.text, cursor)
     at = following ? line.end : line.start
     if (at === buffer.length && at > 0 && !buffer.text.endsWith("\n"))
@@ -181,7 +200,7 @@ export function put(
   buffer.replaceFragment(at, at, fragment)
   buffer.cursor = normalPosition(
     buffer,
-    register.linewise ? at + Number(leadingNewline) : buffer.before(at + length)
+    value.linewise ? at + Number(leadingNewline) : buffer.before(at + length)
   )
   record()
 }

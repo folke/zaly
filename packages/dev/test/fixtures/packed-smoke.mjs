@@ -28,7 +28,13 @@ pasteText(plainView, "one\ntwo")
 assert.equal(plainBuffer.text, "one\ntwo")
 assert.equal(plainBuffer.objects.length, 0)
 plainView.remove()
-const { Vim, nextWord, vimKeys: parseVimKeys } = await import("@zaly/tui/vim")
+const {
+  Vim,
+  nextWord,
+  registerBuiltins,
+  registerExtras,
+  vimKeys: parseVimKeys,
+} = await import("@zaly/tui/vim")
 const { canonical, keyMatches } = await import("@zaly/tui/keys")
 assert.equal(canonical("C-H"), "ctrl-shift-h")
 assert.equal(canonical("Ctrl-Escape"), "ctrl-esc")
@@ -133,6 +139,8 @@ assert.equal(field.text, "X[Image #1]")
 assert.deepEqual(field.consume(), { value: "X", attachments: [clipboardImage] })
 field.controller = controller
 controller.focus(field.view)
+assert.equal(typeof registerBuiltins, "function")
+const removeExtras = registerExtras(vim)
 for (const keys of ["zo", "zO"]) {
   const pasted = "a\nb\nc\nd\ne\nf"
   field.buffer.load("")
@@ -145,6 +153,40 @@ for (const keys of ["zo", "zO"]) {
   field.undo()
   assert.match(field.text, /\[Pasted text #\d+ \+6 lines\]/)
 }
+vim.opt.expandTab = true
+vim.opt.shiftWidth = 2
+for (const [keys, indent] of [
+  ["]p", 2],
+  ["[p", 2],
+  [">p", 4],
+  [">P", 4],
+  ["<lt>p", 0],
+  ["<lt>P", 0],
+]) {
+  field.replace("  target", 0)
+  vimKeys(controller, `"a${keys}`)
+  const pasted = `${" ".repeat(indent)}one`
+  assert.equal(
+    field.text,
+    keys === "[p" || keys.endsWith("P") ? `${pasted}\n  target` : `  target\n${pasted}`
+  )
+  vimKeys(controller, "u")
+  assert.equal(field.text, "  target")
+}
+field.replace("abc", 1)
+vimKeys(controller, "[<space>")
+assert.equal(field.text, "\nabc")
+assert.equal(field.buffer.cursor, 2)
+vimKeys(controller, "]<space>")
+assert.equal(field.text, "\nabc\n")
+assert.equal(field.buffer.cursor, 2)
+removeExtras()
+assert.equal(
+  vim.maps.some((map) => map.keys === "zo"),
+  false
+)
+vim.opt.expandTab = false
+vim.opt.shiftWidth = 0
 field.replace("one\ntwo\n\nthree", 0)
 vimKeys(controller, '""yip')
 const paragraphRegister = await vim.getRegister('"')

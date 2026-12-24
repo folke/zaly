@@ -385,3 +385,31 @@ test("queued Vim clipboard reads keep their target policy without calling Input.
     b.view.remove()
   }
 })
+
+test("the CLI enables extras for aligned puts, blank lines, and paste expansion", async () => {
+  const { app } = await fixture({ enabled: true, clipboard: false })
+  const composer = await createComposer(app)
+  const field = composer.ui.mount(app.renderer.mountCtx("ui"))
+  const vim = app.vim!
+  vim.opt.expandTab = true
+  vim.opt.shiftWidth = 2
+  field.replace("word", 0)
+  press(field, "esc", "y", "i", "w")
+  field.replace("  target", 2)
+  press(field, ">", "p")
+  await vim.waitForIdle()
+  expect(field.text).toBe("  target\n    word")
+  const cursor = field.buffer.cursor
+  press(field, "[", " ")
+  expect(field.text).toBe("  target\n\n    word")
+  expect(field.buffer.cursor).toBe(cursor + 1)
+  field.replace("", 0)
+  field.paste("one\ntwo\nthree\nfour\nfive\nsix")
+  field.buffer.cursor = 0
+  expect(field.text).toContain("[Pasted text")
+  press(field, "z", "o")
+  expect(field.text).toBe("one\ntwo\nthree\nfour\nfive\nsix")
+  expect(await vim.getRegister()).toMatchObject({ text: "word" })
+  field.unmount()
+  field.buffer.remove()
+})

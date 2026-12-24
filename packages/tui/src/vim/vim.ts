@@ -19,7 +19,7 @@ import type { VimVariables } from "./variables.ts"
 import { Emitter } from "@zaly/shared"
 import { createStore, signal } from "../core/reactive.ts"
 import { createVimApi } from "./api.ts"
-import { registerDefaults } from "./builtin/builtin.ts"
+import { registerBuiltins } from "./builtin/builtin.ts"
 import { engine } from "./core/engine.ts"
 import { vimKeys } from "./core/keys.ts"
 import { createTarget } from "./core/state.ts"
@@ -69,7 +69,7 @@ export class Vim {
   readonly #initialMode: "normal" | "insert"
 
   #id = 0
-  #defaults = true
+  #registeringBuiltins = true
 
   constructor({
     initialMode = "insert",
@@ -143,8 +143,8 @@ export class Vim {
       this.attach(view)
       return this.#targets.get(view)!
     })
-    registerDefaults(this)
-    this.#defaults = false
+    registerBuiltins(this)
+    this.#registeringBuiltins = false
   }
 
   /** Instance options; opts remains a compatibility alias. */
@@ -246,7 +246,7 @@ export class Vim {
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- Runtime validation for JavaScript callers.
       if (!mode) throw new Error("Unknown Vim mapping mode")
       return {
-        builtin: this.#defaults,
+        builtin: this.#registeringBuiltins,
         desc: opts.desc,
         id: ++this.#id,
         keys,

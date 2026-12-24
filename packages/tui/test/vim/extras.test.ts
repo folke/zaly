@@ -1,0 +1,244 @@
+import type { VimOptions, VimRegister } from "../../src/vim/index.ts"
+
+import { afterEach, expect, test, vi } from "vitest"
+import { graphemes, TextBuffer } from "../../src/input/buffer.ts"
+import { BufferView } from "../../src/input/view.ts"
+import { Vim, registerExtras, vimKeys } from "../../src/vim/index.ts"
+
+const buffers: TextBuffer[] = []
+afterEach(() => {
+  for (const buffer of buffers.splice(0)) buffer.remove()
+})
+
+function setup(text: string, opts: VimOptions = {}, extras = true) {
+  const buffer = new TextBuffer({ text, cursor: 0 })
+  buffers.push(buffer)
+  const vim = new Vim({ initialMode: "normal", expandTab: true, shiftWidth: 2, ...opts })
+  const remove = extras ? registerExtras(vim) : () => {}
+  const view = new BufferView(buffer, { tabWidth: opts.tabWidth ?? 4 })
+  const controller = vim.controller()
+  controller.focus!(view)
+  const send = (keys: string) => {
+    for (const token of vimKeys(keys)) {
+      const key = {
+        alt: false,
+        ctrl: token.startsWith("ctrl-"),
+        meta: false,
+        shift: false,
+        name: token,
+        pattern: token,
+        text: [...graphemes.segment(token)].length === 1 ? token : undefined,
+        stopped: false,
+        stop() {
+          this.stopped = true
+        },
+      }
+      controller.capture!(key, view)
+      if (!key.stopped) controller.key(key, view)
+    }
+  }
+  const seed = (register: VimRegister, name = '"') => {
+    const off = vim.map("q", (ctx) => ctx.yank(register))
+    send(`"${name}q`)
+    off()
+  }
+  return { buffer, vim, view, send, seed, remove }
+}
+
+test("clean Vim has no extras and registration is reversible", () => {
+  const { vim, buffer, send } = setup("one", {}, false)
+  const keys = ["]p", "[p", ">p", ">P", "<lt>p", "<lt>P", "]<space>", "[<space>", "zo", "zO"]
+  for (const key of keys) expect(vim.maps.some((map) => map.keys === key)).toBe(false)
+  const remove = registerExtras(vim)
+  for (const key of keys) expect(vim.maps.some((map) => map.keys === key)).toBe(true)
+  remove()
+  for (const key of keys) expect(vim.maps.some((map) => map.keys === key)).toBe(false)
+  send(">>")
+  expect(buffer.text).toBe("  one")
+})
+
+test.each([
+  ["]p", "    first\n      nested\n    last"],
+  ["[p", "    first\n      nested\n    last"],
+  [">p", "      first\n        nested\n      last"],
+  [">P", "      first\n        nested\n      last"],
+  ["<lt>p", "  first\n    nested\n  last"],
+  ["<lt>P", "  first\n    nested\n  last"],
+] as const)(
+  "%s puts linewise at the selected indentation without changing the register",
+  async (keys, pasted) => {
+    const onYank = vi.fn()
+    const { buffer, vim, seed, send } = setup("    target\nend", { onYank })
+    const register = { text: "  first\n    nested\n  last", linewise: false }
+    seed(register, "a")
+    const stored = await vim.getRegister("a")
+    onYank.mockClear()
+    send(`"a${keys}`)
+    const above = keys === "[p" || keys.endsWith("P")
+    expect(buffer.text).toBe(above ? `${pasted}\n    target\nend` : `    target\n${pasted}\nend`)
+    expect(vim.mode).toBe("normal")
+    expect(await vim.getRegister("a")).toEqual(stored)
+    expect(onYank).not.toHaveBeenCalled()
+    send("u")
+    expect(buffer.text).toBe("    target\nend")
+    send("<ctrl-r>")
+    expect(buffer.text).toContain(pasted)
+  }
+)
+
+test("counts copy the complete aligned payload and keep blank lines unindented", () => {
+  const { buffer, seed, send } = setup("  target")
+  seed({ text: "x\n\n  y\n", linewise: true })
+  send("2]p")
+  expect(buffer.text).toBe("  target\n  x\n\n    y\n  x\n\n    y")
+})
+
+test("less-indented puts clamp each line at zero", () => {
+  const { buffer, seed, send } = setup("target")
+  seed({ text: "  x\ny", linewise: false })
+  send("<lt>p")
+  expect(buffer.text).toBe("target\nx\ny")
+})
+
+test("puts use the target view's tab width and current shift options", () => {
+  const { buffer, view, vim, seed, send } = setup("\t target", { expandTab: false, shiftWidth: 0 })
+  view.configure({ tabWidth: 8 })
+  seed({ text: "x\n  y\n", linewise: true })
+  send(">p")
+  expect(buffer.text).toBe("\t target\n\t\t x\n\t\t   y")
+  vim.opt.expandTab = true
+  vim.opt.shiftRound = true
+  buffer.replace("   target", 0)
+  send(">p")
+  expect(buffer.text).toBe("   target\n        x\n        y")
+})
+
+test("dot realigns the original register at the new target", async () => {
+  const { buffer, vim, seed, send } = setup("  one\n    two")
+  seed({ text: "x", linewise: false })
+  send(">p")
+  expect(buffer.text).toBe("  one\n    x\n    two")
+  send("j.")
+  await vim.waitForIdle()
+  expect(buffer.text).toBe("  one\n    x\n    two\n      x")
+})
+
+test.each(["]<space>", "[<space>"])(
+  "%s adds counted blank lines without moving off the current character",
+  async (keys) => {
+    const { buffer, vim, send } = setup("  abc\nnext")
+    buffer.cursor = 3
+    send(`2${keys}`)
+    const above = keys.startsWith("[")
+    expect(buffer.text).toBe(above ? "\n\n  abc\nnext" : "  abc\n\n\nnext")
+    expect(buffer.cursor).toBe(above ? 5 : 3)
+    expect(buffer.text[buffer.cursor]).toBe("b")
+    expect(vim.mode).toBe("normal")
+    send(".")
+    await vim.waitForIdle()
+    expect(buffer.cursor).toBe(above ? 7 : 3)
+    expect(buffer.text[buffer.cursor]).toBe("b")
+    send("u")
+    expect(buffer.cursor).toBe(above ? 5 : 3)
+  }
+)
+
+test.each(["]<space>", "[<space>"])("%s handles empty and unterminated last lines", (keys) => {
+  const { buffer, send } = setup("")
+  send(keys)
+  expect(buffer.text).toBe("\n")
+  buffer.replace("one", 1)
+  send(keys)
+  expect(buffer.text).toBe(keys.startsWith("[") ? "\none" : "one\n")
+  expect(buffer.text[buffer.cursor]).toBe("n")
+})
+
+test("extras preserve normal shift operators and uppercase P behavior", () => {
+  const { buffer, seed, send } = setup("one\ntwo")
+  seed({ text: "X", linewise: false })
+  send(">j")
+  expect(buffer.text).toBe("  one\n  two")
+  send("u2>>")
+  expect(buffer.text).toBe("  one\n  two")
+  send("<lt><lt>")
+  expect(buffer.text).toBe("one\n  two")
+  send("P")
+  expect(buffer.text).toBe("Xone\n  two")
+})
+
+test("rich clipboard puts reuse prepared fragments and preserve attachment payloads", async () => {
+  const source = new TextBuffer()
+  const image = { type: "image", path: "/tmp/image.png", data: new Uint8Array([1, 2]) }
+  source.insertObject(image)
+  const fragment = source.extract()
+  source.remove()
+  const read = vi.fn(() => fragment)
+  const write = vi.fn()
+  const { buffer, vim, send } = setup("  target", {
+    clipboard: { read, write },
+    defaultRegister: "+",
+  })
+  send("]p")
+  await vim.waitForIdle()
+  expect(buffer.objects).toHaveLength(1)
+  expect(buffer.objects[0].object.data).toBe(image)
+  expect(buffer.text).toBe("  target\n  \ufffc")
+  send(".")
+  await vim.waitForIdle()
+  expect(buffer.objects).toHaveLength(2)
+  expect(buffer.objects[1].object.data).toBe(image)
+  expect(buffer.objects[1].object.id).not.toBe(buffer.objects[0].object.id)
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(write).not.toHaveBeenCalled()
+  send("u")
+  expect(buffer.objects).toHaveLength(1)
+})
+
+test("blank lines and expansion leave registers and clipboard untouched", async () => {
+  const read = vi.fn(() => "clipboard")
+  const write = vi.fn()
+  const { buffer, vim, send } = setup("a", { clipboard: { read, write }, defaultRegister: "+" })
+  buffer.cursor = buffer.length
+  buffer.insertObject({ type: "paste", text: "one\ntwo" })
+  buffer.cursor = 0
+  send("]<space>zO")
+  await vim.waitForIdle()
+  expect(buffer.text).toBe("aone\ntwo\n")
+  expect(buffer.cursor).toBe(0)
+  expect(read).not.toHaveBeenCalled()
+  expect(write).not.toHaveBeenCalled()
+})
+
+test("empty registers do not insert blank lines", () => {
+  const { buffer, seed, send } = setup("one")
+  seed({ text: "", linewise: false })
+  send("]p")
+  expect(buffer.text).toBe("one")
+})
+
+test("blank-line extras retain a caret on an atomic attachment", () => {
+  const { buffer, send } = setup("")
+  const image = buffer.insertObject({ type: "image", path: "/tmp/image.png" })
+  buffer.cursor = 0
+  send("[<space>]<space>")
+  expect(buffer.text).toBe("\n\ufffc\n")
+  expect(buffer.cursor).toBe(1)
+  expect(buffer.objectAt(buffer.cursor)?.id).toBe(image.id)
+})
+
+test("delayed aligned puts do not edit an externally changed draft", async () => {
+  let finish!: (value: string) => void
+  const content = new Promise<string>((resolve) => {
+    finish = resolve
+  })
+  const read = vi.fn(() => content)
+  const { buffer, vim, send } = setup("  target", {
+    defaultRegister: "+",
+    clipboard: { read, write() {} },
+  })
+  send(">p")
+  buffer.replace("changed", 0)
+  finish("old clipboard")
+  await vim.waitForIdle()
+  expect(buffer.text).toBe("changed")
+})

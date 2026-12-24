@@ -1,5 +1,5 @@
 import type { BufferFragment, BufferSnapshot, TextBuffer } from "../../input/buffer.ts"
-import type { VimContext, VimMap, VimOperator } from "../types.ts"
+import type { VimContext, VimMap, VimOperator, VimPutTransform } from "../types.ts"
 
 import { graphemes } from "../../input/buffer.ts"
 import { documentText, sliceFragment } from "../../input/document.ts"
@@ -55,6 +55,7 @@ export type InsertChange = {
 export type PutChange = {
   kind: "put"
   following: boolean
+  transform?: VimPutTransform
   register: string
   count: number
   visual?: Extract<ChangeTarget, { kind: "visual" | "visual-program" }>

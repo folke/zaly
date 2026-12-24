@@ -18,7 +18,7 @@ export class AppInput {
 
   async update(): Promise<void> {
     if (this.#app.$.vim.enabled && !this.#vim) {
-      const { Vim } = await import("@zaly/tui/vim")
+      const { Vim, registerExtras } = await import("@zaly/tui/vim")
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- Settings/instance may change while importing.
       if (!this.#app.$.vim.enabled || this.#vim) return
       const vim = new Vim({
@@ -30,6 +30,7 @@ export class AppInput {
         initialMode: "insert",
         onError: (error) => this.#app.ctx.logger.error(error),
       })
+      registerExtras(vim)
       this.#vim = vim
       this.#app.state.vim = {
         get mode() {

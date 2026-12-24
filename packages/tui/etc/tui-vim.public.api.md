@@ -42,7 +42,10 @@ export const lowerCase: VimOperator;
 export const nextWord: (ctx: VimContext) => VimMotionResult;
 
 // @public
-export function registerDefaults(vim: Vim): void;
+export function registerBuiltins(vim: Vim): void;
+
+// @public
+export function registerExtras(vim: Vim): () => void;
 
 // @public (undocumented)
 export function repeatFind(ctx: VimContext, reverse?: boolean): void;
@@ -128,7 +131,7 @@ export interface VimApi {
     // (undocumented)
     preparePaste: typeof preparePaste;
     // (undocumented)
-    put: (view: BufferView, following?: boolean) => void;
+    put: (view: BufferView, options?: boolean | VimPutOptions) => void;
     // (undocumented)
     readClipboard: typeof readClipboard;
     // (undocumented)
@@ -250,6 +253,15 @@ export type VimOptionValues = {
 
 // @public (undocumented)
 export type VimPosition = BufferPosition;
+
+// @public (undocumented)
+export type VimPutOptions = {
+    following?: boolean;
+    transform?: VimPutTransform;
+};
+
+// @public
+export type VimPutTransform = (register: Readonly<VimRegister>, ctx: VimContext) => VimRegister;
 
 // @public
 export type VimRange = {

@@ -16,7 +16,7 @@ import { replaceCharacter } from "./replace.ts"
 import { sentenceMotion, sentenceObject } from "./sentence.ts"
 
 /** Built-ins use exactly the same function/result mapping API as user mappings. */
-export function registerDefaults(vim: Vim): void {
+export function registerBuiltins(vim: Vim): void {
   const movement = ["n", "v", "o"] as const
   for (const [keys, name] of Object.entries({
     " ": "right",
@@ -211,37 +211,6 @@ export function registerDefaults(vim: Vim): void {
   vim.map("p", (ctx) => ctx.api.put(ctx.view), { mode: ["n", "v"] })
   vim.map("P", (ctx) => ctx.api.put(ctx.view, false), { mode: ["n", "v"] })
   vim.map("x", (ctx) => ctx.api.operator(ctx.view, deleteText), { mode: "v" })
-  for (const keys of ["zo", "zO"]) {
-    vim.map(
-      keys,
-      (ctx) => {
-        const pastes = ctx.buf.objects.flatMap(({ offset, object: { data } }) => {
-          if (
-            (keys === "zo" && offset !== ctx.offset) ||
-            !data ||
-            typeof data !== "object" ||
-            !("type" in data) ||
-            data.type !== "paste" ||
-            !("text" in data) ||
-            typeof data.text !== "string"
-          )
-            return []
-          return [{ offset, text: data.text }]
-        })
-        if (!pastes.length) return
-        let cursor = ctx.offset
-        ctx.buf.transaction(() => {
-          for (const { offset, text } of pastes.toReversed()) {
-            ctx.buf.setRange(offset, offset + 1, text)
-            if (offset < ctx.offset) cursor += text.length - 1
-          }
-          ctx.buf.cursor = cursor
-        })
-        ctx.api.setMode(ctx.view, "normal")
-      },
-      { desc: keys === "zo" ? "Expand pasted text" : "Expand all pasted text" }
-    )
-  }
   vim.map("x", "dl")
   vim.map(".", (ctx) => ctx.api.repeat(ctx.view))
   vim.map("<esc>", (ctx) => ctx.api.setMode(ctx.view, "normal"), { mode: ["i", "v", "o"] })

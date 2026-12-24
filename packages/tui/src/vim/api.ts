@@ -2,7 +2,14 @@ import type { BufferPosition, TextBuffer } from "../input/buffer.ts"
 import type { BufferFragment } from "../input/document.ts"
 import type { BufferView } from "../input/view.ts"
 import type { VimTarget } from "./core/state.ts"
-import type { VimMode, VimMotionResult, VimOperator, VimRange, VimMapping } from "./types.ts"
+import type {
+  VimMode,
+  VimMotionResult,
+  VimOperator,
+  VimRange,
+  VimMapping,
+  VimPutOptions,
+} from "./types.ts"
 import type { Vim } from "./vim.ts"
 
 import { prepareAttachment, preparePaste, readClipboard, pasteText } from "../input/edit.ts"
@@ -37,7 +44,7 @@ export interface VimApi {
   pasteText: typeof pasteText
   prepareAttachment: typeof prepareAttachment
   preparePaste: typeof preparePaste
-  put: (view: BufferView, following?: boolean) => void
+  put: (view: BufferView, options?: boolean | VimPutOptions) => void
   readClipboard: typeof readClipboard
   repeat: (view: BufferView) => void
   replace: (view: BufferView, character: string) => void
@@ -131,12 +138,17 @@ export function createVimApi(vim: Vim, target: (view: BufferView) => VimTarget):
     pasteText,
     prepareAttachment,
     preparePaste,
-    put(view: BufferView, following = true): void {
+    put(view: BufferView, options: boolean | VimPutOptions = true): void {
       const scope = active(view)
       if (!scope) return
       if (scope.session.command) scope.session.command.operated = true
       const ctx = scope.session.command?.ctx ?? scope.engine.context(scope, view.buffer, 1, false)
-      scope.engine.paste(scope, ctx, following, scope.engine.registerName(scope))
+      scope.engine.paste(
+        scope,
+        ctx,
+        scope.engine.registerName(scope),
+        typeof options === "boolean" ? { following: options } : options
+      )
       scope.session.selectedRegister = undefined
     },
     readClipboard,

@@ -12,7 +12,7 @@ import { defaultInputController } from "../../src/input/controller.ts"
 import { Decoder } from "../../src/input/decoder.ts"
 import { defaultActions } from "../../src/input/defaults.ts"
 import { InputRouter } from "../../src/input/router.ts"
-import { Vim } from "../../src/vim/vim.ts"
+import { Vim, registerExtras } from "../../src/vim/index.ts"
 import { input } from "../../src/widgets/input.ts"
 import { mockMountCtx } from "../renderer/mock.ts"
 
@@ -784,6 +784,7 @@ describe("Input — Vim controller", () => {
   test("Vim zo expands only the text paste under the cursor in one undo step", async () => {
     const keys = "zo"
     const vim = new Vim({ initialMode: "normal" })
+    registerExtras(vim)
     const { n, router } = mount({ controller: vim.controller(), pasteMaxLines: 1 })
     const pasted = "first\nsecond"
     n.insert("a")
@@ -807,6 +808,7 @@ describe("Input — Vim controller", () => {
     "Vim zO expands all text pastes with cursor at %s",
     async (cursor) => {
       const vim = new Vim({ initialMode: "normal" })
+      registerExtras(vim)
       const { n, router } = mount({ controller: vim.controller(), pasteMaxLines: 1 })
       const first = "first\nsecond"
       const second = "other\npaste"
@@ -840,6 +842,7 @@ describe("Input — Vim controller", () => {
     "Vim %s leaves ordinary text and image/file objects unchanged",
     (keys) => {
       const vim = new Vim({ initialMode: "normal" })
+      registerExtras(vim)
       const { n, router } = mount({ controller: vim.controller() })
       n.insert("a")
       n.attach({ data: new Uint8Array([1]), format: "png", path: "/tmp/image.png", type: "image" })
