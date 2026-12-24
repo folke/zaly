@@ -1,5 +1,6 @@
 import { startUndo, finishUndo, breakUndo } from "../editing/history.ts"
 import { startInsertion, finishInsertion, entryAgain } from "../editing/insertion.ts"
+import { moveLines } from "../editing/lines.ts"
 import { applyOperator } from "../editing/operators.ts"
 import { paste, replaceSelection, put } from "../editing/put.ts"
 import { repeatVisual, repeatChange } from "../editing/repeat.ts"
@@ -64,6 +65,7 @@ export const engine = {
   handleToken,
   initialize,
   mappedTarget,
+  moveLines,
   offsetRange,
   paste,
   put,

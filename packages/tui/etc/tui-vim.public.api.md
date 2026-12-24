@@ -124,6 +124,8 @@ export interface VimApi {
     // (undocumented)
     move: (view: BufferView, position: BufferPosition, opts?: Omit<VimMotionResult, "position">) => void;
     // (undocumented)
+    moveLines: (view: BufferView, delta: number) => boolean;
+    // (undocumented)
     operator: (view: BufferView, operator: VimOperator, motion?: Exclude<VimMapping, string>) => void;
     // (undocumented)
     pasteText: typeof pasteText;

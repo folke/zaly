@@ -126,6 +126,24 @@ export function registerExtras(vim: Vim): () => void {
   )
   cleanups.push(vim.map("zo", (ctx) => expand(ctx, false), { desc: "Expand pasted text" }))
   cleanups.push(vim.map("zO", (ctx) => expand(ctx, true), { desc: "Expand all pasted text" }))
+  // Move logical lines without reindenting, retaining any Visual selection
+  for (const [keys, delta] of [
+    ["<A-j>", 1],
+    ["<A-k>", -1],
+  ] as const) {
+    cleanups.push(
+      vim.map(
+        keys,
+        (ctx) => {
+          ctx.api.moveLines(ctx.view, delta * ctx.count)
+        },
+        {
+          desc: delta > 0 ? "Move lines down" : "Move lines up",
+          mode: ["n", "v"],
+        }
+      )
+    )
+  }
   return () => {
     for (const cleanup of cleanups.toReversed()) cleanup()
   }

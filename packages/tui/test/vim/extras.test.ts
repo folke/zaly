@@ -21,9 +21,9 @@ function setup(text: string, opts: VimOptions = {}, extras = true) {
   const send = (keys: string) => {
     for (const token of vimKeys(keys)) {
       const key = {
-        alt: false,
+        alt: token.startsWith("alt-"),
         ctrl: token.startsWith("ctrl-"),
-        meta: false,
+        meta: token.startsWith("meta-"),
         shift: false,
         name: token,
         pattern: token,
@@ -47,7 +47,20 @@ function setup(text: string, opts: VimOptions = {}, extras = true) {
 
 test("clean Vim has no extras and registration is reversible", () => {
   const { vim, buffer, send } = setup("one", {}, false)
-  const keys = ["]p", "[p", ">p", ">P", "<lt>p", "<lt>P", "]<space>", "[<space>", "zo", "zO"]
+  const keys = [
+    "]p",
+    "[p",
+    ">p",
+    ">P",
+    "<lt>p",
+    "<lt>P",
+    "]<space>",
+    "[<space>",
+    "zo",
+    "zO",
+    "<A-j>",
+    "<A-k>",
+  ]
   for (const key of keys) expect(vim.maps.some((map) => map.keys === key)).toBe(false)
   const remove = registerExtras(vim)
   for (const key of keys) expect(vim.maps.some((map) => map.keys === key)).toBe(true)
@@ -241,4 +254,155 @@ test("delayed aligned puts do not edit an externally changed draft", async () =>
   finish("old clipboard")
   await vim.waitForIdle()
   expect(buffer.text).toBe("changed")
+})
+
+test("Alt-J/K move a whole logical line without changing indentation or its caret column", () => {
+  const { buffer, vim, send } = setup("  one\n\ttwo\nthree")
+  buffer.cursor = 3
+  send("<A-j>")
+  expect(buffer.text).toBe("\ttwo\n  one\nthree")
+  expect(buffer.positionAt(buffer.cursor)).toEqual({ column: 3, line: 1 })
+  expect(vim.mode).toBe("normal")
+  send("<A-k>")
+  expect(buffer.text).toBe("  one\n\ttwo\nthree")
+  expect(buffer.cursor).toBe(3)
+})
+
+test("counted line moves are one undo step and redo restores the moved caret", () => {
+  const { buffer, send } = setup("one\ntwo\nthree\nfour")
+  buffer.cursor = 1
+  send("3<A-j>")
+  expect(buffer.text).toBe("two\nthree\nfour\none")
+  expect(buffer.positionAt(buffer.cursor)).toEqual({ column: 1, line: 3 })
+  send("u")
+  expect(buffer.text).toBe("one\ntwo\nthree\nfour")
+  expect(buffer.cursor).toBe(1)
+  send("<ctrl-r>")
+  expect(buffer.text).toBe("two\nthree\nfour\none")
+  expect(buffer.positionAt(buffer.cursor)).toEqual({ column: 1, line: 3 })
+})
+
+test("linewise Visual movement retains the whole selected block, columns, and mode", () => {
+  const { buffer, vim, send } = setup("one\ntwo\nthree\nfour\nfive")
+  buffer.cursor = 1
+  send("Vj<A-j>")
+  expect(buffer.text).toBe("three\none\ntwo\nfour\nfive")
+  expect(buffer.selection).toEqual({ anchor: 6, head: 14 })
+  expect(buffer.positionAt(buffer.cursor)).toEqual({ column: 1, line: 2 })
+  expect(vim.mode).toBe("visual")
+  send("<A-j>")
+  expect(buffer.text).toBe("three\nfour\none\ntwo\nfive")
+  expect(buffer.selection).toEqual({ anchor: 11, head: 19 })
+  send("<A-k><A-k>")
+  expect(buffer.text).toBe("one\ntwo\nthree\nfour\nfive")
+  expect(buffer.selection).toEqual({ anchor: 0, head: 8 })
+  expect(vim.mode).toBe("visual")
+})
+
+test("backward characterwise selection follows its lines without becoming linewise", () => {
+  const { buffer, vim, send } = setup("one\ntwo\nthree\nfour")
+  buffer.cursor = 5
+  send("vk<A-j>")
+  expect(buffer.text).toBe("three\none\ntwo\nfour")
+  expect(buffer.selection).toEqual({ anchor: 12, head: 7 })
+  expect(buffer.positionAt(buffer.cursor)).toEqual({ column: 1, line: 1 })
+  expect(vim.mode).toBe("visual")
+  send("<A-k>")
+  expect(buffer.text).toBe("one\ntwo\nthree\nfour")
+  expect(buffer.selection).toEqual({ anchor: 6, head: 1 })
+})
+
+test("out-of-range moves do not partly move a line/block or add undo entries", () => {
+  const { buffer, send } = setup("one\ntwo\nthree")
+  send("<A-k>3<A-j>")
+  expect(buffer.text).toBe("one\ntwo\nthree")
+  expect(buffer.cursor).toBe(0)
+  expect(buffer.saveHistory().undo).toHaveLength(0)
+  send("Vj2<A-j>")
+  const before = buffer.snapshot()
+  send("<A-k>")
+  expect(buffer.snapshot()).toEqual(before)
+  expect(buffer.saveHistory().undo).toHaveLength(0)
+})
+
+test("line moving preserves attachment identities and payloads, and never accesses registers", async () => {
+  const read = vi.fn(() => "clipboard")
+  const write = vi.fn()
+  const { buffer, vim, send } = setup("", { defaultRegister: "+", clipboard: { read, write } })
+  const data = { type: "image", path: "/tmp/image.png", bytes: new Uint8Array([1, 2]) }
+  const object = buffer.insertObject(data)
+  buffer.insert("tail\nnext\nlast")
+  buffer.cursor = 0
+  send("<A-j>")
+  expect(buffer.text).toBe("next\n\ufffctail\nlast")
+  expect(buffer.objectAt(buffer.cursor)?.id).toBe(object.id)
+  expect(buffer.objectAt(buffer.cursor)?.data).toBe(data)
+  send("u")
+  expect(buffer.text).toBe("\ufffctail\nnext\nlast")
+  expect(buffer.objects[0].object.id).toBe(object.id)
+  expect(buffer.objects[0].object.data).toBe(data)
+  await vim.waitForIdle()
+  expect(read).not.toHaveBeenCalled()
+  expect(write).not.toHaveBeenCalled()
+})
+
+test("line moving carries literal empty lines and a final empty row", () => {
+  const { buffer, send } = setup("one\n\ntwo\n")
+  buffer.cursor = 4
+  send("<A-j>")
+  expect(buffer.text).toBe("one\ntwo\n\n")
+  expect(buffer.positionAt(buffer.cursor)).toEqual({ column: 0, line: 2 })
+  send("<A-j>")
+  expect(buffer.text).toBe("one\ntwo\n\n")
+  expect(buffer.positionAt(buffer.cursor)).toEqual({ column: 0, line: 3 })
+  send("u")
+  expect(buffer.text).toBe("one\n\ntwo\n")
+})
+
+test("Alt movement is not registered in Insert mode", () => {
+  const { buffer, vim, send } = setup("one\ntwo")
+  send("i<A-j><A-k>")
+  expect(buffer.text).toBe("one\ntwo")
+  expect(vim.mode).toBe("insert")
+})
+
+test("moveLines API validates deltas and does not edit an Insert-mode view", () => {
+  const { buffer, vim, view } = setup("one\ntwo")
+  expect(() => vim.api.moveLines(view, 1.5)).toThrow("Invalid Vim line move")
+  expect(vim.api.moveLines(view, 0)).toBe(false)
+  vim.api.setMode(view, "insert")
+  expect(vim.api.moveLines(view, 1)).toBe(false)
+  expect(buffer.text).toBe("one\ntwo")
+})
+
+test("wrapped display rows and Unicode do not change logical line move boundaries", () => {
+  const { buffer, view, send } = setup("first\n😀élong line\nlast")
+  view.configure({ width: 4, wrap: "char" })
+  buffer.cursor = buffer.offsetAt({ line: 1, column: 2 })
+  send("<A-k>")
+  expect(buffer.text).toBe("😀élong line\nfirst\nlast")
+  expect(buffer.positionAt(buffer.cursor)).toEqual({ column: 2, line: 0 })
+  expect(buffer.text.slice(buffer.cursor, buffer.after(buffer.cursor))).toBe("é")
+})
+
+test("gv tracks a moved Visual block and restores its original position after undo", () => {
+  const { buffer, vim, send } = setup("one\ntwo\nthree\nfour")
+  send("Vj<A-j><esc>gv")
+  expect(buffer.text).toBe("three\none\ntwo\nfour")
+  expect(buffer.selection).toEqual({ anchor: 6, head: 14 })
+  expect(vim.mode).toBe("visual")
+  send("<esc>ugv")
+  expect(buffer.text).toBe("one\ntwo\nthree\nfour")
+  expect(buffer.selection).toEqual({ anchor: 0, head: 8 })
+  expect(vim.mode).toBe("visual")
+})
+
+test("a count moves the selected block upward as one unit", () => {
+  const { buffer, vim, send } = setup("zero\none\ntwo\nthree\nfour")
+  buffer.cursor = buffer.offsetAt({ line: 2, column: 1 })
+  send("Vj2<A-k>")
+  expect(buffer.text).toBe("two\nthree\nzero\none\nfour")
+  expect(buffer.selection).toEqual({ anchor: 0, head: 10 })
+  expect(buffer.positionAt(buffer.cursor)).toEqual({ column: 1, line: 1 })
+  expect(vim.mode).toBe("visual")
 })

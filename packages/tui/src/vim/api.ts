@@ -42,6 +42,7 @@ export interface VimApi {
     position: BufferPosition,
     opts?: Omit<VimMotionResult, "position">
   ) => void
+  moveLines: (view: BufferView, delta: number) => boolean
   operator: (view: BufferView, operator: VimOperator, motion?: Exclude<VimMapping, string>) => void
   pasteText: typeof pasteText
   prepareAttachment: typeof prepareAttachment
@@ -121,6 +122,14 @@ export function createVimApi(vim: Vim, target: (view: BufferView) => VimTarget):
       if (scope.state.mode.get() === "visual") scope.engine.extendSelection(scope, view.buffer, at)
       else view.buffer.cursor = at
       view.preferredColumn = opts.column
+    },
+    moveLines(view: BufferView, delta: number): boolean {
+      const scope = active(view)
+      if (!scope) return false
+      if (scope.session.command) scope.session.command.operated = true
+      const moved = scope.engine.moveLines(scope, delta)
+      scope.session.selectedRegister = undefined
+      return moved
     },
     operator(view: BufferView, operator: VimOperator, motion?: Exclude<VimMapping, string>): void {
       const scope = active(view)

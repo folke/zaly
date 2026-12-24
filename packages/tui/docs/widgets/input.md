@@ -450,7 +450,7 @@ const removeExtras = registerExtras(vim)
 // removeExtras() unregisters this set and reveals any underlying mappings.
 ```
 
-All extra mappings below run in Normal mode:
+The put, blank-line, and paste-expansion mappings below run in Normal mode:
 
 | Mapping | Placement | Behavior |
 | --- | --- | --- |
@@ -467,6 +467,15 @@ attachment fragments, and repeat semantically with `.` at the new target's
 indentation. Blank-line mappings also accept counts and `.`. Each edit undoes
 as one operation. Paste-marker expansion preserves the cursor's logical
 location and leaves registers unchanged.
+
+`<A-j>` / `<A-k>` move the current logical line down/up in Normal mode, or
+move all lines touched by a Visual selection. Counts specify the distance of
+the entire move. The caret's logical column and the Visual selection's kind
+and direction are retained, so the shortcut can be repeated. Indentation is
+preserved exactly; these mappings do not run a reindent engine. Moving beyond
+either boundary is a no-op, not a partial move. Each move is one undo step and
+leaves registers and attachment identities/payloads untouched. Insert mode has
+no Alt-J/K mapping.
 
 Extras are excluded from Neovim-clean conformance tests and have separate tests.
 
@@ -549,6 +558,11 @@ character answers are recorded and supplied when the callback is replayed.
 applies it immediately using that semantic target. The target receives the
 combined count and is recorded for `.` just like an ordinary operator motion.
 Visual mode uses the active selection instead.
+
+`moveLines(view, delta)` provides the same Normal/Visual line-moving primitive;
+it returns `false` for a no-op or unsupported mode, and rejects noninteger deltas.
+Positive deltas move down and negative deltas move up. It reorders logical lines
+without serializing attachment labels or allocating new object identities.
 
 Other explicit operations include `breakUndo(view)`, `operator(view, fn, motion?)`, `setMode(view, mode,
 options)`, `put(view, following?)`, `replace(view, character)`, `repeat(view)`,
