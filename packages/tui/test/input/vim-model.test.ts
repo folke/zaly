@@ -234,3 +234,77 @@ test("operator metadata uses the originating mapping notation and optional descr
   vim.focus = a.view
   expect(vim.operator).toBeUndefined()
 })
+
+test("character-find memory is shared across views and isolated between Vim instances", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim, "a,b,c")
+  const b = surface(vim, "a,b,c")
+  vim.focus = a.view
+  a.send("f,")
+  expect(a.buf.cursor).toBe(1)
+  vim.focus = b.view
+  b.send(";")
+  expect(b.buf.cursor).toBe(1)
+  const other = new Vim({ initialMode: "normal" })
+  const c = surface(other, "a,b,c")
+  other.focus = c.view
+  c.send(";")
+  expect(c.buf.cursor).toBe(0)
+  for (const s of [a, b, c]) s.buf.remove()
+})
+
+test("focus loss cancels a character target and its pending operator", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim, "abc,def")
+  const b = surface(vim, "other")
+  vim.focus = a.view
+  a.send("df")
+  expect(vim.mode).toBe("operator")
+  vim.focus = b.view
+  vim.focus = a.view
+  expect(vim.mode).toBe("normal")
+  a.send("x")
+  expect(a.buf.text).toBe("bc,def")
+  a.buf.remove()
+  b.buf.remove()
+})
+
+test("external edits invalidate an awaited find target without touching the edited draft", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim, "abc,def")
+  vim.focus = a.view
+  a.send("f")
+  a.buf.replace("new, draft", 0)
+  a.send(",")
+  expect(a.buf.text).toBe("new, draft")
+  expect(a.buf.cursor).toBe(0)
+  a.buf.remove()
+})
+
+test("option changes cancel a pending operator find", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim, "abc,def")
+  vim.focus = a.view
+  a.send("df")
+  vim.opts.tabWidth = 8
+  expect(vim.mode).toBe("normal")
+  expect(vim.operator).toBeUndefined()
+  a.send("x")
+  expect(a.buf.text).toBe("bc,def")
+  a.buf.remove()
+})
+
+test("function mappings can request a find and nonrecursive RHSs use built-in finds", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim, "abc,def")
+  vim.focus = a.view
+  vim.map("q", () => ({ find: "t" }))
+  a.send("q,")
+  expect(a.buf.cursor).toBe(2)
+  a.buf.cursor = 0
+  vim.map("f", () => ({ position: { line: 0, column: 0 } }))
+  vim.map("Q", "df,")
+  a.send("Q")
+  expect(a.buf.text).toBe("def")
+  a.buf.remove()
+})

@@ -1,6 +1,7 @@
 import type { InputController } from "../controller.ts"
 import type { BufferView } from "../view.ts"
 import type { VimRegister } from "./registers.ts"
+import type { VimFindState } from "./runtime.ts"
 import type {
   VimMap,
   VimMapping,
@@ -41,6 +42,7 @@ export class Vim {
 
   readonly #runtimes = new WeakMap<BufferView, VimRuntime>()
   readonly #registers: VimRegisters
+  readonly #find: VimFindState = {}
   readonly #pending = new Set<Promise<void>>()
   readonly #initialMode: "normal" | "insert"
   readonly #onError?: VimOptions["onError"]
@@ -234,6 +236,7 @@ export class Vim {
       view,
       new VimRuntime(this, view, this.#registers, {
         events: this.#events,
+        find: this.#find,
         initialMode: this.#initialMode,
         onError: this.#onError,
         track: (pending) => {

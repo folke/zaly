@@ -8,6 +8,7 @@ import type {
   VimOptions,
   VimMap,
   VimMode,
+  VimMotionResult,
   VimOperator,
   VimRange,
   VimResult,
@@ -28,6 +29,9 @@ import { lineRange, normalPosition } from "./defaults.ts"
 import { vimKey, vimKeys } from "./keys.ts"
 
 type OffsetRange = { start: number; end: number; linewise?: boolean }
+type Find = { character: string; direction: 1 | -1; till: boolean }
+/** Character-find memory is shared by views of one Vim instance. */
+export type VimFindState = { last?: Find }
 type ClipboardPutBatch = {
   buffer: TextBuffer
   generation: number
@@ -44,6 +48,14 @@ function validMode(mode: unknown): mode is "normal" | "insert" | "visual" {
 export class VimRuntime {
   readonly vim: Vim
   readonly #registers: VimRegisters
+  readonly #findState: VimFindState
+  #find?: {
+    motion: "f" | "F" | "t" | "T"
+    map: VimMap
+    ctx: VimContext
+    input: { count: number; explicit: boolean }
+    revision: number
+  }
   readonly #onError?: VimOptions["onError"]
   readonly #track: (pending: Promise<void>) => void
   readonly #pendingOperations = new Set<Promise<void>>()
@@ -79,6 +91,7 @@ export class VimRuntime {
     registers: VimRegisters,
     opts: {
       events: Emitter<{ change: Record<string, never> }>
+      find: VimFindState
       initialMode: "normal" | "insert"
       onError?: VimOptions["onError"]
       track: (pending: Promise<void>) => void
@@ -88,10 +101,13 @@ export class VimRuntime {
     this.#view = view
     this.#mode.set(opts.initialMode)
     this.#registers = registers
+    this.#findState = opts.find
     this.#onError = opts.onError
     this.#track = opts.track
     const changed = () => {
       this.#generation++
+      if (this.#find && this.#operator) this.#cancel(this.#view.buffer)
+      this.#find = undefined
       this.#flushPrefix()
     }
     opts.events.on("change", changed, { signal: view.signal })
@@ -110,6 +126,7 @@ export class VimRuntime {
   /** Deactivate commands/IO and finish undo groups while retaining this view's editing mode. */
   deactivate(): void {
     this.#generation++
+    this.#find = undefined
     this.#flushPrefix()
     this.#endInsert?.()
     this.#endInsert = undefined
@@ -147,7 +164,7 @@ export class VimRuntime {
     // Prefer explicitly mapped physical chords, while retaining literal punctuation
     // commands (such as $) when an extended report supplies Shift plus a base key.
     const match =
-      literal && literal !== pattern
+      !this.#find && literal && literal !== pattern
         ? this.vim.resolve([...this.#sequence, pattern], this.mode, this.#prefix?.builtin ?? false)
         : undefined
     const token = match?.exact || match?.prefix ? pattern : (literal ?? pattern)
@@ -158,6 +175,28 @@ export class VimRuntime {
     else if (!key.ctrl && !key.alt && !key.meta && key.text !== undefined) key.stop()
   }
   #token(token: string, buffer: TextBuffer, builtin: boolean): boolean {
+    if (this.#find) {
+      const pending = this.#find
+      this.#find = undefined
+      const character = token === "tab" || token === "ctrl-i" ? "\t" : token
+      if (buffer.revision !== pending.revision || [...graphemes.segment(character)].length !== 1) {
+        if (this.mode !== "visual") this.#cancel(buffer)
+        return true
+      }
+      const find: Find = {
+        character,
+        direction: pending.motion === "f" || pending.motion === "t" ? 1 : -1,
+        till: pending.motion === "t" || pending.motion === "T",
+      }
+      this.#findState.last = find
+      this.#result(
+        this.#findCharacter(pending.ctx, find, false),
+        pending.map,
+        pending.ctx,
+        pending.input
+      )
+      return true
+    }
     if (this.#mode.get() !== "insert" && this.#mode.get() !== "visual") {
       const position = normalPosition(buffer, buffer.cursor)
       if (buffer.cursor !== position || buffer.selection) buffer.cursor = position
@@ -371,14 +410,30 @@ export class VimRuntime {
     }
     if (result === undefined) {
       if (this.#operator) this.#cancel(buffer)
+      this.#selectedRegister = undefined
       return
     }
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- Validate results from JavaScript extensions.
     if (!result || typeof result !== "object") throw new Error("Invalid Vim mapping result")
-    const shapes = ["position", "range", "operator", "mode", "put"].filter((key) => key in result)
+    const shapes = ["position", "range", "operator", "mode", "put", "find"].filter(
+      (key) => key in result
+    )
     // Mode transitions may carry a position; all composing result shapes are exclusive.
     if (shapes.filter((key) => !(key === "position" && "mode" in result)).length !== 1)
       throw new Error("Ambiguous Vim mapping result")
+    if ("find" in result) {
+      if (result.find === "next" || result.find === "previous") {
+        const last = this.#findState.last
+        const find = last && {
+          ...last,
+          direction: (result.find === "previous" ? -last.direction : last.direction) as 1 | -1,
+        }
+        this.#result(find ? this.#findCharacter(ctx, find, true) : undefined, map, ctx, input)
+      } else if (["f", "F", "t", "T"].includes(result.find)) {
+        this.#find = { ctx, input, map, motion: result.find, revision: buffer.revision }
+      } else throw new Error("Invalid Vim character find")
+      return
+    }
     if ("operator" in result) {
       if (typeof result.operator !== "function") throw new Error("Invalid Vim operator")
       if (this.#mode.get() === "visual") {
@@ -583,6 +638,7 @@ export class VimRuntime {
   }
 
   #cancel(buffer: TextBuffer): void {
+    this.#find = undefined
     this.#awaitingRegister = false
     this.#selectedRegister = undefined
     this.#operator = undefined
@@ -593,6 +649,32 @@ export class VimRuntime {
     this.#visualLine = false
     this.#mode.set("normal")
     buffer.cursor = normalPosition(buffer, buffer.cursor)
+  }
+
+  #findCharacter(ctx: VimContext, find: Find, repeat: boolean): VimMotionResult | undefined {
+    const buffer = ctx.buf
+    const line = lineRange(buffer.text, ctx.offset)
+    let position = ctx.offset
+    let remaining = ctx.count
+    let skip = repeat && find.till && ctx.count === 1
+    for (;;) {
+      const next = find.direction === 1 ? buffer.after(position) : buffer.before(position)
+      if (next === position || next < line.start || next >= line.end || buffer.text[next] === "\n")
+        return
+      position = next
+      if (
+        !skip &&
+        !buffer.objectAt(position) &&
+        buffer.text.slice(position, buffer.after(position)).startsWith(find.character) &&
+        --remaining === 0
+      ) {
+        let target = position
+        if (find.till)
+          target = find.direction === 1 ? buffer.before(position) : buffer.after(position)
+        return { inclusive: find.direction === 1, position: buffer.positionAt(target) }
+      }
+      skip = false
+    }
   }
 
   #paste(ctx: VimContext, following: boolean, name: string): void {

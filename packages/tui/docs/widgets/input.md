@@ -210,6 +210,8 @@ The initial bindings include:
 - `h/j/k/l`, arrow keys, `0`, `^`, `$`, `w/b/e`, `W/B/E`, `gg`, and `G`.
   `j/k` use logical lines; `gj/gk` use wrapped visual rows when the host supplies
   a view. Counts and operators compose with both.
+- `f/F/t/T` find or stop adjacent to a character on the current line; `;` repeats
+  the last character find and `,` repeats it in the opposite direction.
 - `i/a/I/A`, `o/O`, `v/V`, `d/c/y`, `dd/cc/yy`, `x/X`, `D/C`, `s/S`, `Y`, `u`,
   `Ctrl+R`, and `p/P`.
 - `zo` expands the text paste marker under the cursor; `zO` expands all text paste
@@ -225,6 +227,13 @@ counts of two or more include the quotes for inner quote objects. Around-quote
 objects include trailing whitespace, falling back to leading whitespace.
 Delimiter objects can discover a following pair when the cursor is outside one.
 Repeated word and quote objects extend Visual selections in their active direction.
+
+Character finds accept counts, work with operators and Visual selections, and
+consume the next character literally, including spaces, tabs, and Unicode.
+Finds do not inspect attachment labels or collapsed paste payloads. Find memory
+is shared by views of one `Vim` instance; separate instances are isolated.
+Escape cancels an awaited target (retaining an active Visual selection), and
+focus loss cancels incomplete finds and operators.
 
 `o` opens a line below the current line; `O` opens one above it. Both enter
 Insert mode and preserve the current line's indentation. Opening the line and
@@ -344,6 +353,8 @@ Callbacks return one unambiguous structural result:
   or supplies a pending operator with its range.
 - `{ range }` selects a range or supplies it to a pending operator.
 - `{ operator }` begins an operator or applies it to the active selection.
+- `{ find: "f" | "F" | "t" | "T" }` waits for a literal target character;
+  `{ find: "next" | "previous" }` repeats the remembered character find.
 - `{ mode: "insert", insert?: { position, text }, position? }` enters Insert mode.
   The optional insertion runs before the final caret positioning, in the same
   undo group as subsequent typing. Both positions use logical coordinates.

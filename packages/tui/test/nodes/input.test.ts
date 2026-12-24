@@ -1674,3 +1674,35 @@ test("forward delimiter objects do not search inside collapsed paste payloads", 
     n.buffer.remove()
   }
 })
+
+test("character-find motions skip marker labels and preserve atomic attachments in operators", async () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const { n, router } = mount({ controller: vim.controller() })
+  const image = {
+    data: new Uint8Array([1]),
+    format: "png",
+    path: "/tmp/image.png",
+    type: "image",
+  } as const
+  const send = (keys: string) => {
+    for (const event of new Decoder().feed(keys)) router.dispatch(event)
+  }
+  try {
+    n.insert("a")
+    n.attach(image)
+    n.insert("b,c")
+    n.buffer.cursor = 0
+    send("fI")
+    expect(n.buffer.cursor).toBe(0)
+    send("df,")
+    expect(n.text).toBe("c")
+    const register = await vim.getRegister()
+    expect(register?.fragment?.lines[0][1]).toMatchObject({ type: "object", data: image })
+    send("u")
+    expect(n.text).toBe("a[Image #1]b,c")
+    expect(n.buffer.objects[0].object.data).toBe(image)
+  } finally {
+    n.unmount()
+    n.buffer.remove()
+  }
+})

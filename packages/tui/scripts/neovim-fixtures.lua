@@ -115,6 +115,7 @@ _G.zaly_fixture_next_case = checked(function()
 		vim.o.lines = case.layout.height + 2
 	end
 	vim.cmd("clearjumps")
+	vim.fn.setcharsearch({ char = "", forward = 1, ["until"] = 0 })
 	-- Initial fixture content is not a user edit and must not join the first command's undo.
 	local undo = vim.bo.undolevels
 	vim.bo.undolevels = -1

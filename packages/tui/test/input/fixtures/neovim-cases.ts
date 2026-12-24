@@ -154,13 +154,13 @@ export const neovimCases: NeovimCase[] = [
   scenario("counted open", "abc", 0, "2o<Esc>", "open-line count ignored"),
   scenario("visual x", "abc\ndef\nghi", 1, "Vx"),
   scenario("visual put", "abcdef", 1, "yiwvlp"),
-  scenario("find forward", "a,b,c", 0, "2f,", "character-find motions missing"),
-  scenario("find backward", "a,b,c", 4, "F,", "character-find motions missing"),
-  scenario("till forward", "a,b,c", 0, "2t,", "character-find motions missing"),
-  scenario("till backward", "a,b,c", 4, "2T,", "character-find motions missing"),
-  scenario("find repeat", "a,b,c", 0, "f,;", "character-find repeat missing"),
-  scenario("find reverse", "a,b,c", 0, "f,;,", "character-find repeat missing"),
-  scenario("delete till", "hello, world", 0, "dt,", "character-find operator motions missing"),
+  scenario("find forward", "a,b,c", 0, "2f,"),
+  scenario("find backward", "a,b,c", 4, "F,"),
+  scenario("till forward", "a,b,c", 0, "2t,"),
+  scenario("till backward", "a,b,c", 4, "2T,"),
+  scenario("find repeat", "a,b,c", 0, "f,;"),
+  scenario("find reverse", "a,b,c", 0, "f,;,"),
+  scenario("delete till", "hello, world", 0, "dt,"),
   scenario("paragraph motion", "first\n\nsecond", 0, "}", "paragraph motions missing"),
   scenario("paragraph object", "first\nline\n\nsecond", 0, "dip", "paragraph objects missing"),
   scenario("around paragraph", "first\nline\n\nsecond", 0, "dap", "paragraph objects missing"),
@@ -290,15 +290,7 @@ for (const [name, text, cursor, keys] of [
   ["Visual find", "one,two,three", 0, ["vf,", "y"]],
   ["Visual backwards find", "one,two,three", 8, ["vF,", "y"]],
 ] as const)
-  neovimCases.push(
-    scenario(
-      name,
-      text,
-      cursor,
-      typeof keys === "string" ? keys : [...keys],
-      name === "find absent character" ? undefined : "character-find semantics missing"
-    )
-  )
+  neovimCases.push(scenario(name, text, cursor, typeof keys === "string" ? keys : [...keys]))
 
 // Edit shortcuts, case/indent/format operators, and counts.
 for (const [name, text, cursor, keys, gap] of [
@@ -724,3 +716,56 @@ for (const [name, cursor, keys] of [
   ["Visual around quote backward repeated", 13, ["vh", 'a"', 'a"', "y"]],
 ] as const)
   neovimCases.push(scenario(name, 'a "one" b "two"', cursor, [...keys]))
+
+for (const [name, text, cursor, keys] of [
+  ["repeat find without memory", "abc", 1, ";"],
+  ["reverse find without memory", "abc", 1, ","],
+  ["find cannot cross newline", "abc\nx", 0, "fx"],
+  ["backward find cannot cross newline", "x\nabc", 3, "Fx"],
+  ["find punctuation target", "a;b;c", 0, "f;"],
+  ["find digit target", "a0b0c", 0, "f0"],
+  ["find operator character target", "abdcde", 0, "dfd"],
+  ["find uppercase target", "aFbFc", 0, "fF"],
+  ["find skips current character", "xaxb", 0, "fx"],
+  ["find exact count failure", "a,b,c", 0, "3f,"],
+  ["find failure cancels delete", "abc", 0, "dfz"],
+  ["find Escape cancels delete", "abc", 0, "df<Esc>"],
+  ["find Escape does not replace memory", "a,b,c", 0, ["f,", "f<Esc>", ";"]],
+  ["find failure replaces memory", "a,b,c", 0, ["f,", "fx", ";"]],
+  ["reverse repeat preserves direction", "a,b,c,d", 0, ["f,", ";", ",", ";"]],
+  ["till repeat skips adjacent", "a,b,c,d", 0, ["t,", ";", ";"]],
+  ["till counted repeat includes adjacent", "a,b,c,d", 0, ["t,", "2;"]],
+  ["backward till repeat skips adjacent", "a,b,c,d", 6, ["T,", ";", ";"]],
+  ["reverse till repeat", "a,b,c,d", 0, ["t,", ";", ","]],
+  ["delete till adjacent", "a,b", 0, "dt,"],
+  ["delete backward find to column zero", "a,b,c", 4, "dFa"],
+  ["delete backward till adjacent", "a,b", 2, "dT,"],
+  ["yank backward till", "a,b,c,d", 6, "y2T,"],
+  ["change till space", "one two three", 0, "ct<Space>X<Esc>"],
+  ["repeat find as operator motion", "a,b,c,d", 0, ["f,", "d;"]],
+  ["find failed Visual selection unchanged", "abcdef", 1, ["vll", "fz", "y"]],
+  ["find target v keeps Visual mode", "abvcd", 0, ["vfv", "y"]],
+  ["till Visual selection", "one,two,three", 0, ["vt,", "y"]],
+  ["Visual repeat find", "a,b,c,d", 0, ["vf,", ";", "y"]],
+  ["find consumes literal space", "abc def", 0, "df<Space>"],
+  ["find combining character", "ae\u0301be\u0301z", 0, "2fe\u0301"],
+  ["find base of combining character", "ae\u0301z", 0, "fe"],
+  ["find ZWJ emoji", "a👩‍💻b👩‍💻z", 0, "2f👩‍💻"],
+  ["delete find emoji", "a😀b😀z", 0, "2df😀"],
+  ["backward till emoji", "a😀b😀z", 7, "2T😀"],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, typeof keys === "string" ? keys : [...keys]))
+neovimCases.push({
+  ...scenario("failed find clears register prefix", "abc", 0, '"afxp'),
+  seed: { a: { text: "XY", linewise: false } },
+})
+for (const [name, text, cursor, keys] of [
+  ["find tab", "one\ttwo\tthree", 0, "f<Tab>"],
+  ["find escaped quote target", 'a"b"c', 0, 'f"'],
+  ["find backslash target", String.raw`a\b\c`, 0, "f<Bslash>"],
+  ["find left angle target", "a<b<c", 0, "f<lt>"],
+  ["Visual Escape cancels find", "abcdef", 1, ["vll", "f<Esc>"]],
+  ["Visual till reverses endpoint", "a,b,c,d", 4, ["vT,", ",", "y"]],
+  ["find failure preserves register", "abc", 0, "yiwfz"],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, typeof keys === "string" ? keys : [...keys]))

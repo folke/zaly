@@ -558,3 +558,37 @@ test.each(["ciw", "caw", "ciW", "caW"])("%s on an empty buffer enters Insert mod
   send("u")
   expect(buffer.text).toBe("")
 })
+
+test("invalid and ambiguous character-find results fail without editing", () => {
+  const registry = new Vim({ initialMode: "normal" })
+  registry.map("q", () => ({ find: "invalid" }) as never)
+  registry.map("Q", () => ({ find: "f", position: { line: 0, column: 0 } }))
+  const { buffer, send, vim } = setup("safe", 0, {}, registry)
+  expect(() => send("q")).toThrow("Invalid Vim character find")
+  expect(() => send("Q")).toThrow("Ambiguous Vim mapping result")
+  expect(buffer.text).toBe("safe")
+  expect(vim.mode).toBe("normal")
+})
+
+test("an awaited find target uses literal punctuation instead of physical chord mappings", () => {
+  const registry = new Vim({ initialMode: "normal" })
+  registry.map("<S-4>", () => ({ position: { line: 0, column: 0 } }))
+  const { buffer, controller, send, view } = setup("a$b$c", 0, {}, registry)
+  send("f")
+  const event: RoutedKey = {
+    alt: false,
+    ctrl: false,
+    meta: false,
+    shift: true,
+    name: "4",
+    pattern: "shift-4",
+    text: "$",
+    stopped: false,
+    stop() {
+      this.stopped = true
+    },
+  }
+  controller.capture!(event, view)
+  expect(event.stopped).toBe(true)
+  expect(buffer.cursor).toBe(1)
+})

@@ -121,6 +121,13 @@ for (const keys of ["zo", "zO"]) {
   field.undo()
   assert.match(field.text, /\[Pasted text #\d+ \+6 lines\]/)
 }
+field.replace("a,b,c", 0)
+vimKeys(controller, "f,;")
+assert.equal(field.buffer.cursor, 3)
+vim.map("Q", () => ({ find: "t" }))
+field.replace("a,b,c", 0)
+vimKeys(controller, "Q,;")
+assert.equal(field.buffer.cursor, 2)
 field.replace("abcdefgh\n12345678", 1)
 field.view.configure({ width: 4 })
 vimKeys(controller, "gj")

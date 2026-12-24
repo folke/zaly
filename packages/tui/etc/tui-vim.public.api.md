@@ -176,6 +176,10 @@ export type VimResult = string | VimMotionResult | {
     };
 } | {
     put: "before" | "after";
+} |
+/** Find a following target key, or repeat the Vim instance's last character find. */
+    {
+    find: "f" | "F" | "t" | "T" | "next" | "previous";
 } | void;
 
 // @public (undocumented)

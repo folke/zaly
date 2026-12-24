@@ -7553,6 +7553,839 @@
           }
         }
       ]
+    },
+    "repeat find without memory": {
+      "input": { "text": "abc", "cursor": 1, "keys": [";"] },
+      "states": [
+        {
+          "text": "abc",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "reverse find without memory": {
+      "input": { "text": "abc", "cursor": 1, "keys": [","] },
+      "states": [
+        {
+          "text": "abc",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "find cannot cross newline": {
+      "input": { "text": "abc\nx", "cursor": 0, "keys": ["fx"] },
+      "states": [
+        {
+          "text": "abc\nx",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "backward find cannot cross newline": {
+      "input": { "text": "x\nabc", "cursor": 3, "keys": ["Fx"] },
+      "states": [
+        {
+          "text": "x\nabc",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "find punctuation target": {
+      "input": { "text": "a;b;c", "cursor": 0, "keys": ["f;"] },
+      "states": [
+        {
+          "text": "a;b;c",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "find digit target": {
+      "input": { "text": "a0b0c", "cursor": 0, "keys": ["f0"] },
+      "states": [
+        {
+          "text": "a0b0c",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "find operator character target": {
+      "input": { "text": "abdcde", "cursor": 0, "keys": ["dfd"] },
+      "states": [
+        {
+          "text": "cde",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "abd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "find uppercase target": {
+      "input": { "text": "aFbFc", "cursor": 0, "keys": ["fF"] },
+      "states": [
+        {
+          "text": "aFbFc",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "find skips current character": {
+      "input": { "text": "xaxb", "cursor": 0, "keys": ["fx"] },
+      "states": [
+        {
+          "text": "xaxb",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "find exact count failure": {
+      "input": { "text": "a,b,c", "cursor": 0, "keys": ["3f,"] },
+      "states": [
+        {
+          "text": "a,b,c",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "find failure cancels delete": {
+      "input": { "text": "abc", "cursor": 0, "keys": ["dfz"] },
+      "states": [
+        {
+          "text": "abc",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "find Escape cancels delete": {
+      "input": { "text": "abc", "cursor": 0, "keys": ["df<Esc>"] },
+      "states": [
+        {
+          "text": "abc",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "find Escape does not replace memory": {
+      "input": { "text": "a,b,c", "cursor": 0, "keys": ["f,", "f<Esc>", ";"] },
+      "states": [
+        {
+          "text": "a,b,c",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a,b,c",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a,b,c",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "find failure replaces memory": {
+      "input": { "text": "a,b,c", "cursor": 0, "keys": ["f,", "fx", ";"] },
+      "states": [
+        {
+          "text": "a,b,c",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a,b,c",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a,b,c",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "reverse repeat preserves direction": {
+      "input": { "text": "a,b,c,d", "cursor": 0, "keys": ["f,", ";", ",", ";"] },
+      "states": [
+        {
+          "text": "a,b,c,d",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a,b,c,d",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a,b,c,d",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a,b,c,d",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "till repeat skips adjacent": {
+      "input": { "text": "a,b,c,d", "cursor": 0, "keys": ["t,", ";", ";"] },
+      "states": [
+        {
+          "text": "a,b,c,d",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a,b,c,d",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a,b,c,d",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "till counted repeat includes adjacent": {
+      "input": { "text": "a,b,c,d", "cursor": 0, "keys": ["t,", "2;"] },
+      "states": [
+        {
+          "text": "a,b,c,d",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a,b,c,d",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "backward till repeat skips adjacent": {
+      "input": { "text": "a,b,c,d", "cursor": 6, "keys": ["T,", ";", ";"] },
+      "states": [
+        {
+          "text": "a,b,c,d",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a,b,c,d",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a,b,c,d",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "reverse till repeat": {
+      "input": { "text": "a,b,c,d", "cursor": 0, "keys": ["t,", ";", ","] },
+      "states": [
+        {
+          "text": "a,b,c,d",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a,b,c,d",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a,b,c,d",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "delete till adjacent": {
+      "input": { "text": "a,b", "cursor": 0, "keys": ["dt,"] },
+      "states": [
+        {
+          "text": ",b",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "a", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "delete backward find to column zero": {
+      "input": { "text": "a,b,c", "cursor": 4, "keys": ["dFa"] },
+      "states": [
+        {
+          "text": "c",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "a,b,", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "delete backward till adjacent": {
+      "input": { "text": "a,b", "cursor": 2, "keys": ["dT,"] },
+      "states": [
+        {
+          "text": "a,b",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "yank backward till": {
+      "input": { "text": "a,b,c,d", "cursor": 6, "keys": ["y2T,"] },
+      "states": [
+        {
+          "text": "a,b,c,d",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "c,", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "change till space": {
+      "input": { "text": "one two three", "cursor": 0, "keys": ["ct<Space>X<Esc>"] },
+      "states": [
+        {
+          "text": "X two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "repeat find as operator motion": {
+      "input": { "text": "a,b,c,d", "cursor": 0, "keys": ["f,", "d;"] },
+      "states": [
+        {
+          "text": "a,b,c,d",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "ac,d",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": ",b,", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "find failed Visual selection unchanged": {
+      "input": { "text": "abcdef", "cursor": 1, "keys": ["vll", "fz", "y"] },
+      "states": [
+        {
+          "text": "abcdef",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "find target v keeps Visual mode": {
+      "input": { "text": "abvcd", "cursor": 0, "keys": ["vfv", "y"] },
+      "states": [
+        {
+          "text": "abvcd",
+          "cursor": 2,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 3 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abvcd",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "abv", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "till Visual selection": {
+      "input": { "text": "one,two,three", "cursor": 0, "keys": ["vt,", "y"] },
+      "states": [
+        {
+          "text": "one,two,three",
+          "cursor": 2,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 3 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one,two,three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual repeat find": {
+      "input": { "text": "a,b,c,d", "cursor": 0, "keys": ["vf,", ";", "y"] },
+      "states": [
+        {
+          "text": "a,b,c,d",
+          "cursor": 1,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 2 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a,b,c,d",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a,b,c,d",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "a,b,", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "find consumes literal space": {
+      "input": { "text": "abc def", "cursor": 0, "keys": ["df<Space>"] },
+      "states": [
+        {
+          "text": "def",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "abc ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "find combining character": {
+      "input": { "text": "aébéz", "cursor": 0, "keys": ["2fé"] },
+      "states": [
+        {
+          "text": "aébéz",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "find base of combining character": {
+      "input": { "text": "aéz", "cursor": 0, "keys": ["fe"] },
+      "states": [
+        {
+          "text": "aéz",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "find ZWJ emoji": {
+      "input": { "text": "a👩‍💻b👩‍💻z", "cursor": 0, "keys": ["2f👩‍💻"] },
+      "states": [
+        {
+          "text": "a👩‍💻b👩‍💻z",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "delete find emoji": {
+      "input": { "text": "a😀b😀z", "cursor": 0, "keys": ["2df😀"] },
+      "states": [
+        {
+          "text": "z",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "a😀b😀", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "backward till emoji": {
+      "input": { "text": "a😀b😀z", "cursor": 7, "keys": ["2T😀"] },
+      "states": [
+        {
+          "text": "a😀b😀z",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "failed find clears register prefix": {
+      "input": {
+        "text": "abc",
+        "cursor": 0,
+        "keys": ["\"afxp"],
+        "seed": { "a": { "text": "XY", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "abc",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "XY", "linewise": false }
+          }
+        }
+      ]
+    },
+    "find tab": {
+      "input": { "text": "one\ttwo\tthree", "cursor": 0, "keys": ["f<Tab>"] },
+      "states": [
+        {
+          "text": "one\ttwo\tthree",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "find escaped quote target": {
+      "input": { "text": "a\"b\"c", "cursor": 0, "keys": ["f\""] },
+      "states": [
+        {
+          "text": "a\"b\"c",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "find backslash target": {
+      "input": { "text": "a\\b\\c", "cursor": 0, "keys": ["f<Bslash>"] },
+      "states": [
+        {
+          "text": "a\\b\\c",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "find left angle target": {
+      "input": { "text": "a<b<c", "cursor": 0, "keys": ["f<lt>"] },
+      "states": [
+        {
+          "text": "a<b<c",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual Escape cancels find": {
+      "input": { "text": "abcdef", "cursor": 1, "keys": ["vll", "f<Esc>"] },
+      "states": [
+        {
+          "text": "abcdef",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual till reverses endpoint": {
+      "input": { "text": "a,b,c,d", "cursor": 4, "keys": ["vT,", ",", "y"] },
+      "states": [
+        {
+          "text": "a,b,c,d",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 4, "head": 5 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a,b,c,d",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 4, "head": 5 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a,b,c,d",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "c", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "find failure preserves register": {
+      "input": { "text": "abc", "cursor": 0, "keys": ["yiwfz"] },
+      "states": [
+        {
+          "text": "abc",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "abc", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
     }
   }
 }

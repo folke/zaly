@@ -515,6 +515,10 @@ export function registerDefaults(vim: Vim): void {
     w: "wordForward",
   }))
     vim.map(keys, name === "wordForward" ? nextWord : motion(motions[name]), { mode: movement })
+  for (const keys of ["f", "F", "t", "T"] as const)
+    vim.map(keys, () => ({ find: keys }), { mode: movement })
+  vim.map(";", () => ({ find: "next" }), { mode: movement })
+  vim.map(",", () => ({ find: "previous" }), { mode: movement })
   for (const [keys, op, desc] of [
     ["c", change, "Change"],
     ["d", deleteText, "Delete"],

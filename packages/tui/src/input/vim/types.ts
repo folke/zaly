@@ -59,6 +59,8 @@ export type VimResult =
       insert?: { position: VimPosition; text: string }
     }
   | { put: "before" | "after" }
+  /** Find a following target key, or repeat the Vim instance's last character find. */
+  | { find: "f" | "F" | "t" | "T" | "next" | "previous" }
   | void
 
 export type VimMapping = string | ((ctx: VimContext) => MaybePromise<VimResult>)
