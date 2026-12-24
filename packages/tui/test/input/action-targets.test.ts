@@ -2,7 +2,7 @@ import type { InputRouter } from "../../src/input/router.ts"
 
 import { afterEach, expect, test, vi } from "vitest"
 import { defaultActions } from "../../src/input/defaults.ts"
-import { Vim } from "../../src/input/vim/index.ts"
+import { Vim } from "../../src/vim/index.ts"
 import { box } from "../../src/widgets/box.ts"
 import { input } from "../../src/widgets/input.ts"
 import { select } from "../../src/widgets/select.ts"

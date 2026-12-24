@@ -1,0 +1,12 @@
+export type { VimApi } from "./api.ts"
+export type { VimClipboard, VimRegister, VimRegisterOptions } from "./registers.ts"
+export type * from "./types.ts"
+export type { VimVariables } from "./variables.ts"
+
+export { registerDefaults } from "./builtin/builtin.ts"
+export { characterFind, repeatFind } from "./builtin/find.ts"
+export { nextWord } from "./builtin/motions.ts"
+export { innerWord } from "./builtin/objects.ts"
+export { change, deleteText, yank } from "./builtin/operators.ts"
+export { replaceCharacter } from "./builtin/replace.ts"
+export { Vim, vimKeys } from "./vim.ts"

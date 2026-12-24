@@ -2,7 +2,7 @@ import { EventEmitter } from "node:events"
 import { describe, expect, test, vi } from "vitest"
 import { Node } from "../../src/core/node.ts"
 import { createRenderer, defaultInputController } from "../../src/index.ts"
-import { Vim } from "../../src/input/vim/index.ts"
+import { Vim } from "../../src/vim/index.ts"
 import { input } from "../../src/widgets/input.ts"
 import { MockReader, MockWriter } from "./mock.ts"
 

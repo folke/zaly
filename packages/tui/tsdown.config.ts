@@ -23,7 +23,7 @@ export default defineConfig({
     themes: "src/themes/registry.ts",
     "shiki/server": "src/shiki/server.ts",
     keys: "src/input/keys.ts",
-    vim: "src/input/vim/index.ts",
+    vim: "src/vim/index.ts",
   },
   exports: {
     // `ansi`/`md` are entries only so tsdown emits them as separate

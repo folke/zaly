@@ -12,7 +12,7 @@ import { defaultInputController } from "../../src/input/controller.ts"
 import { Decoder } from "../../src/input/decoder.ts"
 import { defaultActions } from "../../src/input/defaults.ts"
 import { InputRouter } from "../../src/input/router.ts"
-import { Vim } from "../../src/input/vim/vim.ts"
+import { Vim } from "../../src/vim/vim.ts"
 import { input } from "../../src/widgets/input.ts"
 import { mockMountCtx } from "../renderer/mock.ts"
 

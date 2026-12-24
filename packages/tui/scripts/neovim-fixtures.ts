@@ -1,5 +1,5 @@
 // Generate the checked-in Vim oracle with the installed Neovim, never during ordinary tests.
-import type { NeovimFixture, NeovimState } from "../test/input/fixtures/neovim-cases.ts"
+import type { NeovimFixture, NeovimState } from "../test/vim/fixtures/neovim-cases.ts"
 
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
@@ -7,8 +7,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { format } from "oxfmt"
-import { vimKeys } from "../src/input/vim/keys.ts"
-import { neovimCases } from "../test/input/fixtures/neovim-cases.ts"
+import { vimKeys } from "../src/vim/core/keys.ts"
+import { neovimCases } from "../test/vim/fixtures/neovim-cases.ts"
 
 type Position = [number, number]
 type RawState = {
@@ -27,7 +27,7 @@ type RawState = {
 }
 
 const registers = ['"', "a"]
-const output = fileURLToPath(new URL("../test/input/fixtures/neovim.json", import.meta.url))
+const output = fileURLToPath(new URL("../test/vim/fixtures/neovim.json", import.meta.url))
 const script = fileURLToPath(new URL("neovim-fixtures.lua", import.meta.url))
 const nvim = process.env.NVIM_BIN ?? "nvim"
 const check = process.argv.includes("--check")

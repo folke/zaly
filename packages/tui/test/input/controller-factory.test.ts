@@ -4,7 +4,7 @@ import type { InputRouter } from "../../src/input/router.ts"
 import { afterEach, expect, test, vi } from "vitest"
 import { defaultInputController } from "../../src/input/controller.ts"
 import { Decoder } from "../../src/input/decoder.ts"
-import { Vim } from "../../src/input/vim/index.ts"
+import { Vim } from "../../src/vim/index.ts"
 import { input } from "../../src/widgets/input.ts"
 import { mockMountCtx } from "../renderer/mock.ts"
 

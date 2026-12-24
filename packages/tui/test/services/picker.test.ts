@@ -2,7 +2,7 @@ import type { Select } from "../../src/widgets/select.ts"
 
 import { expect, test, vi } from "vitest"
 import { createRef } from "../../src/core/reactive.ts"
-import { Vim } from "../../src/input/vim/index.ts"
+import { Vim } from "../../src/vim/index.ts"
 import { Renderer } from "../../src/renderer/renderer.ts"
 import { Picker } from "../../src/services/picker.ts"
 import { Input } from "../../src/widgets/input.ts"

@@ -89,7 +89,7 @@
       "default": "./dist/themes.mjs"
     },
     "./vim": {
-      "bun": "./src/input/vim/index.ts",
+      "bun": "./src/vim/index.ts",
       "default": "./dist/vim.mjs"
     },
     "./widgets/autocomplete": {

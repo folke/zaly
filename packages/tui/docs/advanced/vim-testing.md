@@ -4,12 +4,24 @@ The Vim compatibility baseline is Neovim's `--clean` behavior, including its
 built-in default mappings. Zaly-specific attachment and paste-marker behavior
 is tested separately in the input widget tests.
 
+## Implementation layout
+
+Vim lives in `src/vim/`, with its public facade and API at the top level:
+
+- `core/` handles command execution, mappings, and typed state.
+- `editing/` applies edits and manages selections, undo groups, and repeat recipes.
+- `builtin/` implements standard Vim commands; `builtin/builtin.ts` registers their mappings.
+
+Generic buffer, view, clipboard, and editing APIs live separately in `src/input/`.
+Vim-specific tests and oracle fixtures live in `test/vim/`; Input-widget integration
+coverage remains in `test/nodes/input.test.ts`.
+
 ## Run the compatibility tests
 
 From the repository root:
 
 ```sh
-bun test packages/tui/test/input/neovim.test.ts
+bun test packages/tui/test/vim/neovim.test.ts
 ```
 
 Ordinary tests replay checked-in fixtures through Zaly. They do not spawn Neovim
@@ -26,7 +38,7 @@ bun packages/tui/scripts/neovim-fixtures.ts
 Use `NVIM_BIN=/path/to/nvim` to select a particular executable. The generator runs
 Neovim with `--clean --headless -i NONE -n`, avoiding user configuration, ShaDa,
 and swap files. It records the exact version, relevant clean options, and selected
-built-in mapping targets in `test/input/fixtures/neovim.json`. Command execution
+built-in mapping targets in `test/vim/fixtures/neovim.json`. Command execution
 respects Neovim's default mappings, including `Y` and Matchit's `%` mappings. It sends keys with `nvim_input()` and appends
 a `<Cmd>` checkpoint, capturing state after the queued keys execute without
 leaving Visual mode. There are no timing sleeps. Initial buffer contents are
@@ -43,7 +55,7 @@ bun packages/tui/scripts/neovim-fixtures.ts --check
 
 ## Add cases and resolve gaps
 
-Cases live in `test/input/fixtures/neovim-cases.ts`. Each declares:
+Cases live in `test/vim/fixtures/neovim-cases.ts`. Each declares:
 
 - A unique name, initial document, and cursor offset.
 - One or more key sequences, with a checkpoint after each sequence. Use notation
