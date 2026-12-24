@@ -9,6 +9,7 @@ export type {
   TextBufferState,
 } from "./input/buffer.ts"
 export * from "./input/controller.ts"
+export * from "./input/edit.ts"
 export * from "./input/view.ts"
 export type {
   BufferLine,

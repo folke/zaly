@@ -28,7 +28,7 @@ export class Input extends Node<InputState, InputEvents> {
         "input.undo": () => void;
     };
     // (undocumented)
-    attach(att: InputAttachment | Paste): void;
+    attach(att: InputAttachment | EditingPaste): void;
     // (undocumented)
     readonly buffer: TextBuffer<InputObject>;
     consume(): InputValue;
@@ -47,8 +47,8 @@ export class Input extends Node<InputState, InputEvents> {
     insert(text: string): void;
     // (undocumented)
     paste(text: string): void;
-    readClipboard(input?: {
-        collapseText?: boolean | undefined;
+    readClipboard(opts?: {
+        collapseText?: boolean;
     }): Promise<string | BufferFragment<InputObject> | undefined>;
     redo(): void;
     // (undocumented)
@@ -67,7 +67,7 @@ export class Input extends Node<InputState, InputEvents> {
 // @public
 export function input(state?: InputInitial): Input;
 
-// @public
+// @public (undocumented)
 export type InputAttachment = DetectedFile & {
     path: string;
 };
@@ -83,7 +83,7 @@ export type InputEvents = BaseEvents & {
         attachments: InputAttachment[];
     };
     attach: {
-        attachment: InputAttachment | Paste;
+        attachment: InputAttachment | EditingPaste;
     };
 };
 
@@ -95,7 +95,7 @@ export type InputInitial = InputState & {
 };
 
 // @public (undocumented)
-export type InputObject = InputAttachment | Paste;
+export type InputObject = InputAttachment | EditingPaste;
 
 // @public (undocumented)
 export interface InputState extends StyleState {

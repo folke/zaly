@@ -1,5 +1,6 @@
 import type { MaybePromise } from "@zaly/shared"
 import type { BufferFragment } from "../document.ts"
+import type { BufferView } from "../view.ts"
 
 import { normalizeEol } from "@zaly/shared/text"
 import { documentText } from "../document.ts"
@@ -7,7 +8,7 @@ import { documentText } from "../document.ts"
 export type VimRegister = { text: string; linewise: boolean; fragment?: BufferFragment }
 export type VimClipboard = {
   /** Text infers linewise puts; fragments are characterwise; typed registers preserve their kind. */
-  read: () => MaybePromise<string | BufferFragment | VimRegister | undefined>
+  read: (view?: BufferView) => MaybePromise<string | BufferFragment | VimRegister | undefined>
   write: (value: VimRegister) => MaybePromise<unknown>
 }
 export type VimRegisterOptions = {
@@ -53,13 +54,13 @@ export class VimRegisters {
     this.#opts.onYank?.({ ...value })
   }
 
-  read(name: string): MaybePromise<Readonly<VimRegister> | undefined> {
+  read(name: string, view?: BufferView): MaybePromise<Readonly<VimRegister> | undefined> {
     if (name === "_") return undefined
     if (name !== "+") return this.get(name)
     const clipboard = this.#opts.clipboard
     if (!clipboard) return undefined
     return this.#enqueue(async () => {
-      const content = await clipboard.read()
+      const content = await clipboard.read(view)
       if (content === undefined) return undefined
       const value =
         typeof content !== "string" && "lines" in content

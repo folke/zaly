@@ -9,7 +9,25 @@ import { dirname, join } from "node:path"
 const packages = ["shared", "ai", "tui", "config", "plugin", "agent"]
 for (const pkg of packages) await import(`@zaly/${pkg}`)
 
-const { TextBuffer, BufferView, createRenderer, defaultInputController } = await import("@zaly/tui")
+const {
+  TextBuffer,
+  BufferView,
+  configureEditing,
+  preparePaste,
+  pasteText,
+  createRenderer,
+  defaultInputController,
+} = await import("@zaly/tui")
+const plainBuffer = new TextBuffer("")
+const plainView = new BufferView(plainBuffer)
+configureEditing(plainView, () => ({ pasteMaxLines: 1 }))
+assert.equal(typeof preparePaste(plainView, "one\ntwo"), "object")
+pasteText(plainView, "one\ntwo")
+assert.equal(plainBuffer.objects.length, 1)
+pasteText(plainView, "one\ntwo")
+assert.equal(plainBuffer.text, "one\ntwo")
+assert.equal(plainBuffer.objects.length, 0)
+plainView.remove()
 const { Vim, nextWord, vimKeys: parseVimKeys } = await import("@zaly/tui/vim")
 const { canonical, keyMatches } = await import("@zaly/tui/keys")
 assert.equal(canonical("C-H"), "ctrl-shift-h")

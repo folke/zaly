@@ -142,6 +142,19 @@ explicitly removed.
 With wrapping disabled, long rows remain single logical rows and are clipped
 by the parent; the view does not horizontally scroll them.
 
+### Shared editing functions
+
+`configureEditing`, `preparePaste`, `prepareAttachment`, `pasteText`, and
+`readClipboard` are exported from `@zaly/tui` and work with standalone buffers
+and views, without `Input` or Vim. Hosts register a live policy getter with
+`configureEditing(view, () => options)`; the returned disposer removes that
+registration, and view disposal cleans it up automatically.
+
+Paste preparation applies the target's collapse thresholds and attachment policy
+without editing. `pasteText(view, text)` performs ordinary paste, including
+expanding an identical marker on a second paste. Vim puts use prepared fragments
+instead, so repeated puts retain their normal insertion semantics.
+
 ### Transient highlights
 
 Commands can add view-local document-range overlays without changing the buffer
@@ -344,17 +357,20 @@ register or unavailable clipboard provider.
 No OS clipboard is accessed unless the host supplies a `clipboard` provider:
 
 ```ts
+import { readClipboard } from "@zaly/tui"
+
 const vim = new Vim({
   defaultRegister: "+",
   clipboard: {
-    read: () => readSystemClipboardText(),
+    read: readClipboard,
     write: (value) => writeSystemClipboardText(value.text),
   },
   onError: (error) => logger.error(error),
 })
 ```
 
-The read/write functions in this example are host-supplied. `defaultRegister`
+The write function in this example is host-supplied. `readClipboard` is the
+shared target-aware rich reader. `defaultRegister`
 accepts `"+"`, `'"'` (the internal default), or a getter returning either value.
 Explicit named/black-hole registers bypass the default; explicit `"+` always
 uses the clipboard provider. `onYank` remains an optional notification hook for
@@ -364,10 +380,11 @@ collapsed pastes preserves their payloads. Puts allocate fresh object identities
 
 Clipboard reads can return plain text, a `BufferFragment`, or a register
 `{ text, linewise, fragment? }`. Fragments produce characterwise puts and retain
-attachment payloads. `input.readClipboard()` prepares text or an attachment
-fragment using the same attachment policy and text-collapse thresholds as Ctrl-V,
-without editing the input; hosts can use it in their Vim clipboard provider to
-support image, file, and collapsed text puts. Repeated Vim puts insert separate
+attachment payloads. The provider receives the originating `BufferView`, captured
+before queued IO starts. `readClipboard(view)` prepares content using that view's
+attachment policy and text-collapse thresholds without consulting widget focus.
+Without a view, it reads text only. `input.readClipboard()` is a convenience
+wrapper over the same shared function. Repeated Vim puts insert separate
 markers; `zo` expands one under the cursor and `zO` expands all. Pass `{ collapseText: false }` to
 `input.readClipboard()` to leave text uncollapsed for the caller to handle.
 Plain text infers linewise puts from a trailing newline; reads matching the Vim

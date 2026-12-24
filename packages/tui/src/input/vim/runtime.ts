@@ -1288,7 +1288,7 @@ export class VimRuntime {
       this.#putBatch = batch
     }
     const target = batch
-    const read = this.#registers.read(name)
+    const read = this.#registers.read(name, this.#view)
     const pending = target.tail
       .then(async () => {
         const register = await read

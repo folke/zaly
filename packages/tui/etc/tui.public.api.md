@@ -8,6 +8,7 @@ import { ArgsOpts } from '@zaly/shared/args';
 import { ArgsResult } from '@zaly/shared/args';
 import { BundledLanguage } from 'shiki/types';
 import { BundledTheme } from 'shiki/types';
+import { DetectedFile } from '@zaly/shared/detect';
 import { Emitter } from '@zaly/shared';
 import { Logger } from '@zaly/shared/logger';
 import { LogMeta } from '@zaly/shared/logger';
@@ -352,6 +353,9 @@ export type Color<Ansi extends boolean = true, I = true> = HexColor | (Ansi exte
 export type ColorLightness = `${number}`;
 
 // @public
+export function configureEditing(view: BufferView, get: () => EditingOptions): () => void;
+
+// @public
 export interface Context<T> {
     // (undocumented)
     readonly defaultValue: T;
@@ -442,6 +446,27 @@ export function defineAction<T extends ArgsOpts = ArgsOpts>(action: ActionDef<T>
 
 // @public (undocumented)
 export function defineAction<T extends ArgsOpts = ArgsOpts>(action: Action<T>): Action<T>;
+
+// @public (undocumented)
+export type EditingAttachment = DetectedFile & {
+    path: string;
+};
+
+// @public (undocumented)
+export type EditingObject = EditingAttachment | EditingPaste;
+
+// @public (undocumented)
+export type EditingOptions = {
+    pasteMaxLines?: number;
+    pasteMaxChars?: number;
+    canAttach?: (file: EditingAttachment) => boolean;
+};
+
+// @public (undocumented)
+export type EditingPaste = {
+    type: "paste";
+    text: string;
+};
 
 // @public (undocumented)
 export type EditKind = "typing" | "backspace" | "delete";
@@ -763,7 +788,16 @@ export function parseAttrs(params: string): number[];
 export function parseTerminalColor(value: string): HexColor | undefined;
 
 // @public
+export function pasteText(view: BufferView, value: string): EditingPaste | undefined;
+
+// @public
 export function peek<T>(s: Reactive<T>): T;
+
+// @public
+export function prepareAttachment(view: BufferView, data: EditingObject): BufferFragment<EditingObject>;
+
+// @public
+export function preparePaste(view: BufferView, value: string): string | BufferFragment<EditingObject>;
 
 // @public (undocumented)
 export type Progressive<T> = Accessor<T> & {
@@ -776,6 +810,11 @@ export function provideContext<T>(ctx: Context<T>, value: T): void;
 
 // @public
 export type Reactive<T> = T | Accessor<T>;
+
+// @public
+export function readClipboard(view?: BufferView, input?: {
+    collapseText?: boolean | undefined;
+}): Promise<string | BufferFragment<EditingObject> | undefined>;
 
 // @public (undocumented)
 export interface Ref<T> {

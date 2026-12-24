@@ -1,5 +1,4 @@
 import type { Emitter, MaybePromise } from "@zaly/shared"
-import type { DetectedFile } from "@zaly/shared/detect"
 import type { RenderCtx } from "../core/ctx.ts"
 import type { BaseEvents } from "../core/node.ts"
 import type { Reactive } from "../core/reactive.ts"
@@ -14,6 +13,11 @@ import type {
   BufferUpdate,
 } from "../input/buffer.ts"
 import type { InputController, InputControllerFactory } from "../input/controller.ts"
+import type {
+  EditingAttachment as InputAttachment,
+  EditingObject as InputObject,
+  EditingPaste as Paste,
+} from "../input/edit.ts"
 import type { InputRouterEvents } from "../input/router.ts"
 import type { Size } from "../layout/size.ts"
 import type { WrapMode } from "../layout/text.ts"
@@ -21,18 +25,21 @@ import type { StyleBuilder } from "../style/builder.ts"
 
 import { hash, isPromiseLike } from "@zaly/shared"
 import { sliceAnsi, stringWidth, textAnchor } from "@zaly/shared/ansi"
-import { fileDetect } from "@zaly/shared/detect"
-import { countNewlines, normalizeEol } from "@zaly/shared/text"
+import { countNewlines } from "@zaly/shared/text"
 import { basename } from "pathe"
 import { Node } from "../core/node.ts"
 import { effect, signal, untrack, unwrap } from "../core/reactive.ts"
 import { TextBuffer } from "../input/buffer.ts"
-import { clipboard } from "../input/clipboard.ts"
 import { defaultInputController } from "../input/controller.ts"
-import { joinFragments, textFragment } from "../input/document.ts"
+import { configureEditing, pasteText, prepareAttachment, readClipboard } from "../input/edit.ts"
 import { highlightText } from "../input/highlight.ts"
 import { BufferView } from "../input/view.ts"
 import { stripAnsiBg } from "../style/ansi.ts"
+
+export type {
+  EditingAttachment as InputAttachment,
+  EditingObject as InputObject,
+} from "../input/edit.ts"
 
 export interface InputState extends StyleState {
   /** Explicit keyboard controller. Omit to inherit the router default. */
@@ -59,15 +66,6 @@ export interface InputState extends StyleState {
 
 export type InputValue = { value: string; attachments: InputAttachment[] }
 
-const PASTE_MAX_LINES = 5
-const PASTE_MAX_CHARS = 1000
-
-/** A clipboard or bracketed paste that exceeds the `pasteMax*` thresholds. **/
-type Paste = { type: "paste"; text: string }
-
-/** A file or image attachment detected from the clipboard. */
-export type InputAttachment = DetectedFile & { path: string }
-
 export type InputEvents = BaseEvents & {
   /** Fired when the submitted history changes. */
   history: { history: string[]; added: string }
@@ -80,7 +78,6 @@ export type InputEvents = BaseEvents & {
   attach: { attachment: InputAttachment | Paste }
 }
 
-export type InputObject = InputAttachment | Paste
 export type InputInitial = InputState & {
   value?: string
   cursor?: number
@@ -246,6 +243,7 @@ export class Input extends Node<InputState, InputEvents> {
       tabWidth: initial.tabWidth,
       wrap: initial.wrap,
     })
+    configureEditing(this.view, () => this.state)
     this.view.signal.addEventListener(
       "abort",
       () => {
@@ -375,29 +373,10 @@ export class Input extends Node<InputState, InputEvents> {
   }
 
   /** Prepare clipboard text or a fragment without editing. Large text collapses by default. */
-  async readClipboard({ collapseText = true } = {}): Promise<
-    string | BufferFragment<InputObject> | undefined
-  > {
-    const content = await clipboard.read()
-    if (!content) return
-    if (content.kind === "text") {
-      const text = normalizeEol(content.text, { loneCr: "\n" })
-      const paste = collapseText ? this.#collapsedPaste(text) : undefined
-      return paste ? this.#attachmentFragment(paste) : text
-    }
-    const paths = content.kind === "image" ? [content.path] : content.paths
-    const files = await Promise.all(paths.map((path) => fileDetect({ path })))
-    return joinFragments(
-      ...files.flatMap((file, i) =>
-        file ? [this.#attachmentFragment({ ...file, path: paths[i]! })] : []
-      )
-    )
-  }
-
-  #attachmentFragment(att: InputObject): BufferFragment<InputObject> {
-    // Unsupported attachments fall back to their path, just like a normal paste.
-    if (att.type !== "paste" && this.state.canAttach?.(att) === false) return textFragment(att.path)
-    return { lines: [[{ data: att, id: 0, type: "object" }]] }
+  readClipboard(
+    opts: { collapseText?: boolean } = {}
+  ): Promise<string | BufferFragment<InputObject> | undefined> {
+    return readClipboard(this.view, opts)
   }
 
   #insertAttachments(fragment: BufferFragment<InputObject>): void {
@@ -410,30 +389,14 @@ export class Input extends Node<InputState, InputEvents> {
   }
 
   attach(att: InputAttachment | Paste): void {
-    this.#insertAttachments(this.#attachmentFragment(att))
+    this.#insertAttachments(prepareAttachment(this.view, att))
   }
 
   paste(text: string): void {
-    // Terminals can deliver lone CRs in bracketed paste, not just CRLF.
-    const normalized = normalizeEol(text, { loneCr: "\n" })
-    const cursor = this.buffer.cursor
-    const previous = this.buffer.objectAt(cursor - 1)
-    if (previous?.data.type === "paste" && previous.data.text === normalized) {
-      this.buffer.replaceRange(cursor - 1, cursor, normalized)
-      return
-    }
-
-    const paste = this.#collapsedPaste(normalized)
-    if (paste) return this.attach(paste)
-    this.insert(normalized)
-  }
-
-  #collapsedPaste(text: string): Paste | undefined {
-    if (
-      countNewlines(text) + 1 > (this.state.pasteMaxLines ?? PASTE_MAX_LINES) ||
-      stringWidth(text) > (this.state.pasteMaxChars ?? PASTE_MAX_CHARS)
-    )
-      return { text, type: "paste" }
+    this.buffer.transaction(() => {
+      const attachment = pasteText(this.view, text)
+      if (attachment) void this.emit("attach", { attachment })
+    })
   }
 
   get text(): string {

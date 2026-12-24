@@ -350,3 +350,38 @@ test.each(["p", "P"])(
     }
   }
 )
+
+test("queued Vim clipboard reads keep their target policy without calling Input.readClipboard", async () => {
+  const { app } = await fixture({ enabled: true, clipboard: true })
+  const a = input({ pasteMaxLines: 1 }).mount(app.renderer.mountCtx("ui"))
+  const b = input({ pasteMaxLines: 10 }).mount(app.renderer.mountCtx("ui"))
+  const widgetRead = vi.fn(async () => {
+    throw new Error("widget clipboard path must not be used")
+  })
+  a.readClipboard = widgetRead
+  b.readClipboard = widgetRead
+  const pending = Promise.withResolvers<ClipboardText>()
+  const text = "One line\nTwo lines"
+  const spy = vi
+    .spyOn(textClipboard, "read")
+    .mockReturnValueOnce(pending.promise)
+    .mockResolvedValueOnce({ kind: "text", text })
+  try {
+    a.focus()
+    const first = app.vim!.getRegister("+")
+    b.focus()
+    const second = app.vim!.getRegister("+")
+    pending.resolve({ kind: "text", text })
+    expect(await first).toMatchObject({
+      fragment: { lines: [[{ type: "object", data: { type: "paste", text } }]] },
+    })
+    const value = await second
+    expect(value?.text).toBe(text)
+    expect(value?.fragment).toBeUndefined()
+    expect(widgetRead).not.toHaveBeenCalled()
+  } finally {
+    spy.mockRestore()
+    a.view.remove()
+    b.view.remove()
+  }
+})

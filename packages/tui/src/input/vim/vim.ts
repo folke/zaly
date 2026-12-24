@@ -150,7 +150,7 @@ export class Vim {
 
   /** Read a register, consulting the clipboard provider for +. */
   async getRegister(name = '"'): Promise<Readonly<VimRegister> | undefined> {
-    return this.#registers.read(name)
+    return this.#registers.read(name, this.focus)
   }
 
   async waitForIdle(): Promise<void> {
