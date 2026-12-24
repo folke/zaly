@@ -71,6 +71,8 @@ export type VimResult =
   | { replace: "character" }
   /** Repeat the last recorded semantic edit at the current cursor. */
   | { repeat: "change" }
+  /** Restore the previous Visual selection or swap its active endpoint. */
+  | { visual: "restore" | "swap" }
   | void
 
 export type VimMapping = string | ((ctx: VimContext) => MaybePromise<VimResult>)

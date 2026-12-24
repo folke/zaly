@@ -216,6 +216,7 @@ The initial bindings include:
   the last character find and `,` repeats it in the opposite direction.
 - `i/a/I/A`, `o/O`, `v/V`, `d/c/y`, `dd/cc/yy`, `x/X`, `D/C`, `s/S`, `Y`, `u`,
   `Ctrl+R`, `r{char}`, `.`, and `p/P`.
+- Visual `o`/`O` swap the active endpoint; `gv` restores the previous Visual area.
 - `zo` expands the text paste marker under the cursor; `zO` expands all text paste
   markers in the draft. Both stay in Normal mode, preserve the cursor's logical
   location, leave image/file attachments untouched, and undo as one edit.
@@ -271,6 +272,12 @@ undoable edit. Puts read their recorded register again, including fresh system
 clipboard contents. The change is shared across views of one `Vim` instance and
 survives undo and yank operations. Custom mapping edits without a recordable
 semantic result invalidate the previous change rather than replaying stale data.
+
+`gv` restores the previous selection's bounds, direction, and characterwise or
+linewise kind. While Visual mode is active, it swaps the current and previous
+areas. Selection history belongs to each view and survives focus changes and
+undo. `o` and `O` swap the active endpoint in characterwise and linewise Visual
+mode without editing text or registers.
 
 Visual mode updates the buffer selection, which the input highlights. `x` deletes
 the selection. `p` and `P` replace it with the chosen register and return to Normal
@@ -388,6 +395,8 @@ Callbacks return one unambiguous structural result:
 - `{ replace: "character" }` waits for a character to replace the counted
   graphemes or active Visual selection.
 - `{ repeat: "change" }` repeats the last recorded change.
+- `{ visual: "restore" | "swap" }` restores the previous selection or swaps the
+  active endpoint of a Visual selection.
 - `{ mode: "insert", insert?: { position, text }, position? }` enters Insert mode.
   The optional insertion runs before the final caret positioning, in the same
   undo group as subsequent typing. Both positions use logical coordinates.

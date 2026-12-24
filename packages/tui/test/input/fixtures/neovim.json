@@ -12905,6 +12905,1424 @@
           }
         }
       ]
+    },
+    "gv basic": {
+      "input": { "text": "abcdef", "cursor": 1, "keys": ["vll<Esc>", "gv"] },
+      "states": [
+        {
+          "text": "abcdef",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv backward": {
+      "input": { "text": "abcdef", "cursor": 4, "keys": ["vhh<Esc>", "gv"] },
+      "states": [
+        {
+          "text": "abcdef",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 2,
+          "mode": "visual",
+          "selection": { "anchor": 5, "head": 2 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv linewise": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 1, "keys": ["Vj<Esc>", "gv"] },
+      "states": [
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 8 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv linewise backward": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 5, "keys": ["Vk<Esc>", "gv"] },
+      "states": [
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 1,
+          "mode": "visual",
+          "selection": { "anchor": 8, "head": 0 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv after yank": {
+      "input": { "text": "abcdef", "cursor": 1, "keys": ["vlly", "gv"] },
+      "states": [
+        {
+          "text": "abcdef",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 4 },
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv after delete": {
+      "input": { "text": "abcdefgh", "cursor": 1, "keys": ["vlld", "gv"] },
+      "states": [
+        {
+          "text": "aefgh",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "aefgh",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 4 },
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv after undo": {
+      "input": { "text": "abcdefgh", "cursor": 1, "keys": ["vlld", "u", "gv"] },
+      "states": [
+        {
+          "text": "aefgh",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdefgh",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdefgh",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 4 },
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv after replacement": {
+      "input": { "text": "abcdefgh", "cursor": 1, "keys": ["vllrX", "gv"] },
+      "states": [
+        {
+          "text": "aXXXefgh",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "aXXXefgh",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv after wide replacement": {
+      "input": { "text": "abcdefgh", "cursor": 1, "keys": ["vllr😀", "gv"] },
+      "states": [
+        {
+          "text": "a😀😀😀efgh",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a😀😀😀efgh",
+          "cursor": 1,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 3 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv after put": {
+      "input": { "text": "abcdefgh", "cursor": 1, "keys": ["yl", "vllp", "gv"] },
+      "states": [
+        {
+          "text": "abcdefgh",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "b", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abefgh",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abefgh",
+          "cursor": 1,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 2 },
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv after change": {
+      "input": { "text": "abcdefgh", "cursor": 1, "keys": ["vllcXY<Esc>", "gv"] },
+      "states": [
+        {
+          "text": "aXYefgh",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "aXYefgh",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 4 },
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv after inserting before": {
+      "input": { "text": "abcdef", "cursor": 2, "keys": ["vl<Esc>", "0iXY<Esc>", "gv"] },
+      "states": [
+        {
+          "text": "abcdef",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "XYabcdef",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "XYabcdef",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 2, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv after deleting before": {
+      "input": { "text": "abcdefgh", "cursor": 4, "keys": ["vl<Esc>", "0x", "gv"] },
+      "states": [
+        {
+          "text": "abcdefgh",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "bcdefgh",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "a", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "bcdefgh",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 4, "head": 6 },
+          "registers": {
+            "\"": { "text": "a", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv survives cursor movement": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 1, "keys": ["vjl<Esc>", "G$", "gv"] },
+      "states": [
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 12,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 6,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 7 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv with no prior selection": {
+      "input": { "text": "abcdef", "cursor": 2, "keys": ["gv"] },
+      "states": [
+        {
+          "text": "abcdef",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv in Visual swaps selections": {
+      "input": { "text": "abcdefghijkl", "cursor": 1, "keys": ["vl<Esc>", "wvll", "gv", "gv"] },
+      "states": [
+        {
+          "text": "abcdefghijkl",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdefghijkl",
+          "cursor": 12,
+          "mode": "visual",
+          "selection": { "anchor": 11, "head": 12 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdefghijkl",
+          "cursor": 2,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 3 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdefghijkl",
+          "cursor": 12,
+          "mode": "visual",
+          "selection": { "anchor": 11, "head": 12 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv count ignored": {
+      "input": { "text": "abcdef", "cursor": 1, "keys": ["vl<Esc>", "3gv"] },
+      "states": [
+        {
+          "text": "abcdef",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 2,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 3 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv empty": {
+      "input": { "text": "", "cursor": 0, "keys": ["v<Esc>", "gv"] },
+      "states": [
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 0 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv terminal empty line": {
+      "input": { "text": "one\n", "cursor": 0, "keys": ["Vj<Esc>", "gv", "y"] },
+      "states": [
+        {
+          "text": "one\n",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\n",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\n",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual o forward": {
+      "input": { "text": "abcdef", "cursor": 1, "keys": ["vll", "o", "o"] },
+      "states": [
+        {
+          "text": "abcdef",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 1,
+          "mode": "visual",
+          "selection": { "anchor": 4, "head": 1 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual o backward": {
+      "input": { "text": "abcdef", "cursor": 4, "keys": ["vhh", "o", "o"] },
+      "states": [
+        {
+          "text": "abcdef",
+          "cursor": 2,
+          "mode": "visual",
+          "selection": { "anchor": 5, "head": 2 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 2, "head": 5 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 2,
+          "mode": "visual",
+          "selection": { "anchor": 5, "head": 2 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual O forward": {
+      "input": { "text": "abcdef", "cursor": 1, "keys": ["vll", "O", "O"] },
+      "states": [
+        {
+          "text": "abcdef",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 1,
+          "mode": "visual",
+          "selection": { "anchor": 4, "head": 1 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual line o": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 1, "keys": ["Vj", "o", "o"] },
+      "states": [
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 8 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 1,
+          "mode": "visual",
+          "selection": { "anchor": 8, "head": 0 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 8 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual line O": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 1, "keys": ["Vj", "O", "O"] },
+      "states": [
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 8 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 1,
+          "mode": "visual",
+          "selection": { "anchor": 8, "head": 0 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 8 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual o then motion": {
+      "input": { "text": "abcdef", "cursor": 1, "keys": ["vlloh", "y"] },
+      "states": [
+        {
+          "text": "abcdef",
+          "cursor": 0,
+          "mode": "visual",
+          "selection": { "anchor": 4, "head": 0 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdef",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "abcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual o then word object": {
+      "input": { "text": "one two three", "cursor": 4, "keys": ["vllo", "iw"] },
+      "states": [
+        {
+          "text": "one two three",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 7, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 7, "head": 3 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "dot Visual swapped endpoints": {
+      "input": { "text": "one lengthy end", "cursor": 4, "keys": ["vlod", "."] },
+      "states": [
+        {
+          "text": "one ngthy end",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "le", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one thy end",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "ng", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv linewise after delete": {
+      "input": { "text": "one\ntwo\nthree\nfour", "cursor": 1, "keys": ["Vjd", "gv"] },
+      "states": [
+        {
+          "text": "three\nfour",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "three\nfour",
+          "cursor": 1,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 6 },
+          "registers": {
+            "\"": { "text": "one\ntwo\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv linewise after undo": {
+      "input": { "text": "one\ntwo\nthree\nfour", "cursor": 1, "keys": ["Vjd", "u", "gv"] },
+      "states": [
+        {
+          "text": "three\nfour",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\nthree\nfour",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\nthree\nfour",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 8 },
+          "registers": {
+            "\"": { "text": "one\ntwo\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv rows after inserting before": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 5, "keys": ["vl<Esc>", "ggOnew<Esc>", "gv"] },
+      "states": [
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "new\none\ntwo\nthree",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "new\none\ntwo\nthree",
+          "cursor": 10,
+          "mode": "visual",
+          "selection": { "anchor": 9, "head": 11 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv rows after deleting before": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 5, "keys": ["vl<Esc>", "0ggdd", "gv"] },
+      "states": [
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "two\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "two\nthree",
+          "cursor": 2,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 3 },
+          "registers": {
+            "\"": { "text": "one\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv multiline put": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 1, "keys": ["yl", "vjp", "gv"] },
+      "states": [
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "n", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "ono\nthree",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "ne\ntw", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "ono\nthree",
+          "cursor": 1,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 2 },
+          "registers": {
+            "\"": { "text": "ne\ntw", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv after char deletion clamps byte column": {
+      "input": { "text": "ab😀cdefgh", "cursor": 2, "keys": ["vll<Esc>", "0xxx", "gv"] },
+      "states": [
+        {
+          "text": "ab😀cdefgh",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "cdefgh",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "😀", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "cdefgh",
+          "cursor": 6,
+          "mode": "visual",
+          "selection": { "anchor": 2, "head": 6 },
+          "registers": {
+            "\"": { "text": "😀", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gg preserves clean Neovim column": {
+      "input": { "text": "one\ntwo", "cursor": 6, "keys": ["gg"] },
+      "states": [
+        {
+          "text": "one\ntwo",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv linewise char put": {
+      "input": {
+        "text": "one\ntwo\nthree",
+        "cursor": 1,
+        "keys": ["Vjp", "gv"],
+        "seed": { "\"": { "text": "XY", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "XY\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "XY\nthree",
+          "cursor": 1,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 3 },
+          "registers": {
+            "\"": { "text": "one\ntwo\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv char linewise put": {
+      "input": {
+        "text": "abcdefgh",
+        "cursor": 1,
+        "keys": ["vllp", "gv"],
+        "seed": { "\"": { "text": "XY\n", "linewise": true } }
+      },
+      "states": [
+        {
+          "text": "a\nXY\nefgh",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a\nXY\nefgh",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 2, "head": 4 },
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv char multiline put": {
+      "input": {
+        "text": "abcdefgh",
+        "cursor": 1,
+        "keys": ["vllp", "gv"],
+        "seed": { "\"": { "text": "XY\nZ", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "aXY\nZefgh",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "aXY\nZefgh",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 5 },
+          "registers": {
+            "\"": { "text": "bcd", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv backward put": {
+      "input": {
+        "text": "abcdefgh",
+        "cursor": 4,
+        "keys": ["vhhP", "gv"],
+        "seed": { "\"": { "text": "XY", "linewise": false } }
+      },
+      "states": [
+        {
+          "text": "abXYfgh",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "XY", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abXYfgh",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 2, "head": 4 },
+          "registers": {
+            "\"": { "text": "XY", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv linewise source put": {
+      "input": {
+        "text": "one\ntwo\nthree",
+        "cursor": 1,
+        "keys": ["Vjp", "gv"],
+        "seed": { "\"": { "text": "XY\nZ\n", "linewise": true } }
+      },
+      "states": [
+        {
+          "text": "XY\nZ\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "XY\nZ\nthree",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 5 },
+          "registers": {
+            "\"": { "text": "one\ntwo\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv then further motion": {
+      "input": { "text": "one two three", "cursor": 0, "keys": ["viw<Esc>", "gv", "w", "y"] },
+      "states": [
+        {
+          "text": "one two three",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three",
+          "cursor": 2,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 3 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 5 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one t", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv dot fixed size fallback": {
+      "input": { "text": "one lengthy end", "cursor": 0, "keys": ["viw<Esc>", "gvd", "."] },
+      "states": [
+        {
+          "text": "one lengthy end",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": " lengthy end",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "ngthy end",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": " le", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv restores swapped direction": {
+      "input": { "text": "abcdefgh", "cursor": 1, "keys": ["vllo<Esc>", "gv"] },
+      "states": [
+        {
+          "text": "abcdefgh",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcdefgh",
+          "cursor": 1,
+          "mode": "visual",
+          "selection": { "anchor": 4, "head": 1 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv in opposite selection kind": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 1, "keys": ["vl<Esc>", "Vj", "gv", "gv"] },
+      "states": [
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 6,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 8 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 2,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 3 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 6,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 8 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual o on empty": {
+      "input": { "text": "", "cursor": 0, "keys": ["v", "o", "O"] },
+      "states": [
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 0 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 0 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "",
+          "cursor": 0,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 0 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual o across emoji": {
+      "input": { "text": "a😀bcd", "cursor": 1, "keys": ["vll", "o", "y"] },
+      "states": [
+        {
+          "text": "a😀bcd",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 5 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a😀bcd",
+          "cursor": 1,
+          "mode": "visual",
+          "selection": { "anchor": 5, "head": 1 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a😀bcd",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "😀bc", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv remembers Visual EOL across escape": {
+      "input": { "text": "abc", "cursor": 1, "keys": ["vll<Esc>", "gv"] },
+      "states": [
+        {
+          "text": "abc",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abc",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 3 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual o from EOL": {
+      "input": { "text": "abc", "cursor": 1, "keys": ["vllo", "o", "<Esc>"] },
+      "states": [
+        {
+          "text": "abc",
+          "cursor": 1,
+          "mode": "visual",
+          "selection": { "anchor": 3, "head": 1 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abc",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 3 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abc",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "gv original byte positions after emoji typing": {
+      "input": { "text": "abcde", "cursor": 1, "keys": ["vll<Esc>", "0i😀<Esc>", "gv"] },
+      "states": [
+        {
+          "text": "abcde",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "😀abcde",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "😀abcde",
+          "cursor": 0,
+          "mode": "visual",
+          "selection": { "anchor": 2, "head": 0 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
     }
   }
 }

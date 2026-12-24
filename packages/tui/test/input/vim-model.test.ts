@@ -412,3 +412,23 @@ test("focus loss finishes Insert capture without retaining the source view", () 
   expect(b.buf.text).toBe("XYtwo")
   expect(a.buf.text).toBe("XYone")
 })
+
+test("Visual selection history is local to each view and survives focus changes", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const a = surface(vim, "abcdef")
+  const b = surface(vim, "one two")
+  vim.focus = a.view
+  a.send("lvll<Esc>")
+  vim.focus = b.view
+  b.send("gv")
+  expect(vim.mode).toBe("normal")
+  expect(b.buf.selection).toBeUndefined()
+  b.send("vll<Esc>")
+  vim.focus = a.view
+  a.send("gv")
+  expect(a.buf.selection).toEqual({ anchor: 1, head: 4 })
+  expect(a.buf.cursor).toBe(3)
+  vim.focus = b.view
+  b.send("gv")
+  expect(b.buf.selection).toEqual({ anchor: 0, head: 3 })
+})

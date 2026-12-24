@@ -692,6 +692,8 @@ export function registerDefaults(vim: Vim): void {
     ["Y", "y$", "Yank to end of line"],
   ])
     vim.map(keys, mapping, { desc })
+  vim.map("gv", () => ({ visual: "restore" }), { mode: ["n", "v"] })
+  for (const key of ["o", "O"]) vim.map(key, () => ({ visual: "swap" }), { mode: "v" })
   vim.map("v", () => ({ mode: "visual" }), { mode: ["n", "v"] })
   vim.map("V", () => ({ linewise: true, mode: "visual" }), { mode: ["n", "v"] })
   vim.map("u", (ctx) => {

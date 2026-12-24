@@ -1896,3 +1896,27 @@ test("dot clipboard puts refresh rich content and discard stale reads", async ()
   expect(n.text).toBe("new draft")
   expect(n.buffer.objects).toHaveLength(0)
 })
+
+test("gv and endpoint swapping keep attachment markers atomic", async () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const { n, router } = mount({ controller: vim.controller() })
+  n.attach({ data: new Uint8Array([1]), format: "png", path: "/tmp/image.png", type: "image" })
+  n.insert(" tail")
+  n.buffer.cursor = 0
+  const decoder = new Decoder()
+  const send = (keys: string) => {
+    for (const event of decoder.feed(keys)) router.dispatch(event)
+  }
+  send("vl")
+  const selected = n.buffer.selection
+  send("o")
+  expect(n.buffer.selection).toEqual({ anchor: selected!.head, head: selected!.anchor })
+  router.dispatch({ event: key("esc"), type: "key" })
+  send("gv")
+  expect(n.buffer.selection).toEqual({ anchor: selected!.head, head: selected!.anchor })
+  expect(n.buffer.cursor).toBe(0)
+  send("y")
+  const register = await vim.getRegister()
+  expect(register!.fragment!.lines[0]![0]!.type).toBe("object")
+  expect(n.buffer.objects).toHaveLength(1)
+})

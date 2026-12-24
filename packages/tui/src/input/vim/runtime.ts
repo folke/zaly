@@ -21,6 +21,7 @@ import type {
   VimResult,
 } from "./types.ts"
 import type { Vim } from "./vim.ts"
+import type { VisualSelection } from "./visual.ts"
 
 import { signal } from "../../core/reactive.ts"
 import { graphemes } from "../buffer.ts"
@@ -41,6 +42,7 @@ import {
 } from "./change.ts"
 import { lineRange, normalPosition } from "./defaults.ts"
 import { vimKey, vimKeys } from "./keys.ts"
+import { adjustVisualRows, visualOffset, visualPoint } from "./visual.ts"
 
 type OffsetRange = { start: number; end: number; linewise?: boolean; finalEmpty?: boolean }
 type Find = { character: string; direction: 1 | -1; till: boolean }
@@ -96,7 +98,10 @@ export class VimRuntime {
   #prefix?: { exact?: VimMap; builtin: boolean; buffer: TextBuffer }
   #timer?: ReturnType<typeof setTimeout>
   #visualAnchor?: number
+  #visualAnchorByte?: number
   #visualLine = false
+  #visualHistory?: { value: VisualSelection; lines: TextBuffer["lines"]; text: string }
+  readonly #visualSnapshots = new WeakMap<TextBuffer["lines"], VisualSelection>()
   #visualProgram?: {
     entry: Exclude<VimMap["mapping"], string>
     steps: { target: ChangeTarget; count: number; explicit: boolean }[]
@@ -209,6 +214,7 @@ export class VimRuntime {
     else if (!key.ctrl && !key.alt && !key.meta && key.text !== undefined) key.stop()
   }
   #token(token: string, buffer: TextBuffer, builtin: boolean): boolean {
+    this.#syncVisualHistory(buffer)
     if (this.#target) {
       const pending = this.#target
       this.#target = undefined
@@ -220,6 +226,7 @@ export class VimRuntime {
         return true
       }
       if (pending.command === "replace") {
+        this.#rememberVisual(buffer)
         const target = this.#visualTarget(pending.ctx)
         const change = replaceCharacters(pending.ctx, character, this.#visualAnchor)
         if (change) {
@@ -485,10 +492,41 @@ export class VimRuntime {
       "find",
       "replace",
       "repeat",
+      "visual",
     ].filter((key) => key in result)
     // Mode transitions may carry a position; all composing result shapes are exclusive.
     if (shapes.filter((key) => !(key === "position" && "mode" in result)).length !== 1)
       throw new Error("Ambiguous Vim mapping result")
+    if ("visual" in result) {
+      if (result.visual === "swap") {
+        if (this.mode === "visual") {
+          const anchor = this.#visualAnchor ?? buffer.cursor
+          this.#visualAnchor = buffer.cursor
+          this.#visualAnchorByte = undefined
+          this.#extendSelection(buffer, anchor)
+          if (!this.#replaying)
+            this.#visualProgram?.steps.push({
+              count: ctx.count,
+              explicit: ctx.explicitCount,
+              target: this.#mappedTarget(map),
+            })
+        }
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- Validate JavaScript extension results.
+      } else if (result.visual === "restore") {
+        const previous = this.#visualHistory?.value
+        if (previous) {
+          if (this.mode === "visual") this.#rememberVisual(buffer)
+          this.#visualAnchor = visualOffset(buffer, previous.anchor)
+          this.#visualAnchorByte = previous.anchor.byte
+          this.#visualLine = previous.linewise
+          this.#visualProgram = undefined
+          this.#mode.set("visual")
+          this.#extendSelection(buffer, visualOffset(buffer, previous.head))
+        }
+      } else throw new Error("Invalid Vim Visual action")
+      this.#selectedRegister = undefined
+      return
+    }
     if ("repeat" in result) {
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- Validate JavaScript extensions.
       if (result.repeat !== "change") throw new Error("Invalid Vim change repeat")
@@ -673,7 +711,7 @@ export class VimRuntime {
             explicit: ctx.explicitCount,
             target: input.target ?? this.#mappedTarget(map),
           })
-        this.#extendSelection(buffer, normalPosition(buffer, position))
+        this.#extendSelection(buffer, buffer.snap(position))
       } else buffer.cursor = normalPosition(buffer, position)
     }
     if (this.#mode.get() !== "operator") this.#selectedRegister = undefined
@@ -694,6 +732,18 @@ export class VimRuntime {
   }
   #apply(operator: VimOperator, range: OffsetRange, ctx: VimContext, target?: ChangeTarget): void {
     const buffer = ctx.buf
+    this.#rememberVisual(buffer)
+    if (this.mode === "visual") {
+      let cursor = range.start
+      if (range.linewise) {
+        const end = buffer.text.indexOf("\n", range.start)
+        cursor = Math.min(
+          end === -1 ? buffer.length : end,
+          range.start + (ctx.column ?? ctx.cursor.column)
+        )
+      }
+      buffer.cursor = buffer.snap(cursor)
+    }
     const before = buffer.lines
     const recipe: OperatorChange | undefined = target && {
       apply: operator,
@@ -724,6 +774,7 @@ export class VimRuntime {
           this.#select(buffer, range)
         } else {
           this.#visualAnchor = undefined
+          this.#visualAnchorByte = undefined
           this.#visualLine = false
           buffer.state.selection = undefined
           this.#mode.set(result?.mode ?? "normal")
@@ -766,6 +817,7 @@ export class VimRuntime {
     else if (range.end > range.start) end = buffer.before(range.end)
     const last = range.linewise ? lineRange(buffer.text, end).start : normalPosition(buffer, end)
     this.#visualAnchor = backward ? last : range.start
+    this.#visualAnchorByte = undefined
     this.#extendSelection(buffer, backward ? range.start : last)
   }
 
@@ -775,12 +827,42 @@ export class VimRuntime {
     const high = Math.max(anchor, head)
     const start = this.#visualLine ? lineRange(buffer.text, low).start : low
     const end = this.#visualLine ? lineRange(buffer.text, high).end : buffer.after(high)
-    if (head < anchor) buffer.select(end, start, head)
+    const byteBackward =
+      head === anchor &&
+      this.#visualAnchorByte !== undefined &&
+      visualPoint(buffer, head).byte < this.#visualAnchorByte
+    if (head < anchor || byteBackward) buffer.select(end, start, head)
     else buffer.select(start, end, head)
     // Buffer ranges are half-open; the visual caret remains on the selected character.
   }
 
+  #storeVisual(buffer: TextBuffer, value: VisualSelection): void {
+    this.#visualHistory = { lines: buffer.lines, text: buffer.text, value }
+    this.#visualSnapshots.set(buffer.lines, value)
+  }
+  #rememberVisual(buffer: TextBuffer): void {
+    if (this.mode !== "visual" || !buffer.selection || this.#visualAnchor === undefined) return
+    this.#storeVisual(buffer, {
+      anchor: {
+        ...visualPoint(buffer, this.#visualAnchor),
+        ...(this.#visualAnchorByte !== undefined ? { byte: this.#visualAnchorByte } : {}),
+      },
+      head: visualPoint(buffer, buffer.cursor),
+      linewise: this.#visualLine,
+    })
+  }
+  #syncVisualHistory(buffer: TextBuffer): void {
+    const history = this.#visualHistory
+    if (!history || history.lines === buffer.lines) return
+    this.#storeVisual(
+      buffer,
+      this.#visualSnapshots.get(buffer.lines) ??
+        adjustVisualRows(history.value, history.text, buffer.text)
+    )
+  }
+
   #cancel(buffer: TextBuffer): void {
+    this.#rememberVisual(buffer)
     this.#target = undefined
     this.#awaitingRegister = false
     this.#selectedRegister = undefined
@@ -789,6 +871,7 @@ export class VimRuntime {
     this.#count = ""
     this.#resetColumn()
     this.#visualAnchor = undefined
+    this.#visualAnchorByte = undefined
     this.#visualLine = false
     this.#visualProgram = undefined
     this.#mode.set("normal")
@@ -1245,6 +1328,7 @@ export class VimRuntime {
   ): void {
     const selection = buffer.selection
     if (!selection) return
+    this.#rememberVisual(buffer)
     const start = Math.min(selection.anchor, selection.head)
     const end = Math.max(selection.anchor, selection.head)
     const selectedLine = this.#visualLine
@@ -1285,6 +1369,18 @@ export class VimRuntime {
       }
       buffer.cursor = normalPosition(buffer, position)
       this.#cancel(buffer)
+    })
+    const length = fragmentLength(fragment)
+    const contentEnd =
+      start + length - Number(length > 0 && buffer.text[start + length - 1] === "\n")
+    const head =
+      contentEnd <= contentStart || buffer.text[contentEnd - 1] === "\n"
+        ? contentEnd
+        : buffer.before(contentEnd)
+    this.#storeVisual(buffer, {
+      anchor: visualPoint(buffer, Math.min(buffer.length, contentStart)),
+      head: visualPoint(buffer, Math.max(0, head)),
+      linewise: selectedLine,
     })
   }
 

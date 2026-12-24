@@ -658,3 +658,13 @@ test("invalid and ambiguous repeat requests fail before editing", () => {
   expect(() => send("Q")).toThrow("Ambiguous Vim mapping result")
   expect(buffer.text).toBe("one two")
 })
+
+test("invalid and ambiguous Visual actions fail before editing", () => {
+  const { buffer, send, vim } = setup("one two")
+  vim.map("Q", () => ({ visual: "invalid" }) as never)
+  expect(() => send("Q")).toThrow("Invalid Vim Visual action")
+  expect(buffer.text).toBe("one two")
+  vim.map("Q", () => ({ visual: "restore", mode: "normal" }))
+  expect(() => send("Q")).toThrow("Ambiguous Vim mapping result")
+  expect(buffer.text).toBe("one two")
+})

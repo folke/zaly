@@ -179,8 +179,8 @@ export const neovimCases: NeovimCase[] = [
   scenario("toggle case", "Abc", 0, "~", "case operators missing"),
   scenario("uppercase word", "one two", 0, "gUiw", "case operators missing"),
   scenario("dot repeat", "one two three", 0, ["dw", "."]),
-  scenario("swap Visual endpoint", "abcdef", 1, "vllo", "Visual endpoint swap missing"),
-  scenario("reselect Visual", "abcdef", 1, ["vll<Esc>", "gv"], "Visual reselection missing"),
+  scenario("swap Visual endpoint", "abcdef", 1, "vllo"),
+  scenario("reselect Visual", "abcdef", 1, ["vll<Esc>", "gv"]),
   {
     ...scenario("put before", "X", 0, "P"),
     seed: { '"': { text: "one", linewise: false } },
@@ -357,7 +357,10 @@ for (const [name, text, cursor, keys] of [
       text,
       cursor,
       typeof keys === "string" ? keys : [...keys],
-      name === "Visual P" || name === "Visual character x" || name === "Visual replacement"
+      name === "Visual P" ||
+        name === "Visual character x" ||
+        name === "Visual replacement" ||
+        name === "Visual reselect after edit"
         ? undefined
         : "Visual editing feature missing"
     )
@@ -1075,3 +1078,72 @@ for (const [name, text, cursor, keys] of [
         : undefined
     )
   )
+
+for (const [name, text, cursor, keys] of [
+  ["gv basic", "abcdef", 1, ["vll<Esc>", "gv"]],
+  ["gv backward", "abcdef", 4, ["vhh<Esc>", "gv"]],
+  ["gv linewise", "one\ntwo\nthree", 1, ["Vj<Esc>", "gv"]],
+  ["gv linewise backward", "one\ntwo\nthree", 5, ["Vk<Esc>", "gv"]],
+  ["gv after yank", "abcdef", 1, ["vlly", "gv"]],
+  ["gv after delete", "abcdefgh", 1, ["vlld", "gv"]],
+  ["gv after undo", "abcdefgh", 1, ["vlld", "u", "gv"]],
+  ["gv after replacement", "abcdefgh", 1, ["vllrX", "gv"]],
+  ["gv after wide replacement", "abcdefgh", 1, ["vllr😀", "gv"]],
+  ["gv after put", "abcdefgh", 1, ["yl", "vllp", "gv"]],
+  ["gv after change", "abcdefgh", 1, ["vllcXY<Esc>", "gv"]],
+  ["gv after inserting before", "abcdef", 2, ["vl<Esc>", "0iXY<Esc>", "gv"]],
+  ["gv after deleting before", "abcdefgh", 4, ["vl<Esc>", "0x", "gv"]],
+  ["gv survives cursor movement", "one\ntwo\nthree", 1, ["vjl<Esc>", "G$", "gv"]],
+  ["gv with no prior selection", "abcdef", 2, ["gv"]],
+  ["gv in Visual swaps selections", "abcdefghijkl", 1, ["vl<Esc>", "wvll", "gv", "gv"]],
+  ["gv count ignored", "abcdef", 1, ["vl<Esc>", "3gv"]],
+  ["gv empty", "", 0, ["v<Esc>", "gv"]],
+  ["gv terminal empty line", "one\n", 0, ["Vj<Esc>", "gv", "y"]],
+  ["Visual o forward", "abcdef", 1, ["vll", "o", "o"]],
+  ["Visual o backward", "abcdef", 4, ["vhh", "o", "o"]],
+  ["Visual O forward", "abcdef", 1, ["vll", "O", "O"]],
+  ["Visual line o", "one\ntwo\nthree", 1, ["Vj", "o", "o"]],
+  ["Visual line O", "one\ntwo\nthree", 1, ["Vj", "O", "O"]],
+  ["Visual o then motion", "abcdef", 1, ["vlloh", "y"]],
+  ["Visual o then word object", "one two three", 4, ["vllo", "iw"]],
+  ["dot Visual swapped endpoints", "one lengthy end", 4, ["vlod", "."]],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, [...keys]))
+for (const [name, text, cursor, keys] of [
+  ["gv linewise after delete", "one\ntwo\nthree\nfour", 1, ["Vjd", "gv"]],
+  ["gv linewise after undo", "one\ntwo\nthree\nfour", 1, ["Vjd", "u", "gv"]],
+  ["gv rows after inserting before", "one\ntwo\nthree", 5, ["vl<Esc>", "ggOnew<Esc>", "gv"]],
+  ["gv rows after deleting before", "one\ntwo\nthree", 5, ["vl<Esc>", "0ggdd", "gv"]],
+  ["gv multiline put", "one\ntwo\nthree", 1, ["yl", "vjp", "gv"]],
+  ["gv after char deletion clamps byte column", "ab😀cdefgh", 2, ["vll<Esc>", "0xxx", "gv"]],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, [...keys]))
+neovimCases.push(
+  scenario("gg preserves clean Neovim column", "one\ntwo", 6, "gg", "line-jump column semantics")
+)
+for (const [name, text, cursor, keys, payload, linewise] of [
+  ["gv linewise char put", "one\ntwo\nthree", 1, ["Vjp", "gv"], "XY", false],
+  ["gv char linewise put", "abcdefgh", 1, ["vllp", "gv"], "XY\n", true],
+  ["gv char multiline put", "abcdefgh", 1, ["vllp", "gv"], "XY\nZ", false],
+  ["gv backward put", "abcdefgh", 4, ["vhhP", "gv"], "XY", false],
+  ["gv linewise source put", "one\ntwo\nthree", 1, ["Vjp", "gv"], "XY\nZ\n", true],
+] as const)
+  neovimCases.push({
+    ...scenario(name, text, cursor, [...keys]),
+    seed: { '"': { text: payload, linewise } },
+  })
+for (const [name, text, cursor, keys] of [
+  ["gv then further motion", "one two three", 0, ["viw<Esc>", "gv", "w", "y"]],
+  ["gv dot fixed size fallback", "one lengthy end", 0, ["viw<Esc>", "gvd", "."]],
+  ["gv restores swapped direction", "abcdefgh", 1, ["vllo<Esc>", "gv"]],
+  ["gv in opposite selection kind", "one\ntwo\nthree", 1, ["vl<Esc>", "Vj", "gv", "gv"]],
+  ["Visual o on empty", "", 0, ["v", "o", "O"]],
+  ["Visual o across emoji", "a😀bcd", 1, ["vll", "o", "y"]],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, [...keys]))
+for (const [name, text, cursor, keys] of [
+  ["gv remembers Visual EOL across escape", "abc", 1, ["vll<Esc>", "gv"]],
+  ["Visual o from EOL", "abc", 1, ["vllo", "o", "<Esc>"]],
+  ["gv original byte positions after emoji typing", "abcde", 1, ["vll<Esc>", "0i😀<Esc>", "gv"]],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, [...keys]))
