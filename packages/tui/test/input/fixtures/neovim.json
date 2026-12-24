@@ -6413,6 +6413,1146 @@
           }
         }
       ]
+    },
+    "inner word count three": {
+      "input": { "text": "one two three", "cursor": 0, "keys": ["3yiw"] },
+      "states": [
+        {
+          "text": "one two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner WORD count three": {
+      "input": { "text": "one,two three four", "cursor": 0, "keys": ["3yiW"] },
+      "states": [
+        {
+          "text": "one,two three four",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one,two three", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "around whitespace word": {
+      "input": { "text": "one   two three four", "cursor": 4, "keys": ["yaw"] },
+      "states": [
+        {
+          "text": "one   two three four",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "   two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "counted around whitespace word": {
+      "input": { "text": "one   two three four", "cursor": 4, "keys": ["2yaw"] },
+      "states": [
+        {
+          "text": "one   two three four",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "   two three", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner word punctuation count": {
+      "input": { "text": "one,two", "cursor": 0, "keys": ["2yiw"] },
+      "states": [
+        {
+          "text": "one,two",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one,", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner word from punctuation": {
+      "input": { "text": "one,two", "cursor": 3, "keys": ["2yiw"] },
+      "states": [
+        {
+          "text": "one,two",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": ",two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner word count across newline": {
+      "input": { "text": "one\ntwo", "cursor": 0, "keys": ["2yiw"] },
+      "states": [
+        {
+          "text": "one\ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner word whitespace across newline": {
+      "input": { "text": "one\n  two", "cursor": 3, "keys": ["yiw"] },
+      "states": [
+        {
+          "text": "one\n  two",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "around word across newline": {
+      "input": { "text": "one\ntwo three", "cursor": 0, "keys": ["2yaw"] },
+      "states": [
+        {
+          "text": "one\ntwo three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\ntwo ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner quotes count three": {
+      "input": { "text": "a \"one\" b \"two\"", "cursor": 4, "keys": ["3yi\""] },
+      "states": [
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\"one\"", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "around quotes ignores count": {
+      "input": { "text": "a \"one\" b \"two\"", "cursor": 4, "keys": ["3ya\""] },
+      "states": [
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\"one\" ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "quote before cursor": {
+      "input": { "text": "a \"one\" tail", "cursor": 9, "keys": ["yi\""] },
+      "states": [
+        {
+          "text": "a \"one\" tail",
+          "cursor": 9,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "quote between pairs": {
+      "input": { "text": "\"one\" gap \"two\"", "cursor": 7, "keys": ["yi\""] },
+      "states": [
+        {
+          "text": "\"one\" gap \"two\"",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": " gap ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "around quote leading whitespace": {
+      "input": { "text": "a  \"one\"x", "cursor": 5, "keys": ["ya\""] },
+      "states": [
+        {
+          "text": "a  \"one\"x",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  \"one\"", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "around quote count whitespace": {
+      "input": { "text": "a  \"one\"  x", "cursor": 5, "keys": ["2ya\""] },
+      "states": [
+        {
+          "text": "a  \"one\"  x",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\"one\"  ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner quote at closing delimiter": {
+      "input": { "text": "a \"one\" x", "cursor": 6, "keys": ["yi\""] },
+      "states": [
+        {
+          "text": "a \"one\" x",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "quote forward never crosses line": {
+      "input": { "text": "a\n\"one\"", "cursor": 0, "keys": ["yi\""] },
+      "states": [
+        {
+          "text": "a\n\"one\"",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paren forward beyond current line": {
+      "input": { "text": "call\n(one)", "cursor": 0, "keys": ["yi("] },
+      "states": [
+        {
+          "text": "call\n(one)",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "counted paren forward": {
+      "input": { "text": "call((one))", "cursor": 0, "keys": ["2yi("] },
+      "states": [
+        {
+          "text": "call((one))",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "bracket forward": {
+      "input": { "text": "before [one] after", "cursor": 0, "keys": ["yi["] },
+      "states": [
+        {
+          "text": "before [one] after",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "brace forward": {
+      "input": { "text": "before {one} after", "cursor": 0, "keys": ["yi{"] },
+      "states": [
+        {
+          "text": "before {one} after",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "empty paren forward change": {
+      "input": { "text": "call()", "cursor": 0, "keys": ["ci(X<Esc>"] },
+      "states": [
+        {
+          "text": "call(X)",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner word count with newline indent": {
+      "input": { "text": "one\n  two", "cursor": 0, "keys": ["2yiw"] },
+      "states": [
+        {
+          "text": "one\n  two",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n  ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner word count trailing space newline": {
+      "input": { "text": "one \ntwo", "cursor": 0, "keys": ["2yiw"] },
+      "states": [
+        {
+          "text": "one \ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner word count empty line": {
+      "input": { "text": "one\n\ntwo", "cursor": 0, "keys": ["2yiw"] },
+      "states": [
+        {
+          "text": "one\n\ntwo",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "inner word count tabs": {
+      "input": { "text": "one\t two", "cursor": 0, "keys": ["2yiw"] },
+      "states": [
+        {
+          "text": "one\t two",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\t ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paren forward count siblings": {
+      "input": { "text": "call(one) (two)", "cursor": 0, "keys": ["2yi("] },
+      "states": [
+        {
+          "text": "call(one) (two)",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual repeated WORD": {
+      "input": { "text": "one,two three four", "cursor": 0, "keys": ["viW", "iW", "y"] },
+      "states": [
+        {
+          "text": "one,two three four",
+          "cursor": 6,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 7 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one,two three four",
+          "cursor": 7,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 8 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one,two three four",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one,two ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual word expands backward": {
+      "input": { "text": "one two three", "cursor": 8, "keys": ["vhh", "iw", "y"] },
+      "states": [
+        {
+          "text": "one two three",
+          "cursor": 6,
+          "mode": "visual",
+          "selection": { "anchor": 9, "head": 6 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 9, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two t", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual around word expands": {
+      "input": { "text": "one two three", "cursor": 0, "keys": ["vaw", "aw", "y"] },
+      "states": [
+        {
+          "text": "one two three",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three",
+          "cursor": 7,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 8 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one two ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual word to boundary": {
+      "input": { "text": "one two three", "cursor": 0, "keys": ["vl", "iw", "y"] },
+      "states": [
+        {
+          "text": "one two three",
+          "cursor": 1,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 2 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three",
+          "cursor": 2,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 3 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual word backward to boundary": {
+      "input": { "text": "one two three", "cursor": 6, "keys": ["vh", "iw", "y"] },
+      "states": [
+        {
+          "text": "one two three",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 7, "head": 5 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 7, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual counted inner word": {
+      "input": { "text": "one two three", "cursor": 0, "keys": ["viw", "2iw", "y"] },
+      "states": [
+        {
+          "text": "one two three",
+          "cursor": 2,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 3 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three",
+          "cursor": 6,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 7 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual counted backward word": {
+      "input": { "text": "one two three four", "cursor": 14, "keys": ["vhh", "2iw", "y"] },
+      "states": [
+        {
+          "text": "one two three four",
+          "cursor": 12,
+          "mode": "visual",
+          "selection": { "anchor": 15, "head": 12 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three four",
+          "cursor": 7,
+          "mode": "visual",
+          "selection": { "anchor": 15, "head": 7 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three four",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": " three f", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual inner quotes repeated": {
+      "input": { "text": "a \"one\" b \"two\"", "cursor": 4, "keys": ["vi\"", "i\"", "y"] },
+      "states": [
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 3, "head": 6 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 6,
+          "mode": "visual",
+          "selection": { "anchor": 2, "head": 7 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\"one\"", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual around quotes repeated": {
+      "input": { "text": "a \"one\" b \"two\"", "cursor": 4, "keys": ["va\"", "a\"", "y"] },
+      "states": [
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 7,
+          "mode": "visual",
+          "selection": { "anchor": 2, "head": 8 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 14,
+          "mode": "visual",
+          "selection": { "anchor": 2, "head": 15 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\"one\" b \"two\"", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual around word backward": {
+      "input": { "text": "one two three four", "cursor": 14, "keys": ["vhh", "aw", "y"] },
+      "states": [
+        {
+          "text": "one two three four",
+          "cursor": 12,
+          "mode": "visual",
+          "selection": { "anchor": 15, "head": 12 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three four",
+          "cursor": 7,
+          "mode": "visual",
+          "selection": { "anchor": 15, "head": 7 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three four",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": " three f", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual repeated around word backward": {
+      "input": { "text": "one two three four", "cursor": 14, "keys": ["vhh", "aw", "aw", "y"] },
+      "states": [
+        {
+          "text": "one two three four",
+          "cursor": 12,
+          "mode": "visual",
+          "selection": { "anchor": 15, "head": 12 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three four",
+          "cursor": 7,
+          "mode": "visual",
+          "selection": { "anchor": 15, "head": 7 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three four",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 15, "head": 3 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three four",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": " two three f", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual counted around word backward": {
+      "input": { "text": "one two three four", "cursor": 14, "keys": ["vhh", "2aw", "y"] },
+      "states": [
+        {
+          "text": "one two three four",
+          "cursor": 12,
+          "mode": "visual",
+          "selection": { "anchor": 15, "head": 12 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three four",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 15, "head": 3 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two three four",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": " two three f", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual inner quotes repeated twice": {
+      "input": { "text": "a \"one\" b \"two\"", "cursor": 4, "keys": ["vi\"", "i\"", "i\"", "y"] },
+      "states": [
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 3, "head": 6 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 6,
+          "mode": "visual",
+          "selection": { "anchor": 2, "head": 7 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 13,
+          "mode": "visual",
+          "selection": { "anchor": 2, "head": 14 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\"one\" b \"two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "forward nested count skips siblings": {
+      "input": { "text": "call((a)(b))", "cursor": 0, "keys": ["3yi("] },
+      "states": [
+        {
+          "text": "call((a)(b))",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "forward nested count depth three": {
+      "input": { "text": "call(((a)))", "cursor": 0, "keys": ["3yi("] },
+      "states": [
+        {
+          "text": "call(((a)))",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "a", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "unmatched quote after closed pair": {
+      "input": { "text": "\"one\" gap \"tail", "cursor": 7, "keys": ["yi\""] },
+      "states": [
+        {
+          "text": "\"one\" gap \"tail",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": " gap ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual quote stops at last pair": {
+      "input": { "text": "a \"one\" b \"two\"", "cursor": 4, "keys": ["va\"", "a\"", "a\"", "y"] },
+      "states": [
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 7,
+          "mode": "visual",
+          "selection": { "anchor": 2, "head": 8 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 14,
+          "mode": "visual",
+          "selection": { "anchor": 2, "head": 15 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 14,
+          "mode": "visual",
+          "selection": { "anchor": 2, "head": 15 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\"one\" b \"two\"", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual inner quote backwards": {
+      "input": { "text": "a \"one\" b \"two\"", "cursor": 5, "keys": ["vh", "i\"", "y"] },
+      "states": [
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 6, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 6, "head": 3 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual around quote backwards": {
+      "input": { "text": "a \"one\" b \"two\"", "cursor": 5, "keys": ["vh", "a\"", "y"] },
+      "states": [
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 6, "head": 4 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 2,
+          "mode": "visual",
+          "selection": { "anchor": 6, "head": 2 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\"one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "word object switches line Visual": {
+      "input": { "text": "one two\nthree", "cursor": 1, "keys": ["V", "iw", "y"] },
+      "states": [
+        {
+          "text": "one two\nthree",
+          "cursor": 1,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 8 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two\nthree",
+          "cursor": 2,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 3 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two\nthree",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "quote object switches line Visual": {
+      "input": { "text": "a \"one\" b \"two\"", "cursor": 4, "keys": ["V", "i\"", "y"] },
+      "states": [
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 15 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 3, "head": 6 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual inner quote backward partial": {
+      "input": { "text": "a \"one\" b \"two\"", "cursor": 4, "keys": ["vh", "i\"", "y"] },
+      "states": [
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 5, "head": 3 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 3,
+          "mode": "visual",
+          "selection": { "anchor": 6, "head": 3 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual around quote backward repeated": {
+      "input": { "text": "a \"one\" b \"two\"", "cursor": 13, "keys": ["vh", "a\"", "a\"", "y"] },
+      "states": [
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 12,
+          "mode": "visual",
+          "selection": { "anchor": 14, "head": 12 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 9,
+          "mode": "visual",
+          "selection": { "anchor": 14, "head": 9 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 2,
+          "mode": "visual",
+          "selection": { "anchor": 14, "head": 2 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a \"one\" b \"two\"",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\"one\" b \"two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
     }
   }
 }

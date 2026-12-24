@@ -420,7 +420,14 @@ export class VimRuntime {
     } else if ("range" in result) {
       const range = this.#offsetRange(buffer, result.range)
       if (this.#operator) this.#apply(this.#operator.apply, range, ctx)
-      else this.#select(buffer, range)
+      else
+        this.#select(
+          buffer,
+          range,
+          this.#mode.get() === "visual" &&
+            !!buffer.selection &&
+            buffer.selection.anchor > buffer.selection.head
+        )
     } else if ("mode" in result) {
       if (!validMode(result.mode)) throw new Error("Invalid Vim mode transition")
       if (result.mode === "visual") {
@@ -555,14 +562,13 @@ export class VimRuntime {
       console.error("Vim mapping failed:", error)
     }
   }
-  #select(buffer: TextBuffer, range: OffsetRange): void {
+  #select(buffer: TextBuffer, range: OffsetRange, backward = false): void {
     this.#mode.set("visual")
     this.#visualLine = range.linewise ?? false
-    this.#visualAnchor = range.start
-    this.#extendSelection(
-      buffer,
+    const last =
       range.end > range.start ? normalPosition(buffer, buffer.before(range.end)) : range.start
-    )
+    this.#visualAnchor = backward ? last : range.start
+    this.#extendSelection(buffer, backward ? range.start : last)
   }
 
   #extendSelection(buffer: TextBuffer, head: number): void {

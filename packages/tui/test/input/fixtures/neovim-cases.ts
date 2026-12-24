@@ -145,23 +145,11 @@ export const neovimCases: NeovimCase[] = [
     "gg",
     "line jump ignores Neovim startofline default"
   ),
-  scenario("quote ahead", 'say "hello" now', 0, 'yi"', "text object does not search ahead"),
-  scenario("parentheses ahead", "call(one)", 0, "yi(", "text object does not search ahead"),
-  scenario(
-    "around quote whitespace",
-    'a "hello" next',
-    4,
-    'da"',
-    "quote object excludes adjacent whitespace"
-  ),
-  scenario(
-    "counted inner word",
-    "one two three",
-    0,
-    "2yiw",
-    "inner word count skips whitespace objects"
-  ),
-  scenario("counted quote", 'a "hello" next', 4, '2yi"', "quote count treated as nesting depth"),
+  scenario("quote ahead", 'say "hello" now', 0, 'yi"'),
+  scenario("parentheses ahead", "call(one)", 0, "yi("),
+  scenario("around quote whitespace", 'a "hello" next', 4, 'da"'),
+  scenario("counted inner word", "one two three", 0, "2yiw"),
+  scenario("counted quote", 'a "hello" next', 4, '2yi"'),
   scenario("counted insert", "abc", 0, "2iX<Esc>", "insert count ignored"),
   scenario("counted open", "abc", 0, "2o<Esc>", "open-line count ignored"),
   scenario("visual x", "abc\ndef\nghi", 1, "Vx"),
@@ -274,20 +262,8 @@ for (const [name, text, cursor, keys, gap] of [
   ["empty parentheses change", "call()", 5, "ci(X<Esc>", undefined],
   ["around word at line end", "one two\nnext", 4, "daw", undefined],
   ["counted around word", "one two three", 0, "2yaw", undefined],
-  [
-    "counted inner WORD",
-    "one,two three four",
-    0,
-    "2yiW",
-    "inner WORD count skips whitespace objects",
-  ],
-  [
-    "Visual repeated word object",
-    "one two three",
-    0,
-    ["viw", "iw", "y"],
-    "Visual text-object expansion missing",
-  ],
+  ["counted inner WORD", "one,two three four", 0, "2yiW"],
+  ["Visual repeated word object", "one two three", 0, ["viw", "iw", "y"]],
 ] as const)
   neovimCases.push(
     scenario(name, text, cursor, [...(typeof keys === "string" ? [keys] : keys)], gap)
@@ -679,3 +655,72 @@ neovimCases.push({
   ...scenario("cl empty line register", "one\n\nnext", 4, "clX<Esc>"),
   seed: { '"': { text: "kept", linewise: false } },
 })
+
+for (const [name, text, cursor, keys] of [
+  ["inner word count three", "one two three", 0, "3yiw"],
+  ["inner WORD count three", "one,two three four", 0, "3yiW"],
+  ["around whitespace word", "one   two three four", 4, "yaw"],
+  ["counted around whitespace word", "one   two three four", 4, "2yaw"],
+  ["inner word punctuation count", "one,two", 0, "2yiw"],
+  ["inner word from punctuation", "one,two", 3, "2yiw"],
+  ["inner word count across newline", "one\ntwo", 0, "2yiw"],
+  ["inner word whitespace across newline", "one\n  two", 3, "yiw"],
+  ["around word across newline", "one\ntwo three", 0, "2yaw"],
+  ["inner quotes count three", 'a "one" b "two"', 4, '3yi"'],
+  ["around quotes ignores count", 'a "one" b "two"', 4, '3ya"'],
+  ["quote before cursor", 'a "one" tail', 9, 'yi"'],
+  ["quote between pairs", '"one" gap "two"', 7, 'yi"'],
+  ["around quote leading whitespace", 'a  "one"x', 5, 'ya"'],
+  ["around quote count whitespace", 'a  "one"  x', 5, '2ya"'],
+  ["inner quote at closing delimiter", 'a "one" x', 6, 'yi"'],
+  ["quote forward never crosses line", 'a\n"one"', 0, 'yi"'],
+  ["paren forward beyond current line", "call\n(one)", 0, "yi("],
+  ["counted paren forward", "call((one))", 0, "2yi("],
+  ["bracket forward", "before [one] after", 0, "yi["],
+  ["brace forward", "before {one} after", 0, "yi{"],
+  ["empty paren forward change", "call()", 0, "ci(X<Esc>"],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, keys))
+for (const [name, text, cursor, keys] of [
+  ["inner word count with newline indent", "one\n  two", 0, "2yiw"],
+  ["inner word count trailing space newline", "one \ntwo", 0, "2yiw"],
+  ["inner word count empty line", "one\n\ntwo", 0, "2yiw"],
+  ["inner word count tabs", "one\t two", 0, "2yiw"],
+  ["paren forward count siblings", "call(one) (two)", 0, "2yi("],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, keys))
+for (const [name, text, cursor, keys] of [
+  ["Visual repeated WORD", "one,two three four", 0, ["viW", "iW", "y"]],
+  ["Visual word expands backward", "one two three", 8, ["vhh", "iw", "y"]],
+  ["Visual around word expands", "one two three", 0, ["vaw", "aw", "y"]],
+  ["Visual word to boundary", "one two three", 0, ["vl", "iw", "y"]],
+  ["Visual word backward to boundary", "one two three", 6, ["vh", "iw", "y"]],
+  ["Visual counted inner word", "one two three", 0, ["viw", "2iw", "y"]],
+  ["Visual counted backward word", "one two three four", 14, ["vhh", "2iw", "y"]],
+  ["Visual inner quotes repeated", 'a "one" b "two"', 4, ['vi"', 'i"', "y"]],
+  ["Visual around quotes repeated", 'a "one" b "two"', 4, ['va"', 'a"', "y"]],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, [...keys]))
+for (const [name, text, cursor, keys] of [
+  ["Visual around word backward", "one two three four", 14, ["vhh", "aw", "y"]],
+  ["Visual repeated around word backward", "one two three four", 14, ["vhh", "aw", "aw", "y"]],
+  ["Visual counted around word backward", "one two three four", 14, ["vhh", "2aw", "y"]],
+  ["Visual inner quotes repeated twice", 'a "one" b "two"', 4, ['vi"', 'i"', 'i"', "y"]],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, [...keys]))
+for (const [name, text, cursor, keys] of [
+  ["forward nested count skips siblings", "call((a)(b))", 0, "3yi("],
+  ["forward nested count depth three", "call(((a)))", 0, "3yi("],
+  ["unmatched quote after closed pair", '"one" gap "tail', 7, 'yi"'],
+  ["Visual quote stops at last pair", 'a "one" b "two"', 4, ['va"', 'a"', 'a"', "y"]],
+  ["Visual inner quote backwards", 'a "one" b "two"', 5, ["vh", 'i"', "y"]],
+  ["Visual around quote backwards", 'a "one" b "two"', 5, ["vh", 'a"', "y"]],
+  ["word object switches line Visual", "one two\nthree", 1, ["V", "iw", "y"]],
+  ["quote object switches line Visual", 'a "one" b "two"', 4, ["V", 'i"', "y"]],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, typeof keys === "string" ? keys : [...keys]))
+for (const [name, cursor, keys] of [
+  ["Visual inner quote backward partial", 4, ["vh", 'i"', "y"]],
+  ["Visual around quote backward repeated", 13, ["vh", 'a"', 'a"', "y"]],
+] as const)
+  neovimCases.push(scenario(name, 'a "one" b "two"', cursor, [...keys]))

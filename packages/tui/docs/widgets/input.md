@@ -219,6 +219,13 @@ The initial bindings include:
   braces, quotes, and backticks. Bracket objects support nesting.
 - Counts before operators and motions; `2d3w` applies six word motions.
 
+Word text objects count intervening whitespace with `iw/iW`, but not with
+`aw/aW`. Quote objects stay on the current line and skip escaped quotes;
+counts of two or more include the quotes for inner quote objects. Around-quote
+objects include trailing whitespace, falling back to leading whitespace.
+Delimiter objects can discover a following pair when the cursor is outside one.
+Repeated word and quote objects extend Visual selections in their active direction.
+
 `o` opens a line below the current line; `O` opens one above it. Both enter
 Insert mode and preserve the current line's indentation. Opening the line and
 subsequent typing undo together.

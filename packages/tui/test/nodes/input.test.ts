@@ -1632,3 +1632,45 @@ test("substitute treats an attachment as one character and undoes with inserted 
     n.buffer.remove()
   }
 })
+
+test("Visual word-object growth retains attachment fragments", async () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const { n, router } = mount({ controller: vim.controller() })
+  const image = {
+    data: new Uint8Array([1]),
+    format: "png",
+    path: "/tmp/image.png",
+    type: "image",
+  } as const
+  try {
+    n.insert("one ")
+    n.attach(image)
+    n.insert(" tail")
+    n.buffer.cursor = 0
+    for (const event of new Decoder().feed("viwiwiwy")) router.dispatch(event)
+    const register = await vim.getRegister()
+    expect(register?.text).toBe("one [Image #1]")
+    expect(register?.fragment?.lines[0][1]).toMatchObject({ type: "object", data: image })
+    expect(n.text).toBe("one [Image #1] tail")
+  } finally {
+    n.unmount()
+    n.buffer.remove()
+  }
+})
+
+test("forward delimiter objects do not search inside collapsed paste payloads", () => {
+  const vim = new Vim({ initialMode: "normal" })
+  const { n, router } = mount({ controller: vim.controller(), pasteMaxLines: 1 })
+  const pasted = "hidden (payload)\nmore"
+  try {
+    n.paste(pasted)
+    n.insert(" (visible)")
+    n.buffer.cursor = 0
+    for (const event of new Decoder().feed("di(")) router.dispatch(event)
+    expect(n.text).toBe("[Pasted text #1 +2 lines] ()")
+    expect(n.buffer.objects[0].object.data).toEqual({ type: "paste", text: pasted })
+  } finally {
+    n.unmount()
+    n.buffer.remove()
+  }
+})
