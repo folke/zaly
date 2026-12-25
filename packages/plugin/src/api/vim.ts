@@ -2,7 +2,7 @@ import type { BufferView } from "@zaly/tui"
 import type { VimMap, VimMapOptions, VimMapping, VimMode, VimOpt, VimRegister } from "@zaly/tui/vim"
 import type { Plugin } from "../host/plugin.ts"
 
-import { defaultVimOpt } from "@zaly/tui/vim"
+import { defaultVimOpt } from "@zaly/tui/vim/opt"
 
 export class VimApi {
   #plugin: Plugin

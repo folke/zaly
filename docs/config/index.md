@@ -88,7 +88,11 @@ Enable Vim editing across inputs through **Vim Mode** in `/config`, or set:
       "initialmode": "insert",
       "clipboard": "unnamedplus",
       "wrap": true,
-      "linebreak": true
+      "linebreak": true,
+      "shiftround": true,
+      "shiftwidth": 2,
+      "tabwidth": 2,
+      "timeoutlen": 300
     }
   }
 }
@@ -108,7 +112,11 @@ policy—for example, `"+p` puts clipboard content and `"+yiw` copies the inner 
 `vim.opt` mirrors the live `vim.opt` editor options available to plugins.
 `wrap: false` disables wrapping; with wrapping enabled, `linebreak: true`
 prefers word boundaries and `false` wraps at any character. Both default to
-`true`. `initialmode` affects newly attached inputs only; changing it does not
+`true`. Tabs and indentation shifts use two columns, shifts round to a shift-width
+boundary, and mapping prefixes time out after 300 ms. These are Zaly's application
+defaults, defined independently of the clean Vim library defaults.
+
+`initialmode` affects newly attached inputs only; changing it does not
 change modes in existing inputs. Explicit per-input rendering options take precedence.
 
 `vim.extras` defaults to `true` and installs the optional QOL mappings, including

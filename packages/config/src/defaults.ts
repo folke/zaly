@@ -1,7 +1,5 @@
 import type { ResolvedConfig } from "./types.ts"
 
-import { defaultVimOpt } from "@zaly/tui/vim"
-
 export function defaultEditor(env = process.env): string | undefined {
   return [env.EDITOR, env.VISUAL].map((value) => value?.trim()).find(Boolean)
 }
@@ -82,7 +80,19 @@ export const defaultSettings = {
   vim: {
     enabled: false,
     extras: true,
-    opt: { ...defaultVimOpt, clipboard: "unnamedplus" },
+    opt: {
+      clipboard: "unnamedplus",
+      expandtab: false,
+      initialmode: "insert",
+      joinspaces: false,
+      leader: " ",
+      linebreak: true,
+      shiftround: true,
+      shiftwidth: 2,
+      tabwidth: 2,
+      timeoutlen: 300,
+      wrap: true,
+    },
   },
 } satisfies ResolvedConfig
 

@@ -6,13 +6,13 @@ import { vimKeys } from "./core/keys.ts"
 export const defaultVimOpt: Readonly<VimOpt> = Object.freeze({
   clipboard: "",
   expandtab: false,
-  initialmode: "insert",
+  initialmode: "normal",
   joinspaces: false,
-  leader: " ",
-  linebreak: true,
+  leader: "\\",
+  linebreak: false,
   shiftround: false,
-  shiftwidth: 0,
-  tabwidth: 4,
+  shiftwidth: 8,
+  tabwidth: 8,
   timeoutlen: 1000,
   wrap: true,
 })

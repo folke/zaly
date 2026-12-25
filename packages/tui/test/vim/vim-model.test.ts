@@ -123,7 +123,7 @@ test("clipboard IO is ordered across different views of the same Vim", async () 
 
 test("direct focus changes flush held text and cancel its timer", () => {
   vi.useFakeTimers()
-  const vim = new Vim()
+  const vim = new Vim({ opt: { initialmode: "insert" } })
   vim.map("jj", "<esc>", { mode: "i" })
   const a = surface(vim, "")
   const b = surface(vim, "")
@@ -284,7 +284,7 @@ test("option changes cancel a pending operator find", () => {
   const a = surface(vim, "abc,def")
   vim.focus = a.view
   a.send("df")
-  vim.opt.tabwidth = 8
+  vim.opt.tabwidth = 4
   expect(vim.mode).toBe("normal")
   expect(vim.operator).toBeUndefined()
   a.send("x")

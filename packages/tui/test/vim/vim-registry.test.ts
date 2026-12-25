@@ -72,7 +72,7 @@ test("leader is symbolic and mapping removal reveals the previous registration",
   const second = vi.fn()
   h.vim.map("<leader>v", first)
   const remove = h.vim.map("<leader>v", second)
-  h.send(" v")
+  h.send(String.raw`\v`)
   expect(second).toHaveBeenCalledOnce()
   h.vim.opt.leader = ","
   remove()

@@ -92,6 +92,10 @@
       "bun": "./src/vim/index.ts",
       "default": "./dist/vim.mjs"
     },
+    "./vim/opt": {
+      "bun": "./src/vim/opt.ts",
+      "default": "./dist/vim/opt.mjs"
+    },
     "./widgets/autocomplete": {
       "bun": "./src/widgets/autocomplete.ts",
       "default": "./dist/widgets/autocomplete.mjs"
@@ -227,6 +231,7 @@
       "./text": "./dist/text.mjs",
       "./themes": "./dist/themes.mjs",
       "./vim": "./dist/vim.mjs",
+      "./vim/opt": "./dist/vim/opt.mjs",
       "./widgets/autocomplete": "./dist/widgets/autocomplete.mjs",
       "./widgets/box": "./dist/widgets/box.mjs",
       "./widgets/button": "./dist/widgets/button.mjs",

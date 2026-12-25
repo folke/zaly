@@ -667,12 +667,12 @@ opt?: {
 | `vim.opt.initialmode` | `"normal" \| "insert"` | `"insert"` | Initial mode for newly attached views; changing this does not change existing modes. |
 | `vim.opt.wrap` | `boolean` | `true` |  |
 | `vim.opt.linebreak` | `boolean` | `true` | Prefer word boundaries when wrapping is enabled. |
-| `vim.opt.tabwidth` | `number` | `4` |  |
-| `vim.opt.shiftwidth` | `number` | `0` | Indentation columns; zero uses the target view's tab width. |
+| `vim.opt.tabwidth` | `number` | `2` |  |
+| `vim.opt.shiftwidth` | `number` | `2` | Indentation columns; zero uses the target view's tab width. |
 | `vim.opt.expandtab` | `boolean` | `false` |  |
-| `vim.opt.shiftround` | `boolean` | `false` |  |
+| `vim.opt.shiftround` | `boolean` | `true` |  |
 | `vim.opt.joinspaces` | `boolean` | `false` |  |
-| `vim.opt.timeoutlen` | `number` | `1000` |  |
+| `vim.opt.timeoutlen` | `number` | `300` |  |
 
 ## `mcp`
 

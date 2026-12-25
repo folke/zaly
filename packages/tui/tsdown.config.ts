@@ -24,6 +24,7 @@ export default defineConfig({
     "shiki/server": "src/shiki/server.ts",
     keys: "src/input/keys.ts",
     vim: "src/vim/index.ts",
+    "vim/opt": "src/vim/opt.ts",
   },
   exports: {
     // `ansi`/`md` are entries only so tsdown emits them as separate

@@ -183,17 +183,17 @@ export const defaultSettings: {
         enabled: false;
         extras: true;
         opt: {
-            leader: string;
-            initialmode: "normal" | "insert";
-            wrap: boolean;
-            linebreak: boolean;
-            tabwidth: number;
-            shiftwidth: number;
-            expandtab: boolean;
-            shiftround: boolean;
-            joinspaces: boolean;
-            timeoutlen: number;
             clipboard: "unnamedplus";
+            expandtab: false;
+            initialmode: "insert";
+            joinspaces: false;
+            leader: string;
+            linebreak: true;
+            shiftround: true;
+            shiftwidth: number;
+            tabwidth: number;
+            timeoutlen: number;
+            wrap: true;
         };
     };
 };

@@ -15,14 +15,28 @@ function view() {
 
 test("opt contains serializable defaults and is separate from clipboard capabilities", () => {
   const vim = new Vim()
+  expect(vim.opt).toEqual({
+    clipboard: "",
+    expandtab: false,
+    initialmode: "normal",
+    joinspaces: false,
+    leader: "\\",
+    linebreak: false,
+    shiftround: false,
+    shiftwidth: 8,
+    tabwidth: 8,
+    timeoutlen: 1000,
+    wrap: true,
+  })
   expect(vim.opt).toEqual(defaultVimOpt)
+  expect(vim.controller().cursorStyle).toBe("block")
   expect(vim.opt.clipboard).toBe("")
   expect(vim.opt.wrap).toBe(true)
-  expect(vim.opt.linebreak).toBe(true)
+  expect(vim.opt.linebreak).toBe(false)
   // oxlint-disable-next-line unicorn/prefer-structured-clone -- Verify JSON serialization, not cloning a reactive proxy.
   expect(JSON.parse(JSON.stringify(vim.opt))).toEqual(defaultVimOpt)
   vim.opt.leader = ","
-  expect(defaultVimOpt.leader).toBe(" ")
+  expect(defaultVimOpt.leader).toBe("\\")
 })
 
 test("initialMode affects only newly attached views and the unattached adapter fallback", () => {
@@ -44,6 +58,8 @@ test("initialMode affects only newly attached views and the unattached adapter f
 test("wrap and lineBreak map live to the view's existing wrap policies", () => {
   const vim = new Vim()
   const options = vim.controller().viewOptions!
+  expect(options.wrap).toBe("char")
+  vim.opt.linebreak = true
   expect(options.wrap).toBe("word")
   vim.opt.linebreak = false
   expect(options.wrap).toBe("char")

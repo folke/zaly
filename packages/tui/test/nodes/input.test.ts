@@ -923,7 +923,7 @@ describe("Input — Vim controller", () => {
   })
 
   test("mode changes update native cursor shape without altering rendered text", async () => {
-    const vim = new Vim()
+    const vim = new Vim({ opt: { initialmode: "insert" } })
     const controller = vim.controller()
     const { n, router } = mount({ controller, value: "abc", cursor: 1 })
     const renderCtx = ctx(20)
@@ -938,7 +938,11 @@ describe("Input — Vim controller", () => {
   })
 
   test("native cursor anchors preserve wide graphemes without synthetic styling", async () => {
-    const { n } = mount({ controller: new Vim().controller(), cursor: 1, value: "a😀b" })
+    const { n } = mount({
+      controller: new Vim({ opt: { initialmode: "insert" } }).controller(),
+      cursor: 1,
+      value: "a😀b",
+    })
     const rows = await n.render(ctx(20))
     expect(stripAnsi(rows.join("\n"))).toBe("a😀b")
     expect(rows.flatMap(textAnchors)).toEqual([{ column: 1, id: n.id }])

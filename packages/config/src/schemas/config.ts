@@ -3,7 +3,7 @@ import type { KeyPatterns } from "@zaly/tui"
 import type { Config } from "../types.ts"
 
 import { canonical } from "@zaly/tui/keys"
-import { validateVimOpt } from "@zaly/tui/vim"
+import { validateVimOpt } from "@zaly/tui/vim/opt"
 import { validateViewCycle } from "../views.ts"
 import validator from "./gen/config.ts"
 

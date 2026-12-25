@@ -33,7 +33,7 @@ test("a cached VimApi follows replacement of the host Vim instance", () => {
   expect(api.opt).toBe(second.opt)
   api.opt.leader = ";"
   expect(second.opt.leader).toBe(";")
-  expect(first.opt.leader).toBe(" ")
+  expect(first.opt.leader).toBe("\\")
 })
 
 test("opt supplies defaults without an active Vim and still checks plugin lifetime", () => {
@@ -49,9 +49,9 @@ test("plugin opt exposes live clipboard and initial-mode policies", () => {
   const vim = new Vim()
   const { api } = setup(vim)
   api.opt.clipboard = "unnamedplus"
-  api.opt.initialmode = "normal"
-  api.opt.linebreak = false
+  api.opt.initialmode = "insert"
+  api.opt.linebreak = true
   expect(vim.opt.clipboard).toBe("unnamedplus")
-  expect(vim.opt.initialmode).toBe("normal")
-  expect(vim.controller().viewOptions?.wrap).toBe("char")
+  expect(vim.opt.initialmode).toBe("insert")
+  expect(vim.controller().viewOptions?.wrap).toBe("word")
 })

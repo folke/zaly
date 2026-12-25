@@ -229,8 +229,8 @@ const editor = input({ controller: vim.controller() })
 
 Create an adapter with `vim.controller()` for each input. Configure and inspect
 the public `Vim` instance; adapters only connect it to Input hooks. Each view
-starts in Insert mode; construct `new Vim({ opt: { initialmode: "normal" } })` to start
-in Normal mode. `vim.mode` is a readonly, reactive getter for the focused view
+starts in Normal mode; construct `new Vim({ opt: { initialmode: "insert" } })` to start
+in Insert mode. `vim.mode` is a readonly, reactive getter for the focused view
 and returns `undefined` when no view has focus. `Escape` leaves Insert/Visual mode
 or cancels an incomplete command. In idle Normal mode, Escape and unclaimed
 application shortcuts remain available to the surrounding UI.
@@ -281,7 +281,7 @@ Their indentation/spacing options are shared through `vim.opt`:
 
 | Option | Default | Behavior |
 | --- | --- | --- |
-| `shiftwidth` | `0` | Columns per shift; zero uses the target view's `tabWidth`. |
+| `shiftwidth` | `8` | Columns per shift; zero uses the target view's `tabWidth`. |
 | `expandtab` | `false` | Use spaces for indentation instead of tabs plus a remainder of spaces. |
 | `shiftround` | `false` | Round shifts to `shiftwidth` boundaries. |
 | `joinspaces` | `false` | Add a second space after `.`, `!`, or `?` when using `J`. |
@@ -641,14 +641,19 @@ collisions. Two views of one buffer share `b` variables but not `w` variables.
 `vim.opt` is the live, validated `VimOpt` store. Supply initial values through
 `new Vim({ opt: { ... } })`; clipboard providers and notification/error hooks
 are separate constructor arguments. `defaultVimOpt` exports the immutable
-library defaults. The CLI supplies its own initial clipboard policy.
+clean-Neovim-style library defaults. The CLI independently defines its own
+editor defaults under `config.vim.opt`: Insert mode, Space leader, `unnamedplus`,
+word wrapping, two-column tabs/shifts, rounded shifts, and a 300 ms mapping timeout.
+
+For hosts that only need defaults or validation without loading the editor,
+import `defaultVimOpt` or `validateVimOpt` from `@zaly/tui/vim/opt`.
 
 `opt.wrap` and `opt.linebreak` are booleans. Disabling wrapping produces the
 view's `"none"` policy; otherwise `linebreak` selects `"word"` or `"char"`.
 The generic `BufferView.wrap` option remains the rendering-policy enum, and
 explicit per-input rendering settings override the controller defaults.
 
-`opt.initialmode` is `"insert"` by default and affects only newly attached
+`opt.initialmode` is `"normal"` by default and affects only newly attached
 views. Existing views retain their current modes when it changes. Use
 `vim.api.setMode(view, mode)` to change an existing view's mode explicitly.
 

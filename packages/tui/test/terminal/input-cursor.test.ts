@@ -179,7 +179,7 @@ test("parent height clipping drops an input caret outside its visible rows", asy
 
 test("hardware cursor changes shape with mode and survives background painting", async () => {
   const h = await setup()
-  const vim = new Vim()
+  const vim = new Vim({ opt: { initialmode: "insert" } })
   const controller = vim.controller()
   // ghostty-web currently reports a hardcoded block style; check shape bytes as well.
   const output = vi.spyOn(h.renderer.terminal, "write")

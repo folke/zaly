@@ -33,7 +33,7 @@ function setup() {
 
 test("each inherited input gets its own cached adapter from the router factory", () => {
   const { router, mount } = setup()
-  const vim = new Vim()
+  const vim = new Vim({ opt: { initialmode: "insert" } })
   const factory = vi.fn(() => vim.controller())
   router.controllerFactory = factory
   const a = mount(),
@@ -47,7 +47,7 @@ test("each inherited input gets its own cached adapter from the router factory",
 
 test("focus restores per-view Vim modes and named registers are shared", async () => {
   const { router, mount, send } = setup()
-  const vim = new Vim()
+  const vim = new Vim({ opt: { initialmode: "insert" } })
   router.controllerFactory = () => vim.controller()
   const a = mount(),
     b = mount()
@@ -72,7 +72,7 @@ test("live factory changes switch existing inputs and preserve focus, text, and 
   const { router, mount, send } = setup()
   const field = mount()
   field.focus()
-  const vim = new Vim()
+  const vim = new Vim({ opt: { initialmode: "insert" } })
   const factory = () => vim.controller()
   router.controllerFactory = factory
   expect(vim.focus).toBe(field.view)
@@ -94,7 +94,7 @@ test("live factory changes switch existing inputs and preserve focus, text, and 
 
 test("explicit overrides opt out of global changes; clearing them resumes inheritance", () => {
   const { router, mount } = setup()
-  const vim = new Vim()
+  const vim = new Vim({ opt: { initialmode: "insert" } })
   router.controllerFactory = () => vim.controller()
   const custom: InputController = { key() {}, attach: vi.fn(), detach: vi.fn() }
   const field = mount(custom)
@@ -118,7 +118,7 @@ test("unmounted inputs stop tracking global changes and resolve the latest facto
   const { ctx, router, mount } = setup()
   const field = mount()
   field.unmount()
-  const first = vi.fn(() => new Vim().controller())
+  const first = vi.fn(() => new Vim({ opt: { initialmode: "insert" } }).controller())
   router.controllerFactory = first
   expect(first).not.toHaveBeenCalled()
   field.mount(ctx)
@@ -151,7 +151,7 @@ test("disposed views no longer react to default factory changes", () => {
   const { router, mount } = setup()
   const field = mount()
   field.view.remove()
-  const factory = vi.fn(() => new Vim().controller())
+  const factory = vi.fn(() => new Vim({ opt: { initialmode: "insert" } }).controller())
   router.controllerFactory = factory
   expect(factory).not.toHaveBeenCalled()
 })
