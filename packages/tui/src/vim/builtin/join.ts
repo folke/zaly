@@ -54,7 +54,7 @@ function joining(spaces: boolean): VimOperator {
       ) {
         if (!previous.endsWith(" ")) separator = " "
         const lastCharacter = previous.endsWith(" ") ? previous.at(-2) : previous.at(-1)
-        if (ctx.vim.opt.joinSpaces && lastCharacter && ".!?".includes(lastCharacter))
+        if (ctx.vim.opt.joinspaces && lastCharacter && ".!?".includes(lastCharacter))
           separator += " "
       }
       if (row > first) {

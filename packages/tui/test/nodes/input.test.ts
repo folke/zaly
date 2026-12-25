@@ -684,7 +684,7 @@ describe("Input — Vim controller", () => {
   test.each(["\x1b", "\x1b[27u"])(
     "decoded Escape %j leaves Insert before application bindings",
     (sequence) => {
-      const vim = new Vim({ opt: { initialMode: "insert" } })
+      const vim = new Vim({ opt: { initialmode: "insert" } })
       const controller = vim.controller()
       const { n, router } = mount({ controller, value: "draft" })
       const escape = vi.fn()
@@ -703,7 +703,7 @@ describe("Input — Vim controller", () => {
   )
 
   test("Vim keys compose before ordinary input bindings", () => {
-    const vim = new Vim({ opt: { initialMode: "normal" } })
+    const vim = new Vim({ opt: { initialmode: "normal" } })
     const controller = vim.controller()
     const { n, router } = mount({ controller, cursor: 0, value: "one two" })
     const send = (text: string) => {
@@ -723,7 +723,7 @@ describe("Input — Vim controller", () => {
   })
 
   test("Vim yanks and puts actual image objects with fresh identities", () => {
-    const vim = new Vim({ opt: { initialMode: "normal" } })
+    const vim = new Vim({ opt: { initialmode: "normal" } })
     const controller = vim.controller()
     const { n, router } = mount({ controller })
     const image = {
@@ -748,7 +748,7 @@ describe("Input — Vim controller", () => {
   test("a matching clipboard read retains the rich fragment from its own image yank", async () => {
     let clipboardText = ""
     const vim = new Vim({
-      opt: { clipboard: "unnamedplus", initialMode: "normal" },
+      opt: { clipboard: "unnamedplus", initialmode: "normal" },
       clipboard: {
         read: () => clipboardText,
         write: (register) => {
@@ -770,7 +770,7 @@ describe("Input — Vim controller", () => {
   })
 
   test("collapsed paste fragments stay rich through linewise Vim puts", () => {
-    const vim = new Vim({ opt: { initialMode: "normal" } })
+    const vim = new Vim({ opt: { initialmode: "normal" } })
     const controller = vim.controller()
     const { n, router } = mount({ controller, pasteMaxLines: 1 })
     n.paste("first\nsecond")
@@ -782,7 +782,7 @@ describe("Input — Vim controller", () => {
 
   test("Vim zo expands only the text paste under the cursor in one undo step", async () => {
     const keys = "zo"
-    const vim = new Vim({ opt: { initialMode: "normal" } })
+    const vim = new Vim({ opt: { initialmode: "normal" } })
     registerExtras(vim)
     const { n, router } = mount({ controller: vim.controller(), pasteMaxLines: 1 })
     const pasted = "first\nsecond"
@@ -806,7 +806,7 @@ describe("Input — Vim controller", () => {
   test.each([0, 1, 2, 3, 4, 5])(
     "Vim zO expands all text pastes with cursor at %s",
     async (cursor) => {
-      const vim = new Vim({ opt: { initialMode: "normal" } })
+      const vim = new Vim({ opt: { initialmode: "normal" } })
       registerExtras(vim)
       const { n, router } = mount({ controller: vim.controller(), pasteMaxLines: 1 })
       const first = "first\nsecond"
@@ -840,7 +840,7 @@ describe("Input — Vim controller", () => {
   test.each(["zo", "zO"])(
     "Vim %s leaves ordinary text and image/file objects unchanged",
     (keys) => {
-      const vim = new Vim({ opt: { initialMode: "normal" } })
+      const vim = new Vim({ opt: { initialmode: "normal" } })
       registerExtras(vim)
       const { n, router } = mount({ controller: vim.controller() })
       n.insert("a")
@@ -858,14 +858,14 @@ describe("Input — Vim controller", () => {
   )
 
   test("shared Vim view options update live, with input options taking precedence", async () => {
-    const vim = new Vim({ opt: { initialMode: "normal" } })
+    const vim = new Vim({ opt: { initialmode: "normal" } })
     const controller = vim.controller()
     const { n } = mount({ controller, cursor: 0, value: "abcdefgh" })
     const context = ctx(4)
     vim.opt.wrap = false
     expect(await n.render(context)).toHaveLength(1)
     vim.opt.wrap = true
-    vim.opt.lineBreak = false
+    vim.opt.linebreak = false
     expect(await n.render(context)).toHaveLength(2)
     n.state.wrap = "none"
     expect(await n.render(context)).toHaveLength(1)
@@ -886,7 +886,7 @@ describe("Input — Vim controller", () => {
   })
 
   test("Vim uses BufferView for gj/gk while j/k remain logical", async () => {
-    const vim = new Vim({ opt: { initialMode: "normal" } })
+    const vim = new Vim({ opt: { initialmode: "normal" } })
     const controller = vim.controller()
     const { n, router } = mount({ controller, cursor: 1, value: "abcdefgh\n12345678" })
     await n.render(ctx(4))
@@ -910,7 +910,7 @@ describe("Input — Vim controller", () => {
 
   test("switching controllers finishes Vim's insertion undo group", () => {
     const { n, router } = mount({
-      controller: new Vim({ opt: { initialMode: "normal" } }).controller(),
+      controller: new Vim({ opt: { initialmode: "normal" } }).controller(),
       cursor: 0,
     })
     for (const event of new Decoder().feed("iabc")) router.dispatch(event)
@@ -948,7 +948,7 @@ describe("Input — Vim controller", () => {
   test.each(["blur", "unmount"] as const)("%s cancels a pending clipboard put", async (event) => {
     const pending = Promise.withResolvers<string>()
     const vim = new Vim({
-      opt: { clipboard: "unnamedplus", initialMode: "normal" },
+      opt: { clipboard: "unnamedplus", initialmode: "normal" },
       clipboard: { read: () => pending.promise, write() {} },
     })
     const controller = vim.controller()
@@ -1484,7 +1484,7 @@ test("word deletion treats collapsed paste markers atomically and is undoable", 
 })
 
 test.each(["p", "P"])("Visual %s replaces rich objects without losing payloads", async (put) => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const { n, router } = mount({ controller: vim.controller() })
   const source = {
     data: new Uint8Array([1]),
@@ -1537,7 +1537,7 @@ test.each(["p", "P"])(
     }>()
     const write = vi.fn()
     const vim = new Vim({
-      opt: { initialMode: "normal", clipboard: "unnamedplus" },
+      opt: { initialmode: "normal", clipboard: "unnamedplus" },
       clipboard: { read: () => pending.promise, write },
     })
     const { n, router } = mount({ controller: vim.controller(), value: "abc", cursor: 1 })
@@ -1565,7 +1565,7 @@ test("a stale Visual clipboard put does not delete the edited draft or write a r
   const pending = Promise.withResolvers<string>()
   const write = vi.fn()
   const vim = new Vim({
-    opt: { initialMode: "normal", clipboard: "unnamedplus" },
+    opt: { initialmode: "normal", clipboard: "unnamedplus" },
     clipboard: { read: () => pending.promise, write },
   })
   const { n, router } = mount({ controller: vim.controller(), value: "abc", cursor: 1 })
@@ -1583,7 +1583,7 @@ test("a stale Visual clipboard put does not delete the edited draft or write a r
 })
 
 test("Neovim Y keeps rich attachment fragments", async () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const { n, router } = mount({ controller: vim.controller() })
   const image = {
     data: new Uint8Array([1]),
@@ -1609,7 +1609,7 @@ test("Neovim Y keeps rich attachment fragments", async () => {
 })
 
 test("substitute treats an attachment as one character and undoes with inserted text", () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const { n, router } = mount({ controller: vim.controller() })
   const image = {
     data: new Uint8Array([1]),
@@ -1634,7 +1634,7 @@ test("substitute treats an attachment as one character and undoes with inserted 
 })
 
 test("Visual word-object growth retains attachment fragments", async () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const { n, router } = mount({ controller: vim.controller() })
   const image = {
     data: new Uint8Array([1]),
@@ -1659,7 +1659,7 @@ test("Visual word-object growth retains attachment fragments", async () => {
 })
 
 test("forward delimiter objects do not search inside collapsed paste payloads", () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const { n, router } = mount({ controller: vim.controller(), pasteMaxLines: 1 })
   const pasted = "hidden (payload)\nmore"
   try {
@@ -1676,7 +1676,7 @@ test("forward delimiter objects do not search inside collapsed paste payloads", 
 })
 
 test("character-find motions skip marker labels and preserve atomic attachments in operators", async () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const { n, router } = mount({ controller: vim.controller() })
   const image = {
     data: new Uint8Array([1]),
@@ -1710,7 +1710,7 @@ test("character-find motions skip marker labels and preserve atomic attachments 
 })
 
 test("paragraph objects preserve attachment payloads across yank, delete and undo", async () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const { n, router } = mount({ controller: vim.controller() })
   const image = {
     data: new Uint8Array([1]),
@@ -1742,7 +1742,7 @@ test("paragraph objects preserve attachment payloads across yank, delete and und
 })
 
 test("absolute column motions keep attachment markers atomic", () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const { n, router } = mount({ controller: vim.controller() })
   const image = {
     data: new Uint8Array([1]),
@@ -1765,7 +1765,7 @@ test("absolute column motions keep attachment markers atomic", () => {
 })
 
 test("previous word-end operators retain rich attachment fragments", async () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const { n, router } = mount({ controller: vim.controller() })
   const image = {
     data: new Uint8Array([1]),
@@ -1790,7 +1790,7 @@ test("previous word-end operators retain rich attachment fragments", async () =>
 })
 
 test("r replaces an attachment atomically without overwriting registers", async () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const { n, router } = mount({ controller: vim.controller() })
   const image = {
     data: new Uint8Array([1]),
@@ -1821,7 +1821,7 @@ test("r replaces an attachment atomically without overwriting registers", async 
 })
 
 test("dot repeats rich insertion as one undoable edit with fresh object IDs", () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const { n, router } = mount({ controller: vim.controller(), value: "ab cd" })
   const decoder = new Decoder()
   const send = (keys: string) => {
@@ -1843,7 +1843,7 @@ test("dot repeats rich insertion as one undoable edit with fresh object IDs", ()
 })
 
 test("dot repeats named rich puts without capturing the source view", () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const { n, router } = mount({ controller: vim.controller() })
   const image = {
     data: new Uint8Array([1, 2, 3]),
@@ -1876,7 +1876,7 @@ test("dot clipboard puts refresh rich content and discard stale reads", async ()
     deferred ? pending.promise : { lines: [[{ data: image, id: 0, type: "object" as const }]] }
   )
   const vim = new Vim({
-    opt: { initialMode: "normal", clipboard: "unnamedplus" },
+    opt: { initialmode: "normal", clipboard: "unnamedplus" },
     clipboard: { read, write() {} },
   })
   const { n, router } = mount({ controller: vim.controller(), value: "a" })
@@ -1900,7 +1900,7 @@ test("dot clipboard puts refresh rich content and discard stale reads", async ()
 })
 
 test("gv and endpoint swapping keep attachment markers atomic", async () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const { n, router } = mount({ controller: vim.controller() })
   n.attach({ data: new Uint8Array([1]), format: "png", path: "/tmp/image.png", type: "image" })
   n.insert(" tail")
@@ -1924,7 +1924,7 @@ test("gv and endpoint swapping keep attachment markers atomic", async () => {
 })
 
 test("percent skips attachment labels and collapsed payload delimiters", () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const { n, router } = mount({ controller: vim.controller() })
   const payload = "(hidden)\none\ntwo\nthree\nfour\nfive"
   n.paste(payload)
@@ -1938,7 +1938,7 @@ test("percent skips attachment labels and collapsed payload delimiters", () => {
 })
 
 test("sentence objects keep attachments atomic and ignore hidden paste punctuation", async () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const { n, router } = mount({ controller: vim.controller(), pasteMaxLines: 1 })
   const payload = "Hidden. sentence\nSecond! sentence"
   n.paste(payload)
@@ -1957,7 +1957,7 @@ test("sentence objects keep attachments atomic and ignore hidden paste punctuati
 })
 
 test("sentence motion skips collapsed payloads and finds the visible sentence boundary", () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const { n, router } = mount({ controller: vim.controller(), pasteMaxLines: 1 })
   n.paste("Hidden. sentence\nAnother! sentence")
   n.insert(" First. Second.")

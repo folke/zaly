@@ -648,14 +648,14 @@ Enable optional QOL mappings. Defaults to true.
 opt?: {
   leader?: string;
   clipboard?: "" | "unnamedplus";
-  initialMode?: "normal" | "insert";
+  initialmode?: "normal" | "insert";
   wrap?: boolean;
-  lineBreak?: boolean;
-  tabWidth?: number;
-  shiftWidth?: number;
-  expandTab?: boolean;
-  shiftRound?: boolean;
-  joinSpaces?: boolean;
+  linebreak?: boolean;
+  tabwidth?: number;
+  shiftwidth?: number;
+  expandtab?: boolean;
+  shiftround?: boolean;
+  joinspaces?: boolean;
   timeoutlen?: number;
 };
 ```
@@ -664,14 +664,14 @@ opt?: {
 | --- | --- | --- | --- |
 | `vim.opt.leader` | `string` | `" "` |  |
 | `vim.opt.clipboard` | `"" \| "unnamedplus"` | `"unnamedplus"` | Route unqualified register operations to the internal unnamed register or +. |
-| `vim.opt.initialMode` | `"normal" \| "insert"` | `"insert"` | Initial mode for newly attached views; changing this does not change existing modes. |
+| `vim.opt.initialmode` | `"normal" \| "insert"` | `"insert"` | Initial mode for newly attached views; changing this does not change existing modes. |
 | `vim.opt.wrap` | `boolean` | `true` |  |
-| `vim.opt.lineBreak` | `boolean` | `true` | Prefer word boundaries when wrapping is enabled. |
-| `vim.opt.tabWidth` | `number` | `4` |  |
-| `vim.opt.shiftWidth` | `number` | `0` | Indentation columns; zero uses the target view's tab width. |
-| `vim.opt.expandTab` | `boolean` | `false` |  |
-| `vim.opt.shiftRound` | `boolean` | `false` |  |
-| `vim.opt.joinSpaces` | `boolean` | `false` |  |
+| `vim.opt.linebreak` | `boolean` | `true` | Prefer word boundaries when wrapping is enabled. |
+| `vim.opt.tabwidth` | `number` | `4` |  |
+| `vim.opt.shiftwidth` | `number` | `0` | Indentation columns; zero uses the target view's tab width. |
+| `vim.opt.expandtab` | `boolean` | `false` |  |
+| `vim.opt.shiftround` | `boolean` | `false` |  |
+| `vim.opt.joinspaces` | `boolean` | `false` |  |
 | `vim.opt.timeoutlen` | `number` | `1000` |  |
 
 ## `mcp`

@@ -103,7 +103,7 @@ test("accepting a pick removes the abort listener", async () => {
 
 test("a picker reusing a Normal-mode input receives arrow navigation", async () => {
   const { input, picker, renderer } = setup()
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   renderer.input.controllerFactory = () => vim.controller()
   renderer.ui.add(() => input)
   input.focus()

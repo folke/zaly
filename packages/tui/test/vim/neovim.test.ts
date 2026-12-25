@@ -21,13 +21,13 @@ async function replay(c: NeovimCase) {
   })
   const vim = new Vim({
     opt: {
-      initialMode: "normal",
-      lineBreak: false,
-      tabWidth: c.options?.tabstop ?? Number(fixture.neovim.options.tabstop),
-      shiftWidth: c.options?.shiftwidth ?? Number(fixture.neovim.options.shiftwidth),
-      expandTab: c.options?.expandtab ?? Boolean(fixture.neovim.options.expandtab),
-      shiftRound: c.options?.shiftround ?? Boolean(fixture.neovim.options.shiftround),
-      joinSpaces: c.options?.joinspaces ?? Boolean(fixture.neovim.options.joinspaces),
+      initialmode: "normal",
+      linebreak: false,
+      tabwidth: c.options?.tabstop ?? Number(fixture.neovim.options.tabstop),
+      shiftwidth: c.options?.shiftwidth ?? Number(fixture.neovim.options.shiftwidth),
+      expandtab: c.options?.expandtab ?? Boolean(fixture.neovim.options.expandtab),
+      shiftround: c.options?.shiftround ?? Boolean(fixture.neovim.options.shiftround),
+      joinspaces: c.options?.joinspaces ?? Boolean(fixture.neovim.options.joinspaces),
     },
   })
   const controller = vim.controller()

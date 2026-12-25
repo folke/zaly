@@ -74,7 +74,7 @@ field.buffer.select(0, 5)
 field.buffer.insert("new")
 assert.equal(field.text, "new")
 
-const vim = new Vim({ opt: { initialMode: "normal" } })
+const vim = new Vim({ opt: { initialmode: "normal" } })
 const controller = vim.controller()
 field.controller = controller
 field.replace("one two", 0)
@@ -106,7 +106,7 @@ field.replace("X", 0)
 vimKeys(controller, '"ap')
 assert.equal(field.text, "Xone")
 const clipboardVim = new Vim({
-  opt: { clipboard: "unnamedplus", initialMode: "normal" },
+  opt: { clipboard: "unnamedplus", initialmode: "normal" },
   clipboard: { read: () => "clipboard", write() {} },
 })
 const clipboardController = clipboardVim.controller()
@@ -123,7 +123,7 @@ const clipboardImage = {
   path: "/tmp/image.png",
 }
 const richClipboardVim = new Vim({
-  opt: { clipboard: "unnamedplus", initialMode: "normal" },
+  opt: { clipboard: "unnamedplus", initialmode: "normal" },
   clipboard: {
     read: () => ({ lines: [[{ type: "object", id: 0, data: clipboardImage }]] }),
     write() {},
@@ -139,7 +139,7 @@ assert.deepEqual(field.consume(), { value: "X", attachments: [clipboardImage] })
 field.controller = controller
 controller.focus(field.view)
 assert.equal(typeof registerBuiltins, "function")
-const extrasVim = new Vim({ opt: { initialMode: "normal" } })
+const extrasVim = new Vim({ opt: { initialmode: "normal" } })
 const extrasController = extrasVim.controller()
 registerExtras(extrasVim)
 field.controller = extrasController
@@ -158,8 +158,8 @@ for (const keys of ["zo", "zO"]) {
   field.undo()
   assert.match(field.text, /\[Pasted text #\d+ \+6 lines\]/)
 }
-extrasVim.opt.expandTab = true
-extrasVim.opt.shiftWidth = 2
+extrasVim.opt.expandtab = true
+extrasVim.opt.shiftwidth = 2
 for (const [keys, indent] of [
   ["]p", 2],
   ["[p", 2],
@@ -187,8 +187,8 @@ assert.equal(field.text, "\nabc\n")
 assert.equal(field.buffer.cursor, 2)
 field.controller = controller
 controller.focus(field.view)
-extrasVim.opt.expandTab = false
-extrasVim.opt.shiftWidth = 0
+extrasVim.opt.expandtab = false
+extrasVim.opt.shiftwidth = 0
 field.replace("one\ntwo\n\nthree", 0)
 vimKeys(controller, '""yip')
 const paragraphRegister = await vim.getRegister('"')
@@ -257,7 +257,7 @@ vimKeys(controller, "gj")
 assert.equal(field.buffer.cursor, 5)
 vimKeys(controller, "gk")
 assert.equal(field.buffer.cursor, 1)
-const registry = new Vim({ opt: { initialMode: "normal", leader: "," } })
+const registry = new Vim({ opt: { initialmode: "normal", leader: "," } })
 registry.map("<leader>w", nextWord)
 const mappedController = registry.controller()
 field.buffer.replace("one two", 0)
@@ -280,15 +280,15 @@ vimKeys(mappedController, "u")
 assert.equal(field.buffer.text, "one two")
 const namedRegister = await vim.getRegister("a")
 assert.equal(namedRegister?.text, "one")
-assert.equal(registry.opt.initialMode, "normal")
+assert.equal(registry.opt.initialmode, "normal")
 assert.equal(defaultVimOpt.clipboard, "")
 assert.equal(registry.controller().viewOptions.wrap, "word")
-registry.opt.lineBreak = false
+registry.opt.linebreak = false
 assert.equal(registry.controller().viewOptions.wrap, "char")
 registry.opt.wrap = false
 assert.equal(registry.controller().viewOptions.wrap, "none")
 registry.opt.wrap = true
-registry.opt.lineBreak = true
+registry.opt.linebreak = true
 const mapLifetime = new AbortController()
 registry.map("q", "j", { mode: ["n", "v"], signal: mapLifetime.signal })
 assert.equal(
@@ -338,8 +338,8 @@ assert.equal(field.text, "bcd")
 vimKeys(mappedController, ".")
 await registry.waitForIdle()
 assert.equal(field.text, "cd")
-registry.opt.expandTab = true
-registry.opt.shiftWidth = 2
+registry.opt.expandtab = true
+registry.opt.shiftwidth = 2
 field.replace("one\ntwo\nthree", 0)
 vimKeys(mappedController, ">>j.")
 await registry.waitForIdle()
@@ -572,7 +572,7 @@ assert.equal(config.$.ui.shiki, "auto")
 assert.equal(config.$.vim.extras, true)
 assert.equal(config.$.vim.opt.clipboard, "unnamedplus")
 assert.equal(config.$.vim.opt.wrap, true)
-assert.equal(config.$.vim.opt.lineBreak, true)
+assert.equal(config.$.vim.opt.linebreak, true)
 assert.equal(config.$.bash.env.ZALY_TEST_KEY, "packed-env")
 assert.equal(config.models.$.local.models[0].id, "test", "Packed model validation failed")
 assert.equal(config.state.$.lastModel, "local/test", "Packed state validation failed")

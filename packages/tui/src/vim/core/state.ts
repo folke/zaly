@@ -131,7 +131,7 @@ export function createTarget(
     },
     shared,
     state: {
-      mode: signal<VimMode>(vim.opt.initialMode),
+      mode: signal<VimMode>(vim.opt.initialmode),
       visualLine: false,
       visualSnapshots: new WeakMap(),
     },

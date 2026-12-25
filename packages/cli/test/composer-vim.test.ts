@@ -400,8 +400,8 @@ test("the CLI enables extras for aligned puts, blank lines, and paste expansion"
   const composer = await createComposer(app)
   const field = composer.ui.mount(app.renderer.mountCtx("ui"))
   const vim = app.vim!
-  vim.opt.expandTab = true
-  vim.opt.shiftWidth = 2
+  vim.opt.expandtab = true
+  vim.opt.shiftwidth = 2
   field.replace("word", 0)
   press(field, "esc", "y", "i", "w")
   field.replace("  target", 2)
@@ -432,12 +432,12 @@ test("config opt diffs update the existing Vim without overwriting runtime-only 
   field.replace("word", 0)
   press(field, "esc", '"', "a", "y", "i", "w", "i", "X", "esc")
   vim.opt.leader = ","
-  settings.opt.shiftWidth = 3
+  settings.opt.shiftwidth = 3
   settings.opt.wrap = false
   await events.emit("update")
   expect(app.vim).toBe(vim)
   expect(field.controller).toBe(controller)
-  expect(vim.opt.shiftWidth).toBe(3)
+  expect(vim.opt.shiftwidth).toBe(3)
   expect(vim.opt.wrap).toBe(false)
   expect(vim.opt.leader).toBe(",")
   expect(vim.mode).toBe("normal")
@@ -453,13 +453,13 @@ test("config opt diffs update the existing Vim without overwriting runtime-only 
   field.buffer.remove()
 })
 
-test("initialMode config changes affect new inputs without changing existing input modes", async () => {
-  const { app, events, settings } = await fixture({ enabled: true, opt: { initialMode: "insert" } })
+test("initialmode config changes affect new inputs without changing existing input modes", async () => {
+  const { app, events, settings } = await fixture({ enabled: true, opt: { initialmode: "insert" } })
   const firstComposer = await createComposer(app)
   const first = firstComposer.ui.mount(app.renderer.mountCtx("ui"))
   first.focus()
   expect(app.vim!.mode).toBe("insert")
-  settings.opt.initialMode = "normal"
+  settings.opt.initialmode = "normal"
   await events.emit("update")
   expect(app.vim!.mode).toBe("insert")
   const secondComposer = await createComposer(app)

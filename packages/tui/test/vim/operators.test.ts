@@ -13,8 +13,8 @@ afterEach(() => {
 function setup(text: string, opts: VimOptions = {}) {
   const buffer = new TextBuffer({ text, cursor: 0 })
   buffers.push(buffer)
-  const vim = new Vim({ ...opts, opt: { initialMode: "normal", ...opts.opt } })
-  const view = new BufferView(buffer, { tabWidth: opts.opt?.tabWidth ?? 4 })
+  const vim = new Vim({ ...opts, opt: { initialmode: "normal", ...opts.opt } })
+  const view = new BufferView(buffer, { tabWidth: opts.opt?.tabwidth ?? 4 })
   const controller = vim.controller()
   controller.focus!(view)
   const send = (keys: string) => {
@@ -72,17 +72,17 @@ test.each(["2>>", "gUG", "g~G", "3J", "3gJ"])(
 )
 
 test("indentation uses target-view tab width and supports spaces and shift rounding", () => {
-  const { buffer, vim, view, send } = setup("   one\ntwo", { opt: { tabWidth: 8, shiftWidth: 2 } })
+  const { buffer, vim, view, send } = setup("   one\ntwo", { opt: { tabwidth: 8, shiftwidth: 2 } })
   view.configure({ tabWidth: 4 })
   send(">>")
   expect(buffer.text).toBe("\t one\ntwo")
-  vim.opt.expandTab = true
-  vim.opt.shiftRound = true
+  vim.opt.expandtab = true
+  vim.opt.shiftround = true
   send(">>")
   expect(buffer.text).toBe("      one\ntwo")
   send("<lt><lt>")
   expect(buffer.text).toBe("    one\ntwo")
-  vim.opt.shiftWidth = 0
+  vim.opt.shiftwidth = 0
   send("j>>")
   expect(buffer.text).toBe("    one\n    two")
 })
@@ -138,11 +138,11 @@ test("valid no-op transforms become the repeat recipe", async () => {
   expect(buffer.text).toBe("ONE TWO")
 })
 
-test.each(["shiftWidth", "expandTab", "shiftRound", "joinSpaces"] as const)(
+test.each(["shiftwidth", "expandtab", "shiftround", "joinspaces"] as const)(
   "invalid %s options are rejected",
   (key) => {
     const { vim } = setup("one")
-    expect(() => Reflect.set(vim.opt, key, key === "shiftWidth" ? -1 : "yes")).toThrow(
+    expect(() => Reflect.set(vim.opt, key, key === "shiftwidth" ? -1 : "yes")).toThrow(
       `Invalid Vim ${key}`
     )
   }

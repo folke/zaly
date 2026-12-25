@@ -117,16 +117,16 @@ export type VimOpt = {
   /** Route unqualified register operations to the internal unnamed register or +. */
   clipboard: "" | "unnamedplus"
   /** Initial mode for newly attached views; changing this does not change existing modes. */
-  initialMode: "normal" | "insert"
+  initialmode: "normal" | "insert"
   wrap: boolean
   /** Prefer word boundaries when wrapping is enabled. */
-  lineBreak: boolean
-  tabWidth: number
+  linebreak: boolean
+  tabwidth: number
   /** Indentation columns; zero uses the target view's tab width. */
-  shiftWidth: number
-  expandTab: boolean
-  shiftRound: boolean
-  joinSpaces: boolean
+  shiftwidth: number
+  expandtab: boolean
+  shiftround: boolean
+  joinspaces: boolean
   timeoutlen: number
 }
 

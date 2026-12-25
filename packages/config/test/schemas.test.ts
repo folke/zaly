@@ -313,28 +313,28 @@ test("Vim extras and opt validate as independent partial settings", () => {
     validateConfig({
       vim: {
         extras: false,
-        opt: { initialMode: "normal", clipboard: "", wrap: true, lineBreak: false },
+        opt: { initialmode: "normal", clipboard: "", wrap: true, linebreak: false },
       },
     }).vim
   ).toEqual({
     extras: false,
-    opt: { initialMode: "normal", clipboard: "", wrap: true, lineBreak: false },
+    opt: { initialmode: "normal", clipboard: "", wrap: true, linebreak: false },
   })
   for (const opt of [
     { clipboard: "+" },
-    { initialMode: "visual" },
+    { initialmode: "visual" },
     { wrap: "word" },
-    { lineBreak: 1 },
+    { linebreak: 1 },
   ])
     expect(() => validateConfig({ vim: { opt } })).toThrow()
   expect(() => validateConfig({ vim: { extras: "yes" } })).toThrow()
 })
 
 test("numeric Vim option constraints are checked even when Vim is disabled", () => {
-  expect(() => validateConfig({ vim: { enabled: false, opt: { shiftWidth: -1 } } })).toThrow(
-    "Invalid Vim shiftWidth"
+  expect(() => validateConfig({ vim: { enabled: false, opt: { shiftwidth: -1 } } })).toThrow(
+    "Invalid Vim shiftwidth"
   )
-  expect(() => validateConfig({ vim: { opt: { tabWidth: 0 } } })).toThrow("Invalid Vim tabWidth")
+  expect(() => validateConfig({ vim: { opt: { tabwidth: 0 } } })).toThrow("Invalid Vim tabwidth")
   expect(() => validateConfig({ vim: { opt: { timeoutlen: -1 } } })).toThrow(
     "Invalid Vim timeoutlen"
   )

@@ -20,8 +20,8 @@ test("opt exposes live validated Vim options", () => {
   expect(vim.opt.leader).toBe(",")
   expect(vim.opt.timeoutlen).toBe(200)
   expect(() => {
-    api.opt.tabWidth = 0
-  }).toThrow("Invalid Vim tabWidth")
+    api.opt.tabwidth = 0
+  }).toThrow("Invalid Vim tabwidth")
   expect(assertActive).toHaveBeenCalled()
 })
 
@@ -49,9 +49,9 @@ test("plugin opt exposes live clipboard and initial-mode policies", () => {
   const vim = new Vim()
   const { api } = setup(vim)
   api.opt.clipboard = "unnamedplus"
-  api.opt.initialMode = "normal"
-  api.opt.lineBreak = false
+  api.opt.initialmode = "normal"
+  api.opt.linebreak = false
   expect(vim.opt.clipboard).toBe("unnamedplus")
-  expect(vim.opt.initialMode).toBe("normal")
+  expect(vim.opt.initialmode).toBe("normal")
   expect(vim.controller().viewOptions?.wrap).toBe("char")
 })

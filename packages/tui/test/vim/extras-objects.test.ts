@@ -10,7 +10,7 @@ afterEach(() => {
 function setup(text: string, cursor: number, extras = true) {
   const buffer = new TextBuffer({ cursor, text })
   buffers.push(buffer)
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   if (extras) registerExtras(vim)
   const view = new BufferView(buffer)
   const controller = vim.controller()

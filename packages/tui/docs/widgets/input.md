@@ -229,7 +229,7 @@ const editor = input({ controller: vim.controller() })
 
 Create an adapter with `vim.controller()` for each input. Configure and inspect
 the public `Vim` instance; adapters only connect it to Input hooks. Each view
-starts in Insert mode; construct `new Vim({ opt: { initialMode: "normal" } })` to start
+starts in Insert mode; construct `new Vim({ opt: { initialmode: "normal" } })` to start
 in Normal mode. `vim.mode` is a readonly, reactive getter for the focused view
 and returns `undefined` when no view has focus. `Escape` leaves Insert/Visual mode
 or cancels an incomplete command. In idle Normal mode, Escape and unclaimed
@@ -281,10 +281,10 @@ Their indentation/spacing options are shared through `vim.opt`:
 
 | Option | Default | Behavior |
 | --- | --- | --- |
-| `shiftWidth` | `0` | Columns per shift; zero uses the target view's `tabWidth`. |
-| `expandTab` | `false` | Use spaces for indentation instead of tabs plus a remainder of spaces. |
-| `shiftRound` | `false` | Round shifts to `shiftWidth` boundaries. |
-| `joinSpaces` | `false` | Add a second space after `.`, `!`, or `?` when using `J`. |
+| `shiftwidth` | `0` | Columns per shift; zero uses the target view's `tabWidth`. |
+| `expandtab` | `false` | Use spaces for indentation instead of tabs plus a remainder of spaces. |
+| `shiftround` | `false` | Round shifts to `shiftwidth` boundaries. |
+| `joinspaces` | `false` | Add a second space after `.`, `!`, or `?` when using `J`. |
 
 Sentence boundaries follow Neovim's clean rules: `.`, `!`, or `?` followed
 by whitespace or a line ending, optionally after closing `)`, `]`, `"`, or `'`
@@ -515,7 +515,7 @@ mappings.
 
 ```ts
 vim.opt.wrap = true
-vim.opt.lineBreak = true
+vim.opt.linebreak = true
 vim.opt.leader = " "
 vim.opt.timeoutlen = 1000
 
@@ -643,12 +643,12 @@ collisions. Two views of one buffer share `b` variables but not `w` variables.
 are separate constructor arguments. `defaultVimOpt` exports the immutable
 library defaults. The CLI supplies its own initial clipboard policy.
 
-`opt.wrap` and `opt.lineBreak` are booleans. Disabling wrapping produces the
-view's `"none"` policy; otherwise `lineBreak` selects `"word"` or `"char"`.
+`opt.wrap` and `opt.linebreak` are booleans. Disabling wrapping produces the
+view's `"none"` policy; otherwise `linebreak` selects `"word"` or `"char"`.
 The generic `BufferView.wrap` option remains the rendering-policy enum, and
 explicit per-input rendering settings override the controller defaults.
 
-`opt.initialMode` is `"insert"` by default and affects only newly attached
+`opt.initialmode` is `"insert"` by default and affects only newly attached
 views. Existing views retain their current modes when it changes. Use
 `vim.api.setMode(view, mode)` to change an existing view's mode explicitly.
 

@@ -9,7 +9,7 @@ afterEach(() => vi.useRealTimers())
 function setup(
   value = "one two three",
   mode: "normal" | "insert" = "normal",
-  vim = new Vim({ opt: { initialMode: mode } })
+  vim = new Vim({ opt: { initialmode: mode } })
 ) {
   const buf = new TextBuffer({ cursor: 0, text: value })
   const view = new BufferView(buf, { width: 8 })
@@ -293,7 +293,7 @@ test("removing a buffer closes its views and aborts their subscriptions", () => 
 test("removed views invalidate delayed puts without removing their buffer", async () => {
   const read = Promise.withResolvers<string>()
   const vim = new Vim({
-    opt: { initialMode: "normal", clipboard: "unnamedplus" },
+    opt: { initialmode: "normal", clipboard: "unnamedplus" },
     clipboard: { read: () => read.promise, write() {} },
   })
   const buf = new TextBuffer({ cursor: 0, text: "safe" })

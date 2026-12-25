@@ -18,7 +18,7 @@ test("opt contains serializable defaults and is separate from clipboard capabili
   expect(vim.opt).toEqual(defaultVimOpt)
   expect(vim.opt.clipboard).toBe("")
   expect(vim.opt.wrap).toBe(true)
-  expect(vim.opt.lineBreak).toBe(true)
+  expect(vim.opt.linebreak).toBe(true)
   // oxlint-disable-next-line unicorn/prefer-structured-clone -- Verify JSON serialization, not cloning a reactive proxy.
   expect(JSON.parse(JSON.stringify(vim.opt))).toEqual(defaultVimOpt)
   vim.opt.leader = ","
@@ -26,12 +26,12 @@ test("opt contains serializable defaults and is separate from clipboard capabili
 })
 
 test("initialMode affects only newly attached views and the unattached adapter fallback", () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const first = view()
   const controller = vim.controller()
   controller.focus!(first)
   expect(vim.mode).toBe("normal")
-  vim.opt.initialMode = "insert"
+  vim.opt.initialmode = "insert"
   expect(vim.mode).toBe("normal")
   const fresh = vim.controller()
   expect(fresh.cursorStyle).toBe("bar")
@@ -45,25 +45,25 @@ test("wrap and lineBreak map live to the view's existing wrap policies", () => {
   const vim = new Vim()
   const options = vim.controller().viewOptions!
   expect(options.wrap).toBe("word")
-  vim.opt.lineBreak = false
+  vim.opt.linebreak = false
   expect(options.wrap).toBe("char")
   vim.opt.wrap = false
   expect(options.wrap).toBe("none")
-  vim.opt.lineBreak = true
+  vim.opt.linebreak = true
   expect(options.wrap).toBe("none")
   vim.opt.wrap = true
   expect(options.wrap).toBe("word")
-  vim.opt.tabWidth = 8
+  vim.opt.tabwidth = 8
   expect(options.tabWidth).toBe(8)
 })
 
 test.each([
   ["wrap", "word"],
-  ["lineBreak", "yes"],
+  ["linebreak", "yes"],
   ["clipboard", "+"],
-  ["initialMode", "visual"],
-  ["shiftWidth", -1],
-  ["tabWidth", 0],
+  ["initialmode", "visual"],
+  ["shiftwidth", -1],
+  ["tabwidth", 0],
 ] as const)("invalid %s options are rejected by the live store", (key, value) => {
   const vim = new Vim()
   expect(() => Reflect.set(vim.opt, key, value)).toThrow(`Invalid Vim ${key}`)

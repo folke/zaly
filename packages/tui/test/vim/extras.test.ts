@@ -15,10 +15,10 @@ function setup(text: string, opts: VimOptions = {}, extras = true) {
   buffers.push(buffer)
   const vim = new Vim({
     ...opts,
-    opt: { initialMode: "normal", expandTab: true, shiftWidth: 2, ...opts.opt },
+    opt: { initialmode: "normal", expandtab: true, shiftwidth: 2, ...opts.opt },
   })
   if (extras) registerExtras(vim)
-  const view = new BufferView(buffer, { tabWidth: opts.opt?.tabWidth ?? 4 })
+  const view = new BufferView(buffer, { tabWidth: opts.opt?.tabwidth ?? 4 })
   const controller = vim.controller()
   controller.focus!(view)
   const send = (keys: string) => {
@@ -116,14 +116,14 @@ test("less-indented puts clamp each line at zero", () => {
 
 test("puts use the target view's tab width and current shift options", () => {
   const { buffer, view, vim, seed, send } = setup("\t target", {
-    opt: { expandTab: false, shiftWidth: 0 },
+    opt: { expandtab: false, shiftwidth: 0 },
   })
   view.configure({ tabWidth: 8 })
   seed({ text: "x\n  y\n", linewise: true })
   send(">p")
   expect(buffer.text).toBe("\t target\n\t\t x\n\t\t   y")
-  vim.opt.expandTab = true
-  vim.opt.shiftRound = true
+  vim.opt.expandtab = true
+  vim.opt.shiftround = true
   buffer.replace("   target", 0)
   send(">p")
   expect(buffer.text).toBe("   target\n        x\n        y")
@@ -425,7 +425,7 @@ test.each([
   ["<lt>P", 2],
 ] as const)("%s normalizes whitespace-only pasted rows to empty rows", async (keys, width) => {
   for (const expandTab of [true, false]) {
-    const { buffer, vim, seed, send } = setup("    target", { opt: { expandTab } })
+    const { buffer, vim, seed, send } = setup("    target", { opt: { expandtab: expandTab } })
     const text = "first\n   \n\t \t\n\nlast\n"
     seed({ text, linewise: true }, "a")
     send(`"a${keys}`)

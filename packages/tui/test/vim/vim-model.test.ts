@@ -36,7 +36,7 @@ function surface(vim: Vim, text = "one two") {
 }
 
 test("mode reacts to focused view changes and retains each view's independent mode", () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim)
   const b = surface(vim)
   const seen: (typeof vim.mode)[] = []
@@ -61,7 +61,7 @@ test("mode reacts to focused view changes and retains each view's independent mo
 })
 
 test("registers are shared by views but isolated between Vim instances", async () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim)
   const b = surface(vim, "X")
   vim.focus = a.view
@@ -77,7 +77,7 @@ test("registers are shared by views but isolated between Vim instances", async (
 test("getRegister reads local values without IO and refreshes the clipboard for +", async () => {
   const read = vi.fn().mockReturnValueOnce("external\r\n").mockReturnValueOnce("changed")
   const vim = new Vim({
-    opt: { initialMode: "normal", clipboard: "unnamedplus" },
+    opt: { initialmode: "normal", clipboard: "unnamedplus" },
     clipboard: { read, write() {} },
   })
   const a = surface(vim)
@@ -105,7 +105,7 @@ test("clipboard IO is ordered across different views of the same Vim", async () 
   const written = Promise.withResolvers<void>()
   const read = vi.fn(() => "fresh")
   const vim = new Vim({
-    opt: { initialMode: "normal", clipboard: "unnamedplus" },
+    opt: { initialmode: "normal", clipboard: "unnamedplus" },
     clipboard: { read, write: () => written.promise },
   })
   const a = surface(vim)
@@ -142,7 +142,7 @@ test.each(["clipboard", "mapping"] as const)(
   async (kind) => {
     const pending = Promise.withResolvers<string>()
     const vim = new Vim({
-      opt: { initialMode: "normal", clipboard: "unnamedplus" },
+      opt: { initialmode: "normal", clipboard: "unnamedplus" },
       clipboard: { read: () => pending.promise, write() {} },
     })
     vim.map("q", () => pending.promise)
@@ -161,7 +161,7 @@ test.each(["clipboard", "mapping"] as const)(
 test.each(["blur", "unmount", "detach"] as const)(
   "%s preserves Visual line state with its anchor",
   (hook) => {
-    const vim = new Vim({ opt: { initialMode: "normal" } })
+    const vim = new Vim({ opt: { initialmode: "normal" } })
     const a = surface(vim, "one\ntwo\nthree")
     vim.focus = a.view
     a.send("Vj")
@@ -177,7 +177,7 @@ test.each(["blur", "unmount", "detach"] as const)(
 )
 
 test("focus loss cancels a pending operator without changing the retained view", () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim)
   vim.focus = a.view
   a.send("2d")
@@ -195,7 +195,7 @@ test.each([
   ["c", "Change"],
   ["y", "Yank"],
 ] as const)("%s exposes a reactive pending operator description", (keys, desc) => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim)
   vim.focus = a.view
   const seen: (typeof vim.operator)[] = []
@@ -214,7 +214,7 @@ test.each([
 })
 
 test("operator metadata uses the originating mapping notation and optional description", () => {
-  const vim = new Vim({ opt: { initialMode: "normal", leader: "," } })
+  const vim = new Vim({ opt: { initialmode: "normal", leader: "," } })
   vim.map("<leader>U", () => ({ operator() {} }), { desc: "Uppercase" })
   vim.map("q", () => ({ operator() {} }))
   const a = surface(vim)
@@ -233,7 +233,7 @@ test("operator metadata uses the originating mapping notation and optional descr
 })
 
 test("character-find memory is shared across views and isolated between Vim instances", async () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim, "a,b,c")
   const b = surface(vim, "a,b,c")
   vim.focus = a.view
@@ -243,7 +243,7 @@ test("character-find memory is shared across views and isolated between Vim inst
   vim.focus = b.view
   b.send(";")
   expect(b.buf.cursor).toBe(1)
-  const other = new Vim({ opt: { initialMode: "normal" } })
+  const other = new Vim({ opt: { initialmode: "normal" } })
   const c = surface(other, "a,b,c")
   other.focus = c.view
   c.send(";")
@@ -252,7 +252,7 @@ test("character-find memory is shared across views and isolated between Vim inst
 })
 
 test("focus loss cancels a character target and its pending operator", () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim, "abc,def")
   const b = surface(vim, "other")
   vim.focus = a.view
@@ -268,7 +268,7 @@ test("focus loss cancels a character target and its pending operator", () => {
 })
 
 test("external edits invalidate an awaited find target without touching the edited draft", () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim, "abc,def")
   vim.focus = a.view
   a.send("f")
@@ -280,11 +280,11 @@ test("external edits invalidate an awaited find target without touching the edit
 })
 
 test("option changes cancel a pending operator find", () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim, "abc,def")
   vim.focus = a.view
   a.send("df")
-  vim.opt.tabWidth = 8
+  vim.opt.tabwidth = 8
   expect(vim.mode).toBe("normal")
   expect(vim.operator).toBeUndefined()
   a.send("x")
@@ -293,7 +293,7 @@ test("option changes cancel a pending operator find", () => {
 })
 
 test("function mappings can request a find and nonrecursive RHSs use built-in finds", async () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim, "abc,def")
   vim.focus = a.view
   vim.map("q", () => ({ find: "t" }))
@@ -310,7 +310,7 @@ test("function mappings can request a find and nonrecursive RHSs use built-in fi
 })
 
 test("replacement targets cancel on focus loss without overwriting the next input", () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim, "abc")
   const b = surface(vim, "other")
   vim.focus = a.view
@@ -328,7 +328,7 @@ test("replacement targets cancel on focus loss without overwriting the next inpu
 })
 
 test("external edits invalidate a replacement target", () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim, "abc")
   vim.focus = a.view
   a.send("r")
@@ -339,7 +339,7 @@ test("external edits invalidate a replacement target", () => {
 })
 
 test("function mappings can request counted replacements", async () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim, "abcdef")
   vim.focus = a.view
   vim.map("Q", () => ({ replace: "character" }))
@@ -350,7 +350,7 @@ test("function mappings can request counted replacements", async () => {
 })
 
 test("dot changes are shared by views but isolated between Vim instances", () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim, "one two")
   const b = surface(vim, "longer ending")
   vim.focus = a.view
@@ -359,7 +359,7 @@ test("dot changes are shared by views but isolated between Vim instances", () =>
   b.send(".")
   expect(b.buf.text).toBe("ending")
   expect(a.buf.text).toBe("two")
-  const other = new Vim({ opt: { initialMode: "normal" } })
+  const other = new Vim({ opt: { initialmode: "normal" } })
   const c = surface(other, "untouched value")
   other.focus = c.view
   c.send(".")
@@ -367,7 +367,7 @@ test("dot changes are shared by views but isolated between Vim instances", () =>
 })
 
 test("dot uses resolved semantic motions rather than remapping original keys", () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim, "one two three")
   vim.focus = a.view
   a.send("dw")
@@ -377,7 +377,7 @@ test("dot uses resolved semantic motions rather than remapping original keys", (
 })
 
 test("unrecorded custom edits invalidate dot rather than repeating an older change", () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim, "one two three")
   vim.focus = a.view
   a.send("dw")
@@ -391,7 +391,7 @@ test("unrecorded custom edits invalidate dot rather than repeating an older chan
 })
 
 test("a net-zero Insert edit replaces stale dot data", () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim, "one two")
   vim.focus = a.view
   a.send("dwiX")
@@ -403,7 +403,7 @@ test("a net-zero Insert edit replaces stale dot data", () => {
 })
 
 test("focus loss finishes Insert capture without retaining the source view", () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim, "one")
   const b = surface(vim, "two")
   vim.focus = a.view
@@ -415,7 +415,7 @@ test("focus loss finishes Insert capture without retaining the source view", () 
 })
 
 test("Visual selection history is local to each view and survives focus changes", () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim, "abcdef")
   const b = surface(vim, "one two")
   vim.focus = a.view
@@ -436,7 +436,7 @@ test("Visual selection history is local to each view and survives focus changes"
 
 test("yank flashes its document range for 200ms without changing history", () => {
   vi.useFakeTimers()
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim, "one two")
   vim.focus = a.view
   const undo = a.buf.saveHistory().undo.length
@@ -454,7 +454,7 @@ test("yank flashes its document range for 200ms without changing history", () =>
 })
 
 test("large sentence-object counts terminate at EOF without replaying identical scans", async () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim, "One. Two.")
   vim.focus = a.view
   a.send("1000000yis")
@@ -463,7 +463,7 @@ test("large sentence-object counts terminate at EOF without replaying identical 
 })
 
 test("side-effect cursor motions compose with operators, counts, and semantic dot", async () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim, "abcdefghij")
   vim.map(
     "q",
@@ -484,7 +484,7 @@ test("side-effect cursor motions compose with operators, counts, and semantic do
 })
 
 test("API selections supply a pending operator without entering Visual mode", async () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim, "one two three")
   vim.map(
     "q",
@@ -506,7 +506,7 @@ test("API selections supply a pending operator without entering Visual mode", as
 })
 
 test("custom getchar callbacks replay their recorded literal input on another view", async () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim, "a,b,c")
   const b = surface(vim, "long,tail")
   vim.map(
@@ -533,7 +533,7 @@ test("custom getchar callbacks replay their recorded literal input on another vi
 })
 
 test("getchar queues following input until its callback finishes", async () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim, "a,b")
   vim.map("q", async (ctx) => {
     const character = await ctx.api.getchar(ctx.view)
@@ -551,7 +551,7 @@ test("getchar queues following input until its callback finishes", async () => {
 
 test("cancelled command APIs cannot modify a newly focused view", async () => {
   const onError = vi.fn()
-  const vim = new Vim({ opt: { initialMode: "normal" }, onError })
+  const vim = new Vim({ opt: { initialmode: "normal" }, onError })
   const a = surface(vim, "first")
   const b = surface(vim, "second")
   vim.map("q", async (ctx) => {
@@ -571,7 +571,7 @@ test("cancelled command APIs cannot modify a newly focused view", async () => {
 })
 
 test("plugin variables have global, buffer, and view scopes separate from editor state", () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const other = new Vim()
   const a = surface(vim)
   const b = new BufferView(a.buf)
@@ -582,12 +582,12 @@ test("plugin variables have global, buffer, and view scopes separate from editor
   expect(vim.w(b).example).toBeUndefined()
   expect(other.g.example).toBeUndefined()
   expect(other.b(a.buf).example).toBeUndefined()
-  expect(vim.opt.initialMode).toBe("normal")
+  expect(vim.opt.initialmode).toBe("normal")
   a.buf.remove()
 })
 
 test("interactive Insert entries replay their setup once before the recorded typed edit", async () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim, "abc def")
   vim.map("q", async (ctx) => {
     const character = await ctx.api.getchar(ctx.view)
@@ -606,7 +606,7 @@ test("interactive Insert entries replay their setup once before the recorded typ
 })
 
 test("async API motions compose with operators and dot without a returned motion", async () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim, "abcd")
   vim.map(
     "q",
@@ -628,7 +628,7 @@ test("async API motions compose with operators and dot without a returned motion
 
 test("async API operations do not overwrite externally edited drafts", async () => {
   const onError = vi.fn()
-  const vim = new Vim({ opt: { initialMode: "normal" }, onError })
+  const vim = new Vim({ opt: { initialmode: "normal" }, onError })
   const a = surface(vim, "original")
   let resume!: () => void
   vim.map("q", async (ctx) => {
@@ -648,7 +648,7 @@ test("async API operations do not overwrite externally edited drafts", async () 
 })
 
 test("keyboard adapters retain a safe cursor-style fallback after view disposal", () => {
-  const vim = new Vim({ opt: { initialMode: "normal" } })
+  const vim = new Vim({ opt: { initialmode: "normal" } })
   const a = surface(vim)
   vim.focus = a.view
   a.send("i")

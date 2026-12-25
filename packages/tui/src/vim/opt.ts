@@ -5,14 +5,14 @@ import { vimKeys } from "./core/keys.ts"
 /** Library defaults; hosts can supply different initial values through opt. */
 export const defaultVimOpt: Readonly<VimOpt> = Object.freeze({
   clipboard: "",
-  expandTab: false,
-  initialMode: "insert",
-  joinSpaces: false,
+  expandtab: false,
+  initialmode: "insert",
+  joinspaces: false,
   leader: " ",
-  lineBreak: true,
-  shiftRound: false,
-  shiftWidth: 0,
-  tabWidth: 4,
+  linebreak: true,
+  shiftround: false,
+  shiftwidth: 0,
+  tabwidth: 4,
   timeoutlen: 1000,
   wrap: true,
 })
@@ -22,7 +22,7 @@ export function validateVimOpt(opt: Partial<VimOpt>): void {
   for (const [key, value] of Object.entries(opt)) {
     if (!Object.hasOwn(defaultVimOpt, key)) throw new Error(`Unknown Vim option: ${key}`)
     let valid = true
-    switch (key) {
+    switch (key as keyof VimOpt) {
       case "leader": {
         if (typeof value !== "string" || !value || value.toLowerCase().includes("<leader>")) {
           valid = false
@@ -35,15 +35,15 @@ export function validateVimOpt(opt: Partial<VimOpt>): void {
         valid = value === "" || value === "unnamedplus"
         break
       }
-      case "initialMode": {
+      case "initialmode": {
         valid = value === "normal" || value === "insert"
         break
       }
-      case "shiftWidth": {
+      case "shiftwidth": {
         valid = typeof value === "number" && Number.isSafeInteger(value) && value >= 0
         break
       }
-      case "tabWidth": {
+      case "tabwidth": {
         valid = typeof value === "number" && Number.isFinite(value) && value >= 1
         break
       }

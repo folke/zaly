@@ -69,7 +69,8 @@ export class Vim {
         return Reflect.get(target, key)
       },
       set: (target, key, value) => {
-        if (!Object.hasOwn(defaultVimOpt, key)) throw new Error(`Unknown Vim option: ${String(key)}`)
+        if (!Object.hasOwn(defaultVimOpt, key))
+          throw new Error(`Unknown Vim option: ${String(key)}`)
         validateVimOpt({ [key]: value })
         if (Reflect.get(target, key) === value) return true
         Reflect.set(target, key, value)
@@ -121,7 +122,7 @@ export class Vim {
     const cursorStyle = () => {
       const current = target ? this.#targets.get(target) : undefined
       if (current) return engine.getCursorStyle(current)
-      return this.opt.initialMode === "insert" ? "bar" : "block"
+      return this.opt.initialmode === "insert" ? "bar" : "block"
     }
     const deactivate = (view: BufferView) => {
       if (this.focus === view) this.focus = undefined
@@ -146,11 +147,11 @@ export class Vim {
       unmount: deactivate,
       viewOptions: {
         get tabWidth() {
-          return opt.tabWidth
+          return opt.tabwidth
         },
         get wrap() {
           if (!opt.wrap) return "none"
-          return opt.lineBreak ? "word" : "char"
+          return opt.linebreak ? "word" : "char"
         },
       },
     }

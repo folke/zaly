@@ -17,7 +17,7 @@ function setup(initialMode: "normal" | "insert" = "normal") {
   const ctx = mockMountCtx()
   ctx.actions.register(defaultActions)
   const router = ctx.input.events as InputRouter
-  const vim = new Vim({ opt: { initialMode } })
+  const vim = new Vim({ opt: { initialmode: initialMode } })
   router.controllerFactory = () => vim.controller()
   const field = input({ value: "one\ntwo\nthree", cursor: 0 }).mount(ctx)
   const list = select({ items: [{ text: "a" }, { text: "b" }, { text: "c" }] }).bind(field)

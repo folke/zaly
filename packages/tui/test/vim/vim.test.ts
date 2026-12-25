@@ -11,7 +11,7 @@ import { Vim } from "../../src/vim/vim.ts"
 function setup(value = "", cursor = 0, opts: VimOptions = {}, registry?: Vim) {
   const buffer = new TextBuffer({ cursor, text: value })
   const view = new BufferView(buffer)
-  const vim = registry ?? new Vim({ ...opts, opt: { initialMode: "normal", ...opts.opt } })
+  const vim = registry ?? new Vim({ ...opts, opt: { initialmode: "normal", ...opts.opt } })
   const controller = vim.controller()
   controller.focus!(view)
   const press = (...keys: string[]) => {
@@ -41,7 +41,7 @@ function setup(value = "", cursor = 0, opts: VimOptions = {}, registry?: Vim) {
 }
 
 test("Vim starts in Insert mode with a native bar cursor", () => {
-  const { controller, vim } = setup("", 0, { opt: { initialMode: "insert" } })
+  const { controller, vim } = setup("", 0, { opt: { initialmode: "insert" } })
   expect(vim.mode).toBe("insert")
   expect(controller.cursorStyle).toBe("bar")
 })
@@ -78,7 +78,7 @@ test("insert sessions are a single undo step even across grouping timeouts", () 
 })
 
 test("initial insert mode and detach close the undo group without losing history", () => {
-  const { buffer, controller, send, view } = setup("", 0, { opt: { initialMode: "insert" } })
+  const { buffer, controller, send, view } = setup("", 0, { opt: { initialmode: "insert" } })
   send("abc")
   controller.detach!(view)
   defaultInputController.key(
@@ -233,7 +233,7 @@ test("nested and empty delimiter text objects resolve safely", () => {
 })
 
 test("function mappings compose custom objects, motions, and operators", async () => {
-  const registry = new Vim({ opt: { initialMode: "normal" } })
+  const registry = new Vim({ opt: { initialmode: "normal" } })
   registry.map(
     "ic",
     () => ({ range: { start: { line: 0, column: 6 }, end: { line: 0, column: 9 } } }),
@@ -263,7 +263,7 @@ test("function mappings compose custom objects, motions, and operators", async (
 })
 
 test("matching mappings override built-ins without changing other registries", async () => {
-  const registry = new Vim({ opt: { initialMode: "normal" } })
+  const registry = new Vim({ opt: { initialmode: "normal" } })
   registry.map("w", (ctx) => ({ position: ctx.buf.positionAt(6) }))
   registry.map(
     "y",
@@ -490,7 +490,7 @@ test("register prefixes support counts and cancel cleanly", async () => {
 })
 
 test("invalid custom ranges fail before editing and clear pending state", () => {
-  const registry = new Vim({ opt: { initialMode: "normal" } })
+  const registry = new Vim({ opt: { initialmode: "normal" } })
   registry.map(
     "iq",
     () => ({ range: { start: { line: -1, column: 0 }, end: { line: 100, column: 0 } } }),
@@ -559,7 +559,7 @@ test.each(["ciw", "caw", "ciW", "caW"])("%s on an empty buffer enters Insert mod
 })
 
 test("invalid and ambiguous character-find results fail without editing", () => {
-  const registry = new Vim({ opt: { initialMode: "normal" } })
+  const registry = new Vim({ opt: { initialmode: "normal" } })
   registry.map("q", () => ({ find: "invalid" }) as never)
   registry.map("Q", () => ({ find: "f", position: { line: 0, column: 0 } }))
   const { buffer, send, vim } = setup("safe", 0, {}, registry)
@@ -570,7 +570,7 @@ test("invalid and ambiguous character-find results fail without editing", () => 
 })
 
 test("an awaited find target uses literal punctuation instead of physical chord mappings", async () => {
-  const registry = new Vim({ opt: { initialMode: "normal" } })
+  const registry = new Vim({ opt: { initialmode: "normal" } })
   registry.map("<S-4>", () => ({ position: { line: 0, column: 0 } }))
   const { buffer, controller, send, view } = setup("a$b$c", 0, {}, registry)
   send("f")
@@ -600,7 +600,7 @@ test.each([
 ] as const)(
   "invalid final-empty ranges fail before editing (%j, %s, %s)",
   (value, linewise, eof) => {
-    const registry = new Vim({ opt: { initialMode: "normal" } })
+    const registry = new Vim({ opt: { initialmode: "normal" } })
     registry.map(
       "iq",
       (ctx) => ({
@@ -621,7 +621,7 @@ test.each([
 )
 
 test("custom operators receive terminal empty-line metadata from paragraph objects", () => {
-  const registry = new Vim({ opt: { initialMode: "normal" } })
+  const registry = new Vim({ opt: { initialmode: "normal" } })
   const apply = vi.fn()
   registry.map("q", () => ({ operator: apply }))
   const { buffer, send } = setup("one\n", 0, {}, registry)
@@ -639,7 +639,7 @@ test("custom operators receive terminal empty-line metadata from paragraph objec
 })
 
 test("invalid and ambiguous replacement results fail without editing", () => {
-  const registry = new Vim({ opt: { initialMode: "normal" } })
+  const registry = new Vim({ opt: { initialmode: "normal" } })
   registry.map("q", () => ({ replace: "invalid" }) as never)
   registry.map("Q", () => ({ replace: "character", find: "f" }))
   const { buffer, send, vim } = setup("safe", 0, {}, registry)

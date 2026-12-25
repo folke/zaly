@@ -345,7 +345,7 @@
               ],
               "description": "Route unqualified register operations to the internal unnamed register or +."
             },
-            "initialMode": {
+            "initialmode": {
               "type": "string",
               "enum": [
                 "normal",
@@ -356,24 +356,24 @@
             "wrap": {
               "type": "boolean"
             },
-            "lineBreak": {
+            "linebreak": {
               "type": "boolean",
               "description": "Prefer word boundaries when wrapping is enabled."
             },
-            "tabWidth": {
+            "tabwidth": {
               "type": "number"
             },
-            "shiftWidth": {
+            "shiftwidth": {
               "type": "number",
               "description": "Indentation columns; zero uses the target view's tab width."
             },
-            "expandTab": {
+            "expandtab": {
               "type": "boolean"
             },
-            "shiftRound": {
+            "shiftround": {
               "type": "boolean"
             },
-            "joinSpaces": {
+            "joinspaces": {
               "type": "boolean"
             },
             "timeoutlen": {

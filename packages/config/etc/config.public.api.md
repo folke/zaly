@@ -184,14 +184,14 @@ export const defaultSettings: {
         extras: true;
         opt: {
             leader: string;
-            initialMode: "normal" | "insert";
+            initialmode: "normal" | "insert";
             wrap: boolean;
-            lineBreak: boolean;
-            tabWidth: number;
-            shiftWidth: number;
-            expandTab: boolean;
-            shiftRound: boolean;
-            joinSpaces: boolean;
+            linebreak: boolean;
+            tabwidth: number;
+            shiftwidth: number;
+            expandtab: boolean;
+            shiftround: boolean;
+            joinspaces: boolean;
             timeoutlen: number;
             clipboard: "unnamedplus";
         };

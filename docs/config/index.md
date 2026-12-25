@@ -85,10 +85,10 @@ Enable Vim editing across inputs through **Vim Mode** in `/config`, or set:
     "enabled": true,
     "extras": true,
     "opt": {
-      "initialMode": "insert",
+      "initialmode": "insert",
       "clipboard": "unnamedplus",
       "wrap": true,
-      "lineBreak": true
+      "linebreak": true
     }
   }
 }
@@ -106,9 +106,9 @@ Explicit `"+` operations still use the system clipboard regardless of this
 policy—for example, `"+p` puts clipboard content and `"+yiw` copies the inner word.
 
 `vim.opt` mirrors the live `vim.opt` editor options available to plugins.
-`wrap: false` disables wrapping; with wrapping enabled, `lineBreak: true`
+`wrap: false` disables wrapping; with wrapping enabled, `linebreak: true`
 prefers word boundaries and `false` wraps at any character. Both default to
-`true`. `initialMode` affects newly attached inputs only; changing it does not
+`true`. `initialmode` affects newly attached inputs only; changing it does not
 change modes in existing inputs. Explicit per-input rendering options take precedence.
 
 `vim.extras` defaults to `true` and installs the optional QOL mappings, including
