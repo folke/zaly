@@ -48,12 +48,12 @@ Vim shortcuts according to the enabled editor integration.
 | `app.view` | `ctrl-o` (non-Vim), `<ctrl-o>` (normal, insert, visual, operator) | Cycle through the stream views |
 | `composer.edit` | `ctrl-g` (non-Vim), `<ctrl-g>` (normal, insert, visual, operator) | Edit the draft in an external editor. |
 | `composer.history` | `ctrl-r` (non-Vim), `<C-r>` (insert) | Browse and pick from recent composer inputs. |
-| `input.cursorDown` | `down` (non-Vim) | move cursor down one line |
+| `input.cursorDown` | `down` (non-Vim), `j` (normal), `<Down>` (normal, insert) | move cursor down one line |
 | `input.cursorLeft` | `left` (non-Vim) | move cursor left |
 | `input.cursorLineEnd` | `end` (non-Vim), `ctrl-e` (non-Vim) | jump to end of current line |
 | `input.cursorLineStart` | `home` (non-Vim), `ctrl-a` (non-Vim) | jump to start of current line |
 | `input.cursorRight` | `right` (non-Vim) | move cursor right |
-| `input.cursorUp` | `up` (non-Vim) | move cursor up one line |
+| `input.cursorUp` | `up` (non-Vim), `k` (normal), `<Up>` (normal, insert) | move cursor up one line |
 | `input.deleteCharBack` | `backspace` (non-Vim), `<BS>` (insert) | delete the character before the cursor |
 | `input.deleteCharForward` | `delete` (non-Vim), `<Del>` (insert) | delete the character at the cursor |
 | `input.deleteWordBack` | `ctrl-w` (non-Vim), `<C-w>` (insert) | delete the word before the cursor |

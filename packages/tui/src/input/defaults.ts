@@ -33,8 +33,9 @@ export const defaultActions: Record<BuiltinAction, ActionDef> = {
   "input.cursorDown": {
     desc: "move cursor down one line",
     hidden: true,
-    insert: [],
+    insert: ["<Down>"],
     keys: ["down"],
+    normal: ["j", "<Down>"],
   },
   "input.cursorLeft": {
     desc: "move cursor left",
@@ -63,8 +64,9 @@ export const defaultActions: Record<BuiltinAction, ActionDef> = {
   "input.cursorUp": {
     desc: "move cursor up one line",
     hidden: true,
-    insert: [],
+    insert: ["<Up>"],
     keys: ["up"],
+    normal: ["k", "<Up>"],
   },
   "input.deleteCharBack": {
     desc: "delete the character before the cursor",

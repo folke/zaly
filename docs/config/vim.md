@@ -57,11 +57,11 @@ close the picker or stop a running turn.
 
 ### Insert-mode movement
 
-Insert-mode arrows and Home/End use Vim's movement helpers, not ordinary input
-actions. Left/Right stop at logical line boundaries; Right and End can reach the
-insertion position after the last character. Up/Down preserve the desired logical
-column across short lines, independent of wrapping. Printable motion keys such
-as `hjkl`, `0`, `$`, and Space remain text in Insert mode.
+Insert-mode Left/Right and Home/End use Vim's movement helpers. Left/Right stop
+at logical line boundaries; Right and End can reach the insertion position after
+the last character. Up/Down use the input's vertical actions: move by wrapped
+screen rows, then browse submitted history at the input boundary. Printable
+motion keys such as `hjkl`, `0`, `$`, and Space remain text in Insert mode.
 
 Insert `Ctrl+E` copies the character at the same display column from the line
 below; `Ctrl+Y` copies from the line above. They do not invoke ordinary end-of-line
@@ -175,9 +175,15 @@ named source register remains unchanged.
 }
 ```
 
-Without extras, `j`/`k` move by logical lines and `gj`/`gk` move by wrapped screen
-rows. Extras make uncounted `j`/`k` and Up/Down use screen rows in Normal and Visual
-mode; an explicit count, even `1j`, requests logical-line movement.
+Vim's built-in `j`/`k` move by logical lines; `gj`/`gk` move by wrapped screen
+rows. At the Vim mapping layer, extras make uncounted `j`/`k` and Up/Down use
+screen rows in Normal and Visual mode; an explicit count requests logical lines.
+
+Zaly's default input vertical actions take precedence in Normal and Insert mode.
+They use screen-row movement and browse submitted history at the boundary, rather
+than using extras' counted-motion behavior. Set both `input.cursorUp` and
+`input.cursorDown` to `{ "insert": [] }` in `keymap` to opt those actions out of
+all Vim modes and use native Vim/extras movement instead of history navigation.
 
 Extras also provide:
 
@@ -198,8 +204,9 @@ attachments, accept counts/register prefixes, and support `.`. Alt-line moves do
 not reindent and leave registers unchanged. They have no Insert-mode binding.
 
 Extras are fallback mappings below action bindings and ordinary user mappings.
-A bound picker handles Normal-mode `j`/`k` and Up/Down as item navigation; when
-no widget handles those keys, the extras provide wrapped-line movement in the input.
+A bound picker handles Normal-mode `j`/`k` and Up/Down as item navigation. Input
+vertical actions also outrank extras; extras apply when no higher-priority
+binding handles the key.
 
 ## Configure shortcuts
 
@@ -244,7 +251,7 @@ namespace or extra wrapper around each action's configuration:
 The `select.close` example deliberately binds Escape only in Normal mode under
 Vim. Otherwise a keys-only Escape binding would override Vim's Insert-mode Escape.
 
-Ordinary cursor actions opt out of Vim using an empty mode field, such as
+Ordinary horizontal cursor and line-boundary actions opt out of Vim using an empty mode field, such as
 `{ "insert": [] }`. This prevents their `keys` from overriding native arrows or
 Home/End in any Vim mode; it does not disable Vim's own mappings. Picker navigation
 still has explicit mode bindings. `Ctrl+U`/`Ctrl+D` scroll the streaming conversation

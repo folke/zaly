@@ -171,6 +171,7 @@ test("mapping layers prefer node actions, user maps, globals, defaults, then bui
   const { ctx, field, list, vim, send } = setup()
   const global = vi.fn()
   const user = vi.fn()
+  ctx.actions.register({ "input.cursorDown": { insert: [] } })
   const offDefault = vim.map("j", "l", { default: true })
   const offGlobal = ctx.actions.register({ global: { normal: ["j"], fn: global } })
   const offUser = vim.map("j", user)
@@ -194,8 +195,9 @@ test("mapping layers prefer node actions, user maps, globals, defaults, then bui
 })
 
 test("toggling extras does not replace existing user overrides", () => {
-  const { list, vim, send } = setup()
+  const { ctx, list, vim, send } = setup()
   list.hide()
+  ctx.actions.register({ "input.cursorDown": { insert: [] } })
   const user = vi.fn()
   vim.map("j", user)
   const off = registerExtras(vim)
@@ -231,7 +233,7 @@ test("Insert vertical motion preserves the desired column past a short line", ()
   expect(field.text).toBe("ab\nx\nabXcd")
 })
 
-test("native Insert arrows bypass ordinary input actions", () => {
+test("Insert horizontal motion uses Vim while vertical actions retain history navigation", () => {
   const { field, list, vim, send } = setup(true)
   list.hide()
   const right = vi.spyOn(field.actions, "input.cursorRight")
@@ -240,14 +242,12 @@ test("native Insert arrows bypass ordinary input actions", () => {
   send(["right", "down"])
   expect(field.buffer.cursor).toBe(11)
   expect(right).not.toHaveBeenCalled()
-  expect(down).not.toHaveBeenCalled()
+  expect(down).toHaveBeenCalledOnce()
 })
 
 test("explicit editing opt-outs keep cursor actions out of every Vim mode", () => {
   const { ctx } = setup()
   for (const id of [
-    "input.cursorDown",
-    "input.cursorUp",
     "input.cursorLeft",
     "input.cursorRight",
     "input.cursorLineStart",
@@ -258,6 +258,25 @@ test("explicit editing opt-outs keep cursor actions out of every Vim mode", () =
     expect(action.vim).toEqual({ insert: [] })
   }
 })
+
+test.each([
+  ["normal", "up", "down"],
+  ["normal", "k", "j"],
+  ["insert", "up", "down"],
+] as const)(
+  "%s %s/%s retains submitted-history navigation with extras enabled",
+  (mode, previous, next) => {
+    const { field, list, vim, send } = setup(true)
+    list.hide()
+    field.historyAdd("previous prompt")
+    field.buffer.load("draft", 0)
+    vim.api.setMode(field.view, mode)
+    send([previous])
+    expect(field.text).toBe("previous prompt")
+    send([next])
+    expect(field.text).toBe("draft")
+  }
+)
 
 test("Insert Ctrl-E copies from below rather than invoking ordinary End", () => {
   const { ctx, field, list, vim } = setup()

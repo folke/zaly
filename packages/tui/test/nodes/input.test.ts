@@ -885,10 +885,14 @@ describe("Input — Vim controller", () => {
     expect(await n.render(ctx(20))).toEqual([])
   })
 
-  test("Vim uses BufferView for gj/gk while j/k remain logical", async () => {
+  test("native Vim motions use BufferView with input vertical actions opted out", async () => {
     const vim = new Vim({ opt: { initialmode: "normal" } })
     const controller = vim.controller()
     const { n, router } = mount({ controller, cursor: 1, value: "abcdefgh\n12345678" })
+    n.ctx!.actions.register({
+      "input.cursorDown": { insert: [] },
+      "input.cursorUp": { insert: [] },
+    })
     await n.render(ctx(4))
     const send = (keys: string) => {
       for (const event of new Decoder().feed(keys)) router.dispatch(event)

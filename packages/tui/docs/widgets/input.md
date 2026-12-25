@@ -784,12 +784,12 @@ export type InputEvents = BaseEvents & {
 
 | Action | Description | Command | Default keys |
 | --- | --- | --- | --- |
-| `input.cursorDown` | move cursor down one line | — | `down` (non-Vim) |
+| `input.cursorDown` | move cursor down one line | — | `down` (non-Vim), `j` (normal), `<Down>` (normal, insert) |
 | `input.cursorLeft` | move cursor left | — | `left` (non-Vim) |
 | `input.cursorLineEnd` | jump to end of current line | — | `end` (non-Vim), `ctrl-e` (non-Vim) |
 | `input.cursorLineStart` | jump to start of current line | — | `home` (non-Vim), `ctrl-a` (non-Vim) |
 | `input.cursorRight` | move cursor right | — | `right` (non-Vim) |
-| `input.cursorUp` | move cursor up one line | — | `up` (non-Vim) |
+| `input.cursorUp` | move cursor up one line | — | `up` (non-Vim), `k` (normal), `<Up>` (normal, insert) |
 | `input.deleteCharBack` | delete the character before the cursor | — | `backspace` (non-Vim), `<BS>` (insert) |
 | `input.deleteCharForward` | delete the character at the cursor | — | `delete` (non-Vim), `<Del>` (insert) |
 | `input.deleteWordBack` | delete the word before the cursor | — | `ctrl-w` (non-Vim), `<C-w>` (insert) |

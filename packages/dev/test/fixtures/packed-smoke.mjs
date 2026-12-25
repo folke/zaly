@@ -515,12 +515,12 @@ try {
   const modeOff = globalInputRenderer.actions.bind({
     id: "mode.probe",
     fn: () => modeHits++,
-    normal: ["j"],
+    normal: ["q"],
   })
   const modeKey = {
-    name: "j",
-    pattern: "j",
-    text: "j",
+    name: "q",
+    pattern: "q",
+    text: "q",
     alt: false,
     ctrl: false,
     meta: false,
@@ -545,7 +545,7 @@ try {
   assert.equal(globalInputRenderer.actions.dispatch("mode.probe"), true)
   assert.equal(modeHits, 2)
   assert.equal(globalInputRenderer.actions.get("mode.probe").keys, undefined)
-  assert.deepEqual(globalInputRenderer.actions.get("mode.probe").vim, { normal: ["j"] })
+  assert.deepEqual(globalInputRenderer.actions.get("mode.probe").vim, { normal: ["q"] })
   modeOff()
   const { select: createSelect } = await import("@zaly/tui/widgets/select")
   const navigation = createSelect({ items: [{ text: "one" }, { text: "two" }] })
@@ -554,7 +554,7 @@ try {
   try {
     inheritedA.buffer.load("one\ntwo", 0)
     sharedVim.api.setMode(inheritedA.view, "normal")
-    globalInputRenderer.input.dispatch({ type: "key", event: modeKey })
+    globalInputRenderer.input.dispatch({ type: "key", event: { ...modeKey, name: "j", text: "j" } })
     assert.equal(navigation.active, 1)
     assert.equal(inheritedA.buffer.cursor, 0)
   } finally {
