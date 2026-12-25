@@ -1,6 +1,6 @@
 {
   "neovim": {
-    "version": "NVIM v0.14.0-dev-100+g27b9b65f1c",
+    "version": "NVIM v0.14.0-dev-111+geb2e20ec92",
     "mappings": {
       "n%": "<Plug>(MatchitNormalForward)",
       "o%": "<Plug>(MatchitOperationForward)",

@@ -69,6 +69,8 @@ test("reference generation reads live CLI, action, keybinding, and tool definiti
   expect(pages["commands.md"]).toContain("`--project`")
   expect(pages["keybindings.md"]).toContain("`input.submit`")
   expect(pages["keybindings.md"]).toContain("`enter`")
+  expect(pages["keybindings.md"]).toContain("`esc` (normal, none)")
+  expect(pages["keybindings.md"]).not.toContain("[object Object]")
   expect(pages["tools.md"]).toContain("## read")
   expect(pages["tools.md"]).toContain('"offset"')
   expect(pages["tools.md"]).toContain('"maximum"')

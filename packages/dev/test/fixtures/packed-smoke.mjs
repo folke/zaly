@@ -508,7 +508,44 @@ try {
   assert.notEqual(inheritedA.controller, inheritedB.controller)
   inheritedB.focus()
   assert.equal(sharedVim.focus, inheritedB.view)
+  assert.equal(inheritedA.mode, "insert")
+  assert.equal(inheritedB.mode, "insert")
+  let modeHits = 0
+  const modeOff = globalInputRenderer.actions.bind({
+    id: "mode.probe",
+    fn: () => modeHits++,
+    keys: [{ keys: "j", mode: "normal" }],
+  })
+  const modeKey = {
+    name: "j",
+    pattern: "j",
+    text: "j",
+    alt: false,
+    ctrl: false,
+    meta: false,
+    shift: false,
+    stopped: false,
+    stop() {
+      this.stopped = true
+    },
+  }
+  assert.equal(globalInputRenderer.actions.dispatchKey(modeKey), false)
+  sharedVim.api.setMode(inheritedA.view, "normal")
+  assert.equal(inheritedA.mode, "normal")
+  assert.equal(globalInputRenderer.actions.dispatchKey(modeKey), false)
+  inheritedA.focus()
+  assert.equal(globalInputRenderer.actions.dispatchKey(modeKey), true)
+  assert.equal(modeHits, 1)
+  sharedVim.api.setMode(inheritedA.view, "insert")
+  assert.equal(globalInputRenderer.actions.dispatchKey(modeKey), false)
+  assert.equal(globalInputRenderer.actions.dispatch("mode.probe"), true)
+  assert.equal(modeHits, 2)
+  assert.deepEqual(globalInputRenderer.actions.get("mode.probe").keys, [
+    { keys: "j", mode: ["normal"] },
+  ])
+  modeOff()
   inheritedA.controller = defaultInputController
+  assert.equal(inheritedA.mode, "none")
   assert.equal(inheritedA.controller, defaultInputController)
   inheritedA.controller = undefined
   assert.notEqual(inheritedA.controller, defaultInputController)

@@ -1,6 +1,6 @@
 import type { MaybePromise } from "@zaly/shared"
 import type { TryResult } from "@zaly/shared/logger"
-import type { ActionCtx, ActionDef, NodeActionMap } from "../input/actions.ts"
+import type { ActionCtx, ActionDef, ActionMode, NodeActionMap } from "../input/actions.ts"
 import type { RoutedKey, RoutedPaste } from "../input/router.ts"
 import type { SurfaceType } from "../renderer/renderer.ts"
 import type { CursorStyle } from "../renderer/terminal.ts"
@@ -127,6 +127,12 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
 
   get children(): readonly Node[] {
     return this.#children
+  }
+
+  /** Effective keyboard mode; ordinary nodes have no modal editor. */
+  // oxlint-disable-next-line typescript/class-literal-property-style -- Controllers override this with a reactive accessor.
+  get mode(): ActionMode {
+    return "none"
   }
 
   protected get logger() {

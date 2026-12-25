@@ -46,6 +46,8 @@ export class Input extends Node<InputState, InputEvents> {
     // (undocumented)
     insert(text: string): void;
     // (undocumented)
+    get mode(): ActionMode;
+    // (undocumented)
     paste(text: string): void;
     readClipboard(opts?: {
         collapseText?: boolean;

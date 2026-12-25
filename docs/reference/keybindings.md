@@ -41,7 +41,7 @@ Override bindings with the `keymap` setting using these action IDs.
 | `picker.next` | `ctrl-n` | move to the next item that matches the query |
 | `picker.prev` | `ctrl-p` | move to the previous item that matches the query |
 | `select.accept` | `enter` | select the active item |
-| `select.close` | `esc` | close |
+| `select.close` | `esc` (normal, none) | close |
 | `select.complete` | `tab` | complete the active item |
 | `select.first` | `home` | jump to the first item |
 | `select.last` | `end` | jump to the last item |

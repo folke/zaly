@@ -103,6 +103,11 @@ A controller has synchronous key hooks and optional replacement cleanup:
 - Optional `blur(view)` cancels focus-sensitive work when the input or terminal
   loses focus or the widget unmounts, without changing its editing mode.
 
+Controllers can expose `getMode(view)` for mode-aware action keys. `input.mode`
+is readonly and derives from the current controller, falling back to `none` for
+ordinary input. Vim reports the individual view's live mode, independent of
+which Vim input has global focus. See [mode-aware bindings](../guide/input#mode-aware-key-bindings).
+
 Controllers do not govern programmatic action dispatch or paste events.
 `buffer.transaction(fn)` groups multiple edits into one undo step; nested
 transactions share the outer step. `buffer.beginUndoGroup()` returns an

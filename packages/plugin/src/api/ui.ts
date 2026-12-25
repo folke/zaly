@@ -1,6 +1,6 @@
 import type { Tool } from "@zaly/ai"
 import type { ArgsOpts } from "@zaly/shared/args"
-import type { Action, KeyBinding, Theme } from "@zaly/tui"
+import type { ActionSpec, KeyBinding, Theme } from "@zaly/tui"
 import type { ConfirmProps, InputProps } from "@zaly/tui/services/dialog"
 import type { NotifHandle, NotifProps } from "@zaly/tui/services/notifier"
 import type { PickOpts } from "@zaly/tui/services/picker"
@@ -202,7 +202,7 @@ export class UiApi {
    *
    * @returns A function that unregisters the action early.
    */
-  registerAction<T extends ArgsOpts = ArgsOpts>(action: Action<T>): () => void {
+  registerAction<T extends ArgsOpts = ArgsOpts>(action: ActionSpec<T>): () => void {
     this.#plugin.assertActive()
     if (!this.#host.renderer) return () => {}
     const off = this.#host.renderer.actions.register([action])

@@ -1,4 +1,5 @@
 import type { CursorStyle } from "../renderer/terminal.ts"
+import type { ActionMode } from "./actions.ts"
 import type { RoutedKey } from "./router.ts"
 import type { BufferView, BufferViewOptions } from "./view.ts"
 
@@ -6,6 +7,8 @@ export type { CursorStyle } from "../renderer/terminal.ts"
 
 /** Per-input key interpretation. Capture follows bound action targets but precedes ordinary input actions. */
 export interface InputController {
+  /** Read the target view's live mode without consulting global focus. */
+  getMode?: (view: BufferView) => ActionMode
   readonly viewOptions?: Omit<BufferViewOptions, "width" | "objectText">
   attach?: (view: BufferView) => void
   focus?: (view: BufferView) => void

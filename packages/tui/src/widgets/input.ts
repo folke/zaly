@@ -3,7 +3,7 @@ import type { RenderCtx } from "../core/ctx.ts"
 import type { BaseEvents } from "../core/node.ts"
 import type { Reactive } from "../core/reactive.ts"
 import type { StyleState } from "../core/state.ts"
-import type { NodeActionMap } from "../input/actions.ts"
+import type { ActionMode, NodeActionMap } from "../input/actions.ts"
 import type {
   BufferFragment,
   BufferHistory,
@@ -364,6 +364,10 @@ export class Input extends Node<InputState, InputEvents> {
       void this.#inputEvents?.emit("input:cursor", { cursor: update.cursor, input: this })
     if (update.selection)
       void this.#inputEvents?.emit("input:selection", { input: this, selection })
+  }
+
+  override get mode(): ActionMode {
+    return this.controller.getMode?.(this.view) ?? "none"
   }
 
   override get cursorStyle() {

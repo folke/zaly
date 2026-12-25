@@ -123,7 +123,7 @@ export const defaultActions: Record<BuiltinAction, ActionDef> = {
   },
   "select.close": {
     desc: "close",
-    keys: ["esc"],
+    keys: [{ keys: "esc", mode: ["normal", "none"] }],
   },
   "select.complete": {
     desc: "complete the active item",

@@ -4,7 +4,7 @@
 
 ```ts
 
-import { Action } from '@zaly/tui';
+import { ActionSpec } from '@zaly/tui';
 import { AgentStatus } from '@zaly/agent';
 import { AgentStop } from '@zaly/agent';
 import { AnyPrompt } from '@zaly/agent';
@@ -431,7 +431,7 @@ export class UiApi {
     notify(msg: TextContent, opts?: NotifProps): NotifHandle | void;
     overlay<T extends WidgetFactory>(w: T, opts?: Partial<OverlayState>): Overlay<[NodeOf<T>]> | undefined;
     pick<T extends Option = Option>(opts: PickOpts<T>): Promise<T | undefined>;
-    registerAction<T extends ArgsOpts = ArgsOpts>(action: Action<T>): () => void;
+    registerAction<T extends ArgsOpts = ArgsOpts>(action: ActionSpec<T>): () => void;
     registerWidget<T extends Tool = Tool>(widget: ToolWidget<T>): () => void;
     // (undocumented)
     registerWidget<Data extends object>(widget: SessionNodeWidget<"custom", Data> | SessionNodeWidget<"state", Data>): () => void;

@@ -95,3 +95,42 @@ test("unhandled target bindings do not bubble through their parent ahead of cont
   expect(capture).toHaveBeenCalledOnce()
   expect(field.buffer.cursor).toBe(4)
 })
+
+test("Escape leaves Insert mode before the bound picker can close", () => {
+  const { field, list, capture, send } = setup("insert")
+  const closed = vi.fn()
+  list.on("close", closed)
+  send("esc")
+  expect(field.mode).toBe("normal")
+  expect(closed).not.toHaveBeenCalled()
+  expect(capture).toHaveBeenCalledOnce()
+  send("esc")
+  expect(closed).toHaveBeenCalledOnce()
+  expect(capture).toHaveBeenCalledOnce()
+})
+
+test.each(["v", "d"])("Escape cancels %s before the bound picker can close", (prefix) => {
+  const { field, list, send } = setup()
+  const closed = vi.fn()
+  list.on("close", closed)
+  send(prefix)
+  expect(field.mode).not.toBe("normal")
+  send("esc")
+  expect(field.mode).toBe("normal")
+  expect(closed).not.toHaveBeenCalled()
+  send("esc")
+  expect(closed).toHaveBeenCalledOnce()
+})
+
+test("bound Normal-only j navigation leaves Insert typing untouched", () => {
+  const { ctx, field, list, send } = setup("insert")
+  ctx.actions.register({ "select.next": { keys: ["down", { keys: "j", mode: "normal" }] } })
+  send("j")
+  expect(field.text).toBe("jone\ntwo\nthree")
+  expect(list.active).toBe(0)
+  send("esc")
+  const before = field.buffer.cursor
+  send("j")
+  expect(field.buffer.cursor).toBe(before)
+  expect(list.active).toBe(1)
+})

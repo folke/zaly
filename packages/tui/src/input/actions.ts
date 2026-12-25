@@ -1,6 +1,7 @@
 import type { MaybePromise } from "@zaly/shared"
 import type { ArgsOpts, ArgsResult } from "@zaly/shared/args"
 import type { Node } from "../core/node.ts"
+import type { VimMode } from "../vim/types.ts"
 import type { KeyPattern } from "./keys.ts"
 import type { RoutedKey } from "./router.ts"
 
@@ -42,8 +43,12 @@ export type ActionFn<T extends ArgsOpts = ArgsOpts, N = void> = (
 export type KeyBinding = Omit<ActionDef, "fn" | "keys"> & {
   id: string
   fn: ActionFn
-  keys: string | readonly string[]
+  keys: string | NonNullable<ActionDef["keys"]>
 }
+
+export type ActionMode = VimMode | "none"
+export type ActionKeySpec = { keys: string; mode?: ActionMode | readonly ActionMode[] }
+export type ActionKey = { keys: KeyPattern; mode: readonly ActionMode[] }
 
 /**
  * Metadata + default bindings for a single action. Used as catalog
@@ -61,7 +66,7 @@ export type KeyBinding = Omit<ActionDef, "fn" | "keys"> & {
 export interface ActionDef<T extends ArgsOpts = ArgsOpts, N = void> {
   cmd?: string
   desc?: string
-  keys?: readonly string[]
+  keys?: readonly (string | ActionKeySpec)[]
   hidden?: boolean
   args?: T
   source?: string
@@ -71,7 +76,12 @@ export interface ActionDef<T extends ArgsOpts = ArgsOpts, N = void> {
   priority?: number
 }
 
-export type Action<T extends ArgsOpts = ArgsOpts, N = void> = ActionDef<T, N> & { id: string }
+/** Authored action definition including its registration id. */
+export type ActionSpec<T extends ArgsOpts = ArgsOpts, N = void> = ActionDef<T, N> & { id: string }
+
+export type Action<T extends ArgsOpts = ArgsOpts, N = void> = Omit<ActionDef<T, N>, "keys"> & {
+  id: string
+} & { keys?: readonly ActionKey[] }
 
 export type ActionMap = Record<string, ActionDef>
 
@@ -84,6 +94,19 @@ export type ActionFilter =
       filter?: (info: Action) => boolean
     }
   | ((info: Action) => boolean)
+
+function resolveKeys(keys?: ActionDef["keys"]): ActionKey[] {
+  return (keys ?? []).map((spec) => {
+    const k = typeof spec === "string" ? spec : spec.keys
+    const m = typeof spec === "string" ? [] : spec.mode
+    const modes = typeof m === "string" ? [m] : (m ?? [])
+    return { keys: canonical(k), mode: [...modes] }
+  })
+}
+
+function isMode(modes: readonly ActionMode[], mode: ActionMode = "none"): boolean {
+  return modes.length === 0 || modes.includes(mode)
+}
 
 function filterAction(action?: Action, filter?: ActionFilter): action is Action {
   if (!action) return false
@@ -148,7 +171,7 @@ export class Actions extends Emitter<ActionEvents> {
    *  starting node (focused by default) so dispatch can walk up. */
   #getTarget: () => Node | undefined = () => undefined
   #logger: Logger
-  #keymap: ReadonlyMap<string, string[]> = new Map()
+  #keymap: ReadonlyMap<string, { action: string; mode: readonly ActionMode[] }[]> = new Map()
 
   constructor(logger?: Logger) {
     super()
@@ -163,12 +186,7 @@ export class Actions extends Emitter<ActionEvents> {
 
   bind(binding: KeyBinding): () => void {
     const { id, keys, ...info } = binding
-    return this.register({
-      [id]: {
-        ...info,
-        keys: (Array.isArray(keys) ? keys : [keys]).map((k) => canonical(k)),
-      },
-    })
+    return this.register({ [id]: { ...info, keys: typeof keys === "string" ? [keys] : keys } })
   }
 
   /**
@@ -183,17 +201,16 @@ export class Actions extends Emitter<ActionEvents> {
    *
    * Returns an unregister function that rolls this call back.
    */
-  register(actions: ActionMap | Action[], opts: { default?: boolean } = {}): () => void {
+  register(actions: ActionMap | ActionSpec[], opts: { default?: boolean } = {}): () => void {
     const entries = Array.isArray(actions)
       ? Object.fromEntries(actions.map((a) => [a.id, a]))
       : actions
     const isDefault = opts.default ?? false
     const registered: { id: string; entry: ActionRegistration }[] = []
     for (const [id, info] of Object.entries(entries)) {
-      const entry = {
-        action: { ...info, ...(info.keys ? { keys: info.keys.map((k) => canonical(k)) } : {}), id },
-        default: isDefault,
-      }
+      const { keys, ...rest } = info
+      const action: Action = { ...rest, id, ...(keys ? { keys: resolveKeys(keys) } : {}) }
+      const entry = { action, default: isDefault }
       const layers = this.#registrations.get(id) ?? []
       layers.push(entry)
       this.#registrations.set(id, layers)
@@ -297,14 +314,20 @@ export class Actions extends Emitter<ActionEvents> {
     routed: RoutedKey,
     opts: { targets?: boolean; node?: boolean; global?: boolean } = {}
   ): boolean {
-    const actions = (this.#keymap.get(routed.pattern) ?? [])
+    const target = this.#getTarget()
+    const mode: ActionMode = target?.mode ?? "none"
+
+    const candidates = (this.#keymap.get(routed.pattern) ?? [])
+      .filter(({ mode: modes }) => isMode(modes, mode))
+      .map(({ action }) => action)
+
+    const actions = candidates
       .map((id) => this.get(id))
       .filter((a) => filterAction(a))
       .toSorted((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
     if (!actions.length) return false
     const nodeActions = actions.filter((a) => !a.fn)
     const globalActions = (opts.global ?? true) ? actions.filter((a) => a.fn) : []
-    const target = this.#getTarget()
 
     // Explicit targets get first refusal, but do not bubble into ordinary input actions.
     if (opts.targets ?? opts.node ?? true) {
@@ -333,21 +356,21 @@ export class Actions extends Emitter<ActionEvents> {
    * wins. Registration order defines priority; later wins.
    */
   #updateKeymap(): void {
-    const out = new Map<KeyPattern, string[]>()
+    const out = new Map<string, { action: string; mode: readonly ActionMode[] }[]>()
     for (const [id, info] of this.#catalog) {
       if (!info.keys) continue
-      for (const pattern of info.keys) {
-        const c = canonical(pattern)
+      for (const key of info.keys) {
+        const c = key.keys
         const list = out.get(c) ?? []
-        list.push(id)
+        list.push({ action: id, mode: key.mode })
         out.set(c, list)
       }
     }
     this.#keymap = out
   }
 
-  whichKey(opts: { filter?: ActionFilter; node?: Node } = {}): (Action & { keys: string[] })[] {
-    const ret: (Action & { keys: string[] })[] = []
+  whichKey(opts: { filter?: ActionFilter; node?: Node; mode?: ActionMode } = {}): Action[] {
+    const ret: Action[] = []
     const actions = (
       opts.node
         ? Object.keys(opts.node.actions ?? {})
@@ -355,11 +378,16 @@ export class Actions extends Emitter<ActionEvents> {
             .filter((a) => filterAction(a, opts.filter))
         : this.list(opts.filter)
     ).toSorted((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
+    const mode = opts.mode ?? this.#getTarget()?.mode ?? "none"
     const used = new Set<string>()
     for (const action of actions) {
-      const keys = (action.keys ?? []).map((k) => canonical(k)).filter((k) => !used.has(k))
+      const keys: ActionKey[] = []
+      for (const key of action.keys ?? []) {
+        if (!isMode(key.mode, mode) || used.has(key.keys)) continue
+        used.add(key.keys)
+        keys.push(key)
+      }
       if (keys.length === 0) continue
-      keys.forEach((k) => used.add(k))
       ret.push({ ...action, keys })
     }
     return ret

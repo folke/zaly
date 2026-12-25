@@ -44,7 +44,7 @@ list.on("accept", ({ item }) => console.log(item.text))
 | Action | Description | Command | Default keys |
 | --- | --- | --- | --- |
 | `select.accept` | select the active item | — | `enter` |
-| `select.close` | close | — | `esc` |
+| `select.close` | close | — | `esc` (normal, none) |
 | `select.complete` | complete the active item | — | `tab` |
 | `select.first` | jump to the first item | — | `home` |
 | `select.last` | jump to the last item | — | `end` |

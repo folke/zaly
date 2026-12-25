@@ -758,7 +758,7 @@ it early. Requires an active plugin. Without a renderer, returns a no-op.
 ### api.ui.registerAction
 
 ```ts
-registerAction<T extends ArgsOpts = ArgsOpts>(action: Action<T>): () => void
+registerAction<T extends ArgsOpts = ArgsOpts>(action: ActionSpec<T>): () => void
 ```
 
 Register an action until plugin unload. The handler's arguments are inferred

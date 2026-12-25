@@ -177,6 +177,11 @@ export class Vim {
         state(view)
         this.focus = view
       },
+      getMode: (view) => {
+        if (view.signal.aborted) return "none"
+        this.attach(view)
+        return this.#targets.get(view)!.state.mode.get()
+      },
       key: (key, view) => engine.handleKey(state(view), key),
       unmount: (view) => {
         deactivate(view)

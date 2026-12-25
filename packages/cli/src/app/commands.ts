@@ -1,4 +1,4 @@
-import type { Action } from "@zaly/tui"
+import type { ActionSpec } from "@zaly/tui"
 import type { App } from "./app.ts"
 
 import { Commands } from "@zaly/agent"
@@ -15,7 +15,7 @@ export async function loadCommands(app: App): Promise<void> {
 
   await commands.load()
 
-  const ret: Action[] = []
+  const ret: ActionSpec[] = []
   for (const cmd of commands.catalog.values()) {
     ret.push(
       defineAction({

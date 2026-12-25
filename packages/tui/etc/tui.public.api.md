@@ -22,8 +22,10 @@ export type Accessor<T> = (() => T) & {
 };
 
 // @public (undocumented)
-export type Action<T extends ArgsOpts = ArgsOpts, N = void> = ActionDef<T, N> & {
+export type Action<T extends ArgsOpts = ArgsOpts, N = void> = Omit<ActionDef<T, N>, "keys"> & {
     id: string;
+} & {
+    keys?: readonly ActionKey[];
 };
 
 // @public
@@ -51,7 +53,7 @@ export interface ActionDef<T extends ArgsOpts = ArgsOpts, N = void> {
     // (undocumented)
     hidden?: boolean;
     // (undocumented)
-    keys?: readonly string[];
+    keys?: readonly (string | ActionKeySpec)[];
     priority?: number;
     // (undocumented)
     source?: string;
@@ -70,7 +72,22 @@ export type ActionFilter = {
 export type ActionFn<T extends ArgsOpts = ArgsOpts, N = void> = (ctx: ActionCtx<T, N>) => MaybePromise<unknown>;
 
 // @public (undocumented)
+export type ActionKey = {
+    keys: KeyPattern;
+    mode: readonly ActionMode[];
+};
+
+// @public (undocumented)
+export type ActionKeySpec = {
+    keys: string;
+    mode?: ActionMode | readonly ActionMode[];
+};
+
+// @public (undocumented)
 export type ActionMap = Record<string, ActionDef>;
+
+// @public (undocumented)
+export type ActionMode = VimMode | "none";
 
 // @public
 export class Actions extends Emitter<ActionEvents> {
@@ -93,7 +110,7 @@ export class Actions extends Emitter<ActionEvents> {
     get(id: string): Action | undefined;
     // (undocumented)
     list(opts?: ActionFilter): Action[];
-    register(actions: ActionMap | Action[], opts?: {
+    register(actions: ActionMap | ActionSpec[], opts?: {
         default?: boolean;
     }): () => void;
     setTargetResolver(fn: () => Node | undefined): void;
@@ -101,10 +118,14 @@ export class Actions extends Emitter<ActionEvents> {
     whichKey(opts?: {
         filter?: ActionFilter;
         node?: Node;
-    }): (Action & {
-        keys: string[];
-    })[];
+        mode?: ActionMode;
+    }): Action[];
 }
+
+// @public
+export type ActionSpec<T extends ArgsOpts = ArgsOpts, N = void> = ActionDef<T, N> & {
+    id: string;
+};
 
 // @public (undocumented)
 export type AnsiColor = AnsiColorName | BrightAnsiColorName | HexColor | "inherit";
@@ -454,10 +475,10 @@ export type CursorStyle = "block" | "bar" | "underline";
 export const defaultInputController: InputController;
 
 // @public (undocumented)
-export function defineAction<T extends ArgsOpts = ArgsOpts>(action: ActionDef<T>): ActionDef<T>;
+export function defineAction<T extends ArgsOpts = ArgsOpts>(action: ActionSpec<T>): ActionSpec<T>;
 
 // @public (undocumented)
-export function defineAction<T extends ArgsOpts = ArgsOpts>(action: Action<T>): Action<T>;
+export function defineAction<T extends ArgsOpts = ArgsOpts>(action: ActionDef<T>): ActionDef<T>;
 
 // @public (undocumented)
 export type EditingAttachment = DetectedFile & {
@@ -517,6 +538,7 @@ export interface InputController {
     detach?: (view: BufferView) => void;
     // (undocumented)
     focus?: (view: BufferView) => void;
+    getMode?: (view: BufferView) => ActionMode;
     // (undocumented)
     key: (key: RoutedKey, view: BufferView) => void;
     // (undocumented)
@@ -615,7 +637,7 @@ export function isMarkdown(s: string): boolean;
 export type KeyBinding = Omit<ActionDef, "fn" | "keys"> & {
     id: string;
     fn: ActionFn;
-    keys: string | readonly string[];
+    keys: string | NonNullable<ActionDef["keys"]>;
 };
 
 // @public (undocumented)
@@ -706,6 +728,7 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
     name: string;
     node: string;
     }> | undefined;
+    get mode(): ActionMode;
     // (undocumented)
     mount(ctx: MountCtx): this;
     // (undocumented)

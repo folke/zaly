@@ -1,5 +1,26 @@
 # Building terminal UI
 
+## Mode-aware shortcuts
+
+Action key entries can restrict keyboard matching to editor modes:
+
+```ts
+api.ui.registerAction({
+  id: "example.next",
+  keys: ["down", { keys: "j", mode: "normal" }],
+  fn: () => {
+    /* ... */
+  },
+})
+```
+
+Modes are `normal`, `insert`, `visual`, `operator`, and `none` (non-modal input).
+Plain key strings apply in every mode. Conditions apply only to keyboard
+matching; `api.ui.execAction()` still dispatches the action programmatically in
+any mode. `/help` shows a mode column with Vim enabled; without Vim it omits that
+column and shows only unrestricted/non-modal shortcuts. Commands remain listed
+even when they have no applicable shortcut.
+
 ## Transcript widgets
 
 Register a renderer with `api.ui.registerWidget()`. Message renderers match

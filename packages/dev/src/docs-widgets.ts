@@ -1,7 +1,6 @@
-import type { ActionDef } from "@zaly/tui"
-
 import { join } from "pathe"
 import { Node, Project, SyntaxKind } from "ts-morph"
+import { Actions } from "../../tui/src/input/actions.ts"
 import { defaultActions } from "../../tui/src/input/defaults.ts"
 import { workspace } from "./utils.ts"
 
@@ -85,7 +84,8 @@ export function widgetReferences(): Record<string, string> {
           table(Array.isArray(props) ? `Props: ${prop}` : "Props", prop)
         if (events) table("Events", events)
         if (className) {
-          const defaults: Partial<Record<string, ActionDef>> = defaultActions
+          const defaults = new Actions()
+          defaults.register(defaultActions)
           const actions = source
             .getClassOrThrow(className)
             .getPropertyOrThrow("actions")
@@ -99,12 +99,17 @@ export function widgetReferences(): Record<string, string> {
             "| --- | --- | --- | --- |"
           )
           for (const action of actions.getProperties().filter(Node.isPropertyAssignment)) {
-            const key = action.getNameNode()
-            const id = Node.isStringLiteral(key) ? key.getLiteralValue() : action.getName()
-            const def = defaults[id]
-            const keys = typeof def?.keys === "string" ? [def.keys] : def?.keys
+            const nameNode = action.getNameNode()
+            const id = Node.isStringLiteral(nameNode)
+              ? nameNode.getLiteralValue()
+              : action.getName()
+            const def = defaults.get(id)
+            const keys = def?.keys?.map(
+              (key) =>
+                `${code(key.keys)}${key.mode.length ? ` (${cell(key.mode.join(", "))})` : ""}`
+            )
             lines.push(
-              `| ${code(id)} | ${cell(def?.desc ?? "")} | ${def?.cmd ? code(`/${def.cmd}`) : "—"} | ${keys?.length ? keys.map(code).join(", ") : "—"} |`
+              `| ${code(id)} | ${cell(def?.desc ?? "")} | ${def?.cmd ? code(`/${def.cmd}`) : "—"} | ${keys?.length ? keys.join(", ") : "—"} |`
             )
           }
         }

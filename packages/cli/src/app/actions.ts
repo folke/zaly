@@ -165,7 +165,7 @@ export function appActions({ app }: { app: App }) {
       desc: "Show or hide the keyboard shortcut help overlay.",
       fn: async () => {
         const { help } = await import("./widgets/help.ts")
-        app.ctx.info(help(app.actions))
+        app.ctx.info(help(app.actions, { vim: app.vim !== undefined }))
       },
     },
     "app.login": defineAction({

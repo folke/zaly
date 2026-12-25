@@ -86,6 +86,39 @@ renderer.actions.dispatch("app.commit")
 
 Returns `true` when something handled it, `false` otherwise.
 
+## Mode-aware key bindings
+
+`keys` entries can be strings, which apply in every mode, or conditional objects:
+
+```ts
+renderer.actions.register({
+  "select.next": {
+    keys: ["down", { keys: "j", mode: "normal" }],
+  },
+  "select.close": {
+    keys: [{ keys: "esc", mode: ["normal", "none"] }],
+  },
+})
+```
+
+Modes are `normal`, `insert`, `visual`, `operator`, and `none`. `none` is ordinary
+input without a modal controller; omitting `mode` or supplying an empty array
+makes a binding unrestricted. Conditions are checked against the focused input,
+not the bound select or autocomplete that handles the action.
+
+`input.mode` is a readonly, live value supplied by
+`controller.getMode(view)`, falling back to `none`. The Vim adapter reads the
+individual view's mode, so another input's Vim focus does not change it.
+
+Restrictions apply only to keyboard lookup. Programmatic `actions.dispatch()`
+and direct node actions remain available in every mode.
+
+Catalog `Action.keys` contains normalized `{ keys, mode }` objects: key patterns
+are canonical and `mode` is always an array. `whichKey({ node })` limits the action
+list to that widget but uses the focused input's live mode for filtering; an
+explicit `mode` overrides that context. Claimed keys are omitted from
+lower-priority entries. Which-key widgets update on input mode and focus changes.
+
 ## Key patterns
 
 Bindings use dash-separated modifiers and one key, such as `ctrl-h` or

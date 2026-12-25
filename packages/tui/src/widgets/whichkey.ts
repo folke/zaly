@@ -1,6 +1,6 @@
 import type { Node } from "../core/node.ts"
 import type { Reactive } from "../core/reactive.ts"
-import type { ActionFilter, Actions } from "../input/actions.ts"
+import type { ActionFilter, ActionMode, Actions } from "../input/actions.ts"
 
 import { memo, onCleanup, signal, unwrap } from "../core/reactive.ts"
 import { box } from "./box.ts"
@@ -11,6 +11,8 @@ import { widget } from "./widget.ts"
 export type WhichKeyProps = {
   filter?: Reactive<ActionFilter>
   node?: Node
+  /** Override the focused input's mode when showing bindings for another context. */
+  mode?: Reactive<ActionMode>
   labels?: Partial<Record<string, string>>
 }
 
@@ -29,7 +31,13 @@ export const whichKey = widget((props: WhichKeyProps, ...children: Node[]) => {
 
   const getWk = memo(() => {
     gen() // track
-    return actions?.whichKey({ filter: unwrap(filter), node: props.node }) ?? []
+    return (
+      actions?.whichKey({
+        filter: unwrap(filter),
+        mode: props.mode === undefined ? undefined : unwrap(props.mode),
+        node: props.node,
+      }) ?? []
+    )
   })
 
   return box(
@@ -45,7 +53,9 @@ export const whichKey = widget((props: WhichKeyProps, ...children: Node[]) => {
           const bo = s.syntaxDelimiter.dim("<")
           const bc = s.syntaxDelimiter.dim(">")
           const name = s.muted(labels[a.id] ?? a.desc ?? a.cmd ?? a.id)
-          const keys = a.keys.map((k) => bo + s.syntaxSpecial.dim(k) + bc).join(s.delim.dim("/"))
+          const keys = (a.keys ?? [])
+            .map((k) => bo + s.syntaxSpecial.dim(k.keys) + bc)
+            .join(s.delim.dim("/"))
           return `${keys} ${name.toLowerCase()}`
         }),
       items: getWk,
@@ -54,6 +64,8 @@ export const whichKey = widget((props: WhichKeyProps, ...children: Node[]) => {
     "mount",
     (_, t) => {
       const a = t.ctx?.actions
+      t.ctx?.input.events.on("focus", update, { signal: ac.signal })
+      t.ctx?.input.events.on("blur", update, { signal: ac.signal })
       if (a) {
         actions = a.on("change", update, { signal: ac.signal })
         update()
