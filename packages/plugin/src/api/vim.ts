@@ -1,13 +1,8 @@
 import type { BufferView } from "@zaly/tui"
-import type {
-  VimMap,
-  VimMapOptions,
-  VimMapping,
-  VimMode,
-  VimOptionValues,
-  VimRegister,
-} from "@zaly/tui/vim"
+import type { VimMap, VimMapOptions, VimMapping, VimMode, VimOpt, VimRegister } from "@zaly/tui/vim"
 import type { Plugin } from "../host/plugin.ts"
+
+import { defaultVimOpt } from "@zaly/tui/vim"
 
 export class VimApi {
   #plugin: Plugin
@@ -22,19 +17,8 @@ export class VimApi {
     return this.#plugin.host.vim
   }
 
-  get opt(): VimOptionValues {
-    return (
-      this.#vim?.opts ?? {
-        expandTab: false,
-        joinSpaces: false,
-        leader: " ",
-        shiftRound: false,
-        shiftWidth: 0,
-        tabWidth: 4,
-        timeoutlen: 1000,
-        wrap: "word",
-      }
-    )
+  get opt(): VimOpt {
+    return this.#vim?.opt ?? { ...defaultVimOpt }
   }
 
   get mode(): VimMode | undefined {

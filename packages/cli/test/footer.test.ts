@@ -214,7 +214,7 @@ test("unrelated registrations do not resolve the footer and unmount removes its 
 
 test("Vim badge uses pending operator descriptions with a fallback", async () => {
   const { output, state } = await setup()
-  const vim = new Vim({ initialMode: "normal" })
+  const vim = new Vim({ opt: { initialMode: "normal" } })
   vim.map("q", () => ({ operator() {} }), { desc: "Uppercase" })
   vim.map("Q", () => ({ operator() {} }))
   const view = new BufferView(new TextBuffer("one two"))

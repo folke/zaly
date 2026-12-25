@@ -54,7 +54,7 @@ __export(exports_validator, {
 module.exports = __toCommonJS(exports_validator);
 var validate = validate21;
 var validator_default = validate21;
-var schema6 = { $schema: "http://json-schema.org/draft-07/schema#", type: "object", additionalProperties: false, properties: { keymap: { type: "object", additionalProperties: { anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }] } }, trust: { type: "string", enum: ["always", "never", "ask"], description: 'Whether to trust the project config. Defaults to "ask".' }, editor: { type: "string", description: "External editor command for Ctrl+G. Set in user config; defaults to $EDITOR, then $VISUAL." }, model: { type: "string", description: "Default model to use for the agent." }, reasoning: { $ref: "#/definitions/ReasoningEffort", description: "Default reasoning effort." }, tools: { type: "array", items: { type: "string" } }, search: { $ref: "#/definitions/SearchOptions", description: "Backend configuration for the web search tool." }, ui: { type: "object", additionalProperties: false, properties: { renderer: { type: "string", enum: ["scrollback", "fullscreen"], description: "Terminal display mode. Scrollback preserves terminal history/search; fullscreen uses an alternate screen with a fixed footer." }, views: { type: "object", additionalProperties: { $ref: "#/definitions/Simplify%3CDeepPartial%3CStreamView%3E%3E" }, properties: {} }, viewCycle: { type: "array", items: { type: "string" }, description: "Order of views cycled with Ctrl+o. The first view is the default" }, copyOnSelect: { type: "boolean" }, images: { type: "boolean", description: "Render images, if supported by the terminal" }, listHeight: { type: "number", description: "Maximum number of visible rows in selection lists, like pickers and autocomplete." }, theme: { type: "string", description: "Theme name or path to custom theme file" }, shiki: { $ref: "#/definitions/ShikiSelection", description: "Syntax highlighting: auto uses the theme's Shiki counterpart or generates from its syntax slots; a bundled name overrides it." }, sessionTree: { type: "array", items: { type: "string", enum: ["assistant", "reasoning", "tools", "system"] }, description: "What messages to show in the session tree. Defaults to assistant, reasoning, and tools." }, transparent: { type: "boolean", description: "Make the background transparent. Defaults to false." }, treeHeight: { type: "number", description: "Maximum number of visible rows in the session tree." }, footer: { type: "object", additionalProperties: false, properties: { left: { type: "array", items: { type: "string" } }, right: { type: "array", items: { type: "string" } } } }, header: { type: "array", items: { type: "string" } } } }, skills: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean", description: "Allow skills to be used by the agent. Defaults to true." }, actions: { type: "boolean", description: "Show skill actions. Defaults to true." }, actionPrefix: { type: "string", description: "Prefix for command actions. Defaults to `skill:`, e.g `/skill:SKILL_NAME`" } } }, commands: { type: "object", additionalProperties: false, properties: { actionPrefix: { type: "string", description: "Prefix for command actions. Defaults to ``" }, bash: { type: "boolean", description: "Allow bash execution in commands. Defaults to true." }, expr: { type: "boolean", description: "Allow js expressions in command templates. Defaults to true." } } }, compaction: { type: "object", additionalProperties: false, properties: { backgroundEnabled: { type: "boolean", description: "Start automatic compaction without pausing the foreground agent." }, backgroundThreshold: { type: "number", description: "Context ratio at which background compaction starts." }, enabled: { type: "boolean", description: "Enable automatic compaction when context is full" }, keepTokens: { type: "number", description: "Existing messages up to this many tokens will be preserved in the context" }, reasoning: { $ref: "#/definitions/ReasoningEffort", description: "Reasoning effort for the compaction summary" }, summaryTokens: { type: "number", description: "Maximum number of tokens to use for the generated summary" }, threshold: { type: "number", description: "Context ratio at which the agent waits for compaction before continuing." } } }, masking: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean", description: "Whether to enable masking. Defaults to true." }, minTokens: { type: "number", description: `Don't mask tool-result parts whose original content is shorter than this (estimated tokens). Skips tiny "ok"-style success messages where the stub would be larger than the original. Doesn't apply to attachments (always worth masking).` }, keepTurns: { type: "number", description: "How many turns to keep in the tail of the conversation, regardless of score. Defaults to 20." }, delta: { type: "number", description: "How far above the target ratio to trigger a new masking pass. Defaults to 0.25 (25%)." }, target: { type: "number", description: "Target ratio of used/limit tokens to reach by masking. Defaults to 0.5 (50%)." } } }, permissions: { type: "object", additionalProperties: false, properties: { preset: { $ref: "#/definitions/PermissionPresetName", description: 'Permissions preset to use. Defaults to "permissive".' }, bash: { $ref: "#/definitions/PathRules" }, mcp: { $ref: "#/definitions/McpRules", description: "Allow or deny MCP actions by their namespace.functionName." }, network: { $ref: "#/definitions/PathRules" }, read: { $ref: "#/definitions/PathRules" }, write: { $ref: "#/definitions/PathRules" } } }, packs: { type: "array", items: { type: "string" }, description: "Resource packs declared by this config." }, resources: { type: "object", additionalProperties: { $ref: "#/definitions/ResourceFilter" }, description: "Resource configuration for zaly." }, bash: { type: "object", additionalProperties: false, properties: { env: { type: "object", additionalProperties: { type: "string" }, description: "Additional environment variables to set when running bash commands." } } }, system: { type: "object", additionalProperties: false, properties: { bash: { type: "array", items: { type: "string" }, description: "Command used by the bash tool." }, git: { type: "array", items: { type: "string" }, description: "Command used for git packs." }, npm: { type: "array", items: { type: "string" }, description: "Package manager command used for npm packs." } } }, vim: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean", description: "Whether to enable Vim keybindings across inputs. Defaults to false." }, clipboard: { type: "boolean", description: "Use the system clipboard as Vim's default register for yanks, cuts, and puts. Defaults to true." } } }, mcp: { type: "object", additionalProperties: { $ref: "#/definitions/McpServerConfig" }, description: "MCP server definitions. A higher-priority config replaces the entire definition of a server with the same name." }, $schema: { type: "string" } }, definitions: { ReasoningEffort: { type: "string", enum: ["off", "minimal", "low", "medium", "high", "xhigh", "max"] }, SearchOptions: { type: "object", properties: { provider: { type: "string", description: "Name of a registered search provider." }, apiKey: { anyOf: [{ type: "string" }, { type: "object", additionalProperties: { type: "string" } }] } }, required: ["provider"], additionalProperties: false }, "Simplify<DeepPartial<StreamView>>": { type: "object", additionalProperties: false, properties: { mode: { $ref: "#/definitions/WidgetMode" }, reasoning: { $ref: "#/definitions/StreamMode" }, tool: { type: "object", additionalProperties: { $ref: "#/definitions/StreamMode" } }, message: { type: "object", additionalProperties: { $ref: "#/definitions/StreamMode" } }, "session:custom": { type: "object", additionalProperties: { $ref: "#/definitions/StreamMode" } }, "session:state": { type: "object", additionalProperties: { $ref: "#/definitions/StreamMode" } } }, description: "Simplify a type by flattening its properties." }, WidgetMode: { type: "string", enum: ["compact", "preview", "full"] }, StreamMode: { anyOf: [{ $ref: "#/definitions/WidgetMode" }, { type: "string", const: "hidden" }] }, ShikiSelection: { anyOf: [{ type: "string", const: "auto" }, { $ref: "#/definitions/ShikiTheme" }] }, ShikiTheme: { type: "string", enum: ["andromeeda", "aurora-x", "ayu-dark", "ayu-light", "ayu-mirage", "catppuccin-frappe", "catppuccin-latte", "catppuccin-macchiato", "catppuccin-mocha", "dark-plus", "dracula", "dracula-soft", "everforest-dark", "everforest-light", "github-dark", "github-dark-default", "github-dark-dimmed", "github-dark-high-contrast", "github-light", "github-light-default", "github-light-high-contrast", "gruvbox-dark-hard", "gruvbox-dark-medium", "gruvbox-dark-soft", "gruvbox-light-hard", "gruvbox-light-medium", "gruvbox-light-soft", "horizon", "horizon-bright", "houston", "kanagawa-dragon", "kanagawa-lotus", "kanagawa-wave", "laserwave", "light-plus", "material-theme", "material-theme-darker", "material-theme-lighter", "material-theme-ocean", "material-theme-palenight", "min-dark", "min-light", "monokai", "night-owl", "night-owl-light", "nord", "one-dark-pro", "one-light", "plastic", "poimandres", "red", "rose-pine", "rose-pine-dawn", "rose-pine-moon", "slack-dark", "slack-ochin", "snazzy-light", "solarized-dark", "solarized-light", "synthwave-84", "tokyo-night", "vesper", "vitesse-black", "vitesse-dark", "vitesse-light"] }, PermissionPresetName: { type: "string", enum: ["readonly", "permissive", "yolo"] }, PathRules: { type: "object", properties: { allow: { type: "array", items: { type: "string" } }, deny: { type: "array", items: { type: "string" } } }, additionalProperties: false }, McpRules: { type: "object", properties: { tools: { $ref: "#/definitions/PathRules" } }, additionalProperties: false }, ResourceFilter: { type: "object", properties: { enabled: { type: "boolean", description: "Whether the pack is active. User packs default on; project packs default off." }, plugins: { $ref: "#/definitions/ResourceRules" }, skills: { $ref: "#/definitions/ResourceRules" }, commands: { $ref: "#/definitions/ResourceRules" }, themes: { $ref: "#/definitions/ResourceRules" }, mcp: { type: "object", properties: { servers: { $ref: "#/definitions/ResourceRules", description: "Match configured server IDs, independently of tool selection." }, tools: { $ref: "#/definitions/ResourceRules", description: "Match callable namespace.functionName actions, as in MCP permissions." } }, additionalProperties: false } }, additionalProperties: false }, ResourceRules: { type: "array", items: { type: "string" }, description: "Ordered globs: last matching rule wins; a leading ! excludes." }, McpServerConfig: { anyOf: [{ type: "object", additionalProperties: false, properties: { type: { type: "string", const: "stdio" }, command: { type: "string" }, args: { type: "array", items: { type: "string" } }, env: { type: "object", additionalProperties: { type: "string" } }, description: { type: "string", description: "One sentence description of what this server is for. If not set, the server's instructions is used instead." } }, required: ["command", "type"] }, { type: "object", additionalProperties: false, properties: { type: { type: "string", const: "http" }, url: { type: "string" }, headers: { type: "object", additionalProperties: { type: "string" } }, description: { type: "string", description: "One sentence description of what this server is for. If not set, the server's instructions is used instead." } }, required: ["type", "url"] }] } } };
+var schema6 = { $schema: "http://json-schema.org/draft-07/schema#", type: "object", additionalProperties: false, properties: { keymap: { type: "object", additionalProperties: { anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }] } }, trust: { type: "string", enum: ["always", "never", "ask"], description: 'Whether to trust the project config. Defaults to "ask".' }, editor: { type: "string", description: "External editor command for Ctrl+G. Set in user config; defaults to $EDITOR, then $VISUAL." }, model: { type: "string", description: "Default model to use for the agent." }, reasoning: { $ref: "#/definitions/ReasoningEffort", description: "Default reasoning effort." }, tools: { type: "array", items: { type: "string" } }, search: { $ref: "#/definitions/SearchOptions", description: "Backend configuration for the web search tool." }, ui: { type: "object", additionalProperties: false, properties: { renderer: { type: "string", enum: ["scrollback", "fullscreen"], description: "Terminal display mode. Scrollback preserves terminal history/search; fullscreen uses an alternate screen with a fixed footer." }, views: { type: "object", additionalProperties: { $ref: "#/definitions/Simplify%3CDeepPartial%3CStreamView%3E%3E" }, properties: {} }, viewCycle: { type: "array", items: { type: "string" }, description: "Order of views cycled with Ctrl+o. The first view is the default" }, copyOnSelect: { type: "boolean" }, images: { type: "boolean", description: "Render images, if supported by the terminal" }, listHeight: { type: "number", description: "Maximum number of visible rows in selection lists, like pickers and autocomplete." }, theme: { type: "string", description: "Theme name or path to custom theme file" }, shiki: { $ref: "#/definitions/ShikiSelection", description: "Syntax highlighting: auto uses the theme's Shiki counterpart or generates from its syntax slots; a bundled name overrides it." }, sessionTree: { type: "array", items: { type: "string", enum: ["assistant", "reasoning", "tools", "system"] }, description: "What messages to show in the session tree. Defaults to assistant, reasoning, and tools." }, transparent: { type: "boolean", description: "Make the background transparent. Defaults to false." }, treeHeight: { type: "number", description: "Maximum number of visible rows in the session tree." }, footer: { type: "object", additionalProperties: false, properties: { left: { type: "array", items: { type: "string" } }, right: { type: "array", items: { type: "string" } } } }, header: { type: "array", items: { type: "string" } } } }, skills: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean", description: "Allow skills to be used by the agent. Defaults to true." }, actions: { type: "boolean", description: "Show skill actions. Defaults to true." }, actionPrefix: { type: "string", description: "Prefix for command actions. Defaults to `skill:`, e.g `/skill:SKILL_NAME`" } } }, commands: { type: "object", additionalProperties: false, properties: { actionPrefix: { type: "string", description: "Prefix for command actions. Defaults to ``" }, bash: { type: "boolean", description: "Allow bash execution in commands. Defaults to true." }, expr: { type: "boolean", description: "Allow js expressions in command templates. Defaults to true." } } }, compaction: { type: "object", additionalProperties: false, properties: { backgroundEnabled: { type: "boolean", description: "Start automatic compaction without pausing the foreground agent." }, backgroundThreshold: { type: "number", description: "Context ratio at which background compaction starts." }, enabled: { type: "boolean", description: "Enable automatic compaction when context is full" }, keepTokens: { type: "number", description: "Existing messages up to this many tokens will be preserved in the context" }, reasoning: { $ref: "#/definitions/ReasoningEffort", description: "Reasoning effort for the compaction summary" }, summaryTokens: { type: "number", description: "Maximum number of tokens to use for the generated summary" }, threshold: { type: "number", description: "Context ratio at which the agent waits for compaction before continuing." } } }, masking: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean", description: "Whether to enable masking. Defaults to true." }, minTokens: { type: "number", description: `Don't mask tool-result parts whose original content is shorter than this (estimated tokens). Skips tiny "ok"-style success messages where the stub would be larger than the original. Doesn't apply to attachments (always worth masking).` }, keepTurns: { type: "number", description: "How many turns to keep in the tail of the conversation, regardless of score. Defaults to 20." }, delta: { type: "number", description: "How far above the target ratio to trigger a new masking pass. Defaults to 0.25 (25%)." }, target: { type: "number", description: "Target ratio of used/limit tokens to reach by masking. Defaults to 0.5 (50%)." } } }, permissions: { type: "object", additionalProperties: false, properties: { preset: { $ref: "#/definitions/PermissionPresetName", description: 'Permissions preset to use. Defaults to "permissive".' }, bash: { $ref: "#/definitions/PathRules" }, mcp: { $ref: "#/definitions/McpRules", description: "Allow or deny MCP actions by their namespace.functionName." }, network: { $ref: "#/definitions/PathRules" }, read: { $ref: "#/definitions/PathRules" }, write: { $ref: "#/definitions/PathRules" } } }, packs: { type: "array", items: { type: "string" }, description: "Resource packs declared by this config." }, resources: { type: "object", additionalProperties: { $ref: "#/definitions/ResourceFilter" }, description: "Resource configuration for zaly." }, bash: { type: "object", additionalProperties: false, properties: { env: { type: "object", additionalProperties: { type: "string" }, description: "Additional environment variables to set when running bash commands." } } }, system: { type: "object", additionalProperties: false, properties: { bash: { type: "array", items: { type: "string" }, description: "Command used by the bash tool." }, git: { type: "array", items: { type: "string" }, description: "Command used for git packs." }, npm: { type: "array", items: { type: "string" }, description: "Package manager command used for npm packs." } } }, vim: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean", description: "Whether to enable Vim keybindings across inputs. Defaults to false." }, extras: { type: "boolean", description: "Enable optional QOL mappings. Defaults to true." }, opt: { type: "object", additionalProperties: false, properties: { leader: { type: "string" }, clipboard: { type: "string", enum: ["", "unnamedplus"], description: "Route unqualified register operations to the internal unnamed register or +." }, initialMode: { type: "string", enum: ["normal", "insert"], description: "Initial mode for newly attached views; changing this does not change existing modes." }, wrap: { type: "boolean" }, lineBreak: { type: "boolean", description: "Prefer word boundaries when wrapping is enabled." }, tabWidth: { type: "number" }, shiftWidth: { type: "number", description: "Indentation columns; zero uses the target view's tab width." }, expandTab: { type: "boolean" }, shiftRound: { type: "boolean" }, joinSpaces: { type: "boolean" }, timeoutlen: { type: "number" } } } } }, mcp: { type: "object", additionalProperties: { $ref: "#/definitions/McpServerConfig" }, description: "MCP server definitions. A higher-priority config replaces the entire definition of a server with the same name." }, $schema: { type: "string" } }, definitions: { ReasoningEffort: { type: "string", enum: ["off", "minimal", "low", "medium", "high", "xhigh", "max"] }, SearchOptions: { type: "object", properties: { provider: { type: "string", description: "Name of a registered search provider." }, apiKey: { anyOf: [{ type: "string" }, { type: "object", additionalProperties: { type: "string" } }] } }, required: ["provider"], additionalProperties: false }, "Simplify<DeepPartial<StreamView>>": { type: "object", additionalProperties: false, properties: { mode: { $ref: "#/definitions/WidgetMode" }, reasoning: { $ref: "#/definitions/StreamMode" }, tool: { type: "object", additionalProperties: { $ref: "#/definitions/StreamMode" } }, message: { type: "object", additionalProperties: { $ref: "#/definitions/StreamMode" } }, "session:custom": { type: "object", additionalProperties: { $ref: "#/definitions/StreamMode" } }, "session:state": { type: "object", additionalProperties: { $ref: "#/definitions/StreamMode" } } }, description: "Simplify a type by flattening its properties." }, WidgetMode: { type: "string", enum: ["compact", "preview", "full"] }, StreamMode: { anyOf: [{ $ref: "#/definitions/WidgetMode" }, { type: "string", const: "hidden" }] }, ShikiSelection: { anyOf: [{ type: "string", const: "auto" }, { $ref: "#/definitions/ShikiTheme" }] }, ShikiTheme: { type: "string", enum: ["andromeeda", "aurora-x", "ayu-dark", "ayu-light", "ayu-mirage", "catppuccin-frappe", "catppuccin-latte", "catppuccin-macchiato", "catppuccin-mocha", "dark-plus", "dracula", "dracula-soft", "everforest-dark", "everforest-light", "github-dark", "github-dark-default", "github-dark-dimmed", "github-dark-high-contrast", "github-light", "github-light-default", "github-light-high-contrast", "gruvbox-dark-hard", "gruvbox-dark-medium", "gruvbox-dark-soft", "gruvbox-light-hard", "gruvbox-light-medium", "gruvbox-light-soft", "horizon", "horizon-bright", "houston", "kanagawa-dragon", "kanagawa-lotus", "kanagawa-wave", "laserwave", "light-plus", "material-theme", "material-theme-darker", "material-theme-lighter", "material-theme-ocean", "material-theme-palenight", "min-dark", "min-light", "monokai", "night-owl", "night-owl-light", "nord", "one-dark-pro", "one-light", "plastic", "poimandres", "red", "rose-pine", "rose-pine-dawn", "rose-pine-moon", "slack-dark", "slack-ochin", "snazzy-light", "solarized-dark", "solarized-light", "synthwave-84", "tokyo-night", "vesper", "vitesse-black", "vitesse-dark", "vitesse-light"] }, PermissionPresetName: { type: "string", enum: ["readonly", "permissive", "yolo"] }, PathRules: { type: "object", properties: { allow: { type: "array", items: { type: "string" } }, deny: { type: "array", items: { type: "string" } } }, additionalProperties: false }, McpRules: { type: "object", properties: { tools: { $ref: "#/definitions/PathRules" } }, additionalProperties: false }, ResourceFilter: { type: "object", properties: { enabled: { type: "boolean", description: "Whether the pack is active. User packs default on; project packs default off." }, plugins: { $ref: "#/definitions/ResourceRules" }, skills: { $ref: "#/definitions/ResourceRules" }, commands: { $ref: "#/definitions/ResourceRules" }, themes: { $ref: "#/definitions/ResourceRules" }, mcp: { type: "object", properties: { servers: { $ref: "#/definitions/ResourceRules", description: "Match configured server IDs, independently of tool selection." }, tools: { $ref: "#/definitions/ResourceRules", description: "Match callable namespace.functionName actions, as in MCP permissions." } }, additionalProperties: false } }, additionalProperties: false }, ResourceRules: { type: "array", items: { type: "string" }, description: "Ordered globs: last matching rule wins; a leading ! excludes." }, McpServerConfig: { anyOf: [{ type: "object", additionalProperties: false, properties: { type: { type: "string", const: "stdio" }, command: { type: "string" }, args: { type: "array", items: { type: "string" } }, env: { type: "object", additionalProperties: { type: "string" } }, description: { type: "string", description: "One sentence description of what this server is for. If not set, the server's instructions is used instead." } }, required: ["command", "type"] }, { type: "object", additionalProperties: false, properties: { type: { type: "string", const: "http" }, url: { type: "string" }, headers: { type: "object", additionalProperties: { type: "string" } }, description: { type: "string", description: "One sentence description of what this server is for. If not set, the server's instructions is used instead." } }, required: ["type", "url"] }] } } };
 var func2 = Object.prototype.hasOwnProperty;
 var schema7 = { type: "string", enum: ["off", "minimal", "low", "medium", "high", "xhigh", "max"] };
 function validate22(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
@@ -2017,7 +2017,7 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
       let data75 = data.vim;
       if (data75 && typeof data75 == "object" && !Array.isArray(data75)) {
         for (const key14 in data75) {
-          if (!(key14 === "enabled" || key14 === "clipboard")) {
+          if (!(key14 === "enabled" || key14 === "extras" || key14 === "opt")) {
             const err78 = { instancePath: instancePath + "/vim", schemaPath: "#/properties/vim/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key14 }, message: "must NOT have additional properties" };
             if (vErrors === null) {
               vErrors = [err78];
@@ -2038,9 +2038,9 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
             errors++;
           }
         }
-        if (data75.clipboard !== undefined) {
-          if (typeof data75.clipboard !== "boolean") {
-            const err80 = { instancePath: instancePath + "/vim/clipboard", schemaPath: "#/properties/vim/properties/clipboard/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
+        if (data75.extras !== undefined) {
+          if (typeof data75.extras !== "boolean") {
+            const err80 = { instancePath: instancePath + "/vim/extras", schemaPath: "#/properties/vim/properties/extras/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
             if (vErrors === null) {
               vErrors = [err80];
             } else {
@@ -2049,52 +2049,220 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
             errors++;
           }
         }
+        if (data75.opt !== undefined) {
+          let data78 = data75.opt;
+          if (data78 && typeof data78 == "object" && !Array.isArray(data78)) {
+            for (const key15 in data78) {
+              if (!func2.call(schema6.properties.vim.properties.opt.properties, key15)) {
+                const err81 = { instancePath: instancePath + "/vim/opt", schemaPath: "#/properties/vim/properties/opt/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key15 }, message: "must NOT have additional properties" };
+                if (vErrors === null) {
+                  vErrors = [err81];
+                } else {
+                  vErrors.push(err81);
+                }
+                errors++;
+              }
+            }
+            if (data78.leader !== undefined) {
+              if (typeof data78.leader !== "string") {
+                const err82 = { instancePath: instancePath + "/vim/opt/leader", schemaPath: "#/properties/vim/properties/opt/properties/leader/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+                if (vErrors === null) {
+                  vErrors = [err82];
+                } else {
+                  vErrors.push(err82);
+                }
+                errors++;
+              }
+            }
+            if (data78.clipboard !== undefined) {
+              let data80 = data78.clipboard;
+              if (typeof data80 !== "string") {
+                const err83 = { instancePath: instancePath + "/vim/opt/clipboard", schemaPath: "#/properties/vim/properties/opt/properties/clipboard/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+                if (vErrors === null) {
+                  vErrors = [err83];
+                } else {
+                  vErrors.push(err83);
+                }
+                errors++;
+              }
+              if (!(data80 === "" || data80 === "unnamedplus")) {
+                const err84 = { instancePath: instancePath + "/vim/opt/clipboard", schemaPath: "#/properties/vim/properties/opt/properties/clipboard/enum", keyword: "enum", params: { allowedValues: schema6.properties.vim.properties.opt.properties.clipboard.enum }, message: "must be equal to one of the allowed values" };
+                if (vErrors === null) {
+                  vErrors = [err84];
+                } else {
+                  vErrors.push(err84);
+                }
+                errors++;
+              }
+            }
+            if (data78.initialMode !== undefined) {
+              let data81 = data78.initialMode;
+              if (typeof data81 !== "string") {
+                const err85 = { instancePath: instancePath + "/vim/opt/initialMode", schemaPath: "#/properties/vim/properties/opt/properties/initialMode/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+                if (vErrors === null) {
+                  vErrors = [err85];
+                } else {
+                  vErrors.push(err85);
+                }
+                errors++;
+              }
+              if (!(data81 === "normal" || data81 === "insert")) {
+                const err86 = { instancePath: instancePath + "/vim/opt/initialMode", schemaPath: "#/properties/vim/properties/opt/properties/initialMode/enum", keyword: "enum", params: { allowedValues: schema6.properties.vim.properties.opt.properties.initialMode.enum }, message: "must be equal to one of the allowed values" };
+                if (vErrors === null) {
+                  vErrors = [err86];
+                } else {
+                  vErrors.push(err86);
+                }
+                errors++;
+              }
+            }
+            if (data78.wrap !== undefined) {
+              if (typeof data78.wrap !== "boolean") {
+                const err87 = { instancePath: instancePath + "/vim/opt/wrap", schemaPath: "#/properties/vim/properties/opt/properties/wrap/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
+                if (vErrors === null) {
+                  vErrors = [err87];
+                } else {
+                  vErrors.push(err87);
+                }
+                errors++;
+              }
+            }
+            if (data78.lineBreak !== undefined) {
+              if (typeof data78.lineBreak !== "boolean") {
+                const err88 = { instancePath: instancePath + "/vim/opt/lineBreak", schemaPath: "#/properties/vim/properties/opt/properties/lineBreak/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
+                if (vErrors === null) {
+                  vErrors = [err88];
+                } else {
+                  vErrors.push(err88);
+                }
+                errors++;
+              }
+            }
+            if (data78.tabWidth !== undefined) {
+              let data84 = data78.tabWidth;
+              if (!(typeof data84 == "number" && isFinite(data84))) {
+                const err89 = { instancePath: instancePath + "/vim/opt/tabWidth", schemaPath: "#/properties/vim/properties/opt/properties/tabWidth/type", keyword: "type", params: { type: "number" }, message: "must be number" };
+                if (vErrors === null) {
+                  vErrors = [err89];
+                } else {
+                  vErrors.push(err89);
+                }
+                errors++;
+              }
+            }
+            if (data78.shiftWidth !== undefined) {
+              let data85 = data78.shiftWidth;
+              if (!(typeof data85 == "number" && isFinite(data85))) {
+                const err90 = { instancePath: instancePath + "/vim/opt/shiftWidth", schemaPath: "#/properties/vim/properties/opt/properties/shiftWidth/type", keyword: "type", params: { type: "number" }, message: "must be number" };
+                if (vErrors === null) {
+                  vErrors = [err90];
+                } else {
+                  vErrors.push(err90);
+                }
+                errors++;
+              }
+            }
+            if (data78.expandTab !== undefined) {
+              if (typeof data78.expandTab !== "boolean") {
+                const err91 = { instancePath: instancePath + "/vim/opt/expandTab", schemaPath: "#/properties/vim/properties/opt/properties/expandTab/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
+                if (vErrors === null) {
+                  vErrors = [err91];
+                } else {
+                  vErrors.push(err91);
+                }
+                errors++;
+              }
+            }
+            if (data78.shiftRound !== undefined) {
+              if (typeof data78.shiftRound !== "boolean") {
+                const err92 = { instancePath: instancePath + "/vim/opt/shiftRound", schemaPath: "#/properties/vim/properties/opt/properties/shiftRound/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
+                if (vErrors === null) {
+                  vErrors = [err92];
+                } else {
+                  vErrors.push(err92);
+                }
+                errors++;
+              }
+            }
+            if (data78.joinSpaces !== undefined) {
+              if (typeof data78.joinSpaces !== "boolean") {
+                const err93 = { instancePath: instancePath + "/vim/opt/joinSpaces", schemaPath: "#/properties/vim/properties/opt/properties/joinSpaces/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
+                if (vErrors === null) {
+                  vErrors = [err93];
+                } else {
+                  vErrors.push(err93);
+                }
+                errors++;
+              }
+            }
+            if (data78.timeoutlen !== undefined) {
+              let data89 = data78.timeoutlen;
+              if (!(typeof data89 == "number" && isFinite(data89))) {
+                const err94 = { instancePath: instancePath + "/vim/opt/timeoutlen", schemaPath: "#/properties/vim/properties/opt/properties/timeoutlen/type", keyword: "type", params: { type: "number" }, message: "must be number" };
+                if (vErrors === null) {
+                  vErrors = [err94];
+                } else {
+                  vErrors.push(err94);
+                }
+                errors++;
+              }
+            }
+          } else {
+            const err95 = { instancePath: instancePath + "/vim/opt", schemaPath: "#/properties/vim/properties/opt/type", keyword: "type", params: { type: "object" }, message: "must be object" };
+            if (vErrors === null) {
+              vErrors = [err95];
+            } else {
+              vErrors.push(err95);
+            }
+            errors++;
+          }
+        }
       } else {
-        const err81 = { instancePath: instancePath + "/vim", schemaPath: "#/properties/vim/type", keyword: "type", params: { type: "object" }, message: "must be object" };
+        const err96 = { instancePath: instancePath + "/vim", schemaPath: "#/properties/vim/type", keyword: "type", params: { type: "object" }, message: "must be object" };
         if (vErrors === null) {
-          vErrors = [err81];
+          vErrors = [err96];
         } else {
-          vErrors.push(err81);
+          vErrors.push(err96);
         }
         errors++;
       }
     }
     if (data.mcp !== undefined) {
-      let data78 = data.mcp;
-      if (data78 && typeof data78 == "object" && !Array.isArray(data78)) {
-        for (const key15 in data78) {
-          if (!validate61(data78[key15], { instancePath: instancePath + "/mcp/" + key15.replace(/~/g, "~0").replace(/\//g, "~1"), parentData: data78, parentDataProperty: key15, rootData })) {
+      let data90 = data.mcp;
+      if (data90 && typeof data90 == "object" && !Array.isArray(data90)) {
+        for (const key16 in data90) {
+          if (!validate61(data90[key16], { instancePath: instancePath + "/mcp/" + key16.replace(/~/g, "~0").replace(/\//g, "~1"), parentData: data90, parentDataProperty: key16, rootData })) {
             vErrors = vErrors === null ? validate61.errors : vErrors.concat(validate61.errors);
             errors = vErrors.length;
           }
         }
       } else {
-        const err82 = { instancePath: instancePath + "/mcp", schemaPath: "#/properties/mcp/type", keyword: "type", params: { type: "object" }, message: "must be object" };
+        const err97 = { instancePath: instancePath + "/mcp", schemaPath: "#/properties/mcp/type", keyword: "type", params: { type: "object" }, message: "must be object" };
         if (vErrors === null) {
-          vErrors = [err82];
+          vErrors = [err97];
         } else {
-          vErrors.push(err82);
+          vErrors.push(err97);
         }
         errors++;
       }
     }
     if (data.$schema !== undefined) {
       if (typeof data.$schema !== "string") {
-        const err83 = { instancePath: instancePath + "/$schema", schemaPath: "#/properties/%24schema/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+        const err98 = { instancePath: instancePath + "/$schema", schemaPath: "#/properties/%24schema/type", keyword: "type", params: { type: "string" }, message: "must be string" };
         if (vErrors === null) {
-          vErrors = [err83];
+          vErrors = [err98];
         } else {
-          vErrors.push(err83);
+          vErrors.push(err98);
         }
         errors++;
       }
     }
   } else {
-    const err84 = { instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" };
+    const err99 = { instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" };
     if (vErrors === null) {
-      vErrors = [err84];
+      vErrors = [err99];
     } else {
-      vErrors.push(err84);
+      vErrors.push(err99);
     }
     errors++;
   }

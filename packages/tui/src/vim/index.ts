@@ -1,3 +1,4 @@
+export { defaultVimOpt, validateVimOpt } from "./opt.ts"
 export type { VimApi } from "./api.ts"
 export type { VimClipboard, VimRegister, VimRegisterOptions } from "./registers.ts"
 export type * from "./types.ts"

@@ -229,7 +229,7 @@ const editor = input({ controller: vim.controller() })
 
 Create an adapter with `vim.controller()` for each input. Configure and inspect
 the public `Vim` instance; adapters only connect it to Input hooks. Each view
-starts in Insert mode; construct `new Vim({ initialMode: "normal" })` to start
+starts in Insert mode; construct `new Vim({ opt: { initialMode: "normal" } })` to start
 in Normal mode. `vim.mode` is a readonly, reactive getter for the focused view
 and returns `undefined` when no view has focus. `Escape` leaves Insert/Visual mode
 or cancels an incomplete command. In idle Normal mode, Escape and unclaimed
@@ -398,7 +398,7 @@ No OS clipboard is accessed unless the host supplies a `clipboard` provider:
 import { readClipboard } from "@zaly/tui"
 
 const vim = new Vim({
-  defaultRegister: "+",
+  opt: { clipboard: "unnamedplus" },
   clipboard: {
     read: readClipboard,
     write: (value) => writeSystemClipboardText(value.text),
@@ -408,8 +408,10 @@ const vim = new Vim({
 ```
 
 The write function in this example is host-supplied. `readClipboard` is the
-shared target-aware rich reader. `defaultRegister`
-accepts `"+"`, `'"'` (the internal default), or a getter returning either value.
+shared target-aware rich reader. The live `vim.opt.clipboard` policy accepts
+`""` (the library default, using the internal unnamed register) or `"unnamedplus"`
+(using `+` for unqualified register operations). The provider supplies IO;
+the option selects routing and does not disable explicit clipboard access.
 Explicit named/black-hole registers bypass the default; explicit `"+` always
 uses the clipboard provider. `onYank` remains an optional notification hook for
 register writes, not the clipboard transport itself. Registers retain a rich
@@ -490,7 +492,8 @@ and state. Built-ins use the same `vim.map()` and `vim.api` operations as custom
 mappings.
 
 ```ts
-vim.opt.wrap = "word"
+vim.opt.wrap = true
+vim.opt.lineBreak = true
 vim.opt.leader = " "
 vim.opt.timeoutlen = 1000
 
@@ -613,7 +616,25 @@ Plugin variables are separate from typed editor state: `vim.g` is
 instance-global, `vim.b(buffer)` is buffer-local, and `vim.w(view)` is view-local.
 Each is a mutable string-keyed dictionary; use a plugin-specific key to avoid
 collisions. Two views of one buffer share `b` variables but not `w` variables.
-`vim.opt` exposes shared options; `vim.opts` addresses the same object.
+`vim.opt` is the live, validated `VimOpt` store. Supply initial values through
+`new Vim({ opt: { ... } })`; clipboard providers and notification/error hooks
+are separate constructor arguments. `defaultVimOpt` exports the immutable
+library defaults. The CLI supplies its own initial clipboard policy.
+
+`opt.wrap` and `opt.lineBreak` are booleans. Disabling wrapping produces the
+view's `"none"` policy; otherwise `lineBreak` selects `"word"` or `"char"`.
+The generic `BufferView.wrap` option remains the rendering-policy enum, and
+explicit per-input rendering settings override the controller defaults.
+
+`opt.initialMode` is `"insert"` by default and affects only newly attached
+views. Existing views retain their current modes when it changes. Use
+`vim.api.setMode(view, mode)` to change an existing view's mode explicitly.
+
+Pass `{ signal: ac.signal }` to `vim.map()` to unregister the mapping when an
+`AbortController` is aborted. An already-aborted signal skips registration;
+the returned manual disposer remains available and detaches its abort listener.
+A signal shared by several mappings gives the whole set one lifetime.
+`registerExtras(vim)` uses this mechanism and returns `() => ac.abort()`.
 
 String RHSs are nonrecursive by default; `{ remap: true }` permits user mapping
 expansion with a bounded recursion limit. Ambiguous prefixes wait for

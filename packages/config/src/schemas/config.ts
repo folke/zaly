@@ -3,6 +3,7 @@ import type { KeyPatterns } from "@zaly/tui"
 import type { Config } from "../types.ts"
 
 import { canonical } from "@zaly/tui/keys"
+import { validateVimOpt } from "@zaly/tui/vim"
 import { validateViewCycle } from "../views.ts"
 import validator from "./gen/config.ts"
 
@@ -12,6 +13,7 @@ export function validateConfig(input: unknown): Config {
   if (!ret) throw error
   else if (error) console.warn(error)
   validateViewCycle(ret.ui?.viewCycle)
+  if (ret.vim?.opt) validateVimOpt(ret.vim.opt)
   const keymap: Record<string, KeyPatterns> = {}
   for (const [action, pattern] of Object.entries(ret.keymap ?? {})) {
     keymap[action] = typeof pattern === "string" ? canonical(pattern) : pattern.map(canonical)

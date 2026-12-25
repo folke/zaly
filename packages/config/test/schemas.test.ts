@@ -11,9 +11,11 @@ import { validateState } from "../src/schemas/state.ts"
 
 test("config accepts Vim options independently and rejects invalid types", () => {
   expect(validateConfig({ vim: { enabled: true } }).vim).toEqual({ enabled: true })
-  expect(validateConfig({ vim: { clipboard: false } }).vim).toEqual({ clipboard: false })
+  expect(validateConfig({ vim: { opt: { clipboard: "unnamedplus", wrap: false } } }).vim).toEqual({
+    opt: { clipboard: "unnamedplus", wrap: false },
+  })
   expect(() => validateConfig({ vim: { enabled: "yes" } })).toThrow(/vim.enabled/)
-  expect(() => validateConfig({ vim: { clipboard: 1 } })).toThrow(/vim.clipboard/)
+  expect(() => validateConfig({ vim: { opt: { clipboard: true } } })).toThrow(/vim.opt.clipboard/)
 })
 
 test("config accepts partial settings and normalizes keymaps without mutating the input", () => {
@@ -304,4 +306,43 @@ test("strict migrates to readonly once without losing explicit permission rules"
   } finally {
     warn.mockRestore()
   }
+})
+
+test("Vim extras and opt validate as independent partial settings", () => {
+  expect(
+    validateConfig({
+      vim: {
+        extras: false,
+        opt: { initialMode: "normal", clipboard: "", wrap: true, lineBreak: false },
+      },
+    }).vim
+  ).toEqual({
+    extras: false,
+    opt: { initialMode: "normal", clipboard: "", wrap: true, lineBreak: false },
+  })
+  for (const opt of [
+    { clipboard: "+" },
+    { initialMode: "visual" },
+    { wrap: "word" },
+    { lineBreak: 1 },
+  ])
+    expect(() => validateConfig({ vim: { opt } })).toThrow()
+  expect(() => validateConfig({ vim: { extras: "yes" } })).toThrow()
+})
+
+test("numeric Vim option constraints are checked even when Vim is disabled", () => {
+  expect(() => validateConfig({ vim: { enabled: false, opt: { shiftWidth: -1 } } })).toThrow(
+    "Invalid Vim shiftWidth"
+  )
+  expect(() => validateConfig({ vim: { opt: { tabWidth: 0 } } })).toThrow("Invalid Vim tabWidth")
+  expect(() => validateConfig({ vim: { opt: { timeoutlen: -1 } } })).toThrow(
+    "Invalid Vim timeoutlen"
+  )
+})
+
+test("Vim leader notation is validated while loading config", () => {
+  expect(validateConfig({ vim: { opt: { leader: "<Space>" } } }).vim?.opt?.leader).toBe("<Space>")
+  expect(() => validateConfig({ vim: { opt: { leader: "<" } } })).toThrow(
+    "Unclosed Vim key notation"
+  )
 })

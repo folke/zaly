@@ -1,4 +1,4 @@
-import type { Vim } from "@zaly/tui/vim"
+import type { Vim, VimOpt } from "@zaly/tui/vim"
 import type { App } from "./app.ts"
 
 import { readClipboard } from "@zaly/tui"
@@ -7,6 +7,8 @@ import { readClipboard } from "@zaly/tui"
 export class AppInput {
   readonly #app: App
   #vim?: Vim
+  #applied?: VimOpt
+  #extras?: () => void
 
   constructor(app: App) {
     this.#app = app
@@ -17,20 +19,30 @@ export class AppInput {
   }
 
   async update(): Promise<void> {
-    if (this.#app.$.vim.enabled && !this.#vim) {
-      const { Vim, registerExtras } = await import("@zaly/tui/vim")
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- Settings/instance may change while importing.
-      if (!this.#app.$.vim.enabled || this.#vim) return
+    if (!this.#app.$.vim.enabled) {
+      if (this.#vim) {
+        this.#app.renderer.input.controllerFactory = undefined
+        this.#extras?.()
+        this.#extras = undefined
+        this.#vim = undefined
+        this.#applied = undefined
+        this.#app.state.vim = undefined
+      }
+      return
+    }
+    const { Vim, registerExtras } = await import("@zaly/tui/vim")
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- Settings may change while importing.
+    if (!this.#app.$.vim.enabled) return
+    if (!this.#vim) {
       const vim = new Vim({
         clipboard: {
           read: readClipboard,
           write: (reg) => this.#app.yank(reg.text, { notify: false }),
         },
-        defaultRegister: () => (this.#app.$.vim.clipboard ? "+" : '"'),
-        initialMode: "insert",
         onError: (error) => this.#app.ctx.logger.error(error),
+        opt: this.#app.$.vim.opt,
       })
-      registerExtras(vim)
+      this.#applied = { ...this.#app.$.vim.opt }
       this.#vim = vim
       this.#app.state.vim = {
         get mode() {
@@ -42,10 +54,16 @@ export class AppInput {
       }
       this.#app.renderer.input.controllerFactory = () => vim.controller()
     }
-    if (!this.#app.$.vim.enabled && this.#vim) {
-      this.#app.renderer.input.controllerFactory = undefined
-      this.#vim = undefined
-      this.#app.state.vim = undefined
+    const vim = this.#vim
+    const opt = this.#app.$.vim.opt
+    for (const key of Object.keys(opt) as (keyof VimOpt)[]) {
+      if (opt[key] !== this.#applied?.[key]) Reflect.set(vim.opt, key, opt[key])
+    }
+    this.#applied = { ...opt }
+    if (this.#app.$.vim.extras && !this.#extras) this.#extras = registerExtras(vim)
+    else if (!this.#app.$.vim.extras && this.#extras) {
+      this.#extras()
+      this.#extras = undefined
     }
   }
 }

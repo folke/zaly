@@ -12,7 +12,7 @@ afterEach(() => {
 })
 
 function setup(initialMode: "normal" | "insert" = "normal") {
-  const vim = new Vim({ initialMode })
+  const vim = new Vim({ opt: { initialMode } })
   const field = input({ controller: vim.controller(), value: "one two" })
   const ctx = mockMountCtx()
   const router = ctx.input.events as InputRouter

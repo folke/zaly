@@ -778,7 +778,7 @@ registerWidget(widget: CustomWidgets): () => void
 ### api.vim.opt
 
 ```ts
-opt: VimOptionValues
+opt: VimOpt
 ```
 
 ### api.vim.mode

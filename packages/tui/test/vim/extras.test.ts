@@ -13,9 +13,12 @@ afterEach(() => {
 function setup(text: string, opts: VimOptions = {}, extras = true) {
   const buffer = new TextBuffer({ text, cursor: 0 })
   buffers.push(buffer)
-  const vim = new Vim({ initialMode: "normal", expandTab: true, shiftWidth: 2, ...opts })
+  const vim = new Vim({
+    ...opts,
+    opt: { initialMode: "normal", expandTab: true, shiftWidth: 2, ...opts.opt },
+  })
   if (extras) registerExtras(vim)
-  const view = new BufferView(buffer, { tabWidth: opts.tabWidth ?? 4 })
+  const view = new BufferView(buffer, { tabWidth: opts.opt?.tabWidth ?? 4 })
   const controller = vim.controller()
   controller.focus!(view)
   const send = (keys: string) => {
@@ -112,7 +115,9 @@ test("less-indented puts clamp each line at zero", () => {
 })
 
 test("puts use the target view's tab width and current shift options", () => {
-  const { buffer, view, vim, seed, send } = setup("\t target", { expandTab: false, shiftWidth: 0 })
+  const { buffer, view, vim, seed, send } = setup("\t target", {
+    opt: { expandTab: false, shiftWidth: 0 },
+  })
   view.configure({ tabWidth: 8 })
   seed({ text: "x\n  y\n", linewise: true })
   send(">p")
@@ -186,8 +191,8 @@ test("rich clipboard puts reuse prepared fragments and preserve attachment paylo
   const read = vi.fn(() => fragment)
   const write = vi.fn()
   const { buffer, vim, send } = setup("  target", {
+    opt: { clipboard: "unnamedplus" },
     clipboard: { read, write },
-    defaultRegister: "+",
   })
   send("]p")
   await vim.waitForIdle()
@@ -208,7 +213,10 @@ test("rich clipboard puts reuse prepared fragments and preserve attachment paylo
 test("blank lines and expansion leave registers and clipboard untouched", async () => {
   const read = vi.fn(() => "clipboard")
   const write = vi.fn()
-  const { buffer, vim, send } = setup("a", { clipboard: { read, write }, defaultRegister: "+" })
+  const { buffer, vim, send } = setup("a", {
+    opt: { clipboard: "unnamedplus" },
+    clipboard: { read, write },
+  })
   buffer.cursor = buffer.length
   buffer.insertObject({ type: "paste", text: "one\ntwo" })
   buffer.cursor = 0
@@ -244,7 +252,7 @@ test("delayed aligned puts do not edit an externally changed draft", async () =>
   })
   const read = vi.fn(() => content)
   const { buffer, vim, send } = setup("  target", {
-    defaultRegister: "+",
+    opt: { clipboard: "unnamedplus" },
     clipboard: { read, write() {} },
   })
   send(">p")
@@ -326,7 +334,10 @@ test("out-of-range moves do not partly move a line/block or add undo entries", (
 test("line moving preserves attachment identities and payloads, and never accesses registers", async () => {
   const read = vi.fn(() => "clipboard")
   const write = vi.fn()
-  const { buffer, vim, send } = setup("", { defaultRegister: "+", clipboard: { read, write } })
+  const { buffer, vim, send } = setup("", {
+    opt: { clipboard: "unnamedplus" },
+    clipboard: { read, write },
+  })
   const data = { type: "image", path: "/tmp/image.png", bytes: new Uint8Array([1, 2]) }
   const object = buffer.insertObject(data)
   buffer.insert("tail\nnext\nlast")
@@ -414,7 +425,7 @@ test.each([
   ["<lt>P", 2],
 ] as const)("%s normalizes whitespace-only pasted rows to empty rows", async (keys, width) => {
   for (const expandTab of [true, false]) {
-    const { buffer, vim, seed, send } = setup("    target", { expandTab })
+    const { buffer, vim, seed, send } = setup("    target", { opt: { expandTab } })
     const text = "first\n   \n\t \t\n\nlast\n"
     seed({ text, linewise: true }, "a")
     send(`"a${keys}`)

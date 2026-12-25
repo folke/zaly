@@ -4,6 +4,7 @@ import type { McpServerConfig } from "@zaly/ai/mcp"
 import type { DeepPartial, Simplify } from "@zaly/shared"
 import type { JsonObject } from "@zaly/shared/json"
 import type { KeyPatterns, ShikiSelection } from "@zaly/tui"
+import type { VimOpt } from "@zaly/tui/vim"
 
 /** Ordered globs: last matching rule wins; a leading ! excludes. */
 export type ResourceRules = string[]
@@ -163,8 +164,10 @@ export type ResolvedConfig = {
   vim: {
     /** Whether to enable Vim keybindings across inputs. Defaults to false. */
     enabled: boolean
-    /** Use the system clipboard as Vim's default register for yanks, cuts, and puts. Defaults to true. */
-    clipboard: boolean
+    /** Enable optional QOL mappings. Defaults to true. */
+    extras: boolean
+    /** Live Vim editing options, shared across inputs. */
+    opt: VimOpt
   }
 }
 

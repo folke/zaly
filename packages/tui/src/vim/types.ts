@@ -96,6 +96,8 @@ export type VimModeResult = Extract<VimResult, { mode: string }>
 export type VimMapping = string | ((ctx: VimContext) => MaybePromise<VimResult>)
 
 export type VimMapOptions = {
+  /** Unregister this mapping when the signal is aborted. */
+  signal?: AbortSignal
   mode?: VimModeName | readonly VimModeName[]
   remap?: boolean
   desc?: string
@@ -110,9 +112,15 @@ export type VimMap = {
   readonly desc?: string
 }
 
-export type VimOptionValues = {
+export type VimOpt = {
   leader: string
-  wrap: "word" | "char" | "none"
+  /** Route unqualified register operations to the internal unnamed register or +. */
+  clipboard: "" | "unnamedplus"
+  /** Initial mode for newly attached views; changing this does not change existing modes. */
+  initialMode: "normal" | "insert"
+  wrap: boolean
+  /** Prefer word boundaries when wrapping is enabled. */
+  lineBreak: boolean
   tabWidth: number
   /** Indentation columns; zero uses the target view's tab width. */
   shiftWidth: number
@@ -122,7 +130,6 @@ export type VimOptionValues = {
   timeoutlen: number
 }
 
-export type VimOptions = Partial<VimOptionValues> &
-  VimRegisterOptions & {
-    initialMode?: "normal" | "insert"
-  }
+export type VimOptions = VimRegisterOptions & {
+  opt?: Partial<VimOpt>
+}

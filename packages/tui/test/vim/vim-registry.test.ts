@@ -9,7 +9,7 @@ afterEach(() => vi.useRealTimers())
 function setup(
   value = "one two three",
   mode: "normal" | "insert" = "normal",
-  vim = new Vim({ initialMode: mode })
+  vim = new Vim({ opt: { initialMode: mode } })
 ) {
   const buf = new TextBuffer({ cursor: 0, text: value })
   const view = new BufferView(buf, { width: 8 })
@@ -74,7 +74,7 @@ test("leader is symbolic and mapping removal reveals the previous registration",
   const remove = h.vim.map("<leader>v", second)
   h.send(" v")
   expect(second).toHaveBeenCalledOnce()
-  h.vim.opts.leader = ","
+  h.vim.opt.leader = ","
   remove()
   remove()
   h.send(",v")
@@ -129,7 +129,7 @@ test("an ambiguous exact prefix waits, longer mappings win, and a mismatch retri
   vi.useFakeTimers()
   const h = setup()
   const fallback = vi.fn()
-  h.vim.opts.timeoutlen = 20
+  h.vim.opt.timeoutlen = 20
   h.vim.map("Q", fallback)
   h.vim.map("QQ", () => ({ position: { line: 0, column: 0 } }))
   h.send("Q")
@@ -161,7 +161,7 @@ test("operator itself does not time out", () => {
 test("Insert mappings replay held text on mismatch/timeout and resolve jj to Escape", () => {
   vi.useFakeTimers()
   const h = setup("", "insert")
-  h.vim.opts.timeoutlen = 20
+  h.vim.opt.timeoutlen = 20
   h.vim.map("jj", "<esc>", { mode: "i" })
   h.send("jx")
   expect(h.buf.text).toBe("jx")
@@ -187,7 +187,7 @@ test("blur or changing maps/options preserves held Insert text and clears pendin
   expect(h.buf.text).toBe("jj")
   h.vim.map("jj", "<esc>", { mode: "i" })
   h.send("j")
-  h.vim.opts.leader = ","
+  h.vim.opt.leader = ","
   expect(h.buf.text).toBe("jjj")
   vi.advanceTimersByTime(2000)
   expect(h.buf.text).toBe("jjj")
@@ -286,15 +286,14 @@ test("removing a buffer closes its views and aborts their subscriptions", () => 
   expect(other.signal.aborted).toBe(true)
   expect(h.vim.focus).toBeUndefined()
 
-  h.vim.opts.wrap = "none"
+  h.vim.opt.wrap = false
   expect(() => h.controller.attach!(h.view)).toThrow("removed")
 })
 
 test("removed views invalidate delayed puts without removing their buffer", async () => {
   const read = Promise.withResolvers<string>()
   const vim = new Vim({
-    initialMode: "normal",
-    defaultRegister: "+",
+    opt: { initialMode: "normal", clipboard: "unnamedplus" },
     clipboard: { read: () => read.promise, write() {} },
   })
   const buf = new TextBuffer({ cursor: 0, text: "safe" })
@@ -339,4 +338,48 @@ test("operator is the full mapping mode name for o", () => {
   h.send("dq")
   expect(h.buf.text).toBe(" two three")
   expect(h.vim.mode).toBe("normal")
+})
+
+test("mapping signals remove all registered modes and reveal underlying mappings", () => {
+  const vim = new Vim()
+  const original = vim.resolve(["j"], "normal").exact
+  const ac = new AbortController()
+  const off = vim.map("j", () => "k", { mode: ["n", "v"], signal: ac.signal })
+  expect(vim.resolve(["j"], "normal").exact).not.toEqual(original)
+  ac.abort()
+  expect(vim.resolve(["j"], "normal").exact).toEqual(original)
+  off()
+})
+
+test("an already-aborted mapping signal does not register anything", () => {
+  const vim = new Vim()
+  const maps = vim.maps
+  const ac = new AbortController()
+  ac.abort()
+  vim.map("q", () => undefined, { signal: ac.signal })()
+  expect(vim.maps).toEqual(maps)
+})
+
+test("manual mapping disposal detaches its abort listener", () => {
+  const vim = new Vim()
+  const ac = new AbortController()
+  const remove = vi.spyOn(ac.signal, "removeEventListener")
+  const off = vim.map("q", () => undefined, { signal: ac.signal })
+  off()
+  expect(remove).toHaveBeenCalledWith("abort", expect.any(Function))
+  ac.abort()
+  expect(vim.maps.some((map) => map.keys === "q")).toBe(false)
+})
+
+test("aborting during mapping registration does not leave a stale mapping", () => {
+  const vim = new Vim()
+  const ac = new AbortController()
+  vim.map("q", () => undefined, {
+    get mode() {
+      ac.abort()
+      return "n" as const
+    },
+    signal: ac.signal,
+  })
+  expect(vim.maps.some((map) => map.keys === "q")).toBe(false)
 })

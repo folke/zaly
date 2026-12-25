@@ -617,7 +617,8 @@ Package manager command used for npm packs.
 ```ts
 vim?: {
   enabled?: boolean;
-  clipboard?: boolean;
+  extras?: boolean;
+  opt?: object;
 };
 ```
 
@@ -631,15 +632,47 @@ Whether to enable Vim keybindings across inputs. Defaults to false.
 
 **Default:** `false`
 
-### `vim.clipboard`
+### `vim.extras`
 
 ```ts
-clipboard?: boolean;
+extras?: boolean;
 ```
 
-Use the system clipboard as Vim's default register for yanks, cuts, and puts. Defaults to true.
+Enable optional QOL mappings. Defaults to true.
 
 **Default:** `true`
+
+### `vim.opt`
+
+```ts
+opt?: {
+  leader?: string;
+  clipboard?: "" | "unnamedplus";
+  initialMode?: "normal" | "insert";
+  wrap?: boolean;
+  lineBreak?: boolean;
+  tabWidth?: number;
+  shiftWidth?: number;
+  expandTab?: boolean;
+  shiftRound?: boolean;
+  joinSpaces?: boolean;
+  timeoutlen?: number;
+};
+```
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `vim.opt.leader` | `string` | `" "` |  |
+| `vim.opt.clipboard` | `"" \| "unnamedplus"` | `"unnamedplus"` | Route unqualified register operations to the internal unnamed register or +. |
+| `vim.opt.initialMode` | `"normal" \| "insert"` | `"insert"` | Initial mode for newly attached views; changing this does not change existing modes. |
+| `vim.opt.wrap` | `boolean` | `true` |  |
+| `vim.opt.lineBreak` | `boolean` | `true` | Prefer word boundaries when wrapping is enabled. |
+| `vim.opt.tabWidth` | `number` | `4` |  |
+| `vim.opt.shiftWidth` | `number` | `0` | Indentation columns; zero uses the target view's tab width. |
+| `vim.opt.expandTab` | `boolean` | `false` |  |
+| `vim.opt.shiftRound` | `boolean` | `false` |  |
+| `vim.opt.joinSpaces` | `boolean` | `false` |  |
+| `vim.opt.timeoutlen` | `number` | `1000` |  |
 
 ## `mcp`
 

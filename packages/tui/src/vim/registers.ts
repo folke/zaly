@@ -12,8 +12,6 @@ export type VimClipboard = {
   write: (value: VimRegister) => MaybePromise<unknown>
 }
 export type VimRegisterOptions = {
-  /** Route unqualified register operations to the unnamed register or the system clipboard. */
-  defaultRegister?: '"' | "+" | (() => '"' | "+")
   clipboard?: VimClipboard
   /** Notification after a register write. Black-hole operations do not emit it. */
   onYank?: (value: VimRegister) => void
@@ -25,15 +23,16 @@ export type VimRegisterOptions = {
 export class VimRegisters {
   readonly #values = new Map<string, VimRegister>()
   readonly #opts: VimRegisterOptions
+  readonly #defaultName: () => '"' | "+"
   #io: Promise<void> = Promise.resolve()
 
-  constructor(opts: VimRegisterOptions) {
+  constructor(opts: VimRegisterOptions, defaultName: () => '"' | "+") {
     this.#opts = opts
+    this.#defaultName = defaultName
   }
 
   defaultName(): '"' | "+" {
-    const name = this.#opts.defaultRegister
-    return (typeof name === "function" ? name() : name) ?? '"'
+    return this.#defaultName()
   }
 
   get(name = '"'): Readonly<VimRegister> | undefined {

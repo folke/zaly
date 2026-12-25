@@ -2,9 +2,9 @@ import type { Select } from "../../src/widgets/select.ts"
 
 import { expect, test, vi } from "vitest"
 import { createRef } from "../../src/core/reactive.ts"
-import { Vim } from "../../src/vim/index.ts"
 import { Renderer } from "../../src/renderer/renderer.ts"
 import { Picker } from "../../src/services/picker.ts"
+import { Vim } from "../../src/vim/index.ts"
 import { Input } from "../../src/widgets/input.ts"
 import { MockReader, MockWriter } from "../renderer/mock.ts"
 
@@ -103,7 +103,7 @@ test("accepting a pick removes the abort listener", async () => {
 
 test("a picker reusing a Normal-mode input receives arrow navigation", async () => {
   const { input, picker, renderer } = setup()
-  const vim = new Vim({ initialMode: "normal" })
+  const vim = new Vim({ opt: { initialMode: "normal" } })
   renderer.input.controllerFactory = () => vim.controller()
   renderer.ui.add(() => input)
   input.focus()

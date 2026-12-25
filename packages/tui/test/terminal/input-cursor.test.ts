@@ -37,7 +37,7 @@ function point(h: Harness, content: string, offset = 0) {
 test("Insert caret retains the IME anchor after an exactly full row", async () => {
   const h = await setup(6)
   const field = input({
-    controller: new Vim({ initialMode: "insert" }).controller(),
+    controller: new Vim({ opt: { initialMode: "insert" } }).controller(),
     value: "abcdef",
   })
   h.renderer.ui.add(() => field)

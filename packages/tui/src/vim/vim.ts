@@ -11,7 +11,7 @@ import type {
   VimMapOptions,
   VimMode,
   VimModeName,
-  VimOptionValues,
+  VimOpt,
   VimOptions,
 } from "./types.ts"
 import type { VimVariables } from "./variables.ts"
@@ -23,22 +23,13 @@ import { registerBuiltins } from "./builtin/builtin.ts"
 import { engine } from "./core/engine.ts"
 import { vimKeys } from "./core/keys.ts"
 import { createTarget } from "./core/state.ts"
+import { defaultVimOpt, validateVimOpt } from "./opt.ts"
 import { VimRegisters } from "./registers.ts"
 import { scopedVariables } from "./variables.ts"
 
 export { vimKeys } from "./core/keys.ts"
 
 type Entry = VimMap & { builtin: boolean; sequence: readonly string[] }
-const optionKeys = new Set([
-  "leader",
-  "wrap",
-  "tabWidth",
-  "timeoutlen",
-  "shiftWidth",
-  "expandTab",
-  "shiftRound",
-  "joinSpaces",
-])
 const modes: Record<VimModeName, VimMode> = {
   i: "insert",
   insert: "insert",
@@ -53,7 +44,7 @@ const modes: Record<VimModeName, VimMode> = {
 /** Public Vim instance: shared configuration/registers and typed per-view editing state. */
 export class Vim {
   readonly #events = new Emitter<{ change: Record<string, never> }>()
-  readonly opts: VimOptionValues
+  readonly opt: VimOpt
   readonly api: VimApi
   readonly g: VimVariables = Object.create(null) as VimVariables
   readonly #bufferVariables = new WeakMap<object, VimVariables>()
@@ -66,26 +57,33 @@ export class Vim {
   readonly #registers: VimRegisters
   readonly #changes: VimChanges = {}
   readonly #pending = new Map<Promise<void>, (() => boolean) | undefined>()
-  readonly #initialMode: "normal" | "insert"
 
   #id = 0
   #registeringBuiltins = true
 
-  constructor({
-    initialMode = "insert",
-    clipboard,
-    defaultRegister,
-    onYank,
-    onError,
-    ...opts
-  }: VimOptions = {}) {
-    if (!["normal", "insert"].includes(initialMode)) throw new Error("Invalid Vim initial mode")
-    this.#initialMode = initialMode
-    this.#registers = new VimRegisters({ clipboard, defaultRegister, onError, onYank })
+  constructor({ opt = {}, clipboard, onYank, onError }: VimOptions = {}) {
+    const state = createStore<VimOpt>({ ...defaultVimOpt })
+    this.opt = new Proxy(state, {
+      get: (target, key) => {
+        if (!Object.hasOwn(defaultVimOpt, key)) return undefined
+        return Reflect.get(target, key)
+      },
+      set: (target, key, value) => {
+        if (!Object.hasOwn(defaultVimOpt, key)) throw new Error(`Unknown Vim option: ${String(key)}`)
+        validateVimOpt({ [key]: value })
+        if (Reflect.get(target, key) === value) return true
+        Reflect.set(target, key, value)
+        void this.#events.emit("change", {})
+        return true
+      },
+    })
+    Object.assign(this.opt, opt)
+    this.#registers = new VimRegisters({ clipboard, onError, onYank }, () =>
+      this.opt.clipboard === "unnamedplus" ? "+" : '"'
+    )
     this.#shared = {
       changes: this.#changes,
       events: this.#events,
-      initialMode,
       onError,
       registers: this.#registers,
       track: (pending, waiting) => {
@@ -96,60 +94,12 @@ export class Vim {
         )
       },
     }
-    const state = createStore<VimOptionValues>({
-      expandTab: false,
-      joinSpaces: false,
-      leader: " ",
-      shiftRound: false,
-      shiftWidth: 0,
-      tabWidth: 4,
-      timeoutlen: 1000,
-      wrap: "word",
-    })
-    this.opts = new Proxy(state, {
-      get: (target, key) => {
-        if (!optionKeys.has(String(key))) return undefined
-        return Reflect.get(target, key)
-      },
-      set: (target, key, value) => {
-        if (!optionKeys.has(String(key))) throw new Error(`Unknown Vim option: ${String(key)}`)
-        if (
-          key === "leader" &&
-          (typeof value !== "string" || !value || value.toLowerCase().includes("<leader>"))
-        )
-          throw new Error("Invalid Vim leader")
-        if (key === "shiftWidth" && (!Number.isSafeInteger(value) || value < 0))
-          throw new Error("Invalid Vim shiftWidth")
-        if (
-          ["expandTab", "shiftRound", "joinSpaces"].includes(String(key)) &&
-          typeof value !== "boolean"
-        )
-          throw new Error(`Invalid Vim ${String(key)}`)
-        if (key === "wrap" && !["word", "char", "none"].includes(value))
-          throw new Error("Invalid Vim wrap mode")
-        if (
-          (key === "tabWidth" || key === "timeoutlen") &&
-          (!Number.isFinite(value) || value < (key === "tabWidth" ? 1 : 0))
-        )
-          throw new Error(`Invalid Vim ${key}`)
-        if (Reflect.get(target, key) === value) return true
-        Reflect.set(target, key, value)
-        void this.#events.emit("change", {})
-        return true
-      },
-    })
-    Object.assign(this.opts, opts)
     this.api = createVimApi(this, (view) => {
       this.attach(view)
       return this.#targets.get(view)!
     })
     registerBuiltins(this)
     this.#registeringBuiltins = false
-  }
-
-  /** Instance options; opts remains a compatibility alias. */
-  get opt(): VimOptionValues {
-    return this.opts
   }
 
   /** Plugin-owned variables, separate from typed editor state. */
@@ -171,12 +121,13 @@ export class Vim {
     const cursorStyle = () => {
       const current = target ? this.#targets.get(target) : undefined
       if (current) return engine.getCursorStyle(current)
-      return this.#initialMode === "insert" ? "bar" : "block"
+      return this.opt.initialMode === "insert" ? "bar" : "block"
     }
     const deactivate = (view: BufferView) => {
       if (this.focus === view) this.focus = undefined
       else if (this.#targets.has(view)) engine.deactivate(this.#targets.get(view)!)
     }
+    const opt = this.opt
     return {
       attach: (view) => {
         state(view)
@@ -193,7 +144,15 @@ export class Vim {
       },
       key: (key, view) => engine.handleKey(state(view), key),
       unmount: deactivate,
-      viewOptions: this.opts,
+      viewOptions: {
+        get tabWidth() {
+          return opt.tabWidth
+        },
+        get wrap() {
+          if (!opt.wrap) return "none"
+          return opt.lineBreak ? "word" : "char"
+        },
+      },
     }
   }
 
@@ -238,6 +197,8 @@ export class Vim {
   }
 
   map(keys: string, mapping: VimMapping, opts: VimMapOptions = {}): () => void {
+    const abortSignal = opts.signal
+    if (abortSignal?.aborted) return () => {}
     const sequence = vimKeys(keys)
     if (typeof mapping === "string") vimKeys(mapping)
     const requested = opts.mode ?? "n"
@@ -257,14 +218,18 @@ export class Vim {
       }
     })
     this.#maps.push(...entries)
-    this.#changed()
     let removed = false
-    return () => {
+    const remove = () => {
       if (removed) return
       removed = true
+      abortSignal?.removeEventListener("abort", remove)
       for (const entry of entries) this.#maps.splice(this.#maps.indexOf(entry), 1)
       this.#changed()
     }
+    abortSignal?.addEventListener("abort", remove, { once: true })
+    if (abortSignal?.aborted) remove()
+    else this.#changed()
+    return remove
   }
 
   resolve(
@@ -280,7 +245,7 @@ export class Vim {
       const entry = this.#maps[i]
       if (entry.mode !== mode || (builtin && !entry.builtin)) continue
       const keys = entry.sequence.includes("<leader>")
-        ? entry.sequence.flatMap((key) => (key === "<leader>" ? vimKeys(this.opts.leader) : [key]))
+        ? entry.sequence.flatMap((key) => (key === "<leader>" ? vimKeys(this.opt.leader) : [key]))
         : entry.sequence
       const id = JSON.stringify(keys)
       if (seen.has(id)) continue

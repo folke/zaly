@@ -134,7 +134,7 @@ test("changing a default cancels pending Vim work before replacing the adapter",
   const { router, mount, send } = setup()
   const pending = Promise.withResolvers<string>()
   const vim = new Vim({
-    defaultRegister: "+",
+    opt: { clipboard: "unnamedplus" },
     clipboard: { read: () => pending.promise, write() {} },
   })
   router.controllerFactory = () => vim.controller()

@@ -13,7 +13,7 @@ afterEach(() => {
 function setup(text = "", opts: VimOptions = {}) {
   const buffer = new TextBuffer({ text, cursor: 0 })
   buffers.push(buffer)
-  const vim = new Vim({ initialMode: "normal", ...opts })
+  const vim = new Vim({ ...opts, opt: { initialMode: "normal", ...opts.opt } })
   const view = new BufferView(buffer)
   const controller = vim.controller()
   controller.focus!(view)
@@ -135,7 +135,7 @@ test("empty and repeated boundaries do not create empty undo entries", () => {
 })
 
 test("undo breaks work before the first key in an initially Insert-mode view", () => {
-  const { buffer, vim, view, send } = setup("", { initialMode: "insert" })
+  const { buffer, vim, view, send } = setup("", { opt: { initialMode: "insert" } })
   vim.api.breakUndo(view)
   send("abc<esc>u")
   expect(buffer.text).toBe("")

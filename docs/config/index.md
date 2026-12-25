@@ -83,7 +83,13 @@ Enable Vim editing across inputs through **Vim Mode** in `/config`, or set:
 {
   "vim": {
     "enabled": true,
-    "clipboard": true
+    "extras": true,
+    "opt": {
+      "initialMode": "insert",
+      "clipboard": "unnamedplus",
+      "wrap": true,
+      "lineBreak": true
+    }
   }
 }
 ```
@@ -93,11 +99,23 @@ and pickers start in Insert mode with a bar cursor. Press `Esc` for Normal mode
 and `i` to insert again. Each input retains its own mode; mappings and registers
 are shared. Inputs with an explicit keyboard controller keep their override.
 
-`vim.clipboard` defaults to `true`, like Vim's `clipboard=unnamedplus`: ordinary
-yanks and cuts write to the system clipboard, and `p`/`P` read its current text.
-Set it to `false` to use the internal unnamed register instead. Explicit `"+`
-operations still use the system clipboard regardless of this setting—for
-example, `"+p` puts clipboard text and `"+yiw` copies the inner word.
+`vim.opt.clipboard` defaults to `"unnamedplus"`: ordinary yanks and cuts write to
+the system clipboard, and `p`/`P` read its current content, including supported
+attachments. Set it to `""` to use the internal unnamed register instead.
+Explicit `"+` operations still use the system clipboard regardless of this
+policy—for example, `"+p` puts clipboard content and `"+yiw` copies the inner word.
+
+`vim.opt` mirrors the live `vim.opt` editor options available to plugins.
+`wrap: false` disables wrapping; with wrapping enabled, `lineBreak: true`
+prefers word boundaries and `false` wraps at any character. Both default to
+`true`. `initialMode` affects newly attached inputs only; changing it does not
+change modes in existing inputs. Explicit per-input rendering options take precedence.
+
+`vim.extras` defaults to `true` and installs the optional QOL mappings, including
+aligned puts, prose undo breaks, wrapped-line movement, and line-moving shortcuts.
+It can be toggled live. Config option changes update the existing Vim instance,
+retaining modes, registers, and undo history. Unrelated refreshes do not overwrite
+runtime-only option changes made by plugins.
 
 Named registers `a`–`z` are independent of the clipboard (`"ayiw`, `"ap`). The
 black-hole register discards cuts without changing any register (`"_dw`).

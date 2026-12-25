@@ -224,7 +224,7 @@ export function armTimer(scope: VimTarget): void {
       scope.engine.cancel(scope, prefix.buffer)
       scope.engine.report(scope, error)
     }
-  }, scope.vim.opts.timeoutlen)
+  }, scope.vim.opt.timeoutlen)
   scope.session.timer.unref()
 }
 
@@ -262,7 +262,7 @@ export function feed(scope: VimTarget, keys: string, buffer: TextBuffer, remap: 
   }
   try {
     for (const token of vimKeys(keys).flatMap((key) =>
-      key === "<leader>" ? vimKeys(scope.vim.opts.leader) : [key]
+      key === "<leader>" ? vimKeys(scope.vim.opt.leader) : [key]
     )) {
       if (
         !handleToken(scope, token, buffer, !remap) &&

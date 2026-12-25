@@ -13,8 +13,8 @@ afterEach(() => {
 function setup(text: string, opts: VimOptions = {}) {
   const buffer = new TextBuffer({ text, cursor: 0 })
   buffers.push(buffer)
-  const vim = new Vim({ initialMode: "normal", ...opts })
-  const view = new BufferView(buffer, { tabWidth: opts.tabWidth ?? 4 })
+  const vim = new Vim({ ...opts, opt: { initialMode: "normal", ...opts.opt } })
+  const view = new BufferView(buffer, { tabWidth: opts.opt?.tabWidth ?? 4 })
   const controller = vim.controller()
   controller.focus!(view)
   const send = (keys: string) => {
@@ -72,7 +72,7 @@ test.each(["2>>", "gUG", "g~G", "3J", "3gJ"])(
 )
 
 test("indentation uses target-view tab width and supports spaces and shift rounding", () => {
-  const { buffer, vim, view, send } = setup("   one\ntwo", { tabWidth: 8, shiftWidth: 2 })
+  const { buffer, vim, view, send } = setup("   one\ntwo", { opt: { tabWidth: 8, shiftWidth: 2 } })
   view.configure({ tabWidth: 4 })
   send(">>")
   expect(buffer.text).toBe("\t one\ntwo")
@@ -91,8 +91,8 @@ test("indentation and case operations leave system clipboard providers untouched
   const read = vi.fn(() => "clipboard")
   const write = vi.fn()
   const { buffer, vim, send } = setup("one two", {
+    opt: { clipboard: "unnamedplus" },
     clipboard: { read, write },
-    defaultRegister: "+",
   })
   send(">>gUU<lt><lt>")
   await vim.waitForIdle()

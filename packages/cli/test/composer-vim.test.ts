@@ -19,8 +19,14 @@ import { createAppInput } from "../src/app/input.ts"
 
 const textClipboard: { read: () => Promise<ClipboardContent | undefined> } = clipboard
 
-async function fixture(opts: Partial<ResolvedConfig["vim"]> = {}) {
-  const settings: ResolvedConfig["vim"] = { ...defaultSettings.vim, ...opts }
+async function fixture(
+  opts: { enabled?: boolean; extras?: boolean; opt?: Partial<ResolvedConfig["vim"]["opt"]> } = {}
+) {
+  const settings: ResolvedConfig["vim"] = {
+    ...defaultSettings.vim,
+    ...opts,
+    opt: { ...defaultSettings.vim.opt, ...opts.opt },
+  }
   const events = new Emitter<{ refresh: {}; update: {} }>()
   const yank = vi.fn(async () => {})
   const ctx = mockMountCtx("ui")
@@ -143,7 +149,7 @@ test("concurrent enable refreshes reuse one controller", async () => {
 })
 
 test("clipboard forwarding is quiet, follows live settings, and includes cuts", async () => {
-  const { app, settings, yank } = await fixture({ enabled: true })
+  const { app, events, settings, yank } = await fixture({ enabled: true })
   const composer = await createComposer(app)
   const field = composer.ui.mount(app.renderer.mountCtx("ui"))
   field.replace("one two", 0)
@@ -151,12 +157,14 @@ test("clipboard forwarding is quiet, follows live settings, and includes cuts", 
   await app.vim!.waitForIdle()
   expect(yank).toHaveBeenCalledWith("one", { notify: false })
   yank.mockClear()
-  settings.clipboard = false
+  settings.opt.clipboard = ""
+  await events.emit("update")
   press(field, "y", "i", "w")
   await app.vim!.waitForIdle()
   expect(yank).not.toHaveBeenCalled()
   await expect(app.vim!.getRegister()).resolves.toMatchObject({ text: "one" })
-  settings.clipboard = true
+  settings.opt.clipboard = "unnamedplus"
+  await events.emit("update")
   press(field, "d", "w")
   await app.vim!.waitForIdle()
   expect(yank).toHaveBeenCalledWith("one ", { notify: false })
@@ -166,7 +174,7 @@ test("clipboard forwarding is quiet, follows live settings, and includes cuts", 
 test("clipboard setting routes puts, while explicit plus bypasses a disabled setting", async () => {
   const read = vi.spyOn(textClipboard, "read").mockResolvedValue({ kind: "text", text: "external" })
   try {
-    const { app, settings } = await fixture({ enabled: true })
+    const { app, events, settings } = await fixture({ enabled: true })
     const composer = await createComposer(app)
     const field = composer.ui.mount(app.renderer.mountCtx("ui"))
     const vim = app.vim!
@@ -178,7 +186,8 @@ test("clipboard setting routes puts, while explicit plus bypasses a disabled set
     await vim.waitForIdle()
     expect(read).toHaveBeenCalledWith()
     expect(field.buffer.text).toBe("Xexternal")
-    settings.clipboard = false
+    settings.opt.clipboard = ""
+    await events.emit("update")
     read.mockClear()
     field.replace("X", 0)
     press(field, "p")
@@ -352,7 +361,7 @@ test.each(["p", "P"])(
 )
 
 test("queued Vim clipboard reads keep their target policy without calling Input.readClipboard", async () => {
-  const { app } = await fixture({ enabled: true, clipboard: true })
+  const { app } = await fixture({ enabled: true, opt: { clipboard: "unnamedplus" } })
   const a = input({ pasteMaxLines: 1 }).mount(app.renderer.mountCtx("ui"))
   const b = input({ pasteMaxLines: 10 }).mount(app.renderer.mountCtx("ui"))
   const widgetRead = vi.fn(async () => {
@@ -387,7 +396,7 @@ test("queued Vim clipboard reads keep their target policy without calling Input.
 })
 
 test("the CLI enables extras for aligned puts, blank lines, and paste expansion", async () => {
-  const { app } = await fixture({ enabled: true, clipboard: false })
+  const { app } = await fixture({ enabled: true, opt: { clipboard: "" } })
   const composer = await createComposer(app)
   const field = composer.ui.mount(app.renderer.mountCtx("ui"))
   const vim = app.vim!
@@ -410,6 +419,81 @@ test("the CLI enables extras for aligned puts, blank lines, and paste expansion"
   press(field, "z", "o")
   expect(field.text).toBe("one\ntwo\nthree\nfour\nfive\nsix")
   expect(await vim.getRegister()).toMatchObject({ text: "word" })
+  field.unmount()
+  field.buffer.remove()
+})
+
+test("config opt diffs update the existing Vim without overwriting runtime-only changes", async () => {
+  const { app, events, settings } = await fixture({ enabled: true, extras: false })
+  const composer = await createComposer(app)
+  const field = composer.ui.mount(app.renderer.mountCtx("ui"))
+  const vim = app.vim!
+  const controller = field.controller
+  field.replace("word", 0)
+  press(field, "esc", '"', "a", "y", "i", "w", "i", "X", "esc")
+  vim.opt.leader = ","
+  settings.opt.shiftWidth = 3
+  settings.opt.wrap = false
+  await events.emit("update")
+  expect(app.vim).toBe(vim)
+  expect(field.controller).toBe(controller)
+  expect(vim.opt.shiftWidth).toBe(3)
+  expect(vim.opt.wrap).toBe(false)
+  expect(vim.opt.leader).toBe(",")
+  expect(vim.mode).toBe("normal")
+  expect(await vim.getRegister("a")).toMatchObject({ text: "word" })
+  press(field, "u")
+  expect(field.text).toBe("word")
+  await events.emit("refresh")
+  expect(vim.opt.leader).toBe(",")
+  settings.opt.leader = ";"
+  await events.emit("update")
+  expect(vim.opt.leader).toBe(";")
+  field.unmount()
+  field.buffer.remove()
+})
+
+test("initialMode config changes affect new inputs without changing existing input modes", async () => {
+  const { app, events, settings } = await fixture({ enabled: true, opt: { initialMode: "insert" } })
+  const firstComposer = await createComposer(app)
+  const first = firstComposer.ui.mount(app.renderer.mountCtx("ui"))
+  first.focus()
+  expect(app.vim!.mode).toBe("insert")
+  settings.opt.initialMode = "normal"
+  await events.emit("update")
+  expect(app.vim!.mode).toBe("insert")
+  const secondComposer = await createComposer(app)
+  const second = secondComposer.ui.mount(app.renderer.mountCtx("ui"))
+  second.focus()
+  expect(app.vim!.mode).toBe("normal")
+  first.focus()
+  expect(app.vim!.mode).toBe("insert")
+  first.unmount()
+  second.unmount()
+  first.buffer.remove()
+  second.buffer.remove()
+})
+
+test("extras toggle live without recreating Vim, duplicating maps, or deleting plugin overrides", async () => {
+  const { app, events, settings } = await fixture({ enabled: true, extras: false })
+  const composer = await createComposer(app)
+  const field = composer.ui.mount(app.renderer.mountCtx("ui"))
+  const vim = app.vim!
+  expect(vim.maps.some((map) => map.keys === "zo")).toBe(false)
+  settings.extras = true
+  await events.emit("update")
+  const count = vim.maps.length
+  expect(vim.maps.some((map) => map.keys === "zo")).toBe(true)
+  await events.emit("refresh")
+  expect(vim.maps).toHaveLength(count)
+  const custom = () => undefined
+  const off = vim.map("j", custom)
+  settings.extras = false
+  await events.emit("update")
+  expect(app.vim).toBe(vim)
+  expect(vim.maps.some((map) => map.keys === "zo")).toBe(false)
+  expect(vim.resolve(["j"], "normal").exact?.mapping).toBe(custom)
+  off()
   field.unmount()
   field.buffer.remove()
 })

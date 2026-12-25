@@ -326,9 +326,60 @@
           "type": "boolean",
           "description": "Whether to enable Vim keybindings across inputs. Defaults to false."
         },
-        "clipboard": {
+        "extras": {
           "type": "boolean",
-          "description": "Use the system clipboard as Vim's default register for yanks, cuts, and puts. Defaults to true."
+          "description": "Enable optional QOL mappings. Defaults to true."
+        },
+        "opt": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "leader": {
+              "type": "string"
+            },
+            "clipboard": {
+              "type": "string",
+              "enum": [
+                "",
+                "unnamedplus"
+              ],
+              "description": "Route unqualified register operations to the internal unnamed register or +."
+            },
+            "initialMode": {
+              "type": "string",
+              "enum": [
+                "normal",
+                "insert"
+              ],
+              "description": "Initial mode for newly attached views; changing this does not change existing modes."
+            },
+            "wrap": {
+              "type": "boolean"
+            },
+            "lineBreak": {
+              "type": "boolean",
+              "description": "Prefer word boundaries when wrapping is enabled."
+            },
+            "tabWidth": {
+              "type": "number"
+            },
+            "shiftWidth": {
+              "type": "number",
+              "description": "Indentation columns; zero uses the target view's tab width."
+            },
+            "expandTab": {
+              "type": "boolean"
+            },
+            "shiftRound": {
+              "type": "boolean"
+            },
+            "joinSpaces": {
+              "type": "boolean"
+            },
+            "timeoutlen": {
+              "type": "number"
+            }
+          }
         }
       }
     },

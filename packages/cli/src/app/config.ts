@@ -504,9 +504,15 @@ export async function editConfig(app: App, opts: { scope?: "user" | "project" } 
       prop: ["vim", "enabled"],
     }),
     toggle({
-      desc: "Vim mode: yank to system clipboard",
-      name: "Vim Mode Clipboard",
-      prop: ["vim", "clipboard"],
+      desc: "Vim mode: optional QOL mappings",
+      name: "Vim Extras",
+      prop: ["vim", "extras"],
+    }),
+    option({
+      desc: "Vim mode: default register policy",
+      name: "Vim Clipboard",
+      options: ["", "unnamedplus"],
+      prop: ["vim", "opt", "clipboard"],
     }),
     option({
       desc: "Permissions preset to use",

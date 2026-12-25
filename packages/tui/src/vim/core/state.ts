@@ -98,7 +98,6 @@ export type VimSession = {
 export type VimShared = {
   registers: VimRegisters
   changes: VimChanges
-  initialMode: "normal" | "insert"
   events: Emitter<{ change: Record<string, never> }>
   onError?: VimOptions["onError"]
   track: (pending: Promise<void>, waiting?: () => boolean) => void
@@ -132,7 +131,7 @@ export function createTarget(
     },
     shared,
     state: {
-      mode: signal<VimMode>(shared.initialMode),
+      mode: signal<VimMode>(vim.opt.initialMode),
       visualLine: false,
       visualSnapshots: new WeakMap(),
     },

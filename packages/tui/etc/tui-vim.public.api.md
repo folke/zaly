@@ -12,6 +12,9 @@ export const change: VimOperator;
 // @public (undocumented)
 export function characterFind(ctx: VimContext, direction: 1 | -1, till: boolean): Promise<void>;
 
+// @public
+export const defaultVimOpt: Readonly<VimOpt>;
+
 // @public (undocumented)
 export const deleteText: VimOperator;
 
@@ -45,7 +48,7 @@ export const nextWord: (ctx: VimContext) => VimMotionResult;
 export function registerBuiltins(vim: Vim): void;
 
 // @public
-export function registerExtras(vim: Vim): void;
+export function registerExtras(vim: Vim): () => void;
 
 // @public (undocumented)
 export function repeatFind(ctx: VimContext, reverse?: boolean): void;
@@ -61,6 +64,9 @@ export const toggleCase: VimOperator;
 
 // @public (undocumented)
 export const upperCase: VimOperator;
+
+// @public
+export function validateVimOpt(opt: Partial<VimOpt>): void;
 
 // @public
 export class Vim {
@@ -85,9 +91,8 @@ export class Vim {
         keys: string;
         desc?: string;
     }> | undefined;
-    get opt(): VimOptionValues;
     // (undocumented)
-    readonly opts: VimOptionValues;
+    readonly opt: VimOpt;
     // (undocumented)
     resolve(sequence: readonly string[], mode: VimMode, builtin?: boolean): {
         exact?: VimMap;
@@ -200,6 +205,7 @@ export type VimMap = {
 
 // @public (undocumented)
 export type VimMapOptions = {
+    signal?: AbortSignal;
     mode?: VimModeName | readonly VimModeName[];
     remap?: boolean;
     desc?: string;
@@ -238,20 +244,23 @@ export type VimOperatorResult = {
 } | void;
 
 // @public (undocumented)
-export type VimOptions = Partial<VimOptionValues> & VimRegisterOptions & {
-    initialMode?: "normal" | "insert";
-};
-
-// @public (undocumented)
-export type VimOptionValues = {
+export type VimOpt = {
     leader: string;
-    wrap: "word" | "char" | "none";
+    clipboard: "" | "unnamedplus";
+    initialMode: "normal" | "insert";
+    wrap: boolean;
+    lineBreak: boolean;
     tabWidth: number;
     shiftWidth: number;
     expandTab: boolean;
     shiftRound: boolean;
     joinSpaces: boolean;
     timeoutlen: number;
+};
+
+// @public (undocumented)
+export type VimOptions = VimRegisterOptions & {
+    opt?: Partial<VimOpt>;
 };
 
 // @public (undocumented)
@@ -283,7 +292,6 @@ export type VimRegister = {
 
 // @public (undocumented)
 export type VimRegisterOptions = {
-    defaultRegister?: '"' | "+" | (() => '"' | "+");
     clipboard?: VimClipboard;
     onYank?: (value: VimRegister) => void;
     onError?: (error: unknown) => void;

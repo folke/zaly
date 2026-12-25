@@ -84,7 +84,7 @@ export function startOperator(
       desc: map.desc,
       explicitCount: explicit,
       keys: vimKeys(map.keys).flatMap((key) =>
-        key === "<leader>" ? vimKeys(scope.vim.opts.leader) : [key]
+        key === "<leader>" ? vimKeys(scope.vim.opt.leader) : [key]
       ),
       lines: buffer.lines,
       notation: map.keys,

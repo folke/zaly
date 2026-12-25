@@ -20,6 +20,7 @@ import { ReasoningEffort } from '@zaly/ai';
 import { SearchOptions } from '@zaly/agent';
 import { ShikiSelection } from '@zaly/tui';
 import { Simplify } from '@zaly/shared';
+import { VimOpt } from '@zaly/tui/vim';
 
 // @public
 export function compareVersions(a: string, b: string): Promise<number>;
@@ -179,8 +180,21 @@ export const defaultSettings: {
     };
     tools: string[];
     vim: {
-        clipboard: true;
         enabled: false;
+        extras: true;
+        opt: {
+            leader: string;
+            initialMode: "normal" | "insert";
+            wrap: boolean;
+            lineBreak: boolean;
+            tabWidth: number;
+            shiftWidth: number;
+            expandTab: boolean;
+            shiftRound: boolean;
+            joinSpaces: boolean;
+            timeoutlen: number;
+            clipboard: "unnamedplus";
+        };
     };
 };
 
@@ -278,7 +292,8 @@ export type ResolvedConfig = {
     };
     vim: {
         enabled: boolean;
-        clipboard: boolean;
+        extras: boolean;
+        opt: VimOpt;
     };
 };
 

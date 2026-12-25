@@ -1,5 +1,7 @@
 import type { ResolvedConfig } from "./types.ts"
 
+import { defaultVimOpt } from "@zaly/tui/vim"
+
 export function defaultEditor(env = process.env): string | undefined {
   return [env.EDITOR, env.VISUAL].map((value) => value?.trim()).find(Boolean)
 }
@@ -78,8 +80,9 @@ export const defaultSettings = {
   search: { provider: "auto" },
   tools: ["*"],
   vim: {
-    clipboard: true,
     enabled: false,
+    extras: true,
+    opt: { ...defaultVimOpt, clipboard: "unnamedplus" },
   },
 } satisfies ResolvedConfig
 

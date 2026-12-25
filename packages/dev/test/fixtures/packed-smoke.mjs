@@ -32,6 +32,7 @@ const {
   Vim,
   nextWord,
   registerBuiltins,
+  defaultVimOpt,
   registerExtras,
   vimKeys: parseVimKeys,
 } = await import("@zaly/tui/vim")
@@ -73,7 +74,7 @@ field.buffer.select(0, 5)
 field.buffer.insert("new")
 assert.equal(field.text, "new")
 
-const vim = new Vim({ initialMode: "normal" })
+const vim = new Vim({ opt: { initialMode: "normal" } })
 const controller = vim.controller()
 field.controller = controller
 field.replace("one two", 0)
@@ -105,9 +106,8 @@ field.replace("X", 0)
 vimKeys(controller, '"ap')
 assert.equal(field.text, "Xone")
 const clipboardVim = new Vim({
+  opt: { clipboard: "unnamedplus", initialMode: "normal" },
   clipboard: { read: () => "clipboard", write() {} },
-  defaultRegister: "+",
-  initialMode: "normal",
 })
 const clipboardController = clipboardVim.controller()
 field.controller = clipboardController
@@ -123,8 +123,7 @@ const clipboardImage = {
   path: "/tmp/image.png",
 }
 const richClipboardVim = new Vim({
-  defaultRegister: "+",
-  initialMode: "normal",
+  opt: { clipboard: "unnamedplus", initialMode: "normal" },
   clipboard: {
     read: () => ({ lines: [[{ type: "object", id: 0, data: clipboardImage }]] }),
     write() {},
@@ -140,7 +139,7 @@ assert.deepEqual(field.consume(), { value: "X", attachments: [clipboardImage] })
 field.controller = controller
 controller.focus(field.view)
 assert.equal(typeof registerBuiltins, "function")
-const extrasVim = new Vim({ initialMode: "normal" })
+const extrasVim = new Vim({ opt: { initialMode: "normal" } })
 const extrasController = extrasVim.controller()
 registerExtras(extrasVim)
 field.controller = extrasController
@@ -258,7 +257,7 @@ vimKeys(controller, "gj")
 assert.equal(field.buffer.cursor, 5)
 vimKeys(controller, "gk")
 assert.equal(field.buffer.cursor, 1)
-const registry = new Vim({ initialMode: "normal", leader: "," })
+const registry = new Vim({ opt: { initialMode: "normal", leader: "," } })
 registry.map("<leader>w", nextWord)
 const mappedController = registry.controller()
 field.buffer.replace("one two", 0)
@@ -281,7 +280,26 @@ vimKeys(mappedController, "u")
 assert.equal(field.buffer.text, "one two")
 const namedRegister = await vim.getRegister("a")
 assert.equal(namedRegister?.text, "one")
-assert.equal(registry.opt, registry.opts)
+assert.equal(registry.opt.initialMode, "normal")
+assert.equal(defaultVimOpt.clipboard, "")
+assert.equal(registry.controller().viewOptions.wrap, "word")
+registry.opt.lineBreak = false
+assert.equal(registry.controller().viewOptions.wrap, "char")
+registry.opt.wrap = false
+assert.equal(registry.controller().viewOptions.wrap, "none")
+registry.opt.wrap = true
+registry.opt.lineBreak = true
+const mapLifetime = new AbortController()
+registry.map("q", "j", { mode: ["n", "v"], signal: mapLifetime.signal })
+assert.equal(
+  registry.maps.some((map) => map.keys === "q"),
+  true
+)
+mapLifetime.abort()
+assert.equal(
+  registry.maps.some((map) => map.keys === "q"),
+  false
+)
 registry.g.smoke = true
 registry.b(field.buffer).smoke = "buffer"
 registry.w(field.view).smoke = "view"
@@ -523,6 +541,10 @@ const { Logger } = await import("@zaly/shared/logger")
 const config = await loadConfig({ cwd: process.cwd(), logger: new Logger() })
 assert.equal(config.$.keymap.test, "shift-a", "Packed config did not normalize keymaps")
 assert.equal(config.$.ui.shiki, "auto")
+assert.equal(config.$.vim.extras, true)
+assert.equal(config.$.vim.opt.clipboard, "unnamedplus")
+assert.equal(config.$.vim.opt.wrap, true)
+assert.equal(config.$.vim.opt.lineBreak, true)
 assert.equal(config.$.bash.env.ZALY_TEST_KEY, "packed-env")
 assert.equal(config.models.$.local.models[0].id, "test", "Packed model validation failed")
 assert.equal(config.state.$.lastModel, "local/test", "Packed state validation failed")
