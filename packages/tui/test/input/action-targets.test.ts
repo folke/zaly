@@ -45,7 +45,7 @@ function setup(initialMode: "normal" | "insert" = "normal") {
 }
 
 test.each(["normal", "insert"] as const)(
-  "bound selects handle arrows before Vim capture in %s mode",
+  "bound selects handle arrows through Vim capture in %s mode",
   (mode) => {
     const { field, list, capture, send } = setup(mode)
     expect(send("down")).toBe(true)
@@ -53,20 +53,21 @@ test.each(["normal", "insert"] as const)(
     expect(field.buffer.cursor).toBe(0)
     expect(send("up")).toBe(true)
     expect(list.active).toBe(0)
-    expect(capture).not.toHaveBeenCalled()
+    expect(capture).toHaveBeenCalledTimes(2)
   }
 )
 
-test("j/k remain Vim input motions while a select is bound", () => {
+test("j/k navigate a bound select through Vim mappings", () => {
   const { field, list, capture, send } = setup()
   send("down")
   expect(list.active).toBe(1)
   send("j")
-  expect(field.buffer.cursor).toBe(4)
+  expect(field.buffer.cursor).toBe(0)
+  expect(list.active).toBe(2)
   send("k")
   expect(field.buffer.cursor).toBe(0)
   expect(list.active).toBe(1)
-  expect(capture).toHaveBeenCalledTimes(2)
+  expect(capture).toHaveBeenCalledTimes(3)
 })
 
 test("hidden and unmounted targets leave arrow handling to the input controller", () => {
@@ -106,7 +107,7 @@ test("Escape leaves Insert mode before the bound picker can close", () => {
   expect(capture).toHaveBeenCalledOnce()
   send("esc")
   expect(closed).toHaveBeenCalledOnce()
-  expect(capture).toHaveBeenCalledOnce()
+  expect(capture).toHaveBeenCalledTimes(2)
 })
 
 test.each(["v", "d"])("Escape cancels %s before the bound picker can close", (prefix) => {
@@ -124,7 +125,7 @@ test.each(["v", "d"])("Escape cancels %s before the bound picker can close", (pr
 
 test("bound Normal-only j navigation leaves Insert typing untouched", () => {
   const { ctx, field, list, send } = setup("insert")
-  ctx.actions.register({ "select.next": { keys: ["down", { keys: "j", mode: "normal" }] } })
+  ctx.actions.register({ "select.next": { keys: ["down"], normal: ["j"], insert: ["<Down>"] } })
   send("j")
   expect(field.text).toBe("jone\ntwo\nthree")
   expect(list.active).toBe(0)

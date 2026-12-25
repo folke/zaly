@@ -3,7 +3,7 @@ import type { RenderCtx } from "../core/ctx.ts"
 import type { BaseEvents } from "../core/node.ts"
 import type { Reactive } from "../core/reactive.ts"
 import type { StyleState } from "../core/state.ts"
-import type { ActionMode, NodeActionMap } from "../input/actions.ts"
+import type { NodeActionMap } from "../input/actions.ts"
 import type {
   BufferFragment,
   BufferHistory,
@@ -22,6 +22,7 @@ import type { InputRouterEvents } from "../input/router.ts"
 import type { Size } from "../layout/size.ts"
 import type { WrapMode } from "../layout/text.ts"
 import type { StyleBuilder } from "../style/builder.ts"
+import type { VimMode } from "../vim/types.ts"
 
 import { hash, isPromiseLike } from "@zaly/shared"
 import { sliceAnsi, stringWidth, textAnchor } from "@zaly/shared/ansi"
@@ -288,7 +289,13 @@ export class Input extends Node<InputState, InputEvents> {
       },
       { once: true }
     )
-    this.on("key-capture", ({ key }) => this.controller.capture?.(key, this.view))
+    this.on("key-capture", ({ key }) =>
+      this.controller.capture?.(
+        key,
+        this.view,
+        this.ctx ? { actions: this.ctx.actions, node: this } : undefined
+      )
+    )
     this.on("key", ({ key }) => {
       this.controller.key(key, this.view)
     })
@@ -366,8 +373,8 @@ export class Input extends Node<InputState, InputEvents> {
       void this.#inputEvents?.emit("input:selection", { input: this, selection })
   }
 
-  override get mode(): ActionMode {
-    return this.controller.getMode?.(this.view) ?? "none"
+  override get mode(): VimMode | undefined {
+    return this.controller.getMode?.(this.view)
   }
 
   override get cursorStyle() {

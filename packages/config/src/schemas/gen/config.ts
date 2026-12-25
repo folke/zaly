@@ -54,10 +54,162 @@ __export(exports_validator, {
 module.exports = __toCommonJS(exports_validator);
 var validate = validate21;
 var validator_default = validate21;
-var schema6 = { $schema: "http://json-schema.org/draft-07/schema#", type: "object", additionalProperties: false, properties: { keymap: { type: "object", additionalProperties: { anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }] } }, trust: { type: "string", enum: ["always", "never", "ask"], description: 'Whether to trust the project config. Defaults to "ask".' }, editor: { type: "string", description: "External editor command for Ctrl+G. Set in user config; defaults to $EDITOR, then $VISUAL." }, model: { type: "string", description: "Default model to use for the agent." }, reasoning: { $ref: "#/definitions/ReasoningEffort", description: "Default reasoning effort." }, tools: { type: "array", items: { type: "string" } }, search: { $ref: "#/definitions/SearchOptions", description: "Backend configuration for the web search tool." }, ui: { type: "object", additionalProperties: false, properties: { renderer: { type: "string", enum: ["scrollback", "fullscreen"], description: "Terminal display mode. Scrollback preserves terminal history/search; fullscreen uses an alternate screen with a fixed footer." }, views: { type: "object", additionalProperties: { $ref: "#/definitions/Simplify%3CDeepPartial%3CStreamView%3E%3E" }, properties: {} }, viewCycle: { type: "array", items: { type: "string" }, description: "Order of views cycled with Ctrl+o. The first view is the default" }, copyOnSelect: { type: "boolean" }, images: { type: "boolean", description: "Render images, if supported by the terminal" }, listHeight: { type: "number", description: "Maximum number of visible rows in selection lists, like pickers and autocomplete." }, theme: { type: "string", description: "Theme name or path to custom theme file" }, shiki: { $ref: "#/definitions/ShikiSelection", description: "Syntax highlighting: auto uses the theme's Shiki counterpart or generates from its syntax slots; a bundled name overrides it." }, sessionTree: { type: "array", items: { type: "string", enum: ["assistant", "reasoning", "tools", "system"] }, description: "What messages to show in the session tree. Defaults to assistant, reasoning, and tools." }, transparent: { type: "boolean", description: "Make the background transparent. Defaults to false." }, treeHeight: { type: "number", description: "Maximum number of visible rows in the session tree." }, footer: { type: "object", additionalProperties: false, properties: { left: { type: "array", items: { type: "string" } }, right: { type: "array", items: { type: "string" } } } }, header: { type: "array", items: { type: "string" } } } }, skills: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean", description: "Allow skills to be used by the agent. Defaults to true." }, actions: { type: "boolean", description: "Show skill actions. Defaults to true." }, actionPrefix: { type: "string", description: "Prefix for command actions. Defaults to `skill:`, e.g `/skill:SKILL_NAME`" } } }, commands: { type: "object", additionalProperties: false, properties: { actionPrefix: { type: "string", description: "Prefix for command actions. Defaults to ``" }, bash: { type: "boolean", description: "Allow bash execution in commands. Defaults to true." }, expr: { type: "boolean", description: "Allow js expressions in command templates. Defaults to true." } } }, compaction: { type: "object", additionalProperties: false, properties: { backgroundEnabled: { type: "boolean", description: "Start automatic compaction without pausing the foreground agent." }, backgroundThreshold: { type: "number", description: "Context ratio at which background compaction starts." }, enabled: { type: "boolean", description: "Enable automatic compaction when context is full" }, keepTokens: { type: "number", description: "Existing messages up to this many tokens will be preserved in the context" }, reasoning: { $ref: "#/definitions/ReasoningEffort", description: "Reasoning effort for the compaction summary" }, summaryTokens: { type: "number", description: "Maximum number of tokens to use for the generated summary" }, threshold: { type: "number", description: "Context ratio at which the agent waits for compaction before continuing." } } }, masking: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean", description: "Whether to enable masking. Defaults to true." }, minTokens: { type: "number", description: `Don't mask tool-result parts whose original content is shorter than this (estimated tokens). Skips tiny "ok"-style success messages where the stub would be larger than the original. Doesn't apply to attachments (always worth masking).` }, keepTurns: { type: "number", description: "How many turns to keep in the tail of the conversation, regardless of score. Defaults to 20." }, delta: { type: "number", description: "How far above the target ratio to trigger a new masking pass. Defaults to 0.25 (25%)." }, target: { type: "number", description: "Target ratio of used/limit tokens to reach by masking. Defaults to 0.5 (50%)." } } }, permissions: { type: "object", additionalProperties: false, properties: { preset: { $ref: "#/definitions/PermissionPresetName", description: 'Permissions preset to use. Defaults to "permissive".' }, bash: { $ref: "#/definitions/PathRules" }, mcp: { $ref: "#/definitions/McpRules", description: "Allow or deny MCP actions by their namespace.functionName." }, network: { $ref: "#/definitions/PathRules" }, read: { $ref: "#/definitions/PathRules" }, write: { $ref: "#/definitions/PathRules" } } }, packs: { type: "array", items: { type: "string" }, description: "Resource packs declared by this config." }, resources: { type: "object", additionalProperties: { $ref: "#/definitions/ResourceFilter" }, description: "Resource configuration for zaly." }, bash: { type: "object", additionalProperties: false, properties: { env: { type: "object", additionalProperties: { type: "string" }, description: "Additional environment variables to set when running bash commands." } } }, system: { type: "object", additionalProperties: false, properties: { bash: { type: "array", items: { type: "string" }, description: "Command used by the bash tool." }, git: { type: "array", items: { type: "string" }, description: "Command used for git packs." }, npm: { type: "array", items: { type: "string" }, description: "Package manager command used for npm packs." } } }, vim: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean", description: "Whether to enable Vim keybindings across inputs. Defaults to false." }, extras: { type: "boolean", description: "Enable optional QOL mappings. Defaults to true." }, opt: { type: "object", additionalProperties: false, properties: { autoindent: { type: "boolean", description: "Copy leading indentation for newlines and opened lines." }, leader: { type: "string" }, clipboard: { type: "string", enum: ["", "unnamedplus"], description: "Route unqualified register operations to the internal unnamed register or +." }, initialmode: { type: "string", enum: ["normal", "insert"], description: "Initial mode for newly attached views; changing this does not change existing modes." }, wrap: { type: "boolean" }, linebreak: { type: "boolean", description: "Prefer word boundaries when wrapping is enabled." }, tabwidth: { type: "number" }, shiftwidth: { type: "number", description: "Indentation columns; zero uses the target view's tab width." }, expandtab: { type: "boolean" }, shiftround: { type: "boolean" }, joinspaces: { type: "boolean" }, timeoutlen: { type: "number" } } } } }, mcp: { type: "object", additionalProperties: { $ref: "#/definitions/McpServerConfig" }, description: "MCP server definitions. A higher-priority config replaces the entire definition of a server with the same name." }, $schema: { type: "string" } }, definitions: { ReasoningEffort: { type: "string", enum: ["off", "minimal", "low", "medium", "high", "xhigh", "max"] }, SearchOptions: { type: "object", properties: { provider: { type: "string", description: "Name of a registered search provider." }, apiKey: { anyOf: [{ type: "string" }, { type: "object", additionalProperties: { type: "string" } }] } }, required: ["provider"], additionalProperties: false }, "Simplify<DeepPartial<StreamView>>": { type: "object", additionalProperties: false, properties: { mode: { $ref: "#/definitions/WidgetMode" }, reasoning: { $ref: "#/definitions/StreamMode" }, tool: { type: "object", additionalProperties: { $ref: "#/definitions/StreamMode" } }, message: { type: "object", additionalProperties: { $ref: "#/definitions/StreamMode" } }, "session:custom": { type: "object", additionalProperties: { $ref: "#/definitions/StreamMode" } }, "session:state": { type: "object", additionalProperties: { $ref: "#/definitions/StreamMode" } } }, description: "Simplify a type by flattening its properties." }, WidgetMode: { type: "string", enum: ["compact", "preview", "full"] }, StreamMode: { anyOf: [{ $ref: "#/definitions/WidgetMode" }, { type: "string", const: "hidden" }] }, ShikiSelection: { anyOf: [{ type: "string", const: "auto" }, { $ref: "#/definitions/ShikiTheme" }] }, ShikiTheme: { type: "string", enum: ["andromeeda", "aurora-x", "ayu-dark", "ayu-light", "ayu-mirage", "catppuccin-frappe", "catppuccin-latte", "catppuccin-macchiato", "catppuccin-mocha", "dark-plus", "dracula", "dracula-soft", "everforest-dark", "everforest-light", "github-dark", "github-dark-default", "github-dark-dimmed", "github-dark-high-contrast", "github-light", "github-light-default", "github-light-high-contrast", "gruvbox-dark-hard", "gruvbox-dark-medium", "gruvbox-dark-soft", "gruvbox-light-hard", "gruvbox-light-medium", "gruvbox-light-soft", "horizon", "horizon-bright", "houston", "kanagawa-dragon", "kanagawa-lotus", "kanagawa-wave", "laserwave", "light-plus", "material-theme", "material-theme-darker", "material-theme-lighter", "material-theme-ocean", "material-theme-palenight", "min-dark", "min-light", "monokai", "night-owl", "night-owl-light", "nord", "one-dark-pro", "one-light", "plastic", "poimandres", "red", "rose-pine", "rose-pine-dawn", "rose-pine-moon", "slack-dark", "slack-ochin", "snazzy-light", "solarized-dark", "solarized-light", "synthwave-84", "tokyo-night", "vesper", "vitesse-black", "vitesse-dark", "vitesse-light"] }, PermissionPresetName: { type: "string", enum: ["readonly", "permissive", "yolo"] }, PathRules: { type: "object", properties: { allow: { type: "array", items: { type: "string" } }, deny: { type: "array", items: { type: "string" } } }, additionalProperties: false }, McpRules: { type: "object", properties: { tools: { $ref: "#/definitions/PathRules" } }, additionalProperties: false }, ResourceFilter: { type: "object", properties: { enabled: { type: "boolean", description: "Whether the pack is active. User packs default on; project packs default off." }, plugins: { $ref: "#/definitions/ResourceRules" }, skills: { $ref: "#/definitions/ResourceRules" }, commands: { $ref: "#/definitions/ResourceRules" }, themes: { $ref: "#/definitions/ResourceRules" }, mcp: { type: "object", properties: { servers: { $ref: "#/definitions/ResourceRules", description: "Match configured server IDs, independently of tool selection." }, tools: { $ref: "#/definitions/ResourceRules", description: "Match callable namespace.functionName actions, as in MCP permissions." } }, additionalProperties: false } }, additionalProperties: false }, ResourceRules: { type: "array", items: { type: "string" }, description: "Ordered globs: last matching rule wins; a leading ! excludes." }, McpServerConfig: { anyOf: [{ type: "object", additionalProperties: false, properties: { type: { type: "string", const: "stdio" }, command: { type: "string" }, args: { type: "array", items: { type: "string" } }, env: { type: "object", additionalProperties: { type: "string" } }, description: { type: "string", description: "One sentence description of what this server is for. If not set, the server's instructions is used instead." } }, required: ["command", "type"] }, { type: "object", additionalProperties: false, properties: { type: { type: "string", const: "http" }, url: { type: "string" }, headers: { type: "object", additionalProperties: { type: "string" } }, description: { type: "string", description: "One sentence description of what this server is for. If not set, the server's instructions is used instead." } }, required: ["type", "url"] }] } } };
+var schema6 = { $schema: "http://json-schema.org/draft-07/schema#", type: "object", additionalProperties: false, properties: { keymap: { type: "object", additionalProperties: { anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }, { $ref: "#/definitions/ActionKeySpec" }] } }, trust: { type: "string", enum: ["always", "never", "ask"], description: 'Whether to trust the project config. Defaults to "ask".' }, editor: { type: "string", description: "External editor command for Ctrl+G. Set in user config; defaults to $EDITOR, then $VISUAL." }, model: { type: "string", description: "Default model to use for the agent." }, reasoning: { $ref: "#/definitions/ReasoningEffort", description: "Default reasoning effort." }, tools: { type: "array", items: { type: "string" } }, search: { $ref: "#/definitions/SearchOptions", description: "Backend configuration for the web search tool." }, ui: { type: "object", additionalProperties: false, properties: { renderer: { type: "string", enum: ["scrollback", "fullscreen"], description: "Terminal display mode. Scrollback preserves terminal history/search; fullscreen uses an alternate screen with a fixed footer." }, views: { type: "object", additionalProperties: { $ref: "#/definitions/Simplify%3CDeepPartial%3CStreamView%3E%3E" }, properties: {} }, viewCycle: { type: "array", items: { type: "string" }, description: "Order of views cycled with Ctrl+o. The first view is the default" }, copyOnSelect: { type: "boolean" }, images: { type: "boolean", description: "Render images, if supported by the terminal" }, listHeight: { type: "number", description: "Maximum number of visible rows in selection lists, like pickers and autocomplete." }, theme: { type: "string", description: "Theme name or path to custom theme file" }, shiki: { $ref: "#/definitions/ShikiSelection", description: "Syntax highlighting: auto uses the theme's Shiki counterpart or generates from its syntax slots; a bundled name overrides it." }, sessionTree: { type: "array", items: { type: "string", enum: ["assistant", "reasoning", "tools", "system"] }, description: "What messages to show in the session tree. Defaults to assistant, reasoning, and tools." }, transparent: { type: "boolean", description: "Make the background transparent. Defaults to false." }, treeHeight: { type: "number", description: "Maximum number of visible rows in the session tree." }, footer: { type: "object", additionalProperties: false, properties: { left: { type: "array", items: { type: "string" } }, right: { type: "array", items: { type: "string" } } } }, header: { type: "array", items: { type: "string" } } } }, skills: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean", description: "Allow skills to be used by the agent. Defaults to true." }, actions: { type: "boolean", description: "Show skill actions. Defaults to true." }, actionPrefix: { type: "string", description: "Prefix for command actions. Defaults to `skill:`, e.g `/skill:SKILL_NAME`" } } }, commands: { type: "object", additionalProperties: false, properties: { actionPrefix: { type: "string", description: "Prefix for command actions. Defaults to ``" }, bash: { type: "boolean", description: "Allow bash execution in commands. Defaults to true." }, expr: { type: "boolean", description: "Allow js expressions in command templates. Defaults to true." } } }, compaction: { type: "object", additionalProperties: false, properties: { backgroundEnabled: { type: "boolean", description: "Start automatic compaction without pausing the foreground agent." }, backgroundThreshold: { type: "number", description: "Context ratio at which background compaction starts." }, enabled: { type: "boolean", description: "Enable automatic compaction when context is full" }, keepTokens: { type: "number", description: "Existing messages up to this many tokens will be preserved in the context" }, reasoning: { $ref: "#/definitions/ReasoningEffort", description: "Reasoning effort for the compaction summary" }, summaryTokens: { type: "number", description: "Maximum number of tokens to use for the generated summary" }, threshold: { type: "number", description: "Context ratio at which the agent waits for compaction before continuing." } } }, masking: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean", description: "Whether to enable masking. Defaults to true." }, minTokens: { type: "number", description: `Don't mask tool-result parts whose original content is shorter than this (estimated tokens). Skips tiny "ok"-style success messages where the stub would be larger than the original. Doesn't apply to attachments (always worth masking).` }, keepTurns: { type: "number", description: "How many turns to keep in the tail of the conversation, regardless of score. Defaults to 20." }, delta: { type: "number", description: "How far above the target ratio to trigger a new masking pass. Defaults to 0.25 (25%)." }, target: { type: "number", description: "Target ratio of used/limit tokens to reach by masking. Defaults to 0.5 (50%)." } } }, permissions: { type: "object", additionalProperties: false, properties: { preset: { $ref: "#/definitions/PermissionPresetName", description: 'Permissions preset to use. Defaults to "permissive".' }, bash: { $ref: "#/definitions/PathRules" }, mcp: { $ref: "#/definitions/McpRules", description: "Allow or deny MCP actions by their namespace.functionName." }, network: { $ref: "#/definitions/PathRules" }, read: { $ref: "#/definitions/PathRules" }, write: { $ref: "#/definitions/PathRules" } } }, packs: { type: "array", items: { type: "string" }, description: "Resource packs declared by this config." }, resources: { type: "object", additionalProperties: { $ref: "#/definitions/ResourceFilter" }, description: "Resource configuration for zaly." }, bash: { type: "object", additionalProperties: false, properties: { env: { type: "object", additionalProperties: { type: "string" }, description: "Additional environment variables to set when running bash commands." } } }, system: { type: "object", additionalProperties: false, properties: { bash: { type: "array", items: { type: "string" }, description: "Command used by the bash tool." }, git: { type: "array", items: { type: "string" }, description: "Command used for git packs." }, npm: { type: "array", items: { type: "string" }, description: "Package manager command used for npm packs." } } }, vim: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean", description: "Whether to enable Vim keybindings across inputs. Defaults to false." }, extras: { type: "boolean", description: "Enable optional QOL mappings. Defaults to true." }, opt: { type: "object", additionalProperties: false, properties: { autoindent: { type: "boolean", description: "Copy leading indentation for newlines and opened lines." }, leader: { type: "string" }, clipboard: { type: "string", enum: ["", "unnamedplus"], description: "Route unqualified register operations to the internal unnamed register or +." }, initialmode: { type: "string", enum: ["normal", "insert"], description: "Initial mode for newly attached views; changing this does not change existing modes." }, wrap: { type: "boolean" }, linebreak: { type: "boolean", description: "Prefer word boundaries when wrapping is enabled." }, tabwidth: { type: "number" }, shiftwidth: { type: "number", description: "Indentation columns; zero uses the target view's tab width." }, expandtab: { type: "boolean" }, shiftround: { type: "boolean" }, joinspaces: { type: "boolean" }, timeoutlen: { type: "number" } } } } }, mcp: { type: "object", additionalProperties: { $ref: "#/definitions/McpServerConfig" }, description: "MCP server definitions. A higher-priority config replaces the entire definition of a server with the same name." }, $schema: { type: "string" } }, definitions: { ActionKeySpec: { type: "object", additionalProperties: false, properties: { normal: { type: "array", items: { type: "string" } }, insert: { type: "array", items: { type: "string" } }, visual: { type: "array", items: { type: "string" } }, operator: { type: "array", items: { type: "string" } }, keys: { type: "array", items: { type: "string" } } } }, ReasoningEffort: { type: "string", enum: ["off", "minimal", "low", "medium", "high", "xhigh", "max"] }, SearchOptions: { type: "object", properties: { provider: { type: "string", description: "Name of a registered search provider." }, apiKey: { anyOf: [{ type: "string" }, { type: "object", additionalProperties: { type: "string" } }] } }, required: ["provider"], additionalProperties: false }, "Simplify<DeepPartial<StreamView>>": { type: "object", additionalProperties: false, properties: { mode: { $ref: "#/definitions/WidgetMode" }, reasoning: { $ref: "#/definitions/StreamMode" }, tool: { type: "object", additionalProperties: { $ref: "#/definitions/StreamMode" } }, message: { type: "object", additionalProperties: { $ref: "#/definitions/StreamMode" } }, "session:custom": { type: "object", additionalProperties: { $ref: "#/definitions/StreamMode" } }, "session:state": { type: "object", additionalProperties: { $ref: "#/definitions/StreamMode" } } }, description: "Simplify a type by flattening its properties." }, WidgetMode: { type: "string", enum: ["compact", "preview", "full"] }, StreamMode: { anyOf: [{ $ref: "#/definitions/WidgetMode" }, { type: "string", const: "hidden" }] }, ShikiSelection: { anyOf: [{ type: "string", const: "auto" }, { $ref: "#/definitions/ShikiTheme" }] }, ShikiTheme: { type: "string", enum: ["andromeeda", "aurora-x", "ayu-dark", "ayu-light", "ayu-mirage", "catppuccin-frappe", "catppuccin-latte", "catppuccin-macchiato", "catppuccin-mocha", "dark-plus", "dracula", "dracula-soft", "everforest-dark", "everforest-light", "github-dark", "github-dark-default", "github-dark-dimmed", "github-dark-high-contrast", "github-light", "github-light-default", "github-light-high-contrast", "gruvbox-dark-hard", "gruvbox-dark-medium", "gruvbox-dark-soft", "gruvbox-light-hard", "gruvbox-light-medium", "gruvbox-light-soft", "horizon", "horizon-bright", "houston", "kanagawa-dragon", "kanagawa-lotus", "kanagawa-wave", "laserwave", "light-plus", "material-theme", "material-theme-darker", "material-theme-lighter", "material-theme-ocean", "material-theme-palenight", "min-dark", "min-light", "monokai", "night-owl", "night-owl-light", "nord", "one-dark-pro", "one-light", "plastic", "poimandres", "red", "rose-pine", "rose-pine-dawn", "rose-pine-moon", "slack-dark", "slack-ochin", "snazzy-light", "solarized-dark", "solarized-light", "synthwave-84", "tokyo-night", "vesper", "vitesse-black", "vitesse-dark", "vitesse-light"] }, PermissionPresetName: { type: "string", enum: ["readonly", "permissive", "yolo"] }, PathRules: { type: "object", properties: { allow: { type: "array", items: { type: "string" } }, deny: { type: "array", items: { type: "string" } } }, additionalProperties: false }, McpRules: { type: "object", properties: { tools: { $ref: "#/definitions/PathRules" } }, additionalProperties: false }, ResourceFilter: { type: "object", properties: { enabled: { type: "boolean", description: "Whether the pack is active. User packs default on; project packs default off." }, plugins: { $ref: "#/definitions/ResourceRules" }, skills: { $ref: "#/definitions/ResourceRules" }, commands: { $ref: "#/definitions/ResourceRules" }, themes: { $ref: "#/definitions/ResourceRules" }, mcp: { type: "object", properties: { servers: { $ref: "#/definitions/ResourceRules", description: "Match configured server IDs, independently of tool selection." }, tools: { $ref: "#/definitions/ResourceRules", description: "Match callable namespace.functionName actions, as in MCP permissions." } }, additionalProperties: false } }, additionalProperties: false }, ResourceRules: { type: "array", items: { type: "string" }, description: "Ordered globs: last matching rule wins; a leading ! excludes." }, McpServerConfig: { anyOf: [{ type: "object", additionalProperties: false, properties: { type: { type: "string", const: "stdio" }, command: { type: "string" }, args: { type: "array", items: { type: "string" } }, env: { type: "object", additionalProperties: { type: "string" } }, description: { type: "string", description: "One sentence description of what this server is for. If not set, the server's instructions is used instead." } }, required: ["command", "type"] }, { type: "object", additionalProperties: false, properties: { type: { type: "string", const: "http" }, url: { type: "string" }, headers: { type: "object", additionalProperties: { type: "string" } }, description: { type: "string", description: "One sentence description of what this server is for. If not set, the server's instructions is used instead." } }, required: ["type", "url"] }] } } };
 var func2 = Object.prototype.hasOwnProperty;
-var schema7 = { type: "string", enum: ["off", "minimal", "low", "medium", "high", "xhigh", "max"] };
 function validate22(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+  let vErrors = null;
+  let errors = 0;
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    for (const key0 in data) {
+      if (!(key0 === "normal" || key0 === "insert" || key0 === "visual" || key0 === "operator" || key0 === "keys")) {
+        const err0 = { instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" };
+        if (vErrors === null) {
+          vErrors = [err0];
+        } else {
+          vErrors.push(err0);
+        }
+        errors++;
+      }
+    }
+    if (data.normal !== undefined) {
+      let data0 = data.normal;
+      if (Array.isArray(data0)) {
+        const len0 = data0.length;
+        for (let i0 = 0;i0 < len0; i0++) {
+          if (typeof data0[i0] !== "string") {
+            const err1 = { instancePath: instancePath + "/normal/" + i0, schemaPath: "#/properties/normal/items/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+            if (vErrors === null) {
+              vErrors = [err1];
+            } else {
+              vErrors.push(err1);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err2 = { instancePath: instancePath + "/normal", schemaPath: "#/properties/normal/type", keyword: "type", params: { type: "array" }, message: "must be array" };
+        if (vErrors === null) {
+          vErrors = [err2];
+        } else {
+          vErrors.push(err2);
+        }
+        errors++;
+      }
+    }
+    if (data.insert !== undefined) {
+      let data2 = data.insert;
+      if (Array.isArray(data2)) {
+        const len1 = data2.length;
+        for (let i1 = 0;i1 < len1; i1++) {
+          if (typeof data2[i1] !== "string") {
+            const err3 = { instancePath: instancePath + "/insert/" + i1, schemaPath: "#/properties/insert/items/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+            if (vErrors === null) {
+              vErrors = [err3];
+            } else {
+              vErrors.push(err3);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err4 = { instancePath: instancePath + "/insert", schemaPath: "#/properties/insert/type", keyword: "type", params: { type: "array" }, message: "must be array" };
+        if (vErrors === null) {
+          vErrors = [err4];
+        } else {
+          vErrors.push(err4);
+        }
+        errors++;
+      }
+    }
+    if (data.visual !== undefined) {
+      let data4 = data.visual;
+      if (Array.isArray(data4)) {
+        const len2 = data4.length;
+        for (let i2 = 0;i2 < len2; i2++) {
+          if (typeof data4[i2] !== "string") {
+            const err5 = { instancePath: instancePath + "/visual/" + i2, schemaPath: "#/properties/visual/items/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+            if (vErrors === null) {
+              vErrors = [err5];
+            } else {
+              vErrors.push(err5);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err6 = { instancePath: instancePath + "/visual", schemaPath: "#/properties/visual/type", keyword: "type", params: { type: "array" }, message: "must be array" };
+        if (vErrors === null) {
+          vErrors = [err6];
+        } else {
+          vErrors.push(err6);
+        }
+        errors++;
+      }
+    }
+    if (data.operator !== undefined) {
+      let data6 = data.operator;
+      if (Array.isArray(data6)) {
+        const len3 = data6.length;
+        for (let i3 = 0;i3 < len3; i3++) {
+          if (typeof data6[i3] !== "string") {
+            const err7 = { instancePath: instancePath + "/operator/" + i3, schemaPath: "#/properties/operator/items/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+            if (vErrors === null) {
+              vErrors = [err7];
+            } else {
+              vErrors.push(err7);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err8 = { instancePath: instancePath + "/operator", schemaPath: "#/properties/operator/type", keyword: "type", params: { type: "array" }, message: "must be array" };
+        if (vErrors === null) {
+          vErrors = [err8];
+        } else {
+          vErrors.push(err8);
+        }
+        errors++;
+      }
+    }
+    if (data.keys !== undefined) {
+      let data8 = data.keys;
+      if (Array.isArray(data8)) {
+        const len4 = data8.length;
+        for (let i4 = 0;i4 < len4; i4++) {
+          if (typeof data8[i4] !== "string") {
+            const err9 = { instancePath: instancePath + "/keys/" + i4, schemaPath: "#/properties/keys/items/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+            if (vErrors === null) {
+              vErrors = [err9];
+            } else {
+              vErrors.push(err9);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err10 = { instancePath: instancePath + "/keys", schemaPath: "#/properties/keys/type", keyword: "type", params: { type: "array" }, message: "must be array" };
+        if (vErrors === null) {
+          vErrors = [err10];
+        } else {
+          vErrors.push(err10);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err11 = { instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" };
+    if (vErrors === null) {
+      vErrors = [err11];
+    } else {
+      vErrors.push(err11);
+    }
+    errors++;
+  }
+  validate22.errors = vErrors;
+  return errors === 0;
+}
+var schema8 = { type: "string", enum: ["off", "minimal", "low", "medium", "high", "xhigh", "max"] };
+function validate24(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
   let vErrors = null;
   let errors = 0;
   if (typeof data !== "string") {
@@ -70,7 +222,7 @@ function validate22(data, { instancePath = "", parentData, parentDataProperty, r
     errors++;
   }
   if (!(data === "off" || data === "minimal" || data === "low" || data === "medium" || data === "high" || data === "xhigh" || data === "max")) {
-    const err1 = { instancePath, schemaPath: "#/enum", keyword: "enum", params: { allowedValues: schema7.enum }, message: "must be equal to one of the allowed values" };
+    const err1 = { instancePath, schemaPath: "#/enum", keyword: "enum", params: { allowedValues: schema8.enum }, message: "must be equal to one of the allowed values" };
     if (vErrors === null) {
       vErrors = [err1];
     } else {
@@ -78,10 +230,10 @@ function validate22(data, { instancePath = "", parentData, parentDataProperty, r
     }
     errors++;
   }
-  validate22.errors = vErrors;
+  validate24.errors = vErrors;
   return errors === 0;
 }
-function validate24(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+function validate26(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
   let vErrors = null;
   let errors = 0;
   if (data && typeof data == "object" && !Array.isArray(data)) {
@@ -186,11 +338,11 @@ function validate24(data, { instancePath = "", parentData, parentDataProperty, r
     }
     errors++;
   }
-  validate24.errors = vErrors;
+  validate26.errors = vErrors;
   return errors === 0;
 }
-var schema10 = { type: "string", enum: ["compact", "preview", "full"] };
-function validate27(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+var schema11 = { type: "string", enum: ["compact", "preview", "full"] };
+function validate29(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
   let vErrors = null;
   let errors = 0;
   if (typeof data !== "string") {
@@ -203,7 +355,7 @@ function validate27(data, { instancePath = "", parentData, parentDataProperty, r
     errors++;
   }
   if (!(data === "compact" || data === "preview" || data === "full")) {
-    const err1 = { instancePath, schemaPath: "#/enum", keyword: "enum", params: { allowedValues: schema10.enum }, message: "must be equal to one of the allowed values" };
+    const err1 = { instancePath, schemaPath: "#/enum", keyword: "enum", params: { allowedValues: schema11.enum }, message: "must be equal to one of the allowed values" };
     if (vErrors === null) {
       vErrors = [err1];
     } else {
@@ -211,17 +363,17 @@ function validate27(data, { instancePath = "", parentData, parentDataProperty, r
     }
     errors++;
   }
-  validate27.errors = vErrors;
+  validate29.errors = vErrors;
   return errors === 0;
 }
-function validate29(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+function validate31(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
   let vErrors = null;
   let errors = 0;
   const _errs0 = errors;
   let valid0 = false;
   const _errs1 = errors;
-  if (!validate27(data, { instancePath, parentData, parentDataProperty, rootData })) {
-    vErrors = vErrors === null ? validate27.errors : vErrors.concat(validate27.errors);
+  if (!validate29(data, { instancePath, parentData, parentDataProperty, rootData })) {
+    vErrors = vErrors === null ? validate29.errors : vErrors.concat(validate29.errors);
     errors = vErrors.length;
   }
   var _valid0 = _errs1 === errors;
@@ -267,10 +419,10 @@ function validate29(data, { instancePath = "", parentData, parentDataProperty, r
       }
     }
   }
-  validate29.errors = vErrors;
+  validate31.errors = vErrors;
   return errors === 0;
 }
-function validate26(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+function validate28(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
   let vErrors = null;
   let errors = 0;
   if (data && typeof data == "object" && !Array.isArray(data)) {
@@ -286,14 +438,14 @@ function validate26(data, { instancePath = "", parentData, parentDataProperty, r
       }
     }
     if (data.mode !== undefined) {
-      if (!validate27(data.mode, { instancePath: instancePath + "/mode", parentData: data, parentDataProperty: "mode", rootData })) {
-        vErrors = vErrors === null ? validate27.errors : vErrors.concat(validate27.errors);
+      if (!validate29(data.mode, { instancePath: instancePath + "/mode", parentData: data, parentDataProperty: "mode", rootData })) {
+        vErrors = vErrors === null ? validate29.errors : vErrors.concat(validate29.errors);
         errors = vErrors.length;
       }
     }
     if (data.reasoning !== undefined) {
-      if (!validate29(data.reasoning, { instancePath: instancePath + "/reasoning", parentData: data, parentDataProperty: "reasoning", rootData })) {
-        vErrors = vErrors === null ? validate29.errors : vErrors.concat(validate29.errors);
+      if (!validate31(data.reasoning, { instancePath: instancePath + "/reasoning", parentData: data, parentDataProperty: "reasoning", rootData })) {
+        vErrors = vErrors === null ? validate31.errors : vErrors.concat(validate31.errors);
         errors = vErrors.length;
       }
     }
@@ -301,8 +453,8 @@ function validate26(data, { instancePath = "", parentData, parentDataProperty, r
       let data2 = data.tool;
       if (data2 && typeof data2 == "object" && !Array.isArray(data2)) {
         for (const key1 in data2) {
-          if (!validate29(data2[key1], { instancePath: instancePath + "/tool/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), parentData: data2, parentDataProperty: key1, rootData })) {
-            vErrors = vErrors === null ? validate29.errors : vErrors.concat(validate29.errors);
+          if (!validate31(data2[key1], { instancePath: instancePath + "/tool/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), parentData: data2, parentDataProperty: key1, rootData })) {
+            vErrors = vErrors === null ? validate31.errors : vErrors.concat(validate31.errors);
             errors = vErrors.length;
           }
         }
@@ -320,8 +472,8 @@ function validate26(data, { instancePath = "", parentData, parentDataProperty, r
       let data4 = data.message;
       if (data4 && typeof data4 == "object" && !Array.isArray(data4)) {
         for (const key2 in data4) {
-          if (!validate29(data4[key2], { instancePath: instancePath + "/message/" + key2.replace(/~/g, "~0").replace(/\//g, "~1"), parentData: data4, parentDataProperty: key2, rootData })) {
-            vErrors = vErrors === null ? validate29.errors : vErrors.concat(validate29.errors);
+          if (!validate31(data4[key2], { instancePath: instancePath + "/message/" + key2.replace(/~/g, "~0").replace(/\//g, "~1"), parentData: data4, parentDataProperty: key2, rootData })) {
+            vErrors = vErrors === null ? validate31.errors : vErrors.concat(validate31.errors);
             errors = vErrors.length;
           }
         }
@@ -339,8 +491,8 @@ function validate26(data, { instancePath = "", parentData, parentDataProperty, r
       let data6 = data["session:custom"];
       if (data6 && typeof data6 == "object" && !Array.isArray(data6)) {
         for (const key3 in data6) {
-          if (!validate29(data6[key3], { instancePath: instancePath + "/session:custom/" + key3.replace(/~/g, "~0").replace(/\//g, "~1"), parentData: data6, parentDataProperty: key3, rootData })) {
-            vErrors = vErrors === null ? validate29.errors : vErrors.concat(validate29.errors);
+          if (!validate31(data6[key3], { instancePath: instancePath + "/session:custom/" + key3.replace(/~/g, "~0").replace(/\//g, "~1"), parentData: data6, parentDataProperty: key3, rootData })) {
+            vErrors = vErrors === null ? validate31.errors : vErrors.concat(validate31.errors);
             errors = vErrors.length;
           }
         }
@@ -358,8 +510,8 @@ function validate26(data, { instancePath = "", parentData, parentDataProperty, r
       let data8 = data["session:state"];
       if (data8 && typeof data8 == "object" && !Array.isArray(data8)) {
         for (const key4 in data8) {
-          if (!validate29(data8[key4], { instancePath: instancePath + "/session:state/" + key4.replace(/~/g, "~0").replace(/\//g, "~1"), parentData: data8, parentDataProperty: key4, rootData })) {
-            vErrors = vErrors === null ? validate29.errors : vErrors.concat(validate29.errors);
+          if (!validate31(data8[key4], { instancePath: instancePath + "/session:state/" + key4.replace(/~/g, "~0").replace(/\//g, "~1"), parentData: data8, parentDataProperty: key4, rootData })) {
+            vErrors = vErrors === null ? validate31.errors : vErrors.concat(validate31.errors);
             errors = vErrors.length;
           }
         }
@@ -382,11 +534,11 @@ function validate26(data, { instancePath = "", parentData, parentDataProperty, r
     }
     errors++;
   }
-  validate26.errors = vErrors;
+  validate28.errors = vErrors;
   return errors === 0;
 }
-var schema13 = { type: "string", enum: ["andromeeda", "aurora-x", "ayu-dark", "ayu-light", "ayu-mirage", "catppuccin-frappe", "catppuccin-latte", "catppuccin-macchiato", "catppuccin-mocha", "dark-plus", "dracula", "dracula-soft", "everforest-dark", "everforest-light", "github-dark", "github-dark-default", "github-dark-dimmed", "github-dark-high-contrast", "github-light", "github-light-default", "github-light-high-contrast", "gruvbox-dark-hard", "gruvbox-dark-medium", "gruvbox-dark-soft", "gruvbox-light-hard", "gruvbox-light-medium", "gruvbox-light-soft", "horizon", "horizon-bright", "houston", "kanagawa-dragon", "kanagawa-lotus", "kanagawa-wave", "laserwave", "light-plus", "material-theme", "material-theme-darker", "material-theme-lighter", "material-theme-ocean", "material-theme-palenight", "min-dark", "min-light", "monokai", "night-owl", "night-owl-light", "nord", "one-dark-pro", "one-light", "plastic", "poimandres", "red", "rose-pine", "rose-pine-dawn", "rose-pine-moon", "slack-dark", "slack-ochin", "snazzy-light", "solarized-dark", "solarized-light", "synthwave-84", "tokyo-night", "vesper", "vitesse-black", "vitesse-dark", "vitesse-light"] };
-function validate38(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+var schema14 = { type: "string", enum: ["andromeeda", "aurora-x", "ayu-dark", "ayu-light", "ayu-mirage", "catppuccin-frappe", "catppuccin-latte", "catppuccin-macchiato", "catppuccin-mocha", "dark-plus", "dracula", "dracula-soft", "everforest-dark", "everforest-light", "github-dark", "github-dark-default", "github-dark-dimmed", "github-dark-high-contrast", "github-light", "github-light-default", "github-light-high-contrast", "gruvbox-dark-hard", "gruvbox-dark-medium", "gruvbox-dark-soft", "gruvbox-light-hard", "gruvbox-light-medium", "gruvbox-light-soft", "horizon", "horizon-bright", "houston", "kanagawa-dragon", "kanagawa-lotus", "kanagawa-wave", "laserwave", "light-plus", "material-theme", "material-theme-darker", "material-theme-lighter", "material-theme-ocean", "material-theme-palenight", "min-dark", "min-light", "monokai", "night-owl", "night-owl-light", "nord", "one-dark-pro", "one-light", "plastic", "poimandres", "red", "rose-pine", "rose-pine-dawn", "rose-pine-moon", "slack-dark", "slack-ochin", "snazzy-light", "solarized-dark", "solarized-light", "synthwave-84", "tokyo-night", "vesper", "vitesse-black", "vitesse-dark", "vitesse-light"] };
+function validate40(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
   let vErrors = null;
   let errors = 0;
   if (typeof data !== "string") {
@@ -399,7 +551,7 @@ function validate38(data, { instancePath = "", parentData, parentDataProperty, r
     errors++;
   }
   if (!(data === "andromeeda" || data === "aurora-x" || data === "ayu-dark" || data === "ayu-light" || data === "ayu-mirage" || data === "catppuccin-frappe" || data === "catppuccin-latte" || data === "catppuccin-macchiato" || data === "catppuccin-mocha" || data === "dark-plus" || data === "dracula" || data === "dracula-soft" || data === "everforest-dark" || data === "everforest-light" || data === "github-dark" || data === "github-dark-default" || data === "github-dark-dimmed" || data === "github-dark-high-contrast" || data === "github-light" || data === "github-light-default" || data === "github-light-high-contrast" || data === "gruvbox-dark-hard" || data === "gruvbox-dark-medium" || data === "gruvbox-dark-soft" || data === "gruvbox-light-hard" || data === "gruvbox-light-medium" || data === "gruvbox-light-soft" || data === "horizon" || data === "horizon-bright" || data === "houston" || data === "kanagawa-dragon" || data === "kanagawa-lotus" || data === "kanagawa-wave" || data === "laserwave" || data === "light-plus" || data === "material-theme" || data === "material-theme-darker" || data === "material-theme-lighter" || data === "material-theme-ocean" || data === "material-theme-palenight" || data === "min-dark" || data === "min-light" || data === "monokai" || data === "night-owl" || data === "night-owl-light" || data === "nord" || data === "one-dark-pro" || data === "one-light" || data === "plastic" || data === "poimandres" || data === "red" || data === "rose-pine" || data === "rose-pine-dawn" || data === "rose-pine-moon" || data === "slack-dark" || data === "slack-ochin" || data === "snazzy-light" || data === "solarized-dark" || data === "solarized-light" || data === "synthwave-84" || data === "tokyo-night" || data === "vesper" || data === "vitesse-black" || data === "vitesse-dark" || data === "vitesse-light")) {
-    const err1 = { instancePath, schemaPath: "#/enum", keyword: "enum", params: { allowedValues: schema13.enum }, message: "must be equal to one of the allowed values" };
+    const err1 = { instancePath, schemaPath: "#/enum", keyword: "enum", params: { allowedValues: schema14.enum }, message: "must be equal to one of the allowed values" };
     if (vErrors === null) {
       vErrors = [err1];
     } else {
@@ -407,10 +559,10 @@ function validate38(data, { instancePath = "", parentData, parentDataProperty, r
     }
     errors++;
   }
-  validate38.errors = vErrors;
+  validate40.errors = vErrors;
   return errors === 0;
 }
-function validate37(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+function validate39(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
   let vErrors = null;
   let errors = 0;
   const _errs0 = errors;
@@ -438,8 +590,8 @@ function validate37(data, { instancePath = "", parentData, parentDataProperty, r
   valid0 = valid0 || _valid0;
   if (!valid0) {
     const _errs3 = errors;
-    if (!validate38(data, { instancePath, parentData, parentDataProperty, rootData })) {
-      vErrors = vErrors === null ? validate38.errors : vErrors.concat(validate38.errors);
+    if (!validate40(data, { instancePath, parentData, parentDataProperty, rootData })) {
+      vErrors = vErrors === null ? validate40.errors : vErrors.concat(validate40.errors);
       errors = vErrors.length;
     }
     var _valid0 = _errs3 === errors;
@@ -463,11 +615,11 @@ function validate37(data, { instancePath = "", parentData, parentDataProperty, r
       }
     }
   }
-  validate37.errors = vErrors;
+  validate39.errors = vErrors;
   return errors === 0;
 }
-var schema14 = { type: "string", enum: ["readonly", "permissive", "yolo"] };
-function validate42(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+var schema15 = { type: "string", enum: ["readonly", "permissive", "yolo"] };
+function validate44(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
   let vErrors = null;
   let errors = 0;
   if (typeof data !== "string") {
@@ -480,7 +632,7 @@ function validate42(data, { instancePath = "", parentData, parentDataProperty, r
     errors++;
   }
   if (!(data === "readonly" || data === "permissive" || data === "yolo")) {
-    const err1 = { instancePath, schemaPath: "#/enum", keyword: "enum", params: { allowedValues: schema14.enum }, message: "must be equal to one of the allowed values" };
+    const err1 = { instancePath, schemaPath: "#/enum", keyword: "enum", params: { allowedValues: schema15.enum }, message: "must be equal to one of the allowed values" };
     if (vErrors === null) {
       vErrors = [err1];
     } else {
@@ -488,10 +640,10 @@ function validate42(data, { instancePath = "", parentData, parentDataProperty, r
     }
     errors++;
   }
-  validate42.errors = vErrors;
+  validate44.errors = vErrors;
   return errors === 0;
 }
-function validate44(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+function validate46(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
   let vErrors = null;
   let errors = 0;
   if (data && typeof data == "object" && !Array.isArray(data)) {
@@ -565,10 +717,10 @@ function validate44(data, { instancePath = "", parentData, parentDataProperty, r
     }
     errors++;
   }
-  validate44.errors = vErrors;
+  validate46.errors = vErrors;
   return errors === 0;
 }
-function validate46(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+function validate48(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
   let vErrors = null;
   let errors = 0;
   if (data && typeof data == "object" && !Array.isArray(data)) {
@@ -584,8 +736,8 @@ function validate46(data, { instancePath = "", parentData, parentDataProperty, r
       }
     }
     if (data.tools !== undefined) {
-      if (!validate44(data.tools, { instancePath: instancePath + "/tools", parentData: data, parentDataProperty: "tools", rootData })) {
-        vErrors = vErrors === null ? validate44.errors : vErrors.concat(validate44.errors);
+      if (!validate46(data.tools, { instancePath: instancePath + "/tools", parentData: data, parentDataProperty: "tools", rootData })) {
+        vErrors = vErrors === null ? validate46.errors : vErrors.concat(validate46.errors);
         errors = vErrors.length;
       }
     }
@@ -598,10 +750,10 @@ function validate46(data, { instancePath = "", parentData, parentDataProperty, r
     }
     errors++;
   }
-  validate46.errors = vErrors;
+  validate48.errors = vErrors;
   return errors === 0;
 }
-function validate53(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+function validate55(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
   let vErrors = null;
   let errors = 0;
   if (Array.isArray(data)) {
@@ -626,10 +778,10 @@ function validate53(data, { instancePath = "", parentData, parentDataProperty, r
     }
     errors++;
   }
-  validate53.errors = vErrors;
+  validate55.errors = vErrors;
   return errors === 0;
 }
-function validate52(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+function validate54(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
   let vErrors = null;
   let errors = 0;
   if (data && typeof data == "object" && !Array.isArray(data)) {
@@ -656,26 +808,26 @@ function validate52(data, { instancePath = "", parentData, parentDataProperty, r
       }
     }
     if (data.plugins !== undefined) {
-      if (!validate53(data.plugins, { instancePath: instancePath + "/plugins", parentData: data, parentDataProperty: "plugins", rootData })) {
-        vErrors = vErrors === null ? validate53.errors : vErrors.concat(validate53.errors);
+      if (!validate55(data.plugins, { instancePath: instancePath + "/plugins", parentData: data, parentDataProperty: "plugins", rootData })) {
+        vErrors = vErrors === null ? validate55.errors : vErrors.concat(validate55.errors);
         errors = vErrors.length;
       }
     }
     if (data.skills !== undefined) {
-      if (!validate53(data.skills, { instancePath: instancePath + "/skills", parentData: data, parentDataProperty: "skills", rootData })) {
-        vErrors = vErrors === null ? validate53.errors : vErrors.concat(validate53.errors);
+      if (!validate55(data.skills, { instancePath: instancePath + "/skills", parentData: data, parentDataProperty: "skills", rootData })) {
+        vErrors = vErrors === null ? validate55.errors : vErrors.concat(validate55.errors);
         errors = vErrors.length;
       }
     }
     if (data.commands !== undefined) {
-      if (!validate53(data.commands, { instancePath: instancePath + "/commands", parentData: data, parentDataProperty: "commands", rootData })) {
-        vErrors = vErrors === null ? validate53.errors : vErrors.concat(validate53.errors);
+      if (!validate55(data.commands, { instancePath: instancePath + "/commands", parentData: data, parentDataProperty: "commands", rootData })) {
+        vErrors = vErrors === null ? validate55.errors : vErrors.concat(validate55.errors);
         errors = vErrors.length;
       }
     }
     if (data.themes !== undefined) {
-      if (!validate53(data.themes, { instancePath: instancePath + "/themes", parentData: data, parentDataProperty: "themes", rootData })) {
-        vErrors = vErrors === null ? validate53.errors : vErrors.concat(validate53.errors);
+      if (!validate55(data.themes, { instancePath: instancePath + "/themes", parentData: data, parentDataProperty: "themes", rootData })) {
+        vErrors = vErrors === null ? validate55.errors : vErrors.concat(validate55.errors);
         errors = vErrors.length;
       }
     }
@@ -694,14 +846,14 @@ function validate52(data, { instancePath = "", parentData, parentDataProperty, r
           }
         }
         if (data5.servers !== undefined) {
-          if (!validate53(data5.servers, { instancePath: instancePath + "/mcp/servers", parentData: data5, parentDataProperty: "servers", rootData })) {
-            vErrors = vErrors === null ? validate53.errors : vErrors.concat(validate53.errors);
+          if (!validate55(data5.servers, { instancePath: instancePath + "/mcp/servers", parentData: data5, parentDataProperty: "servers", rootData })) {
+            vErrors = vErrors === null ? validate55.errors : vErrors.concat(validate55.errors);
             errors = vErrors.length;
           }
         }
         if (data5.tools !== undefined) {
-          if (!validate53(data5.tools, { instancePath: instancePath + "/mcp/tools", parentData: data5, parentDataProperty: "tools", rootData })) {
-            vErrors = vErrors === null ? validate53.errors : vErrors.concat(validate53.errors);
+          if (!validate55(data5.tools, { instancePath: instancePath + "/mcp/tools", parentData: data5, parentDataProperty: "tools", rootData })) {
+            vErrors = vErrors === null ? validate55.errors : vErrors.concat(validate55.errors);
             errors = vErrors.length;
           }
         }
@@ -724,10 +876,10 @@ function validate52(data, { instancePath = "", parentData, parentDataProperty, r
     }
     errors++;
   }
-  validate52.errors = vErrors;
+  validate54.errors = vErrors;
   return errors === 0;
 }
-function validate61(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+function validate63(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
   let vErrors = null;
   let errors = 0;
   const _errs0 = errors;
@@ -995,7 +1147,7 @@ function validate61(data, { instancePath = "", parentData, parentDataProperty, r
       }
     }
   }
-  validate61.errors = vErrors;
+  validate63.errors = vErrors;
   return errors === 0;
 }
 function validate21(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
@@ -1058,6 +1210,15 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
             }
             var _valid0 = _errs9 === errors;
             valid2 = valid2 || _valid0;
+            if (!valid2) {
+              const _errs13 = errors;
+              if (!validate22(data1, { instancePath: instancePath + "/keymap/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), parentData: data0, parentDataProperty: key1, rootData })) {
+                vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+                errors = vErrors.length;
+              }
+              var _valid0 = _errs13 === errors;
+              valid2 = valid2 || _valid0;
+            }
           }
           if (!valid2) {
             const err4 = { instancePath: instancePath + "/keymap/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/properties/keymap/additionalProperties/anyOf", keyword: "anyOf", params: {}, message: "must match a schema in anyOf" };
@@ -1132,8 +1293,8 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
       }
     }
     if (data.reasoning !== undefined) {
-      if (!validate22(data.reasoning, { instancePath: instancePath + "/reasoning", parentData: data, parentDataProperty: "reasoning", rootData })) {
-        vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+      if (!validate24(data.reasoning, { instancePath: instancePath + "/reasoning", parentData: data, parentDataProperty: "reasoning", rootData })) {
+        vErrors = vErrors === null ? validate24.errors : vErrors.concat(validate24.errors);
         errors = vErrors.length;
       }
     }
@@ -1163,8 +1324,8 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
       }
     }
     if (data.search !== undefined) {
-      if (!validate24(data.search, { instancePath: instancePath + "/search", parentData: data, parentDataProperty: "search", rootData })) {
-        vErrors = vErrors === null ? validate24.errors : vErrors.concat(validate24.errors);
+      if (!validate26(data.search, { instancePath: instancePath + "/search", parentData: data, parentDataProperty: "search", rootData })) {
+        vErrors = vErrors === null ? validate26.errors : vErrors.concat(validate26.errors);
         errors = vErrors.length;
       }
     }
@@ -1207,8 +1368,8 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
           let data12 = data10.views;
           if (data12 && typeof data12 == "object" && !Array.isArray(data12)) {
             for (const key3 in data12) {
-              if (!validate26(data12[key3], { instancePath: instancePath + "/ui/views/" + key3.replace(/~/g, "~0").replace(/\//g, "~1"), parentData: data12, parentDataProperty: key3, rootData })) {
-                vErrors = vErrors === null ? validate26.errors : vErrors.concat(validate26.errors);
+              if (!validate28(data12[key3], { instancePath: instancePath + "/ui/views/" + key3.replace(/~/g, "~0").replace(/\//g, "~1"), parentData: data12, parentDataProperty: key3, rootData })) {
+                vErrors = vErrors === null ? validate28.errors : vErrors.concat(validate28.errors);
                 errors = vErrors.length;
               }
             }
@@ -1293,8 +1454,8 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
           }
         }
         if (data10.shiki !== undefined) {
-          if (!validate37(data10.shiki, { instancePath: instancePath + "/ui/shiki", parentData: data10, parentDataProperty: "shiki", rootData })) {
-            vErrors = vErrors === null ? validate37.errors : vErrors.concat(validate37.errors);
+          if (!validate39(data10.shiki, { instancePath: instancePath + "/ui/shiki", parentData: data10, parentDataProperty: "shiki", rootData })) {
+            vErrors = vErrors === null ? validate39.errors : vErrors.concat(validate39.errors);
             errors = vErrors.length;
           }
         }
@@ -1640,8 +1801,8 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
           }
         }
         if (data40.reasoning !== undefined) {
-          if (!validate22(data40.reasoning, { instancePath: instancePath + "/compaction/reasoning", parentData: data40, parentDataProperty: "reasoning", rootData })) {
-            vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+          if (!validate24(data40.reasoning, { instancePath: instancePath + "/compaction/reasoning", parentData: data40, parentDataProperty: "reasoning", rootData })) {
+            vErrors = vErrors === null ? validate24.errors : vErrors.concat(validate24.errors);
             errors = vErrors.length;
           }
         }
@@ -1777,38 +1938,38 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
           }
         }
         if (data54.preset !== undefined) {
-          if (!validate42(data54.preset, { instancePath: instancePath + "/permissions/preset", parentData: data54, parentDataProperty: "preset", rootData })) {
-            vErrors = vErrors === null ? validate42.errors : vErrors.concat(validate42.errors);
+          if (!validate44(data54.preset, { instancePath: instancePath + "/permissions/preset", parentData: data54, parentDataProperty: "preset", rootData })) {
+            vErrors = vErrors === null ? validate44.errors : vErrors.concat(validate44.errors);
             errors = vErrors.length;
           }
         }
         if (data54.bash !== undefined) {
-          if (!validate44(data54.bash, { instancePath: instancePath + "/permissions/bash", parentData: data54, parentDataProperty: "bash", rootData })) {
-            vErrors = vErrors === null ? validate44.errors : vErrors.concat(validate44.errors);
-            errors = vErrors.length;
-          }
-        }
-        if (data54.mcp !== undefined) {
-          if (!validate46(data54.mcp, { instancePath: instancePath + "/permissions/mcp", parentData: data54, parentDataProperty: "mcp", rootData })) {
+          if (!validate46(data54.bash, { instancePath: instancePath + "/permissions/bash", parentData: data54, parentDataProperty: "bash", rootData })) {
             vErrors = vErrors === null ? validate46.errors : vErrors.concat(validate46.errors);
             errors = vErrors.length;
           }
         }
+        if (data54.mcp !== undefined) {
+          if (!validate48(data54.mcp, { instancePath: instancePath + "/permissions/mcp", parentData: data54, parentDataProperty: "mcp", rootData })) {
+            vErrors = vErrors === null ? validate48.errors : vErrors.concat(validate48.errors);
+            errors = vErrors.length;
+          }
+        }
         if (data54.network !== undefined) {
-          if (!validate44(data54.network, { instancePath: instancePath + "/permissions/network", parentData: data54, parentDataProperty: "network", rootData })) {
-            vErrors = vErrors === null ? validate44.errors : vErrors.concat(validate44.errors);
+          if (!validate46(data54.network, { instancePath: instancePath + "/permissions/network", parentData: data54, parentDataProperty: "network", rootData })) {
+            vErrors = vErrors === null ? validate46.errors : vErrors.concat(validate46.errors);
             errors = vErrors.length;
           }
         }
         if (data54.read !== undefined) {
-          if (!validate44(data54.read, { instancePath: instancePath + "/permissions/read", parentData: data54, parentDataProperty: "read", rootData })) {
-            vErrors = vErrors === null ? validate44.errors : vErrors.concat(validate44.errors);
+          if (!validate46(data54.read, { instancePath: instancePath + "/permissions/read", parentData: data54, parentDataProperty: "read", rootData })) {
+            vErrors = vErrors === null ? validate46.errors : vErrors.concat(validate46.errors);
             errors = vErrors.length;
           }
         }
         if (data54.write !== undefined) {
-          if (!validate44(data54.write, { instancePath: instancePath + "/permissions/write", parentData: data54, parentDataProperty: "write", rootData })) {
-            vErrors = vErrors === null ? validate44.errors : vErrors.concat(validate44.errors);
+          if (!validate46(data54.write, { instancePath: instancePath + "/permissions/write", parentData: data54, parentDataProperty: "write", rootData })) {
+            vErrors = vErrors === null ? validate46.errors : vErrors.concat(validate46.errors);
             errors = vErrors.length;
           }
         }
@@ -1851,8 +2012,8 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
       let data63 = data.resources;
       if (data63 && typeof data63 == "object" && !Array.isArray(data63)) {
         for (const key10 in data63) {
-          if (!validate52(data63[key10], { instancePath: instancePath + "/resources/" + key10.replace(/~/g, "~0").replace(/\//g, "~1"), parentData: data63, parentDataProperty: key10, rootData })) {
-            vErrors = vErrors === null ? validate52.errors : vErrors.concat(validate52.errors);
+          if (!validate54(data63[key10], { instancePath: instancePath + "/resources/" + key10.replace(/~/g, "~0").replace(/\//g, "~1"), parentData: data63, parentDataProperty: key10, rootData })) {
+            vErrors = vErrors === null ? validate54.errors : vErrors.concat(validate54.errors);
             errors = vErrors.length;
           }
         }
@@ -2242,8 +2403,8 @@ function validate21(data, { instancePath = "", parentData, parentDataProperty, r
       let data91 = data.mcp;
       if (data91 && typeof data91 == "object" && !Array.isArray(data91)) {
         for (const key16 in data91) {
-          if (!validate61(data91[key16], { instancePath: instancePath + "/mcp/" + key16.replace(/~/g, "~0").replace(/\//g, "~1"), parentData: data91, parentDataProperty: key16, rootData })) {
-            vErrors = vErrors === null ? validate61.errors : vErrors.concat(validate61.errors);
+          if (!validate63(data91[key16], { instancePath: instancePath + "/mcp/" + key16.replace(/~/g, "~0").replace(/\//g, "~1"), parentData: data91, parentDataProperty: key16, rootData })) {
+            vErrors = vErrors === null ? validate63.errors : vErrors.concat(validate63.errors);
             errors = vErrors.length;
           }
         }

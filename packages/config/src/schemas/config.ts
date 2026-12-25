@@ -1,5 +1,5 @@
 // oxlint-disable no-console
-import type { KeyPatterns } from "@zaly/tui"
+import type { ActionKeySpec, KeyPatterns } from "@zaly/tui"
 import type { Config } from "../types.ts"
 
 import { canonical } from "@zaly/tui/keys"
@@ -14,9 +14,15 @@ export function validateConfig(input: unknown): Config {
   else if (error) console.warn(error)
   validateViewCycle(ret.ui?.viewCycle)
   if (ret.vim?.opt) validateVimOpt(ret.vim.opt)
-  const keymap: Record<string, KeyPatterns> = {}
+  const keymap: Record<string, KeyPatterns | ActionKeySpec> = {}
   for (const [action, pattern] of Object.entries(ret.keymap ?? {})) {
-    keymap[action] = typeof pattern === "string" ? canonical(pattern) : pattern.map(canonical)
+    if (typeof pattern === "string") keymap[action] = canonical(pattern)
+    else if (Array.isArray(pattern)) keymap[action] = pattern.map(canonical)
+    else {
+      const bindings = pattern as ActionKeySpec
+      const keys = bindings.keys
+      keymap[action] = { ...bindings, ...(keys === undefined ? {} : { keys: keys.map(canonical) }) }
+    }
   }
   return { ...ret, keymap }
 }

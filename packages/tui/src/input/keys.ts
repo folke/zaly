@@ -77,6 +77,7 @@ const KEY_ALIASES: Readonly<Record<string, { name: string; ctrl?: boolean } | un
   cr: { name: "enter" },
   del: { name: "delete" },
   escape: { name: "esc" },
+  gt: { name: ">" },
   ins: { name: "insert" },
   lt: { name: "<" },
   newline: { ctrl: true, name: "j" },

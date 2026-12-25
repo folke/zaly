@@ -26,6 +26,8 @@ export function registerBuiltins(vim: Vim): void {
     "0": "lineStart",
     "<backspace>": "left",
     "<down>": "down",
+    "<end>": "lineEnd",
+    "<home>": "lineStart",
     "<left>": "left",
     "<right>": "right",
     "<up>": "up",
@@ -46,6 +48,32 @@ export function registerBuiltins(vim: Vim): void {
     w: "wordForward",
   }))
     vim.map(keys, name === "wordForward" ? nextWord : motion(motions[name]), { mode: movement })
+  for (const [keys, name] of Object.entries({
+    "<Down>": "down",
+    "<End>": "lineEnd",
+    "<Home>": "lineStart",
+    "<Left>": "left",
+    "<Right>": "right",
+    "<Up>": "up",
+  }))
+    vim.map(keys, motion(motions[name]), { mode: "i" })
+  for (const [key, delta] of [
+    ["<C-e>", 1],
+    ["<C-y>", -1],
+  ] as const) {
+    vim.map(
+      key,
+      (ctx) => {
+        const line = ctx.cursor.line + delta
+        if (line < 0 || line >= ctx.buf.lines.length) return
+        const target = ctx.view.logicalMotion(ctx.offset, delta).position
+        const character = ctx.buf.text.slice(target, ctx.buf.after(target))
+        if (!character || character === "\n" || ctx.buf.objectAt(target)) return
+        ctx.api.insert(ctx.buf, character)
+      },
+      { mode: "i" }
+    )
+  }
   vim.map("ge", (ctx) => previousWordEnd(ctx), { mode: movement })
   vim.map("gE", (ctx) => previousWordEnd(ctx, true), { mode: movement })
   for (const [keys, step] of [

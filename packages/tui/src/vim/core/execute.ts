@@ -88,7 +88,8 @@ export function captureKey(scope: VimTarget, key: RoutedKey): void {
       ? scope.vim.resolve(
           [...scope.session.sequence, pattern],
           scope.state.mode.get(),
-          scope.session.prefix?.builtin ?? false
+          scope.session.prefix?.builtin ?? false,
+          scope.actionMaps
         )
       : undefined
   const token = match?.exact || match?.prefix ? pattern : (literal ?? pattern)
@@ -112,6 +113,18 @@ export function handleToken(
   builtin: boolean
 ): boolean {
   if (commandKey(scope, token, builtin)) return true
+  if (
+    (token === "esc" || token === "ctrl-[") &&
+    scope.state.mode.get() !== "insert" &&
+    (scope.session.sequence.length ||
+      scope.session.operator ||
+      scope.session.count ||
+      scope.session.awaitingRegister ||
+      scope.session.selectedRegister)
+  ) {
+    scope.engine.cancel(scope, buffer)
+    return true
+  }
   scope.engine.syncVisualHistory(scope, buffer)
   if (scope.state.mode.get() !== "insert" && scope.state.mode.get() !== "visual") {
     const position = normalPosition(buffer, buffer.cursor)
@@ -169,7 +182,7 @@ export function handleToken(
     return true
   }
   const lookupBuiltin = scope.session.prefix?.builtin ?? builtin
-  const match = scope.vim.resolve(sequence, scope.state.mode.get(), lookupBuiltin)
+  const match = scope.vim.resolve(sequence, scope.state.mode.get(), lookupBuiltin, scope.actionMaps)
   if (match.prefix) {
     scope.session.sequence = sequence
     scope.session.prefix = { buffer, builtin: lookupBuiltin, exact: match.exact }

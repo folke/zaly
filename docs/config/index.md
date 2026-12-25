@@ -75,65 +75,15 @@ default. Otherwise startup can reuse the resumed session's model or saved select
 
 Generated highlighting preserves terminal ANSI colors when RGB palette detection is unavailable.
 
-## Vim editing
+## Vim mode
 
-Enable Vim editing across inputs through **Vim Mode** in `/config`, or set:
+Enable modal editing across the composer, dialogs, and pickers through **Vim
+Mode** in `/config`, or set `"vim": { "enabled": true }`. Inputs start in Insert
+mode; press `Esc` for Normal mode and `i` to resume typing.
 
-```json
-{
-  "vim": {
-    "enabled": true,
-    "extras": true,
-    "opt": {
-      "initialmode": "insert",
-      "autoindent": true,
-      "clipboard": "unnamedplus",
-      "wrap": true,
-      "linebreak": true,
-      "shiftround": true,
-      "shiftwidth": 2,
-      "tabwidth": 2,
-      "timeoutlen": 300
-    }
-  }
-}
-```
-
-Vim mode is disabled by default. When enabled, inputs in the composer, dialogs,
-and pickers start in Insert mode with a bar cursor. Press `Esc` for Normal mode
-and `i` to insert again. Each input retains its own mode; mappings and registers
-are shared. Inputs with an explicit keyboard controller keep their override.
-
-`vim.opt.clipboard` defaults to `"unnamedplus"`: ordinary yanks and cuts write to
-the system clipboard, and `p`/`P` read its current content, including supported
-attachments. Set it to `""` to use the internal unnamed register instead.
-Explicit `"+` operations still use the system clipboard regardless of this
-policy—for example, `"+p` puts clipboard content and `"+yiw` copies the inner word.
-
-`vim.opt` mirrors the live `vim.opt` editor options available to plugins.
-`wrap: false` disables wrapping; with wrapping enabled, `linebreak: true`
-prefers word boundaries and `false` wraps at any character. Both default to
-`true`. Tabs and indentation shifts use two columns, shifts round to a shift-width
-boundary, and mapping prefixes time out after 300 ms. These are Zaly's application
-defaults, defined independently of the clean Vim library defaults.
-
-`initialmode` affects newly attached inputs only; changing it does not
-change modes in existing inputs. Explicit per-input rendering options take precedence.
-
-`vim.extras` defaults to `true` and installs the optional QOL mappings, including
-aligned puts, prose undo breaks, wrapped-line movement, and line-moving shortcuts.
-It can be toggled live. Config option changes update the existing Vim instance,
-retaining modes, registers, and undo history. Unrelated refreshes do not overwrite
-runtime-only option changes made by plugins.
-
-Named registers `a`–`z` are independent of the clipboard (`"ayiw`, `"ap`). The
-black-hole register discards cuts without changing any register (`"_dw`).
-Numbered registers and uppercase append are not implemented. Clipboard puts
-require a supported system clipboard reader; an unavailable or empty clipboard
-leaves the draft unchanged.
-
-Vim clipboard operations do not show a notification for each edit. Other copy
-actions retain their usual notifications.
+See [Vim Mode](./vim.md) for motions, operators, registers and clipboard behavior,
+optional extras, mode-specific action bindings, all editor options, and a
+`~/.config/zaly/plugins/vim.ts` example.
 
 ## Verify the result
 

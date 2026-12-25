@@ -32,10 +32,10 @@ export class Select<T extends Option = Option> extends Node<SelectState<T>, Sele
         "select.complete": () => void;
         "select.first": () => void;
         "select.last": () => void;
-        "select.next": () => void;
+        "select.next": (input?: Pick<ActionCtx, "count">) => void;
         "select.page-down": () => void;
         "select.page-up": () => void;
-        "select.prev": () => void;
+        "select.prev": (input?: Pick<ActionCtx, "count">) => void;
     };
     set active(i: number);
     // (undocumented)

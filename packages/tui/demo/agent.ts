@@ -54,9 +54,7 @@ const help = overlay(
         if (info.hidden || !info.id.startsWith("app.")) continue
         const name = (info.cmd ?? info.id).padEnd(10)
         const desc = (info.desc ?? "").padEnd(26)
-        const keys = (info.keys ?? [])
-          .map((key) => `${key.keys}${key.mode.length ? ` (${key.mode.join(", ")})` : ""}`)
-          .join(", ")
+        const keys = (info.keys ?? []).join(", ")
         rows.push(`${style.accent(`/ ${name}`)} ${style.dim(desc)} ${style.primary(keys)}`)
       }
       rows.push("")

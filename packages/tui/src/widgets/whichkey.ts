@@ -1,6 +1,7 @@
 import type { Node } from "../core/node.ts"
 import type { Reactive } from "../core/reactive.ts"
-import type { ActionFilter, ActionMode, Actions } from "../input/actions.ts"
+import type { ActionFilter, Actions } from "../input/actions.ts"
+import type { VimMode } from "../vim/types.ts"
 
 import { memo, onCleanup, signal, unwrap } from "../core/reactive.ts"
 import { box } from "./box.ts"
@@ -12,7 +13,7 @@ export type WhichKeyProps = {
   filter?: Reactive<ActionFilter>
   node?: Node
   /** Override the focused input's mode when showing bindings for another context. */
-  mode?: Reactive<ActionMode>
+  mode?: Reactive<VimMode | undefined>
   labels?: Partial<Record<string, string>>
 }
 
@@ -53,8 +54,12 @@ export const whichKey = widget((props: WhichKeyProps, ...children: Node[]) => {
           const bo = s.syntaxDelimiter.dim("<")
           const bc = s.syntaxDelimiter.dim(">")
           const name = s.muted(labels[a.id] ?? a.desc ?? a.cmd ?? a.id)
-          const keys = (a.keys ?? [])
-            .map((k) => bo + s.syntaxSpecial.dim(k.keys) + bc)
+          const keys = a.keys
+            .map((k) =>
+              k.includes("<") && k.includes(">")
+                ? s.syntaxSpecial.dim(k)
+                : bo + s.syntaxSpecial.dim(k) + bc
+            )
             .join(s.delim.dim("/"))
           return `${keys} ${name.toLowerCase()}`
         }),

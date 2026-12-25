@@ -2,7 +2,7 @@ import type { RenderCtx } from "../core/ctx.ts"
 import type { BaseEvents } from "../core/node.ts"
 import type { Reactive, Ref } from "../core/reactive.ts"
 import type { State } from "../core/state.ts"
-import type { NodeActionMap } from "../input/actions.ts"
+import type { ActionCtx, NodeActionMap } from "../input/actions.ts"
 import type { Size } from "../layout/size.ts"
 import type { Style } from "../style/types.ts"
 
@@ -110,10 +110,10 @@ export class Select<T extends Option = Option> extends Node<SelectState<T>, Sele
       if (n === 0) return
       this.active = n - 1
     },
-    "select.next": (): void => {
+    "select.next": ({ count = 1 }: Pick<ActionCtx, "count"> = {}): void => {
       const n = this.#items.length
       if (n === 0) return
-      this.active += this.#direction
+      this.active += this.#direction * count
     },
     "select.page-down": (): void => {
       const n = this.#items.length
@@ -127,10 +127,10 @@ export class Select<T extends Option = Option> extends Node<SelectState<T>, Sele
       const page = Math.max(this.pageSize - 1, 1)
       this.state.active = this.#clamp(this.active - this.#direction * page)
     },
-    "select.prev": (): void => {
+    "select.prev": ({ count = 1 }: Pick<ActionCtx, "count"> = {}): void => {
       const n = this.#items.length
       if (n === 0) return
-      this.active -= this.#direction
+      this.active -= this.#direction * count
     },
   } satisfies NodeActionMap
 

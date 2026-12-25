@@ -12,7 +12,7 @@ import { Actions } from "../../tui/src/input/actions.ts"
 import { defaultActions } from "../../tui/src/input/defaults.ts"
 import { pluginReference } from "./docs-plugin.ts"
 import { settingsReference } from "./docs-settings.ts"
-import { widgetReferences } from "./docs-widgets.ts"
+import { actionBindings, widgetReferences } from "./docs-widgets.ts"
 import { workspace } from "./utils.ts"
 
 export { schemaType, settingsReference } from "./docs-settings.ts"
@@ -54,11 +54,8 @@ export async function referencePages(): Promise<Record<string, string>> {
   const actionCatalog = new Actions()
   actionCatalog.register(actions)
   for (const action of actionCatalog.list().toSorted((a, b) => a.id.localeCompare(b.id))) {
-    const bindings = action.keys?.map(
-      (binding) =>
-        `${code(binding.keys)}${binding.mode.length ? ` (${cell(binding.mode.join(", "))})` : ""}`
-    )
-    if (!bindings?.length) continue
+    const bindings = actionBindings(action)
+    if (!bindings.length) continue
     keys.push(`| ${code(action.id)} | ${bindings.join(", ")} | ${cell(action.desc ?? "")} |`)
   }
   const flags: string[] = []

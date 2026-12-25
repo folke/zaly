@@ -12,8 +12,10 @@ Defaults for `system.npm` depend on the runtime: Bun under Bun, npm under Node. 
 ## `keymap`
 
 ```ts
-keymap?: Record<string, string | Array<string>>;
+keymap?: Record<string, string | Array<string> | ActionKeySpec>;
 ```
+
+Types: [`ActionKeySpec`](#type-actionkeyspec)
 
 ## `trust`
 
@@ -687,6 +689,26 @@ Types: [`McpServerConfig`](#type-mcpserverconfig)
 MCP server definitions. A higher-priority config replaces the entire definition of a server with the same name.
 
 ## Shared types
+
+### `ActionKeySpec` {#type-actionkeyspec}
+
+```ts
+type ActionKeySpec = {
+  normal?: Array<string>;
+  insert?: Array<string>;
+  visual?: Array<string>;
+  operator?: Array<string>;
+  keys?: Array<string>;
+};
+```
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `normal` | `Array<string>` | — |  |
+| `insert` | `Array<string>` | — |  |
+| `visual` | `Array<string>` | — |  |
+| `operator` | `Array<string>` | — |  |
+| `keys` | `Array<string>` | — |  |
 
 ### `ReasoningEffort` {#type-reasoningeffort}
 

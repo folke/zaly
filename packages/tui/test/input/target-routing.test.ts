@@ -43,7 +43,7 @@ function setup() {
   return { ctx, router, vim, field, list, send }
 }
 
-test("bound selects receive Up/Down before Normal-mode Vim captures input motions", () => {
+test("bound select mappings resolve Up/Down inside Normal-mode Vim capture", () => {
   const { field, list, send } = setup()
   const capture = vi.fn()
   field.on("key-capture", capture)
@@ -53,14 +53,14 @@ test("bound selects receive Up/Down before Normal-mode Vim captures input motion
   expect(send("up")).toBe(true)
   expect(list.active).toBe(0)
   expect(field.buffer.cursor).toBe(4)
-  expect(capture).not.toHaveBeenCalled()
+  expect(capture).toHaveBeenCalledTimes(2)
 })
 
-test("j/k remain Vim motions in the input while a select is bound", () => {
+test("j/k navigate the bound select without moving the input", () => {
   const { field, list, send } = setup()
   send("j")
-  expect(field.buffer.cursor).toBe(8)
-  expect(list.active).toBe(0)
+  expect(field.buffer.cursor).toBe(4)
+  expect(list.active).toBe(1)
   send("k")
   expect(field.buffer.cursor).toBe(4)
   expect(list.active).toBe(0)
@@ -75,13 +75,14 @@ test.each(["hidden", "unmounted"] as const)("%s targets yield arrows back to Vim
   expect(list.active).toBe(0)
 })
 
-test("target priority does not promote ordinary input or global bindings ahead of capture", () => {
+test("bound action mappings outrank unrelated global action mappings", () => {
   const { ctx, field, list, send } = setup()
   const global = vi.fn()
   ctx.actions.register({ "test.global": { fn: global, keys: ["j"] } })
   list.withActions({ "test.unrelated": { fn() {}, keys: ["x"] } })
   send("j")
-  expect(field.buffer.cursor).toBe(8)
+  expect(field.buffer.cursor).toBe(4)
+  expect(list.active).toBe(1)
   expect(global).not.toHaveBeenCalled()
 })
 
@@ -94,6 +95,7 @@ test("an explicit action target never bubbles into the focused input before capt
   field.withActions({ "test.motion": ordinary })
   ctx.actions.register({ "test.motion": { keys: ["j"] } })
   send("j")
-  expect(field.buffer.cursor).toBe(8)
+  expect(field.buffer.cursor).toBe(4)
+  expect(list.active).toBe(1)
   expect(ordinary).not.toHaveBeenCalled()
 })

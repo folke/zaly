@@ -161,7 +161,10 @@ export const motions: Record<string, Motion> = {
     const start = ctx.buf.offsetAt({ column: 0, line })
     const newline = ctx.buf.text.indexOf("\n", start)
     const end = newline === -1 ? ctx.buf.length : newline
-    return { inclusive: true, position: end > start ? ctx.buf.before(end) : start }
+    return {
+      inclusive: true,
+      position: end > start && ctx.mode !== "insert" ? ctx.buf.before(end) : end,
+    }
   },
   lineStart: (ctx) => ({ position: lineRange(ctx.buf.text, ctx.cursor).start }),
   right(ctx) {

@@ -22,10 +22,8 @@ export type Accessor<T> = (() => T) & {
 };
 
 // @public (undocumented)
-export type Action<T extends ArgsOpts = ArgsOpts, N = void> = Omit<ActionDef<T, N>, "keys"> & {
+export type Action<T extends ArgsOpts = ArgsOpts, N = void> = Omit<ActionDef<T, N>, keyof ActionKeySpec> & ActionKey & {
     id: string;
-} & {
-    keys?: readonly ActionKey[];
 };
 
 // @public
@@ -35,13 +33,15 @@ export type ActionCtx<T extends ArgsOpts = ArgsOpts, N = void> = {
     readonly target?: Node;
     readonly source: "key" | "programmatic" | (string & {});
     readonly key?: RoutedKey;
+    readonly count?: number;
+    readonly explicitCount?: boolean;
     args?: ArgsResult<T>;
 } & (N extends Node ? {
     readonly node: N;
 } : {});
 
 // @public
-export interface ActionDef<T extends ArgsOpts = ArgsOpts, N = void> {
+export interface ActionDef<T extends ArgsOpts = ArgsOpts, N = void> extends ActionKeySpec {
     // (undocumented)
     args?: T;
     // (undocumented)
@@ -52,8 +52,6 @@ export interface ActionDef<T extends ArgsOpts = ArgsOpts, N = void> {
     fn?: ActionFn<T, N>;
     // (undocumented)
     hidden?: boolean;
-    // (undocumented)
-    keys?: readonly (string | ActionKeySpec)[];
     priority?: number;
     // (undocumented)
     source?: string;
@@ -71,29 +69,35 @@ export type ActionFilter = {
 // @public (undocumented)
 export type ActionFn<T extends ArgsOpts = ArgsOpts, N = void> = (ctx: ActionCtx<T, N>) => MaybePromise<unknown>;
 
+// @public
+export type ActionHint = Omit<Action, "keys"> & {
+    keys: readonly string[];
+};
+
 // @public (undocumented)
 export type ActionKey = {
-    keys: KeyPattern;
-    mode: readonly ActionMode[];
+    keys?: readonly KeyPattern[];
+    vim?: Partial<Record<VimMode, readonly string[]>>;
 };
 
 // @public (undocumented)
 export type ActionKeySpec = {
-    keys: string;
-    mode?: ActionMode | readonly ActionMode[];
-};
+    keys?: readonly string[];
+} & Partial<Record<VimMode, readonly string[]>>;
 
 // @public (undocumented)
 export type ActionMap = Record<string, ActionDef>;
-
-// @public (undocumented)
-export type ActionMode = VimMode | "none";
 
 // @public
 export class Actions extends Emitter<ActionEvents> {
     constructor(logger?: Logger);
     // (undocumented)
     bind(binding: KeyBinding): () => void;
+    bindings(target?: Node<object, {}> | undefined): {
+        action: Action;
+        node?: Node;
+        dispatch: (ctx: Partial<ActionCtx>) => boolean;
+    }[];
     delete(filter: string[] | ActionFilter): void;
     dispatch(id: string, ctx?: Partial<ActionCtx>): boolean;
     // (undocumented)
@@ -118,8 +122,8 @@ export class Actions extends Emitter<ActionEvents> {
     whichKey(opts?: {
         filter?: ActionFilter;
         node?: Node;
-        mode?: ActionMode;
-    }): Action[];
+        mode?: VimMode;
+    }): ActionHint[];
 }
 
 // @public
@@ -532,13 +536,16 @@ export interface InputController {
     attach?: (view: BufferView) => void;
     blur?: (view: BufferView) => void;
     // (undocumented)
-    capture?: (key: RoutedKey, view: BufferView) => void;
+    capture?: (key: RoutedKey, view: BufferView, context?: {
+        actions: Actions;
+        node: Node;
+    }) => void;
     readonly cursorStyle?: CursorStyle;
     // (undocumented)
     detach?: (view: BufferView) => void;
     // (undocumented)
     focus?: (view: BufferView) => void;
-    getMode?: (view: BufferView) => ActionMode;
+    getMode?: (view: BufferView) => VimMode | undefined;
     // (undocumented)
     key: (key: RoutedKey, view: BufferView) => void;
     // (undocumented)
@@ -637,7 +644,7 @@ export function isMarkdown(s: string): boolean;
 export type KeyBinding = Omit<ActionDef, "fn" | "keys"> & {
     id: string;
     fn: ActionFn;
-    keys: string | NonNullable<ActionDef["keys"]>;
+    keys?: string | NonNullable<ActionDef["keys"]>;
 };
 
 // @public (undocumented)
@@ -728,7 +735,7 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
     name: string;
     node: string;
     }> | undefined;
-    get mode(): ActionMode;
+    get mode(): VimMode | undefined;
     // (undocumented)
     mount(ctx: MountCtx): this;
     // (undocumented)

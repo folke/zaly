@@ -120,6 +120,7 @@ export function registerExtras(vim: Vim): () => void {
       [above, false],
     ] as const)
       vim.map(keys, (ctx) => ctx.api.put(ctx.view, { following, transform }), {
+        default: true,
         desc: "Put aligned lines",
         signal,
       })
@@ -127,17 +128,23 @@ export function registerExtras(vim: Vim): () => void {
 
   // Add blank lines above or below the current line
   vim.map("]<space>", (ctx) => ctx.api.operator(ctx.view, blankBelow, point), {
+    default: true,
     desc: "Add blank line below",
     signal,
   })
   vim.map("[<space>", (ctx) => ctx.api.operator(ctx.view, blankAbove, point), {
+    default: true,
     desc: "Add blank line above",
     signal,
   })
 
   // Expand paste markers into their original text
-  vim.map("zo", (ctx) => expand(ctx, false), { desc: "Expand pasted text", signal })
-  vim.map("zO", (ctx) => expand(ctx, true), { desc: "Expand all pasted text", signal })
+  vim.map("zo", (ctx) => expand(ctx, false), { default: true, desc: "Expand pasted text", signal })
+  vim.map("zO", (ctx) => expand(ctx, true), {
+    default: true,
+    desc: "Expand all pasted text",
+    signal,
+  })
 
   // Combined quote/bracket text objects, retaining ordinary Vim inner padding
   for (const [key, kind] of [
@@ -155,24 +162,26 @@ export function registerExtras(vim: Vim): () => void {
           if (range && ctx.mode === "visual") ctx.api.select(ctx.view, range)
           return range ? { range } : undefined
         },
-        { mode: ["v", "o"], signal }
+        { default: true, mode: ["v", "o"], signal }
       )
     }
   }
 
   // Preserve the caret when yanking backward, text objects, or Visual selections
   vim.map("y", (ctx) => ctx.api.operator(ctx.view, yankInPlace), {
+    default: true,
     desc: "Yank",
     mode: ["n", "v"],
     signal,
   })
 
   // Add undo break-points for prose
-  for (const c of [",", ";", "."]) vim.map(c, `${c}<c-g>u`, { mode: "i", signal })
+  for (const c of [",", ";", "."]) vim.map(c, `${c}<c-g>u`, { default: true, mode: "i", signal })
 
   // Better up/down movement for wrapped lines, unless a count is provided
   for (const key of ["j", "<Down>"]) {
     vim.map(key, (ctx) => (ctx.explicitCount ? "j" : "gj"), {
+      default: true,
       desc: "Move down",
       mode: ["n", "v"],
       signal,
@@ -180,6 +189,7 @@ export function registerExtras(vim: Vim): () => void {
   }
   for (const key of ["k", "<Up>"]) {
     vim.map(key, (ctx) => (ctx.explicitCount ? "k" : "gk"), {
+      default: true,
       desc: "Move up",
       mode: ["n", "v"],
       signal,
@@ -192,18 +202,18 @@ export function registerExtras(vim: Vim): () => void {
     (ctx) => {
       ctx.api.moveLines(ctx.view, ctx.count)
     },
-    { desc: "Move lines down", mode: ["n", "v"], signal }
+    { default: true, desc: "Move lines down", mode: ["n", "v"], signal }
   )
   vim.map(
     "<A-k>",
     (ctx) => {
       ctx.api.moveLines(ctx.view, -ctx.count)
     },
-    { desc: "Move lines up", mode: ["n", "v"], signal }
+    { default: true, desc: "Move lines up", mode: ["n", "v"], signal }
   )
 
   // Keep visual selection after indenting/unindenting
-  vim.map(">", ">gv", { desc: "Indent and reselect", mode: "v", signal })
-  vim.map("<lt>", "<lt>gv", { desc: "Unindent and reselect", mode: "v", signal })
+  vim.map(">", ">gv", { default: true, desc: "Indent and reselect", mode: "v", signal })
+  vim.map("<lt>", "<lt>gv", { default: true, desc: "Unindent and reselect", mode: "v", signal })
   return () => ac.abort()
 }

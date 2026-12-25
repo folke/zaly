@@ -5,10 +5,12 @@ import type { VimContext } from "./types.ts"
 import { graphemes } from "../input/buffer.ts"
 
 /** Vim's caret on a tab occupies its last display cell, unless a motion retains another column. */
-export function cursorColumn(ctx: Pick<VimContext, "buf" | "view" | "offset" | "column">): number {
+export function cursorColumn(
+  ctx: Pick<VimContext, "buf" | "view" | "offset" | "column" | "mode">
+): number {
   if (ctx.column !== undefined) return ctx.column
   const column = ctx.view.logicalMotion(ctx.offset, 0).column
-  return ctx.buf.text[ctx.offset] === "\t"
+  return ctx.mode !== "insert" && ctx.buf.text[ctx.offset] === "\t"
     ? column + ctx.view.tabWidth - (column % ctx.view.tabWidth) - 1
     : column
 }

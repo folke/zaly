@@ -17,7 +17,7 @@ test("which-key follows focused Input mode and focus changes even while listing 
     .bind(field)
     .mount(mount)
   mount.actions.register({
-    "select.next": { desc: "Next item", keys: ["down", { keys: "j", mode: "normal" }] },
+    "select.next": { desc: "Next item", keys: ["down"], normal: ["j"], insert: ["<Down>"] },
   })
   const hint = whichKey({ node: list, filter: () => true }).mount(mount)
   const render = createCtx({ width: 80 })
@@ -30,7 +30,8 @@ test("which-key follows focused Input mode and focus changes even while listing 
     expect(await output()).toContain("<j>")
     vim.api.setMode(field.view, "insert")
     expect(await output()).not.toContain("<j>")
-    expect(await output()).toContain("<down>")
+    expect(await output()).toContain("<Down>")
+    expect(await output()).not.toContain("<<Down>>")
     vim.api.setMode(field.view, "normal")
     expect(await output()).toContain("<j>")
     plain.focus()

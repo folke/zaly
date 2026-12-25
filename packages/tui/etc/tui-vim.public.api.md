@@ -94,7 +94,10 @@ export class Vim {
     // (undocumented)
     readonly opt: VimOpt;
     // (undocumented)
-    resolve(sequence: readonly string[], mode: VimMode, builtin?: boolean): {
+    resolve(sequence: readonly string[], mode: VimMode, builtin?: boolean, actionMaps?: readonly (VimMap & {
+        sequence: readonly string[];
+        node?: Node;
+    })[]): {
         exact?: VimMap;
         prefix: boolean;
         timeout: boolean;
@@ -201,6 +204,7 @@ export function vimKeys(keys: string): string[];
 
 // @public (undocumented)
 export type VimMap = {
+    readonly default?: boolean;
     readonly id: number;
     readonly keys: string;
     readonly mode: VimMode;
@@ -211,6 +215,7 @@ export type VimMap = {
 
 // @public (undocumented)
 export type VimMapOptions = {
+    default?: boolean;
     signal?: AbortSignal;
     mode?: VimModeName | readonly VimModeName[];
     remap?: boolean;

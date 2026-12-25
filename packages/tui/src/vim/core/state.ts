@@ -1,4 +1,5 @@
 import type { Emitter } from "@zaly/shared"
+import type { Node } from "../../core/node.ts"
 import type { Signal } from "../../core/reactive.ts"
 import type { TextBuffer } from "../../input/buffer.ts"
 import type { BufferView } from "../../input/view.ts"
@@ -105,6 +106,7 @@ export type VimShared = {
 }
 
 export type VimTarget = {
+  actionMaps?: readonly (VimMap & { sequence: readonly string[]; node?: Node })[]
   vim: Vim
   view: BufferView
   state: VimViewState

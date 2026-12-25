@@ -2,24 +2,35 @@
 
 ## Mode-aware shortcuts
 
-Action key entries can restrict keyboard matching to editor modes:
+Actions declare ordinary shortcuts in `keys` and Vim mappings in mode fields:
 
 ```ts
 api.ui.registerAction({
   id: "example.next",
-  keys: ["down", { keys: "j", mode: "normal" }],
+  keys: ["down"],
+  normal: ["j", "<Down>"],
+  insert: ["<Down>"],
   fn: () => {
     /* ... */
   },
 })
 ```
 
-Modes are `normal`, `insert`, `visual`, `operator`, and `none` (non-modal input).
-Plain key strings apply in every mode. Conditions apply only to keyboard
-matching; `api.ui.execAction()` still dispatches the action programmatically in
-any mode. `/help` shows a mode column with Vim enabled; without Vim it omits that
-column and shows only unrestricted/non-modal shortcuts. Commands remain listed
-even when they have no applicable shortcut.
+Mode fields are `normal`, `insert`, `visual`, and `operator`; their strings use
+Vim notation, including sequences and `<leader>`. Supplying any mode field fully
+defines the action's Vim bindings: omitted modes have no binding. Without mode
+fields, `keys` also supplies single-key mappings in every Vim mode. Empty arrays
+explicitly disable bindings.
+
+Vim resolves action mappings together with its other mappings. Node actions
+(bound widgets, then the focus chain) precede ordinary user/plugin Vim mappings,
+which precede non-node actions, fallback mappings such as extras, and built-ins. Literal input such as the
+character after `f` bypasses mappings. Handlers receive Vim's `ctx.count` and
+`ctx.explicitCount` when invoked through a Vim mapping.
+
+`api.ui.execAction()` remains available in every mode. `/help` shows Vim mappings
+and a mode column with Vim enabled; without Vim it shows ordinary `keys` and no
+mode column. Commands remain listed even without an applicable shortcut.
 
 ## Transcript widgets
 

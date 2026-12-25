@@ -4,6 +4,7 @@
 
 ```ts
 
+import { ActionKeySpec } from '@zaly/tui';
 import { DeepPartial } from '@zaly/shared';
 import { Emitter } from '@zaly/shared';
 import { JsonFile } from '@zaly/shared/json';
@@ -52,7 +53,7 @@ export class ConfigFile<T extends ConfigScope = ConfigScope> extends JsonFile<Co
 
 // @public (undocumented)
 export type ConfigInput = Omit<Config, "keymap"> & {
-    keymap?: Record<string, string | string[]>;
+    keymap?: Record<string, string | string[] | ActionKeySpec>;
 };
 
 // @public (undocumented)
@@ -281,7 +282,7 @@ export type ResolvedConfig = {
         write?: PathRules;
     };
     packs?: string[];
-    keymap?: Record<string, KeyPatterns>;
+    keymap?: Record<string, KeyPatterns | ActionKeySpec>;
     resources?: Record<string, ResourceFilter>;
     bash: {
         env?: Record<string, string>;

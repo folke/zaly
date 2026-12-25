@@ -1,139 +1,308 @@
-import type { Node } from "../../src/core/node.ts"
-import type { RoutedKey } from "../../src/input/router.ts"
+import type { InputRouter } from "../../src/input/router.ts"
 
 import { afterEach, expect, test, vi } from "vitest"
-import { Actions } from "../../src/input/actions.ts"
 import { defaultInputController } from "../../src/input/controller.ts"
-import { Vim } from "../../src/vim/index.ts"
+import { defaultActions } from "../../src/input/defaults.ts"
+import { Vim, registerExtras } from "../../src/vim/index.ts"
 import { input } from "../../src/widgets/input.ts"
 import { select } from "../../src/widgets/select.ts"
-import { text } from "../../src/widgets/text.ts"
 import { mockMountCtx } from "../renderer/mock.ts"
 
 const cleanups: (() => void)[] = []
 afterEach(() => {
   for (const cleanup of cleanups.splice(0).toReversed()) cleanup()
 })
-function setup() {
-  const actions = new Actions()
-  let focused: Node | undefined
-  actions.setTargetResolver(() => focused)
-  const mount = <N extends Node>(node: N) => {
-    node.mount(mockMountCtx("ui", { actions }))
-    cleanups.push(() => node.unmount())
-    return node
-  }
-  return {
-    actions,
-    mount,
-    focus(node?: Node) {
-      focused = node
-    },
-  }
-}
-function key(pattern: string): RoutedKey {
-  return {
-    alt: false,
-    ctrl: false,
-    meta: false,
-    name: pattern,
-    pattern,
-    shift: false,
-    stopped: false,
-    stop() {
-      this.stopped = true
-    },
-  }
-}
 
-test("action mode follows the target Input's own controller rather than global Vim focus", () => {
-  const h = setup()
-  const vim = new Vim()
-  const first = h.mount(input({ controller: vim.controller() }))
-  const second = h.mount(input({ controller: vim.controller() }))
+function setup(extras = false) {
+  const ctx = mockMountCtx()
+  ctx.actions.register(defaultActions)
+  const router = ctx.input.events as InputRouter
+  const vim = new Vim({ opt: { leader: "," } })
+  if (extras) registerExtras(vim)
+  const field = input({
+    value: "one j two\nthree\nfour",
+    cursor: 0,
+    controller: vim.controller(),
+  }).mount(ctx)
+  const list = select({ items: Array.from({ length: 10 }, (_, i) => ({ text: String(i) })) })
+    .bind(field)
+    .mount(ctx)
+  field.focus()
   cleanups.push(() => {
-    first.buffer.remove()
-    second.buffer.remove()
+    list.unmount()
+    field.unmount()
+    field.buffer.remove()
   })
-  vim.api.setMode(first.view, "insert")
-  second.controller.focus?.(second.view)
+  const send = (keys: string[]) => {
+    for (const name of keys)
+      router.dispatch({
+        type: "key",
+        event: {
+          name,
+          text: name.length === 1 ? name : undefined,
+          alt: false,
+          ctrl: false,
+          meta: false,
+          shift: false,
+        },
+      })
+  }
+  return { ctx, vim, field, list, send }
+}
+
+test("single j/k actions and counted actions use the Vim resolver with extras", () => {
+  const { field, list, send } = setup(true)
+  send(["j"])
+  expect(list.active).toBe(1)
+  expect(field.buffer.cursor).toBe(0)
+  send(["3", "j"])
+  expect(list.active).toBe(4)
+  send(["2", "k"])
+  expect(list.active).toBe(2)
+})
+
+test("action mappings cannot steal a key from a built-in sequence or literal input", async () => {
+  const { field, list, vim, send } = setup()
+  send(["g", "j"])
+  expect(field.buffer.cursor).toBe(10)
+  expect(list.active).toBe(0)
+  field.buffer.cursor = 0
+  send(["f", "j"])
+  await vim.waitForIdle()
+  expect(field.buffer.cursor).toBe(4)
+  expect(list.active).toBe(0)
+})
+
+test("leader mappings share live leader expansion, counts, and cancellation", () => {
+  const { ctx, vim, field, send } = setup()
+  const run = vi.fn()
+  ctx.actions.register({ "test.help": { normal: ["<leader>h"], fn: run } })
+  send([",", "h"])
+  expect(run).toHaveBeenLastCalledWith(
+    expect.objectContaining({ count: 1, explicitCount: false, target: field, source: "key" })
+  )
+  send(["3", ",", "h"])
+  expect(run).toHaveBeenLastCalledWith(expect.objectContaining({ count: 3, explicitCount: true }))
+  send([",", "esc", "h"])
+  expect(run).toHaveBeenCalledTimes(2)
+  vim.opt.leader = " "
+  send([" ", "h"])
+  expect(run).toHaveBeenCalledTimes(3)
+})
+
+test("Escape first exits Insert or cancels a prefix, then closes the bound select", () => {
+  const { field, list, vim, send } = setup()
+  const close = vi.fn()
+  list.on("close", close)
+  vim.api.setMode(field.view, "insert")
+  send(["esc"])
   expect(vim.mode).toBe("normal")
-  expect(first.mode).toBe("insert")
-  expect(second.mode).toBe("normal")
-  const normal = vi.fn()
-  const ordinary = vi.fn()
-  h.actions.bind({ id: "normal", keys: [{ keys: "j", mode: "normal" }], fn: normal })
-  h.actions.bind({ id: "ordinary", keys: [{ keys: "j", mode: "none" }], fn: ordinary })
-  h.focus(first)
-  expect(h.actions.dispatchKey(key("j"))).toBe(false)
-  h.focus(second)
-  expect(h.actions.dispatchKey(key("j"))).toBe(true)
-  expect(normal).toHaveBeenCalledOnce()
-  first.controller = defaultInputController
-  h.focus(first)
-  expect(first.mode).toBe("none")
-  expect(h.actions.dispatchKey(key("j"))).toBe(true)
-  expect(ordinary).toHaveBeenCalledOnce()
+  expect(close).not.toHaveBeenCalled()
+  send(["g", "esc"])
+  expect(close).not.toHaveBeenCalled()
+  send(["esc"])
+  expect(close).toHaveBeenCalledOnce()
 })
 
-test("unrestricted keys work in every mode; mode filtering never restricts programmatic dispatch", () => {
-  const h = setup()
-  const vim = new Vim()
-  const field = h.mount(input({ controller: vim.controller() }))
-  cleanups.push(() => field.buffer.remove())
-  h.focus(field)
-  const next = vi.fn()
-  h.actions.bind({ id: "next", keys: ["down", { keys: "j", mode: "normal" }], fn: next })
-  expect(h.actions.dispatchKey(key("j"))).toBe(true)
-  vim.api.setMode(field.view, "insert")
-  expect(h.actions.dispatchKey(key("j"))).toBe(false)
-  expect(h.actions.dispatchKey(key("down"))).toBe(true)
-  expect(h.actions.dispatch("next")).toBe(true)
-  expect(next).toHaveBeenCalledTimes(3)
-  h.focus(h.mount(text("not an editor")))
-  expect(h.actions.dispatchKey(key("j"))).toBe(false)
-  expect(h.actions.dispatchKey(key("down"))).toBe(true)
+test("ordinary bindings work without Vim and omitted Vim modes have no fallback", () => {
+  const { ctx, field, send } = setup()
+  const run = vi.fn()
+  field.withActions({ "test.action": run })
+  ctx.actions.register({ "test.action": { keys: ["x"], normal: [] } })
+  send(["x"])
+  expect(run).not.toHaveBeenCalled()
+  field.controller = defaultInputController
+  send(["x"])
+  expect(run).toHaveBeenCalledOnce()
 })
 
-test("which-key enumerates a bound widget but filters by the focused input's live mode", () => {
-  const h = setup()
-  const vim = new Vim()
-  const field = h.mount(input({ controller: vim.controller() }))
-  cleanups.push(() => field.buffer.remove())
-  const list = h.mount(select({ items: [{ text: "one" }] }).bind(field))
-  h.actions.register({ "select.next": { keys: ["down", { keys: "j", mode: "normal" }] } })
-  h.focus(field)
+test("which-key uses the queried target's controller and deduplicates active mode bindings", () => {
+  const { ctx, field, list, vim } = setup()
   const next = () =>
-    h.actions.whichKey({ node: list }).find((action) => action.id === "select.next")
-  expect(next()?.keys).toEqual([
-    { keys: "down", mode: [] },
-    { keys: "j", mode: ["normal"] },
-  ])
+    ctx.actions.whichKey({ node: list }).find((action) => action.id === "select.next")
+  expect(next()?.keys).toEqual(["j", "<Down>"])
   vim.api.setMode(field.view, "insert")
-  expect(next()?.keys).toEqual([{ keys: "down", mode: [] }])
-  expect(
-    h.actions.whichKey({ mode: "normal", node: list }).find((action) => action.id === "select.next")
-      ?.keys
-  ).toHaveLength(2)
+  expect(next()?.keys).toEqual(["<Down>"])
+  field.controller = defaultInputController
+  expect(next()?.keys).toEqual(["down"])
 })
 
-test("which-key suppresses claimed keys across and within actions without hiding other modes", () => {
-  const h = setup()
-  h.actions.register({
-    low: { keys: ["j", "j", "k"], priority: 0 },
-    high: { keys: [{ keys: "j", mode: "normal" }], priority: 1 },
+test("which-key deduplicates canonical Vim sequences across aliases and actions", () => {
+  const { ctx } = setup()
+  ctx.actions.register({
+    "hint.high": { priority: 1, normal: ["<Down>", "<down>"] },
+    "hint.low": { normal: ["<down>", "j"] },
   })
   expect(
-    h.actions
-      .whichKey({ mode: "normal" })
-      .map((action) => [action.id, action.keys?.map((binding) => binding.keys)])
+    ctx.actions.whichKey({ filter: { id: /^hint\./ } }).map((action) => [action.id, action.keys])
   ).toEqual([
-    ["high", ["j"]],
-    ["low", ["k"]],
+    ["hint.high", ["<Down>"]],
+    ["hint.low", ["j"]],
   ])
-  expect(
-    h.actions
-      .whichKey({ mode: "none" })
-      .map((action) => [action.id, action.keys?.map((binding) => binding.keys)])
-  ).toEqual([["low", ["j", "k"]]])
+})
+
+test("user mappings override global actions; node actions win and nonrecursive RHSs use builtins", () => {
+  const { ctx, field, list, vim, send } = setup(true)
+  const global = vi.fn()
+  ctx.actions.register({ global: { normal: ["l"], fn: global } })
+  vim.map("Q", "j")
+  vim.map("l", () => ({ position: { line: 1, column: 0 } }))
+  send(["Q"])
+  expect(field.buffer.cursor).toBe(10)
+  expect(list.active).toBe(0)
+  field.buffer.cursor = 0
+  send(["l"])
+  expect(field.buffer.cursor).toBe(10)
+  expect(global).not.toHaveBeenCalled()
+  send(["j"])
+  expect(list.active).toBe(1)
+  expect(field.buffer.cursor).toBe(10)
+})
+
+test.each(["j", "k", "down", "up"])("%s navigates the bound select with extras enabled", (key) => {
+  const { field, list, send } = setup(true)
+  list.active = 4
+  send([key])
+  expect(list.active).toBe(key === "j" || key === "down" ? 5 : 3)
+  expect(field.buffer.cursor).toBe(0)
+})
+
+test("mapping layers prefer node actions, user maps, globals, defaults, then builtins", () => {
+  const { ctx, field, list, vim, send } = setup()
+  const global = vi.fn()
+  const user = vi.fn()
+  const offDefault = vim.map("j", "l", { default: true })
+  const offGlobal = ctx.actions.register({ global: { normal: ["j"], fn: global } })
+  const offUser = vim.map("j", user)
+  send(["j"])
+  expect(list.active).toBe(1)
+  expect(user).not.toHaveBeenCalled()
+  list.hide()
+  send(["j"])
+  expect(user).toHaveBeenCalledOnce()
+  expect(global).not.toHaveBeenCalled()
+  offUser()
+  send(["j"])
+  expect(global).toHaveBeenCalledOnce()
+  expect(field.buffer.cursor).toBe(0)
+  offGlobal()
+  send(["j"])
+  expect(field.buffer.cursor).toBe(1)
+  offDefault()
+  send(["j"])
+  expect(field.buffer.cursor).toBe(11)
+})
+
+test("toggling extras does not replace existing user overrides", () => {
+  const { list, vim, send } = setup()
+  list.hide()
+  const user = vi.fn()
+  vim.map("j", user)
+  const off = registerExtras(vim)
+  send(["j"])
+  off()
+  send(["j"])
+  registerExtras(vim)
+  send(["j"])
+  expect(user).toHaveBeenCalledTimes(3)
+})
+
+test.each(["right", "end"])("Insert %s reaches the position after the final grapheme", (key) => {
+  const { field, list, vim, send } = setup(true)
+  list.hide()
+  for (const text of ["abc", "abc\ndef", "a😀"]) {
+    field.buffer.load(text, text.startsWith("a😀") ? 1 : 2)
+    vim.api.setMode(field.view, "insert")
+    send([key, "X"])
+    expect(field.text).toBe(text === "abc\ndef" ? "abcX\ndef" : `${text}X`)
+  }
+})
+
+test("Insert vertical motion preserves the desired column past a short line", () => {
+  const { field, list, vim, send } = setup(true)
+  list.hide()
+  field.buffer.load("ab\nx\nabcd", 2)
+  vim.api.setMode(field.view, "insert")
+  send(["down"])
+  expect(field.buffer.cursor).toBe(4)
+  send(["down"])
+  expect(field.buffer.cursor).toBe(7)
+  send(["X"])
+  expect(field.text).toBe("ab\nx\nabXcd")
+})
+
+test("native Insert arrows bypass ordinary input actions", () => {
+  const { field, list, vim, send } = setup(true)
+  list.hide()
+  const right = vi.spyOn(field.actions, "input.cursorRight")
+  const down = vi.spyOn(field.actions, "input.cursorDown")
+  vim.api.setMode(field.view, "insert")
+  send(["right", "down"])
+  expect(field.buffer.cursor).toBe(11)
+  expect(right).not.toHaveBeenCalled()
+  expect(down).not.toHaveBeenCalled()
+})
+
+test("explicit editing opt-outs keep cursor actions out of every Vim mode", () => {
+  const { ctx } = setup()
+  for (const id of [
+    "input.cursorDown",
+    "input.cursorUp",
+    "input.cursorLeft",
+    "input.cursorRight",
+    "input.cursorLineStart",
+    "input.cursorLineEnd",
+  ]) {
+    const action = ctx.actions.get(id)!
+    expect(action.keys?.length).toBeGreaterThan(0)
+    expect(action.vim).toEqual({ insert: [] })
+  }
+})
+
+test("Insert Ctrl-E copies from below rather than invoking ordinary End", () => {
+  const { ctx, field, list, vim } = setup()
+  list.hide()
+  field.buffer.load("abc\nXYZ", 1)
+  vim.api.setMode(field.view, "insert")
+  ;(ctx.input.events as InputRouter).dispatch({
+    type: "key",
+    event: {
+      name: "e",
+      ctrl: true,
+      alt: false,
+      meta: false,
+      shift: false,
+    },
+  })
+  expect(field.text).toBe("aYbc\nXYZ")
+  expect(field.buffer.cursor).toBe(2)
+})
+
+test("ordinary modified-angle bindings become single Vim chords", () => {
+  const { ctx } = setup()
+  const run = vi.fn()
+  ctx.actions.register({ bracket: { keys: ["ctrl->"], fn: run } })
+  ;(ctx.input.events as InputRouter).dispatch({
+    type: "key",
+    event: {
+      name: ">",
+      ctrl: true,
+      alt: false,
+      meta: false,
+      shift: false,
+    },
+  })
+  expect(run).toHaveBeenCalledOnce()
+})
+
+test("unregistering a Vim action restores builtins without stale mappings", () => {
+  const { ctx, field, send } = setup()
+  const run = vi.fn()
+  const off = ctx.actions.register({ test: { normal: ["l"], fn: run } })
+  send(["l"])
+  expect(run).toHaveBeenCalledOnce()
+  expect(field.buffer.cursor).toBe(0)
+  off()
+  send(["l"])
+  expect(field.buffer.cursor).toBe(1)
 })

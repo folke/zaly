@@ -12,8 +12,8 @@ export default defineRoutes({
         return {
           params: { widget: basename(file, ".md") },
           content: markdown.replace(
-            /\]\(\.\.\/((?:guide|demos)\/[\w-]+)\)/g,
-            "](https://github.com/folke/zaly/blob/main/packages/tui/docs/$1.md)"
+            /\]\(\.\.\/((?:guide|demos)\/[\w-]+)(#[^)]+)?\)/g,
+            "](https://github.com/folke/zaly/blob/main/packages/tui/docs/$1.md$2)"
           ),
         }
       })

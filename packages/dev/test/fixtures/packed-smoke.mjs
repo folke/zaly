@@ -503,6 +503,7 @@ const inheritedA = createInput().mount(globalInputRenderer.mountCtx("ui"))
 const inheritedB = createInput().mount(globalInputRenderer.mountCtx("overlay"))
 try {
   const sharedVim = new Vim({ opt: { initialmode: "insert" } })
+  registerExtras(sharedVim)
   globalInputRenderer.input.controllerFactory = () => sharedVim.controller()
   assert.notEqual(inheritedA.controller, defaultInputController)
   assert.notEqual(inheritedA.controller, inheritedB.controller)
@@ -514,7 +515,7 @@ try {
   const modeOff = globalInputRenderer.actions.bind({
     id: "mode.probe",
     fn: () => modeHits++,
-    keys: [{ keys: "j", mode: "normal" }],
+    normal: ["j"],
   })
   const modeKey = {
     name: "j",
@@ -529,23 +530,47 @@ try {
       this.stopped = true
     },
   }
-  assert.equal(globalInputRenderer.actions.dispatchKey(modeKey), false)
+  globalInputRenderer.input.dispatch({ type: "key", event: modeKey })
+  assert.equal(modeHits, 0)
   sharedVim.api.setMode(inheritedA.view, "normal")
   assert.equal(inheritedA.mode, "normal")
-  assert.equal(globalInputRenderer.actions.dispatchKey(modeKey), false)
+  globalInputRenderer.input.dispatch({ type: "key", event: modeKey })
+  assert.equal(modeHits, 0)
   inheritedA.focus()
-  assert.equal(globalInputRenderer.actions.dispatchKey(modeKey), true)
+  globalInputRenderer.input.dispatch({ type: "key", event: modeKey })
   assert.equal(modeHits, 1)
   sharedVim.api.setMode(inheritedA.view, "insert")
-  assert.equal(globalInputRenderer.actions.dispatchKey(modeKey), false)
+  globalInputRenderer.input.dispatch({ type: "key", event: modeKey })
+  assert.equal(modeHits, 1)
   assert.equal(globalInputRenderer.actions.dispatch("mode.probe"), true)
   assert.equal(modeHits, 2)
-  assert.deepEqual(globalInputRenderer.actions.get("mode.probe").keys, [
-    { keys: "j", mode: ["normal"] },
-  ])
+  assert.equal(globalInputRenderer.actions.get("mode.probe").keys, undefined)
+  assert.deepEqual(globalInputRenderer.actions.get("mode.probe").vim, { normal: ["j"] })
   modeOff()
+  const { select: createSelect } = await import("@zaly/tui/widgets/select")
+  const navigation = createSelect({ items: [{ text: "one" }, { text: "two" }] })
+    .bind(inheritedA)
+    .mount(globalInputRenderer.mountCtx("overlay"))
+  try {
+    inheritedA.buffer.load("one\ntwo", 0)
+    sharedVim.api.setMode(inheritedA.view, "normal")
+    globalInputRenderer.input.dispatch({ type: "key", event: modeKey })
+    assert.equal(navigation.active, 1)
+    assert.equal(inheritedA.buffer.cursor, 0)
+  } finally {
+    navigation.unmount()
+  }
+  inheritedA.buffer.load("abc", 2)
+  sharedVim.api.setMode(inheritedA.view, "insert")
+  globalInputRenderer.input.dispatch({
+    type: "key",
+    event: { ...modeKey, name: "right", text: undefined },
+  })
+  assert.equal(inheritedA.buffer.cursor, 3)
+  globalInputRenderer.input.dispatch({ type: "key", event: { ...modeKey, name: "X", text: "X" } })
+  assert.equal(inheritedA.text, "abcX")
   inheritedA.controller = defaultInputController
-  assert.equal(inheritedA.mode, "none")
+  assert.equal(inheritedA.mode, undefined)
   assert.equal(inheritedA.controller, defaultInputController)
   inheritedA.controller = undefined
   assert.notEqual(inheritedA.controller, defaultInputController)

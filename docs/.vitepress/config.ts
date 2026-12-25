@@ -73,6 +73,7 @@ export default defineConfig<DefaultTheme.Config & { runtime: { bun: string; node
           { text: "Permissions", link: "/config/permissions" },
           { text: "MCP Servers", link: "/config/mcp" },
           { text: "Resources & Appearance", link: "/config/resources" },
+          { text: "Vim Mode", link: "/config/vim" },
         ],
       },
       {

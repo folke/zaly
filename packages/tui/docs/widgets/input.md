@@ -94,8 +94,10 @@ unchanged factory reuses their cached adapter. Explicit overrides are unaffected
 
 A controller has synchronous key hooks and optional replacement cleanup:
 
-- Optional `capture(key, view)` runs after bound action targets but before ordinary
-  input action bindings. Call `key.stop()` to prevent later dispatch and bubbling.
+- Optional `capture(key, view, context)` runs before ordinary input action
+  bindings. For ordinary input, bound action targets run first. Modal controllers
+  own action mapping resolution instead; `context` supplies the action registry
+  and input node when mounted. Call `key.stop()` to prevent later dispatch and bubbling.
 - `key(key, view)` runs when a key reaches the input's ordinary key listener,
   after node action bindings. Leaving it unconsumed permits normal bubbling.
 - Optional `detach(view)` runs when `input.controller` is replaced, so a
@@ -104,7 +106,7 @@ A controller has synchronous key hooks and optional replacement cleanup:
   loses focus or the widget unmounts, without changing its editing mode.
 
 Controllers can expose `getMode(view)` for mode-aware action keys. `input.mode`
-is readonly and derives from the current controller, falling back to `none` for
+is readonly and derives from the current controller, returning `undefined` for
 ordinary input. Vim reports the individual view's live mode, independent of
 which Vim input has global focus. See [mode-aware bindings](../guide/input#mode-aware-key-bindings).
 
@@ -566,6 +568,12 @@ const remove = vim.map("ic", ({ buf }) => ({
 ```
 
 Modes accept `n/i/v/o` or `normal/insert/visual/operator`. Omitted mode means Normal only.
+Mapping precedence is node actions (bound targets, then the focus chain), ordinary
+user mappings, non-node actions, fallback mappings, then built-ins. Set
+`{ default: true }` for a fallback below action bindings and ordinary mappings;
+`registerExtras()` uses this option. Within a mapping layer, later registrations
+win for identical key sequences. Nonrecursive right-hand sides still execute
+built-ins only, excluding extras and action bindings.
 Key notation supports literal sequences, `<ctrl-c>`/`<C-c>`, `<esc>`, `<space>`,
 and symbolic `<leader>`; changing the leader updates existing mappings.
 Angle-bracket keys use the same [modifier and alias rules](../guide/input#key-patterns)
@@ -776,19 +784,19 @@ export type InputEvents = BaseEvents & {
 
 | Action | Description | Command | Default keys |
 | --- | --- | --- | --- |
-| `input.cursorDown` | move cursor down one line | — | `down` |
-| `input.cursorLeft` | move cursor left | — | `left` |
-| `input.cursorLineEnd` | jump to end of current line | — | `end`, `ctrl-e` |
-| `input.cursorLineStart` | jump to start of current line | — | `home`, `ctrl-a` |
-| `input.cursorRight` | move cursor right | — | `right` |
-| `input.cursorUp` | move cursor up one line | — | `up` |
-| `input.deleteCharBack` | delete the character before the cursor | — | `backspace` |
-| `input.deleteCharForward` | delete the character at the cursor | — | `delete` |
-| `input.deleteWordBack` | delete the word before the cursor | — | `ctrl-w` |
-| `input.insertNewline` | insert a newline at the cursor (copies leading indent) | — | `shift-enter`, `alt-enter`, `ctrl-j` |
-| `input.insertTab` | insert an indent (two spaces) at the cursor | — | `tab` |
-| `input.paste` | paste text from the system clipboard, or attach a pasted image | — | `ctrl-v`, `alt-v` |
-| `input.redo` | redo the last undone input edit | — | `ctrl-.` |
-| `input.submit` | submit the current value | — | `enter` |
-| `input.undo` | undo the last input edit | — | `ctrl--`, `ctrl-_` |
+| `input.cursorDown` | move cursor down one line | — | `down` (non-Vim) |
+| `input.cursorLeft` | move cursor left | — | `left` (non-Vim) |
+| `input.cursorLineEnd` | jump to end of current line | — | `end` (non-Vim), `ctrl-e` (non-Vim) |
+| `input.cursorLineStart` | jump to start of current line | — | `home` (non-Vim), `ctrl-a` (non-Vim) |
+| `input.cursorRight` | move cursor right | — | `right` (non-Vim) |
+| `input.cursorUp` | move cursor up one line | — | `up` (non-Vim) |
+| `input.deleteCharBack` | delete the character before the cursor | — | `backspace` (non-Vim), `<BS>` (insert) |
+| `input.deleteCharForward` | delete the character at the cursor | — | `delete` (non-Vim), `<Del>` (insert) |
+| `input.deleteWordBack` | delete the word before the cursor | — | `ctrl-w` (non-Vim), `<C-w>` (insert) |
+| `input.insertNewline` | insert a newline at the cursor (copies leading indent) | — | `shift-enter` (non-Vim), `alt-enter` (non-Vim), `ctrl-j` (non-Vim), `<shift-enter>` (normal, insert, visual, operator), `<alt-enter>` (normal, insert, visual, operator), `<ctrl-j>` (normal, insert, visual, operator) |
+| `input.insertTab` | insert an indent (two spaces) at the cursor | — | `tab` (non-Vim), `<tab>` (normal, insert, visual, operator) |
+| `input.paste` | paste text from the system clipboard, or attach a pasted image | — | `ctrl-v` (non-Vim), `alt-v` (non-Vim), `<ctrl-v>` (normal, insert, visual, operator), `<alt-v>` (normal, insert, visual, operator) |
+| `input.redo` | redo the last undone input edit | — | `ctrl-.` (non-Vim), `<ctrl-.>` (normal, insert, visual, operator) |
+| `input.submit` | submit the current value | — | `enter` (non-Vim), `<enter>` (normal, insert, visual, operator) |
+| `input.undo` | undo the last input edit | — | `ctrl--` (non-Vim), `ctrl-_` (non-Vim), `<ctrl-->` (normal, insert, visual, operator), `<ctrl-_>` (normal, insert, visual, operator) |
 <!-- widget-reference:end -->

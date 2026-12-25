@@ -1,9 +1,10 @@
 import type { MaybePromise } from "@zaly/shared"
 import type { TryResult } from "@zaly/shared/logger"
-import type { ActionCtx, ActionDef, ActionMode, NodeActionMap } from "../input/actions.ts"
+import type { ActionCtx, ActionDef, NodeActionMap } from "../input/actions.ts"
 import type { RoutedKey, RoutedPaste } from "../input/router.ts"
 import type { SurfaceType } from "../renderer/renderer.ts"
 import type { CursorStyle } from "../renderer/terminal.ts"
+import type { VimMode } from "../vim/types.ts"
 import type { MountCtx, RenderCtx } from "./ctx.ts"
 import type { Ref, Signal, SignalStore } from "./reactive.ts"
 import type { Layout, State } from "./state.ts"
@@ -130,9 +131,8 @@ export abstract class Node<T extends object = object, E extends {} = {}> extends
   }
 
   /** Effective keyboard mode; ordinary nodes have no modal editor. */
-  // oxlint-disable-next-line typescript/class-literal-property-style -- Controllers override this with a reactive accessor.
-  get mode(): ActionMode {
-    return "none"
+  get mode(): VimMode | undefined {
+    return undefined
   }
 
   protected get logger() {

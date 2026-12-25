@@ -14,6 +14,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { expect, test, vi } from "vitest"
 import { mockMountCtx } from "../../tui/test/renderer/mock.ts"
+import { appActions } from "../src/app/actions.ts"
 import { createComposer } from "../src/app/composer.ts"
 import { createAppInput } from "../src/app/input.ts"
 
@@ -497,6 +498,70 @@ test("extras toggle live without recreating Vim, duplicating maps, or deleting p
   field.unmount()
   field.buffer.remove()
 })
+
+test("application controls do not override native Vim editing keys", async () => {
+  const { app } = await fixture({ enabled: true })
+  const composer = await createComposer(app)
+  const ctx = app.renderer.mountCtx("ui")
+  ctx.actions.register(appActions({ app }))
+  const copy = vi.fn()
+  ctx.actions.register({ "app.copy": { fn: copy } })
+  const field = composer.ui.mount(ctx)
+  field.replace("XYZ\nabc", 5)
+  field.focus()
+  const send = (name: string) =>
+    app.renderer.input.dispatch({
+      type: "key",
+      event: {
+        name,
+        ctrl: true,
+        alt: false,
+        meta: false,
+        shift: false,
+      },
+    })
+  send("y")
+  expect(field.text).toBe("XYZ\naYbc")
+  expect(copy).not.toHaveBeenCalled()
+  field.replace("abc\nXYZ", 1)
+  send("e")
+  expect(field.text).toBe("aYbc\nXYZ")
+  field.unmount()
+  field.buffer.remove()
+})
+
+test.each(["insert", "normal"] as const)(
+  "composer Ctrl-U/Ctrl-D scroll the stream in Vim %s mode",
+  async (mode) => {
+    const { app } = await fixture({ enabled: true, opt: { initialmode: mode } })
+    const stream = { scrollUp: vi.fn(), scrollDown: vi.fn() }
+    Object.assign(app.renderer, { stream })
+    const composer = await createComposer(app)
+    const ctx = app.renderer.mountCtx("ui")
+    ctx.actions.register(appActions({ app }))
+    const field = composer.ui.mount(ctx)
+    field.replace("draft", 2)
+    field.focus()
+    for (const name of ["u", "d"])
+      app.renderer.input.dispatch({
+        type: "key",
+        event: {
+          name,
+          ctrl: true,
+          alt: false,
+          meta: false,
+          shift: false,
+        },
+      })
+    expect(stream.scrollUp).toHaveBeenCalledOnce()
+    expect(stream.scrollDown).toHaveBeenCalledOnce()
+    expect(field.text).toBe("draft")
+    expect(field.buffer.cursor).toBe(2)
+    expect(field.mode).toBe(mode)
+    field.unmount()
+    field.buffer.remove()
+  }
+)
 
 test("composer Tab and newline actions use live configured Vim editing policy", async () => {
   const { app, events, settings } = await fixture({

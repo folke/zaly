@@ -69,7 +69,8 @@ export type InputRouterEvents = {
  *   4. Per-node `"key"` bubble on the focus chain.
  *   5. Global action bindings.
  *
- * Paste events follow a simple emit-and-bubble path — no keymap.
+ * Modal controllers resolve action mappings during capture instead of using
+ * the ordinary action passes. Paste events follow a simple emit-and-bubble path.
  */
 export class InputRouter extends Emitter<InputRouterEvents> {
   readonly #controllerFactory = signal<InputControllerFactory | undefined>(undefined)
@@ -203,8 +204,11 @@ export class InputRouter extends Emitter<InputRouterEvents> {
       if (this.focused === origin) this.#dispatchKey(event, false)
     }
 
-    // Bound selects/autocomplete handle their own actions before input interpretation.
-    if (this.#actions?.dispatchKey(routed, { global: false, node: false, targets: true }))
+    // Ordinary inputs offer bound targets first. Modal controllers resolve their own action mappings.
+    if (
+      origin?.mode === undefined &&
+      this.#actions?.dispatchKey(routed, { global: false, node: false, targets: true })
+    )
       return true
 
     // Controllers can consume keys before ordinary editing/action bindings.
@@ -214,7 +218,10 @@ export class InputRouter extends Emitter<InputRouterEvents> {
     }
 
     // Ordinary node actions on the focus chain.
-    if (this.#actions?.dispatchKey(routed, { global: false, node: true, targets: false }))
+    if (
+      origin?.mode === undefined &&
+      this.#actions?.dispatchKey(routed, { global: false, node: true, targets: false })
+    )
       return true
 
     // Per-node key bubble. Most-local wins.
@@ -224,7 +231,9 @@ export class InputRouter extends Emitter<InputRouterEvents> {
     }
 
     // Global actions.
-    return this.#actions?.dispatchKey(routed, { global: true, node: false }) ?? false
+    return origin?.mode === undefined
+      ? (this.#actions?.dispatchKey(routed, { global: true, node: false }) ?? false)
+      : false
   }
 
   #dispatchPaste(text: string): boolean {

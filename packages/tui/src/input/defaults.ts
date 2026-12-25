@@ -33,46 +33,55 @@ export const defaultActions: Record<BuiltinAction, ActionDef> = {
   "input.cursorDown": {
     desc: "move cursor down one line",
     hidden: true,
+    insert: [],
     keys: ["down"],
   },
   "input.cursorLeft": {
     desc: "move cursor left",
     hidden: true,
+    insert: [],
     keys: ["left"],
   },
   "input.cursorLineEnd": {
     desc: "jump to end of current line",
     hidden: true,
+    insert: [],
     keys: ["end", "ctrl-e"],
   },
   "input.cursorLineStart": {
     desc: "jump to start of current line",
     hidden: true,
+    insert: [],
     keys: ["home", "ctrl-a"],
   },
   "input.cursorRight": {
     desc: "move cursor right",
     hidden: true,
+    insert: [],
     keys: ["right"],
   },
   "input.cursorUp": {
     desc: "move cursor up one line",
     hidden: true,
+    insert: [],
     keys: ["up"],
   },
   "input.deleteCharBack": {
     desc: "delete the character before the cursor",
     hidden: true,
+    insert: ["<BS>"],
     keys: ["backspace"],
   },
   "input.deleteCharForward": {
     desc: "delete the character at the cursor",
     hidden: true,
+    insert: ["<Del>"],
     keys: ["delete"],
   },
   "input.deleteWordBack": {
     desc: "delete the word before the cursor",
     hidden: true,
+    insert: ["<C-w>"],
     keys: ["ctrl-w"],
   },
   "input.insertNewline": {
@@ -123,7 +132,8 @@ export const defaultActions: Record<BuiltinAction, ActionDef> = {
   },
   "select.close": {
     desc: "close",
-    keys: [{ keys: "esc", mode: ["normal", "none"] }],
+    keys: ["esc"],
+    normal: ["<Esc>"],
   },
   "select.complete": {
     desc: "complete the active item",
@@ -143,21 +153,29 @@ export const defaultActions: Record<BuiltinAction, ActionDef> = {
   "select.next": {
     desc: "move to the next item",
     hidden: true,
+    insert: ["<Down>"],
     keys: ["down"],
+    normal: ["j", "<Down>"],
   },
   "select.page-down": {
     desc: "move down one page",
     hidden: true,
+    insert: ["<PageDown>"],
     keys: ["pagedown", "ctrl-d"],
+    normal: ["<PageDown>"],
   },
   "select.page-up": {
     desc: "move up one page",
     hidden: true,
+    insert: ["<PageUp>"],
     keys: ["pageup", "ctrl-u"],
+    normal: ["<PageUp>"],
   },
   "select.prev": {
     desc: "move to the previous item",
     hidden: true,
+    insert: ["<Up>"],
     keys: ["up"],
+    normal: ["k", "<Up>"],
   },
 }

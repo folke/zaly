@@ -213,7 +213,11 @@ export function applyResult(
           target: input.target ?? mappedTarget(scope, map),
         })
       scope.engine.extendSelection(scope, buffer, buffer.snap(position))
-    } else buffer.cursor = normalPosition(buffer, position)
+    } else
+      buffer.cursor =
+        scope.state.mode.get() === "insert"
+          ? buffer.snap(position)
+          : normalPosition(buffer, position)
   }
   if (scope.state.mode.get() !== "operator") scope.session.selectedRegister = undefined
 }

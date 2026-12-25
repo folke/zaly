@@ -287,8 +287,9 @@ export class App {
 
     const keymap: Record<string, ActionDef> = {}
     for (const [id, pattern] of Object.entries(this.#ctx.config.$.keymap ?? {})) {
-      const keys = typeof pattern === "string" ? [pattern] : pattern
-      keymap[id] = { keys }
+      if (typeof pattern === "string") keymap[id] = { keys: [pattern] }
+      else if (Array.isArray(pattern)) keymap[id] = { keys: pattern }
+      else keymap[id] = pattern as Exclude<typeof pattern, string | readonly string[]>
     }
     this.#renderer.actions.register(keymap, { default: false })
   }

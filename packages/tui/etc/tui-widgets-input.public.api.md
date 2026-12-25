@@ -46,7 +46,7 @@ export class Input extends Node<InputState, InputEvents> {
     // (undocumented)
     insert(text: string): void;
     // (undocumented)
-    get mode(): ActionMode;
+    get mode(): VimMode | undefined;
     // (undocumented)
     paste(text: string): void;
     readClipboard(opts?: {

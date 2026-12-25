@@ -144,6 +144,7 @@ export function appActions({ app }: { app: App }) {
         if (!sel) return app.notify("Nothing selected to copy.", { level: "warn" })
         await app.yank(sel)
       },
+      insert: [],
       keys: ["ctrl-y"],
     },
     "app.doctor": {
@@ -210,7 +211,9 @@ export function appActions({ app }: { app: App }) {
       cmd: "scroll-bottom",
       desc: "Scroll to the bottom of the message history.",
       fn: () => app.renderer.stream.scrollBottom(),
+      insert: ["<C-Down>"],
       keys: ["end", "ctrl-down"],
+      normal: ["<C-Down>"],
     },
     "app.scroll-down": {
       desc: "Scroll down in the message history.",
@@ -221,7 +224,9 @@ export function appActions({ app }: { app: App }) {
       cmd: "scroll-top",
       desc: "Scroll to the top of the message history.",
       fn: () => app.renderer.stream.scrollTop(),
+      insert: ["<C-Up>"],
       keys: ["home", "ctrl-up"],
+      normal: ["<C-Up>"],
     },
     "app.scroll-up": {
       desc: "Scroll up in the message history.",
@@ -233,6 +238,7 @@ export function appActions({ app }: { app: App }) {
       desc: "Stop the current agent turn or running tool batch.",
       fn: () => app.agent.stop(),
       keys: ["esc"],
+      normal: ["<Esc>"],
     },
     "app.suspend": {
       desc: "Suspend zaly to the shell; run fg to resume (Unix only).",
@@ -308,6 +314,7 @@ export function appActions({ app }: { app: App }) {
       cmd: "history",
       desc: "Browse and pick from recent composer inputs.",
       fn: () => void app.composer.pickHistory(),
+      insert: ["<C-r>"],
       keys: ["ctrl-r"],
     },
     "config.edit": defineAction({

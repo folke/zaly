@@ -688,7 +688,7 @@ describe("Input — Vim controller", () => {
       const controller = vim.controller()
       const { n, router } = mount({ controller, value: "draft" })
       const escape = vi.fn()
-      n.ctx!.actions.register({ "test.escape": { keys: ["esc"], fn: escape } })
+      n.ctx!.actions.register({ "test.escape": { keys: ["esc"], normal: ["<Esc>"], fn: escape } })
       const decoder = new Decoder()
       const sendEscape = () => {
         for (const event of [...decoder.feed(sequence), ...decoder.flush()]) router.dispatch(event)

@@ -3,7 +3,7 @@ import type { ReasoningEffort } from "@zaly/ai"
 import type { McpServerConfig } from "@zaly/ai/mcp"
 import type { DeepPartial, Simplify } from "@zaly/shared"
 import type { JsonObject } from "@zaly/shared/json"
-import type { KeyPatterns, ShikiSelection } from "@zaly/tui"
+import type { ActionKeySpec, KeyPatterns, ShikiSelection } from "@zaly/tui"
 import type { VimOpt } from "@zaly/tui/vim"
 
 /** Ordered globs: last matching rule wins; a leading ! excludes. */
@@ -145,7 +145,7 @@ export type ResolvedConfig = {
   }
   /** Resource packs declared by this config. */
   packs?: string[]
-  keymap?: Record<string, KeyPatterns>
+  keymap?: Record<string, KeyPatterns | ActionKeySpec>
   /** Resource configuration for zaly. */
   resources?: Record<string, ResourceFilter>
   bash: {
@@ -176,7 +176,7 @@ export type Config = Simplify<
 >
 
 export type ConfigInput = Omit<Config, "keymap"> & {
-  keymap?: Record<string, string | string[]>
+  keymap?: Record<string, string | string[] | ActionKeySpec>
 }
 
 export type ConfigScope = "user" | "project"

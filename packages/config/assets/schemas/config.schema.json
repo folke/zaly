@@ -15,6 +15,9 @@
             "items": {
               "type": "string"
             }
+          },
+          {
+            "$ref": "#/definitions/ActionKeySpec"
           }
         ]
       }
@@ -399,6 +402,42 @@
     }
   },
   "definitions": {
+    "ActionKeySpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "normal": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "insert": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "visual": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "operator": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "ReasoningEffort": {
       "type": "string",
       "enum": [

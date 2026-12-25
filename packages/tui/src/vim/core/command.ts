@@ -105,7 +105,11 @@ export function commandResult(scope: VimTarget, command: VimCommand, value: VimR
   if (command.motion || (buffer.cursor !== command.cursor && buffer.lines === command.lines)) {
     const position = buffer.positionAt(buffer.cursor)
     if (scope.session.operator) buffer.cursor = command.cursor
-    return { position, ...command.motion }
+    return {
+      column: scope.state.mode.get() === "insert" ? scope.view.preferredColumn : undefined,
+      position,
+      ...command.motion,
+    }
   }
   return value
 }

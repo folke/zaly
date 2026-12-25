@@ -88,36 +88,48 @@ Returns `true` when something handled it, `false` otherwise.
 
 ## Mode-aware key bindings
 
-`keys` entries can be strings, which apply in every mode, or conditional objects:
+Ordinary input uses `keys`. Vim input uses the mode fields, with Vim notation:
 
 ```ts
 renderer.actions.register({
   "select.next": {
-    keys: ["down", { keys: "j", mode: "normal" }],
+    keys: ["down"],
+    normal: ["j", "<Down>"],
+    insert: ["<Down>"],
   },
   "select.close": {
-    keys: [{ keys: "esc", mode: ["normal", "none"] }],
+    keys: ["esc"],
+    normal: ["<Esc>"],
   },
 })
 ```
 
-Modes are `normal`, `insert`, `visual`, `operator`, and `none`. `none` is ordinary
-input without a modal controller; omitting `mode` or supplying an empty array
-makes a binding unrestricted. Conditions are checked against the focused input,
-not the bound select or autocomplete that handles the action.
+The mode fields are `normal`, `insert`, `visual`, and `operator`. Supplying any
+mode field replaces all Vim defaults for that action; omitted modes have no
+binding. Without mode fields, ordinary `keys` become single-key Vim mappings in
+every mode. Empty arrays explicitly clear bindings.
 
-`input.mode` is a readonly, live value supplied by
-`controller.getMode(view)`, falling back to `none`. The Vim adapter reads the
-individual view's mode, so another input's Vim focus does not change it.
+Vim mappings support sequences and `<leader>`. They resolve through the same
+engine as `vim.map()`: node actions (bound widgets, then the focus chain) precede
+ordinary user mappings, then non-node actions, fallback mappings, and built-ins.
+Bundled extras use `{ default: true }` to register fallbacks. Literal answers, such as the character following `f`, do
+not invoke mappings. Action handlers receive `ctx.count` and `ctx.explicitCount`
+from Vim; counted navigation can use the count directly.
 
-Restrictions apply only to keyboard lookup. Programmatic `actions.dispatch()`
-and direct node actions remain available in every mode.
+`input.mode` is readonly and supplied by `controller.getMode(view)`, or
+`undefined` for ordinary input. It reports the individual view's mode, not the
+Vim instance's global focus. Programmatic `actions.dispatch()` remains available
+in every mode.
 
-Catalog `Action.keys` contains normalized `{ keys, mode }` objects: key patterns
-are canonical and `mode` is always an array. `whichKey({ node })` limits the action
-list to that widget but uses the focused input's live mode for filtering; an
-explicit `mode` overrides that context. Claimed keys are omitted from
-lower-priority entries. Which-key widgets update on input mode and focus changes.
+Registration resolves authored definitions into `Action.keys` (canonical ordinary
+patterns) and `Action.vim` (mode-keyed Vim sequences). Missing properties remain
+absent so metadata-only registrations preserve existing bindings. The catalog
+has no top-level mode fields.
+
+`whichKey({ node })` limits the action list to that widget but selects shortcuts
+using the focused input's live mode; an explicit `mode` overrides that context.
+It returns string bindings and suppresses keys claimed by higher-priority
+entries. Which-key widgets update on input mode and focus changes.
 
 ## Key patterns
 

@@ -96,6 +96,8 @@ export type VimModeResult = Extract<VimResult, { mode: string }>
 export type VimMapping = string | ((ctx: VimContext) => MaybePromise<VimResult>)
 
 export type VimMapOptions = {
+  /** Fallback mapping below action bindings and ordinary user mappings. */
+  default?: boolean
   /** Unregister this mapping when the signal is aborted. */
   signal?: AbortSignal
   mode?: VimModeName | readonly VimModeName[]
@@ -104,6 +106,7 @@ export type VimMapOptions = {
 }
 
 export type VimMap = {
+  readonly default?: boolean
   readonly id: number
   readonly keys: string
   readonly mode: VimMode

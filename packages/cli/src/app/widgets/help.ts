@@ -17,16 +17,13 @@ export function help(actions: Actions, opts: { vim?: boolean } = {}) {
     const cells: string[][] = []
     for (const info of grouped.get(group) ?? []) {
       const bindings = new Map<string, string[]>()
-      for (const key of info.keys ?? []) {
-        if (!opts.vim && key.mode.length && !key.mode.includes("none")) continue
-        let modes = ""
-        if (opts.vim)
-          modes = key.mode.length
-            ? key.mode.map((mode) => (mode === "none" ? "default" : mode)).join(", ")
-            : "all"
-        const keys = bindings.get(modes) ?? []
-        keys.push(`\`${key.keys}\``)
-        bindings.set(modes, keys)
+      const shortcuts = opts.vim ? Object.entries(info.vim ?? {}) : [["", info.keys ?? []] as const]
+      for (const [mode, keys] of shortcuts) {
+        if (!keys.length) continue
+        bindings.set(
+          mode,
+          keys.map((key) => `\`${key}\``)
+        )
       }
       if (!bindings.size && !info.cmd) continue
       if (!bindings.size) bindings.set("", [])

@@ -84,6 +84,236 @@
         }
       ]
     },
+    "Insert Right reaches line end": {
+      "input": { "text": "abc\ndef", "cursor": 2, "keys": ["i<Right>X", "<Esc>"] },
+      "states": [
+        {
+          "text": "abcX\ndef",
+          "cursor": 4,
+          "mode": "insert",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcX\ndef",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Insert Left stops at line start": {
+      "input": { "text": "abc\ndef", "cursor": 4, "keys": ["i<Left>X", "<Esc>"] },
+      "states": [
+        {
+          "text": "abc\nXdef",
+          "cursor": 5,
+          "mode": "insert",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abc\nXdef",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Insert End and Home": {
+      "input": { "text": "abc\ndef", "cursor": 1, "keys": ["i<End>X<Home>Y", "<Esc>"] },
+      "states": [
+        {
+          "text": "YabcX\ndef",
+          "cursor": 1,
+          "mode": "insert",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "YabcX\ndef",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Insert arrows retain logical column": {
+      "input": { "text": "ab\nx\nabcd", "cursor": 2, "keys": ["i<Down><Down>X", "<Esc>"] },
+      "states": [
+        {
+          "text": "ab\nx\naXbcd",
+          "cursor": 7,
+          "mode": "insert",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "ab\nx\naXbcd",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Insert arrow Unicode graphemes": {
+      "input": { "text": "a😀éz", "cursor": 1, "keys": ["i<Right><Right>X<Left><Left>Y", "<Esc>"] },
+      "states": [
+        {
+          "text": "a😀YéXz",
+          "cursor": 4,
+          "mode": "insert",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a😀YéXz",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Insert tab column": {
+      "input": { "text": "a\tb\nx\nabcd", "cursor": 1, "keys": ["i<Down><Down>X", "<Esc>"] },
+      "states": [
+        {
+          "text": "a\tb\nx\naXbcd",
+          "cursor": 8,
+          "mode": "insert",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a\tb\nx\naXbcd",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Insert Ctrl-E copies below": {
+      "input": { "text": "abc\nXYZ", "cursor": 1, "keys": ["i<C-e>", "<Esc>"] },
+      "states": [
+        {
+          "text": "aYbc\nXYZ",
+          "cursor": 2,
+          "mode": "insert",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "aYbc\nXYZ",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Insert Ctrl-Y copies above": {
+      "input": { "text": "XYZ\nabc", "cursor": 5, "keys": ["i<C-y>", "<Esc>"] },
+      "states": [
+        {
+          "text": "XYZ\naYbc",
+          "cursor": 6,
+          "mode": "insert",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "XYZ\naYbc",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Insert Ctrl-E short line": {
+      "input": { "text": "abcd\nx", "cursor": 3, "keys": ["i<C-e>X", "<Esc>"] },
+      "states": [
+        {
+          "text": "abcXd\nx",
+          "cursor": 4,
+          "mode": "insert",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abcXd\nx",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Insert printable motion keys stay literal": {
+      "input": { "text": "abc", "cursor": 1, "keys": ["i hjkl0$", "<Esc>"] },
+      "states": [
+        {
+          "text": "a hjkl0$bc",
+          "cursor": 8,
+          "mode": "insert",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "a hjkl0$bc",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
     "word forward": {
       "input": { "text": "one, two three", "cursor": 0, "keys": ["2w"] },
       "states": [

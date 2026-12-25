@@ -43,15 +43,15 @@ list.on("accept", ({ item }) => console.log(item.text))
 
 | Action | Description | Command | Default keys |
 | --- | --- | --- | --- |
-| `select.accept` | select the active item | — | `enter` |
-| `select.close` | close | — | `esc` (normal, none) |
-| `select.complete` | complete the active item | — | `tab` |
-| `select.first` | jump to the first item | — | `home` |
-| `select.last` | jump to the last item | — | `end` |
-| `select.next` | move to the next item | — | `down` |
-| `select.page-down` | move down one page | — | `pagedown`, `ctrl-d` |
-| `select.page-up` | move up one page | — | `pageup`, `ctrl-u` |
-| `select.prev` | move to the previous item | — | `up` |
+| `select.accept` | select the active item | — | `enter` (non-Vim), `<enter>` (normal, insert, visual, operator) |
+| `select.close` | close | — | `esc` (non-Vim), `<Esc>` (normal) |
+| `select.complete` | complete the active item | — | `tab` (non-Vim), `<tab>` (normal, insert, visual, operator) |
+| `select.first` | jump to the first item | — | `home` (non-Vim), `<home>` (normal, insert, visual, operator) |
+| `select.last` | jump to the last item | — | `end` (non-Vim), `<end>` (normal, insert, visual, operator) |
+| `select.next` | move to the next item | — | `down` (non-Vim), `j` (normal), `<Down>` (normal, insert) |
+| `select.page-down` | move down one page | — | `pagedown` (non-Vim), `ctrl-d` (non-Vim), `<PageDown>` (normal, insert) |
+| `select.page-up` | move up one page | — | `pageup` (non-Vim), `ctrl-u` (non-Vim), `<PageUp>` (normal, insert) |
+| `select.prev` | move to the previous item | — | `up` (non-Vim), `k` (normal), `<Up>` (normal, insert) |
 <!-- widget-reference:end -->
 
 ## Notes

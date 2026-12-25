@@ -1,3 +1,5 @@
+import type { Node } from "../core/node.ts"
+import type { Action } from "../input/actions.ts"
 import type { TextBuffer } from "../input/buffer.ts"
 import type { InputController } from "../input/controller.ts"
 import type { BufferView } from "../input/view.ts"
@@ -6,6 +8,7 @@ import type { VimShared, VimTarget } from "./core/state.ts"
 import type { VimChanges } from "./editing/change.ts"
 import type { VimRegister } from "./registers.ts"
 import type {
+  VimContext,
   VimMap,
   VimMapping,
   VimMapOptions,
@@ -29,7 +32,7 @@ import { scopedVariables } from "./variables.ts"
 
 export { vimKeys } from "./core/keys.ts"
 
-type Entry = VimMap & { builtin: boolean; sequence: readonly string[] }
+type Entry = VimMap & { builtin: boolean; default: boolean; sequence: readonly string[] }
 const modes: Record<VimModeName, VimMode> = {
   i: "insert",
   insert: "insert",
@@ -50,6 +53,7 @@ export class Vim {
   readonly #bufferVariables = new WeakMap<object, VimVariables>()
   readonly #viewVariables = new WeakMap<object, VimVariables>()
   readonly #maps: Entry[] = []
+  readonly #actionSequences = new WeakMap<Action, Map<string, readonly string[]>>()
   readonly #focus = signal<BufferView | undefined>(undefined)
 
   readonly #targets = new WeakMap<BufferView, VimTarget>()
@@ -164,7 +168,36 @@ export class Vim {
         state(view)
       },
       blur: deactivate,
-      capture: (key, view) => engine.captureKey(state(view), key),
+      capture: (key, view, context) => {
+        const scope = state(view)
+        let id = 0
+        scope.actionMaps = context?.actions
+          .bindings(context.node)
+          .flatMap(({ action, dispatch, node }) => {
+            let sequences = this.#actionSequences.get(action)
+            if (!sequences) this.#actionSequences.set(action, (sequences = new Map()))
+            return Object.entries(action.vim ?? {}).flatMap(([mode, bindings]) =>
+              bindings.map((keys) => {
+                let sequence = sequences.get(keys)
+                if (!sequence) sequences.set(keys, (sequence = vimKeys(keys)))
+                return {
+                  desc: action.desc,
+                  id: --id,
+                  keys,
+                  mapping: (ctx: VimContext) => {
+                    dispatch({ count: ctx.count, explicitCount: ctx.explicitCount, key })
+                  },
+                  mode: mode as VimMode,
+                  node,
+                  remap: false,
+                  sequence,
+                }
+              })
+            )
+          })
+          .toReversed()
+        engine.captureKey(scope, key)
+      },
       get cursorStyle() {
         return cursorStyle()
       },
@@ -178,7 +211,7 @@ export class Vim {
         this.focus = view
       },
       getMode: (view) => {
-        if (view.signal.aborted) return "none"
+        if (view.signal.aborted) return undefined
         this.attach(view)
         return this.#targets.get(view)!.state.mode.get()
       },
@@ -221,7 +254,8 @@ export class Vim {
   }
 
   get maps(): readonly VimMap[] {
-    return this.#maps.map(({ id, keys, mode, mapping, remap, desc }) => ({
+    return this.#maps.map(({ id, keys, mode, mapping, remap, desc, default: isDefault }) => ({
+      default: isDefault,
       desc,
       id,
       keys,
@@ -243,6 +277,7 @@ export class Vim {
       if (!mode) throw new Error("Unknown Vim mapping mode")
       return {
         builtin: this.#registeringBuiltins,
+        default: opts.default ?? this.#registeringBuiltins,
         desc: opts.desc,
         id: ++this.#id,
         keys,
@@ -270,14 +305,21 @@ export class Vim {
   resolve(
     sequence: readonly string[],
     mode: VimMode,
-    builtin = false
+    builtin = false,
+    actionMaps: readonly (VimMap & { sequence: readonly string[]; node?: Node })[] = []
   ): { exact?: VimMap; prefix: boolean; timeout: boolean } {
     const seen = new Set<string>()
     let exact: VimMap | undefined
     let prefix = false
     let custom = false
-    for (let i = this.#maps.length - 1; i >= 0; i--) {
-      const entry = this.#maps[i]
+    const maps: (VimMap & { builtin?: boolean; sequence: readonly string[] })[] = [
+      ...this.#maps.filter((entry) => entry.default),
+      ...actionMaps.filter((map) => !map.node),
+      ...this.#maps.filter((entry) => !entry.default),
+      ...actionMaps.filter((map) => map.node),
+    ]
+    for (let i = maps.length - 1; i >= 0; i--) {
+      const entry = maps[i]
       if (entry.mode !== mode || (builtin && !entry.builtin)) continue
       const keys = entry.sequence.includes("<leader>")
         ? entry.sequence.flatMap((key) => (key === "<leader>" ? vimKeys(this.opt.leader) : [key]))

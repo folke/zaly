@@ -29,6 +29,23 @@ test("config accepts partial settings and normalizes keymaps without mutating th
   expect(validateConfig({})).toEqual({ keymap: {} })
 })
 
+test("keymap specifications keep Vim notation and empty mode overrides without an extra wrapper", () => {
+  const input = {
+    keymap: {
+      "select.next": { keys: ["C-n", "Down"], normal: ["j", "<Down>"], insert: ["<C-n>"] },
+      "app.help": { normal: ["<leader>h"] },
+      disabled: { normal: [] },
+    },
+  }
+  expect(validateConfig(input).keymap).toEqual({
+    "select.next": { keys: ["ctrl-n", "down"], normal: ["j", "<Down>"], insert: ["<C-n>"] },
+    "app.help": { normal: ["<leader>h"] },
+    disabled: { normal: [] },
+  })
+  expect(input.keymap["select.next"].keys).toEqual(["C-n", "Down"])
+  expect(() => validateConfig({ keymap: { bad: { normal: [42] } } })).toThrow()
+})
+
 test("config reads legacy plugins and resource hashes without granting project trust", () => {
   const resources = { project: { configHash: "legacy-revision", include: ["commands"] } }
   expect(validateConfig({ plugins: ["npm:example"], resources })).toEqual({
