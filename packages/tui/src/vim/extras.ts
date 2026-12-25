@@ -3,6 +3,7 @@ import type { VimContext, VimOperator, VimPutTransform } from "./types.ts"
 import type { Vim } from "./vim.ts"
 
 import { bufferLines, documentText, fragmentLength, textFragment } from "../input/document.ts"
+import { yank } from "./builtin/operators.ts"
 import { lineRange } from "./positions.ts"
 
 function columns(indent: string, tab: number): number {
@@ -71,6 +72,11 @@ function point(ctx: VimContext) {
   return { range: { end: ctx.cursor, start: ctx.cursor } }
 }
 
+const yankInPlace: VimOperator = (range, ctx) => {
+  yank(range, ctx)
+  return { position: ctx.cursor }
+}
+
 function expand(ctx: VimContext, all: boolean): void {
   const pastes = ctx.buf.objects.flatMap(({ offset, object: { data } }) => {
     if (
@@ -131,6 +137,13 @@ export function registerExtras(vim: Vim): () => void {
   // Expand paste markers into their original text
   vim.map("zo", (ctx) => expand(ctx, false), { desc: "Expand pasted text", signal })
   vim.map("zO", (ctx) => expand(ctx, true), { desc: "Expand all pasted text", signal })
+
+  // Preserve the caret when yanking backward, text objects, or Visual selections
+  vim.map("y", (ctx) => ctx.api.operator(ctx.view, yankInPlace), {
+    desc: "Yank",
+    mode: ["n", "v"],
+    signal,
+  })
 
   // Add undo break-points for prose
   for (const c of [",", ";", "."]) vim.map(c, `${c}<c-g>u`, { mode: "i", signal })

@@ -476,3 +476,110 @@ test.each(["]p", "[p", ">p", ">P", "<lt>p", "<lt>P"])(
     expect(whitespace.buffer.text).toBe(empty.buffer.text)
   }
 )
+
+test.each(
+  (
+    [
+      ["y0", "one two", 5, "one t", false],
+      ["yiw", "one two", 5, "two", false],
+      ["yy", "one\ntwo", 2, "one\n", true],
+      ["2yy", "one\ntwo\nthree", 2, "one\ntwo\n", true],
+      ["yip", "one\ntwo\n\nlast", 5, "one\ntwo\n", true],
+      ["2y2w", "one two three four five six", 2, "e two three four ", false],
+    ] as const
+  ).map(([keys, text, cursor, value, linewise]) => ({ cursor, keys, linewise, text, value }))
+)(
+  "extras $keys preserves the pre-yank caret and captures the correct range",
+  async ({ keys, text, cursor, value, linewise }) => {
+    const { buffer, vim, send } = setup(text)
+    buffer.cursor = cursor
+    send(keys)
+    expect(buffer.text).toBe(text)
+    expect(buffer.cursor).toBe(cursor)
+    expect(vim.mode).toBe("normal")
+    expect(await vim.getRegister()).toMatchObject({ text: value, linewise })
+    expect(buffer.saveHistory().undo).toHaveLength(0)
+  }
+)
+
+test.each(
+  (
+    [
+      ["vll", "abcdef", 2, 4, "cde", false],
+      ["vhh", "abcdef", 4, 2, "cde", false],
+      ["Vj", "one\ntwo\nthree", 1, 5, "one\ntwo\n", true],
+      ["Vk", "one\ntwo\nthree", 5, 1, "one\ntwo\n", true],
+    ] as const
+  ).map(([select, text, start, cursor, value, linewise]) => ({
+    cursor,
+    linewise,
+    select,
+    start,
+    text,
+    value,
+  }))
+)(
+  "extras Visual $select keeps the active endpoint on yank",
+  async ({ select, text, start, cursor, value, linewise }) => {
+    const { buffer, vim, send } = setup(text)
+    buffer.cursor = start
+    send(select)
+    expect(buffer.cursor).toBe(cursor)
+    send("y")
+    expect(buffer.text).toBe(text)
+    expect(buffer.cursor).toBe(cursor)
+    expect(buffer.selection).toBeUndefined()
+    expect(vim.mode).toBe("normal")
+    expect(await vim.getRegister()).toMatchObject({ text: value, linewise })
+  }
+)
+
+test("extras yank retains rich register fragments, clipboard IO, and the range highlight", async () => {
+  const write = vi.fn()
+  const { buffer, vim, view, send } = setup("one ", {
+    opt: { clipboard: "unnamedplus" },
+    clipboard: { read: () => undefined, write },
+  })
+  const data = { type: "image", path: "/tmp/image.png" }
+  buffer.cursor = buffer.length
+  const object = buffer.insertObject(data)
+  buffer.cursor = 4
+  send('"ay0')
+  expect(buffer.cursor).toBe(4)
+  expect(await vim.getRegister("a")).toMatchObject({ text: "one ", linewise: false })
+  expect(write).not.toHaveBeenCalled()
+  send("yy")
+  await vim.waitForIdle()
+  expect(buffer.cursor).toBe(4)
+  expect(buffer.objects[0].object.id).toBe(object.id)
+  expect(buffer.objects[0].object.data).toBe(data)
+  expect(write).toHaveBeenCalledOnce()
+  const register = await vim.getRegister()
+  expect(
+    register?.fragment?.lines.flat().some((part) => part.type === "object" && part.data === data)
+  ).toBe(true)
+  expect(view.highlights.length).toBeGreaterThan(0)
+})
+
+test("removing extras restores the clean yank operator's cursor behavior", async () => {
+  const { buffer, vim, send } = setup("one two", {}, false)
+  const off = registerExtras(vim)
+  buffer.cursor = 5
+  send("yiw")
+  expect(buffer.cursor).toBe(5)
+  off()
+  send("yiw")
+  expect(buffer.cursor).toBe(4)
+  expect(await vim.getRegister()).toMatchObject({ text: "two" })
+})
+
+test("extras leave the already cursor-preserving Y builtin unchanged", async () => {
+  const { buffer, vim, send } = setup("one two", {}, false)
+  const original = vim.resolve(["Y"], "normal").exact
+  registerExtras(vim)
+  expect(vim.resolve(["Y"], "normal").exact).toEqual(original)
+  buffer.cursor = 1
+  send("Y")
+  expect(buffer.cursor).toBe(1)
+  expect(await vim.getRegister()).toMatchObject({ text: "ne two", linewise: false })
+})

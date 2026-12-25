@@ -461,6 +461,12 @@ The put, blank-line, and paste-expansion mappings below run in Normal mode:
 | `]<space>` / `[<space>` | Below / above | Add blank lines, retaining the caret on its current character. |
 | `zo` / `zO` | Current marker / all markers | Expand collapsed text pastes without expanding image/file attachments. |
 
+Extras also make the `y` operator retain its pre-yank caret position for motions,
+text objects, doubled linewise yanks, and Visual selections. Visual yanks leave
+Visual mode but keep the active endpoint's position. Register writes, clipboard
+routing, rich fragments, and yank highlighting are unchanged. `Y` uses its
+standard forward-yank behavior, which already retains the caret.
+
 Aligned puts preserve relative indentation and empty lines, use the target
 view's tab width and `vim.opt` indentation settings, and do not modify their
 source register. They accept register prefixes and counts, preserve rich
