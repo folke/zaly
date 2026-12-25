@@ -4,6 +4,7 @@ import type { NeovimCase, NeovimFixture } from "./fixtures/neovim-cases.ts"
 import { readFileSync } from "node:fs"
 import { expect, test } from "vitest"
 import { graphemes, TextBuffer } from "../../src/input/buffer.ts"
+import { insertNewline, insertTab } from "../../src/input/edit.ts"
 import { BufferView } from "../../src/input/view.ts"
 import { Vim, vimKeys } from "../../src/vim/vim.ts"
 import { neovimCases } from "./fixtures/neovim-cases.ts"
@@ -21,6 +22,7 @@ async function replay(c: NeovimCase) {
   })
   const vim = new Vim({
     opt: {
+      autoindent: c.options?.autoindent ?? Boolean(fixture.neovim.options.autoindent),
       initialmode: "normal",
       linebreak: false,
       tabwidth: c.options?.tabstop ?? Number(fixture.neovim.options.tabstop),
@@ -50,7 +52,13 @@ async function replay(c: NeovimCase) {
       controller.capture!(event, view)
       // Standalone replay has no Input widget to dispatch these ordinary editing actions.
       if (!event.stopped && vim.mode === "insert") {
-        if (token === "backspace") {
+        if (token === "enter" || token === "ctrl-j" || token === "\n") {
+          insertNewline(view)
+          event.stop()
+        } else if (token === "tab") {
+          insertTab(view)
+          event.stop()
+        } else if (token === "backspace") {
           buffer.deleteBack()
           event.stop()
         } else if (token === "left") {

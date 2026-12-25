@@ -583,3 +583,22 @@ test("extras leave the already cursor-preserving Y builtin unchanged", async () 
   expect(buffer.cursor).toBe(1)
   expect(await vim.getRegister()).toMatchObject({ text: "ne two", linewise: false })
 })
+
+test("indentation operators and aligned puts share explicit view policy above Vim defaults", async () => {
+  const h = setup("   one")
+  h.vim.opt.expandtab = false
+  h.vim.opt.shiftwidth = 8
+  h.vim.opt.shiftround = false
+  h.view.configure({ expandTab: true, shiftRound: true, shiftWidth: 2, tabWidth: 4 })
+  h.send(">>")
+  expect(h.buffer.text).toBe("    one")
+  h.send("yy")
+  h.buffer.replace("  target", 0)
+  h.send(">p")
+  await h.vim.waitForIdle()
+  expect(h.buffer.text).toBe("  target\n    one")
+  h.view.configure({ expandTab: undefined, shiftRound: undefined, shiftWidth: undefined })
+  h.buffer.replace("   one", 0)
+  h.send(">>")
+  expect(h.buffer.text).toBe("\t\t   one")
+})

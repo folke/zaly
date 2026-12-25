@@ -31,7 +31,14 @@ import { Node } from "../core/node.ts"
 import { effect, signal, untrack, unwrap } from "../core/reactive.ts"
 import { TextBuffer } from "../input/buffer.ts"
 import { defaultInputController } from "../input/controller.ts"
-import { configureEditing, pasteText, prepareAttachment, readClipboard } from "../input/edit.ts"
+import {
+  configureEditing,
+  insertNewline,
+  insertTab,
+  pasteText,
+  prepareAttachment,
+  readClipboard,
+} from "../input/edit.ts"
 import { highlightText } from "../input/highlight.ts"
 import { BufferView } from "../input/view.ts"
 import { stripAnsiBg } from "../style/ansi.ts"
@@ -52,6 +59,14 @@ export interface InputState extends StyleState {
   wrap?: WrapMode
   /** Tab-stop width in terminal cells. Defaults to 4. */
   tabWidth?: number
+  /** Insert spaces up to the next tab stop instead of a literal tab. */
+  expandTab?: boolean
+  /** Copy leading indentation when inserting or opening a line. */
+  autoIndent?: boolean
+  /** Columns per indentation shift; zero follows the effective tab width. */
+  shiftWidth?: number
+  /** Round indentation shifts to a shift-width boundary. */
+  shiftRound?: boolean
   /** Maximum visible rows, including an overflow indicator. Defaults to unlimited. */
   maxHeight?: Reactive<number>
   /** Submitted input history, newest last. */
@@ -185,10 +200,10 @@ export class Input extends Node<InputState, InputEvents> {
     },
     "input.insertNewline": (): void => {
       this.view.resetColumn()
-      this.buffer.insertNewline()
+      insertNewline(this.view)
     },
     "input.insertTab": (): void => {
-      this.buffer.insert("  ")
+      insertTab(this.view)
     },
     // `ctrl-v` queries the OS clipboard (via xclip / wl-paste / pbpaste /
     // PowerShell depending on platform). The richest content wins:
@@ -238,10 +253,28 @@ export class Input extends Node<InputState, InputEvents> {
     this.buffer = new TextBuffer<InputObject>({ cursor, lines, text: value }, (update) =>
       this.#bufferUpdate(update)
     )
+    const options = () => this.state
+    const defaults = () => this.controller.viewOptions
     this.view = new BufferView(this.buffer, {
+      get autoIndent() {
+        return options().autoIndent ?? defaults()?.autoIndent
+      },
+      get expandTab() {
+        return options().expandTab ?? defaults()?.expandTab
+      },
       objectText: objectLabel,
-      tabWidth: initial.tabWidth,
-      wrap: initial.wrap,
+      get shiftRound() {
+        return options().shiftRound ?? defaults()?.shiftRound
+      },
+      get shiftWidth() {
+        return options().shiftWidth ?? defaults()?.shiftWidth
+      },
+      get tabWidth() {
+        return options().tabWidth ?? defaults()?.tabWidth
+      },
+      get wrap() {
+        return options().wrap ?? defaults()?.wrap
+      },
     })
     configureEditing(this.view, () => this.state)
     this.view.signal.addEventListener(
@@ -604,11 +637,7 @@ export class Input extends Node<InputState, InputEvents> {
       )
     }
 
-    this.view.configure({
-      tabWidth: this.state.tabWidth ?? this.controller.viewOptions?.tabWidth ?? 4,
-      width,
-      wrap: this.state.wrap ?? this.controller.viewOptions?.wrap ?? "word",
-    })
+    this.view.configure({ width })
     const { column: col, row: index } = this.view.point(cursor)
     const rows = this.view.render(content)
     const selection = this.buffer.selection

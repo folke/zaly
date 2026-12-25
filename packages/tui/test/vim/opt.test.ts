@@ -16,6 +16,7 @@ function view() {
 test("opt contains serializable defaults and is separate from clipboard capabilities", () => {
   const vim = new Vim()
   expect(vim.opt).toEqual({
+    autoindent: true,
     clipboard: "",
     expandtab: false,
     initialmode: "normal",

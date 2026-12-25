@@ -99,9 +99,11 @@ export type InputObject = InputAttachment | EditingPaste;
 
 // @public (undocumented)
 export interface InputState extends StyleState {
+    autoIndent?: boolean;
     // (undocumented)
     canAttach?: (file: InputAttachment) => boolean;
     controller?: InputController;
+    expandTab?: boolean;
     // (undocumented)
     format?: (value: string, ctx: {
         style: StyleBuilder;
@@ -112,6 +114,8 @@ export interface InputState extends StyleState {
     pasteMaxChars?: number;
     pasteMaxLines?: number;
     placeholder?: Reactive<string | undefined>;
+    shiftRound?: boolean;
+    shiftWidth?: number;
     tabWidth?: number;
     // (undocumented)
     validate?: (value: string) => boolean;

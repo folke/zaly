@@ -646,6 +646,7 @@ Enable optional QOL mappings. Defaults to true.
 
 ```ts
 opt?: {
+  autoindent?: boolean;
   leader?: string;
   clipboard?: "" | "unnamedplus";
   initialmode?: "normal" | "insert";
@@ -662,6 +663,7 @@ opt?: {
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
+| `vim.opt.autoindent` | `boolean` | `true` | Copy leading indentation for newlines and opened lines. |
 | `vim.opt.leader` | `string` | `" "` |  |
 | `vim.opt.clipboard` | `"" \| "unnamedplus"` | `"unnamedplus"` | Route unqualified register operations to the internal unnamed register or +. |
 | `vim.opt.initialmode` | `"normal" \| "insert"` | `"insert"` | Initial mode for newly attached views; changing this does not change existing modes. |

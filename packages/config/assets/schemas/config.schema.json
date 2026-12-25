@@ -334,6 +334,10 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "autoindent": {
+              "type": "boolean",
+              "description": "Copy leading indentation for newlines and opened lines."
+            },
             "leader": {
               "type": "string"
             },

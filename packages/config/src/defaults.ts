@@ -81,6 +81,7 @@ export const defaultSettings = {
     enabled: false,
     extras: true,
     opt: {
+      autoindent: true,
       clipboard: "unnamedplus",
       expandtab: false,
       initialmode: "insert",

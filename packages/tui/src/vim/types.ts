@@ -113,6 +113,8 @@ export type VimMap = {
 }
 
 export type VimOpt = {
+  /** Copy leading indentation for newlines and opened lines. */
+  autoindent: boolean
   leader: string
   /** Route unqualified register operations to the internal unnamed register or +. */
   clipboard: "" | "unnamedplus"

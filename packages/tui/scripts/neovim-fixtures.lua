@@ -146,7 +146,7 @@ _G.zaly_fixture_next_case = checked(function()
 		vim.o.columns = case.layout.width
 		vim.o.lines = case.layout.height + 2
 	end
-	for _, name in ipairs({ "tabstop", "shiftwidth", "expandtab", "shiftround", "joinspaces" }) do
+	for _, name in ipairs({ "autoindent", "tabstop", "shiftwidth", "expandtab", "shiftround", "joinspaces" }) do
 		local value = case.options and case.options[name]
 		if value == nil then value = options[name] end
 		vim.o[name] = value

@@ -12,7 +12,15 @@ import type {
 } from "./types.ts"
 import type { Vim } from "./vim.ts"
 
-import { prepareAttachment, preparePaste, readClipboard, pasteText } from "../input/edit.ts"
+import {
+  insertNewline,
+  insertTab,
+  prepareOpenLine,
+  prepareAttachment,
+  preparePaste,
+  readClipboard,
+  pasteText,
+} from "../input/edit.ts"
 import { replaceCharacters } from "./editing/change.ts"
 
 function invocation(scope: VimTarget) {
@@ -37,6 +45,8 @@ export interface VimApi {
   getchar: (view: BufferView, opts?: { newline?: boolean }) => Promise<string | undefined>
   insert: (buffer: TextBuffer, text: string) => void
   insertFragment: (buffer: TextBuffer, fragment: BufferFragment) => void
+  insertNewline: typeof insertNewline
+  insertTab: typeof insertTab
   move: (
     view: BufferView,
     position: BufferPosition,
@@ -46,6 +56,7 @@ export interface VimApi {
   operator: (view: BufferView, operator: VimOperator, motion?: Exclude<VimMapping, string>) => void
   pasteText: typeof pasteText
   prepareAttachment: typeof prepareAttachment
+  prepareOpenLine: typeof prepareOpenLine
   preparePaste: typeof preparePaste
   put: (view: BufferView, options?: boolean | VimPutOptions) => void
   readClipboard: typeof readClipboard
@@ -107,6 +118,8 @@ export function createVimApi(vim: Vim, target: (view: BufferView) => VimTarget):
     insert: (buffer: TextBuffer, text: string) => buffer.insert(text),
     insertFragment: (buffer: TextBuffer, fragment: BufferFragment) =>
       buffer.insertFragment(fragment),
+    insertNewline,
+    insertTab,
     move(
       view: BufferView,
       position: BufferPosition,
@@ -153,6 +166,7 @@ export function createVimApi(vim: Vim, target: (view: BufferView) => VimTarget):
     },
     pasteText,
     prepareAttachment,
+    prepareOpenLine,
     preparePaste,
     put(view: BufferView, options: boolean | VimPutOptions = true): void {
       const scope = active(view)

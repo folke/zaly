@@ -4,6 +4,7 @@ import { vimKeys } from "./core/keys.ts"
 
 /** Library defaults; hosts can supply different initial values through opt. */
 export const defaultVimOpt: Readonly<VimOpt> = Object.freeze({
+  autoindent: true,
   clipboard: "",
   expandtab: false,
   initialmode: "normal",

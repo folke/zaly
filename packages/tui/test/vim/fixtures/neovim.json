@@ -20765,6 +20765,1226 @@
           }
         }
       ]
+    },
+    "autoindent=false open below": {
+      "input": {
+        "text": "  one\nnext",
+        "cursor": 3,
+        "keys": ["oX<Esc>", "u"],
+        "options": { "autoindent": false }
+      },
+      "states": [
+        {
+          "text": "  one\nX\nnext",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one\nnext",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent=false open above": {
+      "input": {
+        "text": "  one\nnext",
+        "cursor": 3,
+        "keys": ["OX<Esc>", "u"],
+        "options": { "autoindent": false }
+      },
+      "states": [
+        {
+          "text": "X\n  one\nnext",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one\nnext",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent=false open from indentation": {
+      "input": {
+        "text": "  one",
+        "cursor": 0,
+        "keys": ["oX<Esc>", "u"],
+        "options": { "autoindent": false }
+      },
+      "states": [
+        {
+          "text": "  one\nX",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent=false counted open below": {
+      "input": {
+        "text": "  one",
+        "cursor": 3,
+        "keys": ["3oX<Esc>", "u"],
+        "options": { "autoindent": false }
+      },
+      "states": [
+        {
+          "text": "  one\nX\nX\nX",
+          "cursor": 10,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent=false counted open above": {
+      "input": {
+        "text": "  one",
+        "cursor": 3,
+        "keys": ["3OX<Esc>", "u"],
+        "options": { "autoindent": false }
+      },
+      "states": [
+        {
+          "text": "X\nX\nX\n  one",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent=false dot open": {
+      "input": {
+        "text": "  one\n    two",
+        "cursor": 3,
+        "keys": ["oX<Esc>", "j.", "u"],
+        "options": { "autoindent": false }
+      },
+      "states": [
+        {
+          "text": "  one\nX\n    two",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one\nX\n    two\nX",
+          "cursor": 16,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one\nX\n    two",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent=false newline": {
+      "input": {
+        "text": "  one",
+        "cursor": 5,
+        "keys": ["a<CR>X<Esc>", "u"],
+        "options": { "autoindent": false }
+      },
+      "states": [
+        {
+          "text": "  one\nX",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent=false newline split indent": {
+      "input": {
+        "text": "    one",
+        "cursor": 0,
+        "keys": ["li<CR>X<Esc>", "u"],
+        "options": { "autoindent": false }
+      },
+      "states": [
+        {
+          "text": " \nX   one",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "    one",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent=false newline split content": {
+      "input": {
+        "text": "  one two",
+        "cursor": 5,
+        "keys": ["i<CR>X<Esc>", "u"],
+        "options": { "autoindent": false }
+      },
+      "states": [
+        {
+          "text": "  one\nX two",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one two",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent=false newline dot": {
+      "input": {
+        "text": "  one\n    two",
+        "cursor": 5,
+        "keys": ["i<CR>X<Esc>", "j.", "u"],
+        "options": { "autoindent": false }
+      },
+      "states": [
+        {
+          "text": "  on\nXe\n    two",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  on\nXe\n\nX    two",
+          "cursor": 9,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  on\nXe\n    two",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent=false mixed whitespace open": {
+      "input": {
+        "text": "\t  one",
+        "cursor": 4,
+        "keys": ["oX<Esc>", "u"],
+        "options": { "autoindent": false }
+      },
+      "states": [
+        {
+          "text": "\t  one\nX",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "\t  one",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent=true open below": {
+      "input": {
+        "text": "  one\nnext",
+        "cursor": 3,
+        "keys": ["oX<Esc>", "u"],
+        "options": { "autoindent": true }
+      },
+      "states": [
+        {
+          "text": "  one\n  X\nnext",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one\nnext",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent=true open above": {
+      "input": {
+        "text": "  one\nnext",
+        "cursor": 3,
+        "keys": ["OX<Esc>", "u"],
+        "options": { "autoindent": true }
+      },
+      "states": [
+        {
+          "text": "  X\n  one\nnext",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one\nnext",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent=true open from indentation": {
+      "input": {
+        "text": "  one",
+        "cursor": 0,
+        "keys": ["oX<Esc>", "u"],
+        "options": { "autoindent": true }
+      },
+      "states": [
+        {
+          "text": "  one\n  X",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent=true counted open below": {
+      "input": {
+        "text": "  one",
+        "cursor": 3,
+        "keys": ["3oX<Esc>", "u"],
+        "options": { "autoindent": true }
+      },
+      "states": [
+        {
+          "text": "  one\n  X\n  X\n  X",
+          "cursor": 16,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent=true counted open above": {
+      "input": {
+        "text": "  one",
+        "cursor": 3,
+        "keys": ["3OX<Esc>", "u"],
+        "options": { "autoindent": true }
+      },
+      "states": [
+        {
+          "text": "  X\n  X\n  X\n  one",
+          "cursor": 10,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent=true dot open": {
+      "input": {
+        "text": "  one\n    two",
+        "cursor": 3,
+        "keys": ["oX<Esc>", "j.", "u"],
+        "options": { "autoindent": true }
+      },
+      "states": [
+        {
+          "text": "  one\n  X\n    two",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one\n  X\n    two\n    X",
+          "cursor": 22,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one\n  X\n    two",
+          "cursor": 12,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent=true newline": {
+      "input": {
+        "text": "  one",
+        "cursor": 5,
+        "keys": ["a<CR>X<Esc>", "u"],
+        "options": { "autoindent": true }
+      },
+      "states": [
+        {
+          "text": "  one\n  X",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent=true newline split indent": {
+      "input": {
+        "text": "    one",
+        "cursor": 0,
+        "keys": ["li<CR>X<Esc>", "u"],
+        "options": { "autoindent": true }
+      },
+      "states": [
+        {
+          "text": " \n Xone",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "    one",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent=true newline split content": {
+      "input": {
+        "text": "  one two",
+        "cursor": 5,
+        "keys": ["i<CR>X<Esc>", "u"],
+        "options": { "autoindent": true }
+      },
+      "states": [
+        {
+          "text": "  one\n  Xtwo",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one two",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent=true newline dot": {
+      "input": {
+        "text": "  one\n    two",
+        "cursor": 5,
+        "keys": ["i<CR>X<Esc>", "j.", "u"],
+        "options": { "autoindent": true }
+      },
+      "states": [
+        {
+          "text": "  on\n  Xe\n    two",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  on\n  Xe\n  \n  Xtwo",
+          "cursor": 15,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  on\n  Xe\n    two",
+          "cursor": 12,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent=true mixed whitespace open": {
+      "input": {
+        "text": "\t  one",
+        "cursor": 4,
+        "keys": ["oX<Esc>", "u"],
+        "options": { "autoindent": true }
+      },
+      "states": [
+        {
+          "text": "\t  one\n\t  X",
+          "cursor": 10,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "\t  one",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "expandtab=false tab at indent": {
+      "input": {
+        "text": "x",
+        "cursor": 0,
+        "keys": ["i<Tab>X<Esc>", "u"],
+        "options": { "expandtab": false, "shiftwidth": 4, "tabstop": 4 }
+      },
+      "states": [
+        {
+          "text": "\tXx",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "x",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "expandtab=false tab after text": {
+      "input": {
+        "text": "abc",
+        "cursor": 2,
+        "keys": ["a<Tab>X<Esc>", "u"],
+        "options": { "expandtab": false, "shiftwidth": 4, "tabstop": 4 }
+      },
+      "states": [
+        {
+          "text": "abc\tX",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abc",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "expandtab=false tab after wide text": {
+      "input": {
+        "text": "😀x",
+        "cursor": 2,
+        "keys": ["a<Tab>X<Esc>", "u"],
+        "options": { "expandtab": false, "shiftwidth": 4, "tabstop": 4 }
+      },
+      "states": [
+        {
+          "text": "😀x\tX",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "😀x",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "expandtab=false tab after existing tab": {
+      "input": {
+        "text": "\tx",
+        "cursor": 1,
+        "keys": ["a<Tab>X<Esc>", "u"],
+        "options": { "expandtab": false, "shiftwidth": 4, "tabstop": 4 }
+      },
+      "states": [
+        {
+          "text": "\tx\tX",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "\tx",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "expandtab=true tab at indent": {
+      "input": {
+        "text": "x",
+        "cursor": 0,
+        "keys": ["i<Tab>X<Esc>", "u"],
+        "options": { "expandtab": true, "shiftwidth": 4, "tabstop": 4 }
+      },
+      "states": [
+        {
+          "text": "    Xx",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "x",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "expandtab=true tab after text": {
+      "input": {
+        "text": "abc",
+        "cursor": 2,
+        "keys": ["a<Tab>X<Esc>", "u"],
+        "options": { "expandtab": true, "shiftwidth": 4, "tabstop": 4 }
+      },
+      "states": [
+        {
+          "text": "abc X",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "abc",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "expandtab=true tab after wide text": {
+      "input": {
+        "text": "😀x",
+        "cursor": 2,
+        "keys": ["a<Tab>X<Esc>", "u"],
+        "options": { "expandtab": true, "shiftwidth": 4, "tabstop": 4 }
+      },
+      "states": [
+        {
+          "text": "😀x X",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "😀x",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "expandtab=true tab after existing tab": {
+      "input": {
+        "text": "\tx",
+        "cursor": 1,
+        "keys": ["a<Tab>X<Esc>", "u"],
+        "options": { "expandtab": true, "shiftwidth": 4, "tabstop": 4 }
+      },
+      "states": [
+        {
+          "text": "\tx   X",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "\tx",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual s charwise": {
+      "input": { "text": "one two", "cursor": 0, "keys": ["vllsX<Esc>", "u"] },
+      "states": [
+        {
+          "text": "X two",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual s backwards": {
+      "input": { "text": "one two", "cursor": 2, "keys": ["vhhsX<Esc>", "u"] },
+      "states": [
+        {
+          "text": "X two",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one two",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual s linewise": {
+      "input": { "text": "  one\n  two\nthree", "cursor": 3, "keys": ["VjsX<Esc>", "u"] },
+      "states": [
+        {
+          "text": "  X\nthree",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  one\n  two\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one\n  two\nthree",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  one\n  two\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual s multiline": {
+      "input": { "text": "one\ntwo\nthree", "cursor": 1, "keys": ["vjsX<Esc>", "u"] },
+      "states": [
+        {
+          "text": "oXo\nthree",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "ne\ntw", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "one\ntwo\nthree",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "ne\ntw", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "Visual s dot": {
+      "input": { "text": "one two three", "cursor": 0, "keys": ["vllsX<Esc>", "w.", "u"] },
+      "states": [
+        {
+          "text": "X two three",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "X X three",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "X two three",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent empty open below": {
+      "input": { "text": "  one\nnext", "cursor": 3, "keys": ["o<Esc>", "u"] },
+      "states": [
+        {
+          "text": "  one\n\nnext",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one\nnext",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent empty open above": {
+      "input": { "text": "  one\nnext", "cursor": 3, "keys": ["O<Esc>", "u"] },
+      "states": [
+        {
+          "text": "\n  one\nnext",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one\nnext",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent empty counted open": {
+      "input": { "text": "  one", "cursor": 3, "keys": ["3o<Esc>", "u"] },
+      "states": [
+        {
+          "text": "  one\n\n\n",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent empty open dot": {
+      "input": { "text": "  one\n    two", "cursor": 3, "keys": ["o<Esc>", "j.", "u"] },
+      "states": [
+        {
+          "text": "  one\n\n    two",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one\n\n    two\n",
+          "cursor": 15,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one\n\n    two",
+          "cursor": 9,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent empty newline": {
+      "input": { "text": "  one", "cursor": 4, "keys": ["a<CR><Esc>", "u"] },
+      "states": [
+        {
+          "text": "  one\n",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent blank newline retains column": {
+      "input": { "text": "  one\n    two", "cursor": 4, "keys": ["a<CR><Esc>", "j", "u"] },
+      "states": [
+        {
+          "text": "  one\n\n    two",
+          "cursor": 6,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one\n\n    two",
+          "cursor": 9,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one\n    two",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent blank open above retains column": {
+      "input": { "text": "  one\n    two", "cursor": 3, "keys": ["O<Esc>", "j", "u"] },
+      "states": [
+        {
+          "text": "\n  one\n    two",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "\n  one\n    two",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "  one\n    two",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "autoindent blank count above": {
+      "input": { "text": "  one", "cursor": 3, "keys": ["3O<Esc>", ".", "u"] },
+      "states": [
+        {
+          "text": "\n\n\n  one",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "\n\n\n\n\n\n  one",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "\n\n\n  one",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
     }
   }
 }

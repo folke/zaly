@@ -497,3 +497,29 @@ test("extras toggle live without recreating Vim, duplicating maps, or deleting p
   field.unmount()
   field.buffer.remove()
 })
+
+test("composer Tab and newline actions use live configured Vim editing policy", async () => {
+  const { app, events, settings } = await fixture({
+    enabled: true,
+    opt: { autoindent: true, expandtab: true, tabwidth: 2 },
+  })
+  const composer = await createComposer(app)
+  const field = composer.ui.mount(app.renderer.mountCtx("ui"))
+  field.replace("x", 1)
+  field.actions["input.insertTab"]()
+  expect(field.text).toBe("x ")
+  field.replace("  one", 5)
+  field.actions["input.insertNewline"]()
+  expect(field.text).toBe("  one\n  ")
+  settings.opt.autoindent = false
+  settings.opt.expandtab = false
+  settings.opt.tabwidth = 4
+  await events.emit("update")
+  field.replace("x", 1)
+  field.actions["input.insertTab"]()
+  expect(field.text).toBe("x\t")
+  field.actions["input.insertNewline"]()
+  expect(field.text).toBe("x\t\n")
+  field.unmount()
+  field.buffer.remove()
+})

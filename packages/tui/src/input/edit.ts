@@ -1,4 +1,5 @@
 import type { DetectedFile } from "@zaly/shared/detect"
+import type { BufferPosition } from "./buffer.ts"
 import type { BufferFragment } from "./document.ts"
 import type { BufferView } from "./view.ts"
 
@@ -7,6 +8,7 @@ import { fileDetect } from "@zaly/shared/detect"
 import { countNewlines, normalizeEol } from "@zaly/shared/text"
 import { clipboard } from "./clipboard.ts"
 import { joinFragments, textFragment } from "./document.ts"
+import { recordAutoIndent, recordIndentedNewline } from "./edit-events.ts"
 
 export type EditingPaste = { type: "paste"; text: string }
 export type EditingAttachment = DetectedFile & { path: string }
@@ -97,5 +99,57 @@ export function pasteText(view: BufferView, value: string): EditingPaste | undef
     buffer.insertFragment(prepared)
     const first = prepared.lines[0]![0]!
     return first.type === "object" && first.data.type === "paste" ? first.data : undefined
+  }
+}
+
+/** Insert a tab using the target's effective cell width and expansion policy. */
+export function insertTab(view: BufferView): void {
+  view.resetColumn()
+  const buffer = view.buffer
+  const at = buffer.selection
+    ? Math.min(buffer.selection.anchor, buffer.selection.head)
+    : buffer.cursor
+  const column = view.logicalMotion(at, 0).column
+  buffer.insert(view.expandTab ? " ".repeat(view.tabWidth - (column % view.tabWidth)) : "\t")
+}
+
+/** Split at the replacement start, optionally carrying only indentation before the split. */
+export function insertNewline(view: BufferView): void {
+  view.resetColumn()
+  const buffer = view.buffer
+  const at = buffer.selection
+    ? Math.min(buffer.selection.anchor, buffer.selection.head)
+    : buffer.cursor
+  const start = buffer.text.lastIndexOf("\n", at - 1) + 1
+  const indent = view.autoIndent ? buffer.text.slice(start, at).match(/^[ \t]*/)![0] : ""
+  const end = buffer.selection ? Math.max(buffer.selection.anchor, buffer.selection.head) : at
+  const whitespace = view.autoIndent ? buffer.text.slice(end).match(/^[ \t]*/)![0].length : 0
+  buffer.replaceRange(at, end + whitespace, `\n${indent}`)
+  if (view.autoIndent) {
+    recordIndentedNewline(view)
+    recordAutoIndent(view)
+  }
+}
+
+/** Plan opening a logical line so callers can include it in their own insertion/undo lifecycle. */
+export function prepareOpenLine(
+  view: BufferView,
+  below: boolean
+): {
+  insert: { position: BufferPosition; text: string }
+  position: BufferPosition
+} {
+  const buffer = view.buffer
+  const cursor = buffer.positionAt(buffer.cursor)
+  const start = buffer.offsetAt({ column: 0, line: cursor.line })
+  const newline = buffer.text.indexOf("\n", start)
+  const end = newline === -1 ? buffer.length : newline
+  const indent = view.autoIndent ? buffer.text.slice(start, end).match(/^[ \t]*/)![0] : ""
+  return {
+    insert: {
+      position: buffer.positionAt(below ? end : start),
+      text: below ? `\n${indent}` : `${indent}\n`,
+    },
+    position: { column: indent.length, line: cursor.line + Number(below) },
   }
 }

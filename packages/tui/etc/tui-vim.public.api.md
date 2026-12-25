@@ -127,6 +127,10 @@ export interface VimApi {
     // (undocumented)
     insertFragment: (buffer: TextBuffer, fragment: BufferFragment) => void;
     // (undocumented)
+    insertNewline: typeof insertNewline;
+    // (undocumented)
+    insertTab: typeof insertTab;
+    // (undocumented)
     move: (view: BufferView, position: BufferPosition, opts?: Omit<VimMotionResult, "position">) => void;
     // (undocumented)
     moveLines: (view: BufferView, delta: number) => boolean;
@@ -136,6 +140,8 @@ export interface VimApi {
     pasteText: typeof pasteText;
     // (undocumented)
     prepareAttachment: typeof prepareAttachment;
+    // (undocumented)
+    prepareOpenLine: typeof prepareOpenLine;
     // (undocumented)
     preparePaste: typeof preparePaste;
     // (undocumented)
@@ -245,6 +251,7 @@ export type VimOperatorResult = {
 
 // @public (undocumented)
 export type VimOpt = {
+    autoindent: boolean;
     leader: string;
     clipboard: "" | "unnamedplus";
     initialmode: "normal" | "insert";

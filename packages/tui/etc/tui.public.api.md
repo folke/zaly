@@ -276,9 +276,12 @@ export type BufferText = {
 export class BufferView<T = unknown> {
     constructor(buffer: TextBuffer<T>, opts?: BufferViewOptions<T>);
     // (undocumented)
-    readonly buffer: TextBuffer<T>;
+    get autoIndent(): boolean;
     // (undocumented)
+    readonly buffer: TextBuffer<T>;
     configure(opts: Omit<BufferViewOptions<T>, "objectText">): void;
+    // (undocumented)
+    get expandTab(): boolean;
     // (undocumented)
     formatObjects(format: (label: string) => string): string;
     // (undocumented)
@@ -302,6 +305,11 @@ export class BufferView<T = unknown> {
     // (undocumented)
     get rows(): readonly BufferRow[];
     selection(anchor: number, head: number): BufferCellRange[];
+    setDefaults(opts: Omit<BufferViewOptions<T>, "objectText">): () => void;
+    // (undocumented)
+    get shiftRound(): boolean;
+    // (undocumented)
+    get shiftWidth(): number;
     // (undocumented)
     get signal(): AbortSignal;
     // (undocumented)
@@ -331,6 +339,10 @@ export type BufferViewOptions<T = unknown> = {
     width?: number;
     wrap?: WrapMode;
     tabWidth?: number;
+    expandTab?: boolean;
+    shiftWidth?: number;
+    shiftRound?: boolean;
+    autoIndent?: boolean;
     objectText?: (object: BufferObject<T>) => string;
 };
 
@@ -510,10 +522,7 @@ export interface InputController {
     // (undocumented)
     unmount?: (view: BufferView) => void;
     // (undocumented)
-    readonly viewOptions?: {
-        wrap?: "word" | "char" | "none";
-        tabWidth?: number;
-    };
+    readonly viewOptions?: Omit<BufferViewOptions, "width" | "objectText">;
 }
 
 // @public
@@ -571,6 +580,12 @@ export type InputRouterEvents = {
         node: Node;
     };
 };
+
+// @public
+export function insertNewline(view: BufferView): void;
+
+// @public
+export function insertTab(view: BufferView): void;
 
 // @public (undocumented)
 export function inspect(value: unknown, opts?: InspectOpts): string;
@@ -795,6 +810,15 @@ export function peek<T>(s: Reactive<T>): T;
 
 // @public
 export function prepareAttachment(view: BufferView, data: EditingObject): BufferFragment<EditingObject>;
+
+// @public
+export function prepareOpenLine(view: BufferView, below: boolean): {
+    insert: {
+        position: BufferPosition;
+        text: string;
+    };
+    position: BufferPosition;
+};
 
 // @public
 export function preparePaste(view: BufferView, value: string): string | BufferFragment<EditingObject>;
@@ -1249,7 +1273,6 @@ export class TextBuffer<T = unknown> {
     insert(text: string, kind?: EditKind): void;
     // (undocumented)
     insertFragment(fragment: BufferFragment<T>, kind?: EditKind): void;
-    // (undocumented)
     insertNewline(): void;
     // (undocumented)
     insertObject(data: T): BufferObject<T>;

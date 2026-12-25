@@ -153,12 +153,14 @@ export function setMode(scope: VimTarget, result: VimModeResult, command: Comman
         !!result.insert?.text
       )
   } else {
+    let preferred: number | undefined
     if (scope.state.mode.get() === "insert") {
-      scope.engine.finishInsertion(scope)
+      preferred = scope.engine.finishInsertion(scope)
       scope.engine.finishUndo(scope)
       if (buffer.positionAt(buffer.cursor).column > 0) buffer.cursor = buffer.before(buffer.cursor)
     }
     scope.engine.cancel(scope, buffer)
+    if (preferred !== undefined) scope.view.preferredColumn = preferred
   }
 
   if (scope.state.mode.get() !== "operator") scope.session.selectedRegister = undefined

@@ -1,12 +1,12 @@
 import type { CursorStyle } from "../renderer/terminal.ts"
 import type { RoutedKey } from "./router.ts"
-import type { BufferView } from "./view.ts"
+import type { BufferView, BufferViewOptions } from "./view.ts"
 
 export type { CursorStyle } from "../renderer/terminal.ts"
 
 /** Per-input key interpretation. Capture follows bound action targets but precedes ordinary input actions. */
 export interface InputController {
-  readonly viewOptions?: { wrap?: "word" | "char" | "none"; tabWidth?: number }
+  readonly viewOptions?: Omit<BufferViewOptions, "width" | "objectText">
   attach?: (view: BufferView) => void
   focus?: (view: BufferView) => void
   unmount?: (view: BufferView) => void

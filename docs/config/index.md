@@ -86,6 +86,7 @@ Enable Vim editing across inputs through **Vim Mode** in `/config`, or set:
     "extras": true,
     "opt": {
       "initialmode": "insert",
+      "autoindent": true,
       "clipboard": "unnamedplus",
       "wrap": true,
       "linebreak": true,

@@ -129,8 +129,38 @@ export class Vim {
       else if (this.#targets.has(view)) engine.deactivate(this.#targets.get(view)!)
     }
     const opt = this.opt
+    const viewOptions = {
+      get autoIndent() {
+        return opt.autoindent
+      },
+      get expandTab() {
+        return opt.expandtab
+      },
+      get shiftRound() {
+        return opt.shiftround
+      },
+      get shiftWidth() {
+        return opt.shiftwidth
+      },
+      get tabWidth() {
+        return opt.tabwidth
+      },
+      get wrap() {
+        if (!opt.wrap) return "none"
+        return opt.linebreak ? "word" : "char"
+      },
+    }
+    const defaults = new WeakMap<BufferView, () => void>()
+    const bind = (view: BufferView) => {
+      if (!defaults.has(view)) defaults.set(view, view.setDefaults(viewOptions))
+    }
+    const release = (view: BufferView) => {
+      defaults.get(view)?.()
+      defaults.delete(view)
+    }
     return {
       attach: (view) => {
+        bind(view)
         state(view)
       },
       blur: deactivate,
@@ -138,22 +168,21 @@ export class Vim {
       get cursorStyle() {
         return cursorStyle()
       },
-      detach: deactivate,
+      detach: (view) => {
+        deactivate(view)
+        release(view)
+      },
       focus: (view) => {
+        bind(view)
         state(view)
         this.focus = view
       },
       key: (key, view) => engine.handleKey(state(view), key),
-      unmount: deactivate,
-      viewOptions: {
-        get tabWidth() {
-          return opt.tabwidth
-        },
-        get wrap() {
-          if (!opt.wrap) return "none"
-          return opt.linebreak ? "word" : "char"
-        },
+      unmount: (view) => {
+        deactivate(view)
+        release(view)
       },
+      viewOptions,
     }
   }
 

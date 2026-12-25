@@ -117,7 +117,23 @@ Each input exposes `input.view`, a `BufferView` backed by its buffer. The view
 owns wrapping, document-to-screen mapping, selection projection, preferred
 vertical column, and viewport reveal. The widget supplies its available width;
 `wrap` selects `"word"` (default), `"char"`, or `"none"`, and `tabWidth` defaults
-to four terminal cells.
+to four terminal cells. The view also resolves `expandTab`, `autoIndent`,
+`shiftWidth`, and `shiftRound` for editing operations. Generic defaults expand
+Tabs to spaces, enable automatic indentation, use the tab width for shifts, and
+do not round shifts.
+
+Constructor option getters stay live. `view.setDefaults(source)` binds a live
+fallback policy and returns a disposer; controllers can use it for standalone
+views. Explicit constructor options win over fallback defaults.
+`view.configure(overrides)` installs persistent overrides above both; assigning
+`undefined` to an override resumes inheritance. Getter overrides remain live,
+including after later `configure()` calls.
+
+An Input resolves its explicit properties before its controller's defaults.
+Direct `view.configure()` overrides win over that source. Rendering updates only
+layout width, so it does not overwrite editing or wrapping policy. Layout caches
+and preferred columns invalidate when effective width, wrapping, or tab width
+changes; unrelated editing-option changes retain them.
 
 `view.rows` maps visual fragments to source logical lines. `view.point(offset)`
 returns a zero-based `{ row, column }` in terminal cells, and
@@ -144,8 +160,8 @@ by the parent; the view does not horizontally scroll them.
 
 ### Shared editing functions
 
-`configureEditing`, `preparePaste`, `prepareAttachment`, `pasteText`, and
-`readClipboard` are exported from `@zaly/tui` and work with standalone buffers
+`configureEditing`, `preparePaste`, `prepareAttachment`, `pasteText`,
+`readClipboard`, `insertTab`, `insertNewline`, and `prepareOpenLine` are exported from `@zaly/tui` and work with standalone buffers
 and views, without `Input` or Vim. Hosts register a live policy getter with
 `configureEditing(view, () => options)`; the returned disposer removes that
 registration, and view disposal cleans it up automatically.
@@ -181,6 +197,23 @@ or loads that change the document, and view disposal clear highlights and cancel
 their timers. Cursor/selection changes do not clear them. Empty ranges and a
 zero duration are no-ops. `view.highlights` is a readonly reactive list for
 custom renderers; highlight state belongs to the view, not the document.
+
+`insertTab(view)` uses the effective tab width and expansion policy. With
+`expandTab: false` it inserts a literal tab; otherwise it inserts spaces to the
+next logical terminal-cell tab stop, independent of wrapping and indentation
+shift width.
+
+`insertNewline(view)` replaces a selection from its low endpoint. With
+`autoIndent` enabled it copies the leading whitespace before the split and
+removes leading whitespace from the text moved onto the new line. With it
+disabled, it inserts only a newline. Copied indentation retains its tabs/spaces.
+`prepareOpenLine(view, below)` returns an insertion/caret plan using the same
+policy and the current line's complete indentation, without editing. Vim's
+`o`/`O` use that plan inside their insertion/undo lifecycle. Untouched generated
+indentation is removed when modal insertion ends on an empty line.
+
+These policies do not alter literal paste content. Raw buffer insertion,
+including `buffer.insertNewline()`, remains literal and policy-free.
 
 ## Input events
 
@@ -282,7 +315,8 @@ Their indentation/spacing options are shared through `vim.opt`:
 | Option | Default | Behavior |
 | --- | --- | --- |
 | `shiftwidth` | `8` | Columns per shift; zero uses the target view's `tabWidth`. |
-| `expandtab` | `false` | Use spaces for indentation instead of tabs plus a remainder of spaces. |
+| `expandtab` | `false` | Expand typed Tabs and use spaces for indentation. |
+| `autoindent` | `true` | Copy leading indentation for newlines and `o`/`O`. |
 | `shiftround` | `false` | Round shifts to `shiftwidth` boundaries. |
 | `joinspaces` | `false` | Add a second space after `.`, `!`, or `?` when using `J`. |
 
@@ -470,7 +504,7 @@ routing, rich fragments, and yank highlighting are unchanged. `Y` uses its
 standard forward-yank behavior, which already retains the caret.
 
 Aligned puts preserve relative indentation and empty lines, use the target
-view's tab width and `vim.opt` indentation settings, and do not modify their
+view's effective tab and indentation policy, and do not modify their
 source register. They accept register prefixes and counts, preserve rich
 attachment fragments, and repeat semantically with `.` at the new target's
 indentation. Blank-line mappings also accept counts and `.`. Each edit undoes
@@ -541,7 +575,10 @@ literal text mappings when the terminal supplies the physical key; otherwise
 text commands such as `$` continue to use the reported character.
 Mappings return cleanup functions. Removing an override reveals the underlying
 mapping, and changes apply to existing controllers without resetting editing
-state. Input-level `wrap`/`tabWidth` override shared view defaults.
+state. Input-level layout and editing properties override controller defaults.
+The Vim adapter supplies live defaults for standalone views too; it removes its
+own binding on detach. Indentation, aligned puts, Tab, and newline operations all
+read the target view's effective policy, not separate global values.
 
 Mapping callbacks receive `VimContext`: `vim`, command-bound `api`, `buf`,
 `view`, `cursor` (logical `{ line, column }`), `offset`, `count`, `mode`, pending
@@ -696,6 +733,10 @@ with the view's lifetime. Observe editing activity through the router's
 | `width?` | `Size` | Render width. Defaults to `fill`. |
 | `wrap?` | `WrapMode` | Logical-line wrapping policy. Defaults to word wrapping. |
 | `tabWidth?` | `number` | Tab-stop width in terminal cells. Defaults to 4. |
+| `expandTab?` | `boolean` | Insert spaces up to the next tab stop instead of a literal tab. |
+| `autoIndent?` | `boolean` | Copy leading indentation when inserting or opening a line. |
+| `shiftWidth?` | `number` | Columns per indentation shift; zero follows the effective tab width. |
+| `shiftRound?` | `boolean` | Round indentation shifts to a shift-width boundary. |
 | `maxHeight?` | `Reactive<number>` | Maximum visible rows, including an overflow indicator. Defaults to unlimited. |
 | `history?` | `readonly string[]` | Submitted input history, newest last. |
 | `pasteMaxLines?` | `number` | Threshold for showing pasted content as an attachment rather than raw text |

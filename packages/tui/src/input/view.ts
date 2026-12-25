@@ -13,6 +13,10 @@ export type BufferViewOptions<T = unknown> = {
   width?: number
   wrap?: WrapMode
   tabWidth?: number
+  expandTab?: boolean
+  shiftWidth?: number
+  shiftRound?: boolean
+  autoIndent?: boolean
   objectText?: (object: BufferObject<T>) => string
 }
 // oxlint-disable-next-line typescript/method-signature-style -- Rendering is covariant at the controller boundary.
@@ -69,9 +73,11 @@ export class BufferView<T = unknown> {
   readonly #highlights = signal<readonly BufferHighlight[]>([])
   readonly #highlightDisposers = new Set<() => void>()
   #highlightTracking = false
-  #width = Infinity
-  #wrap: WrapMode = "word"
-  #tabWidth = 4
+  readonly #opts: Omit<BufferViewOptions, "objectText">
+  readonly #overrides: Omit<BufferViewOptions<T>, "objectText"> = {}
+  #defaults?: Omit<BufferViewOptions<T>, "objectText">
+  readonly #configuration = signal(0)
+  #layout?: { width: number; wrap: WrapMode; tabWidth: number }
   #rows?: { lines: readonly BufferLine<T>[]; rows: BufferRow[] }
   readonly #objectText: ObjectText<T>
   #top = 0
@@ -79,9 +85,11 @@ export class BufferView<T = unknown> {
   #columnSpace?: "logical" | "visual"
 
   get preferredColumn(): number | undefined {
+    this.#syncLayout()
     return this.#preferredColumn
   }
   set preferredColumn(column: number | undefined) {
+    this.#syncLayout()
     this.#preferredColumn = column
     if (column === undefined) this.#columnSpace = undefined
   }
@@ -89,13 +97,13 @@ export class BufferView<T = unknown> {
   constructor(buffer: TextBuffer<T>, opts: BufferViewOptions<T> = {}) {
     if (buffer.signal.aborted) throw new Error("Buffer has been removed")
     this.buffer = buffer
+    this.#opts = opts
     buffer.signal.addEventListener("abort", () => this.remove(), {
       once: true,
       signal: this.signal,
     })
     this.#objectText = (object) =>
       stripAnsi(opts.objectText?.(object) ?? "[object]").replace(/[\r\n]/g, " ")
-    this.configure(opts)
   }
 
   /** Readonly reactive overlays for a renderer; selection remains a separate layer. */
@@ -157,6 +165,20 @@ export class BufferView<T = unknown> {
     for (const dispose of this.#highlightDisposers) dispose()
   }
 
+  get #width(): number {
+    void this.#configuration.get()
+    const width = this.#overrides.width ?? this.#opts.width ?? this.#defaults?.width ?? Infinity
+    return Number.isNaN(width) ? 1 : Math.max(1, width)
+  }
+  get #wrap(): WrapMode {
+    void this.#configuration.get()
+    return this.#overrides.wrap ?? this.#opts.wrap ?? this.#defaults?.wrap ?? "word"
+  }
+  get #tabWidth(): number {
+    void this.#configuration.get()
+    const width = this.#overrides.tabWidth ?? this.#opts.tabWidth ?? this.#defaults?.tabWidth ?? 4
+    return Number.isFinite(width) ? Math.max(1, Math.floor(width)) : 1
+  }
   get width(): number {
     return this.#width
   }
@@ -166,28 +188,95 @@ export class BufferView<T = unknown> {
   get tabWidth(): number {
     return this.#tabWidth
   }
+  get expandTab(): boolean {
+    void this.#configuration.get()
+    return this.#overrides.expandTab ?? this.#opts.expandTab ?? this.#defaults?.expandTab ?? true
+  }
+  get autoIndent(): boolean {
+    void this.#configuration.get()
+    return this.#overrides.autoIndent ?? this.#opts.autoIndent ?? this.#defaults?.autoIndent ?? true
+  }
+  get shiftRound(): boolean {
+    void this.#configuration.get()
+    return (
+      this.#overrides.shiftRound ?? this.#opts.shiftRound ?? this.#defaults?.shiftRound ?? false
+    )
+  }
+  get shiftWidth(): number {
+    void this.#configuration.get()
+    const width =
+      this.#overrides.shiftWidth ?? this.#opts.shiftWidth ?? this.#defaults?.shiftWidth ?? 0
+    return Number.isFinite(width) && width > 0 ? Math.max(1, Math.floor(width)) : this.#tabWidth
+  }
   get viewportTop(): number {
     return this.#top
   }
 
+  /** Set persistent explicit overrides; undefined resumes the live option source. */
   configure(opts: Omit<BufferViewOptions<T>, "objectText">): void {
     if (this.signal.aborted) throw new Error("View has been removed")
-    const width = Math.max(1, opts.width ?? this.#width)
-    const tabWidth = Math.max(1, Math.floor(opts.tabWidth ?? this.#tabWidth))
-    const wrap = opts.wrap ?? this.#wrap
-    if (width === this.#width && tabWidth === this.#tabWidth && wrap === this.#wrap) return
-    this.#width = width
-    this.#tabWidth = tabWidth
-    this.#wrap = wrap
+    let changed = false
+    for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(opts))) {
+      const previous = Object.getOwnPropertyDescriptor(this.#overrides, key)
+      if (
+        key !== "width" &&
+        (!previous ||
+          previous.value !== descriptor.value ||
+          previous.get !== descriptor.get ||
+          previous.set !== descriptor.set)
+      )
+        changed = true
+      Object.defineProperty(this.#overrides, key, { ...descriptor, configurable: true })
+    }
+    this.#syncLayout()
+    if (changed) this.#configuration.set((value) => value + 1)
+  }
+
+  /** Bind a live fallback source without replacing explicit view options. */
+  setDefaults(opts: Omit<BufferViewOptions<T>, "objectText">): () => void {
+    if (this.signal.aborted) throw new Error("View has been removed")
+    this.#defaults = opts
+    this.#syncLayout()
+    this.#configuration.set((value) => value + 1)
+    let removed = false
+    const dispose = () => {
+      if (removed) return
+      removed = true
+      this.signal.removeEventListener("abort", dispose)
+      if (this.#defaults !== opts) return
+      this.#defaults = undefined
+      if (!this.signal.aborted) {
+        this.#syncLayout()
+        this.#configuration.set((value) => value + 1)
+      }
+    }
+    this.signal.addEventListener("abort", dispose, { once: true })
+    return dispose
+  }
+
+  #syncLayout(): void {
+    const width = this.#width
+    const tabWidth = this.#tabWidth
+    const wrap = this.#wrap
+    if (
+      this.#layout?.width === width &&
+      this.#layout.tabWidth === tabWidth &&
+      this.#layout.wrap === wrap
+    )
+      return
+    this.#layout = { tabWidth, width, wrap }
     this.#rows = undefined
-    this.resetColumn()
+    this.#preferredColumn = undefined
+    this.#columnSpace = undefined
   }
 
   resetColumn(): void {
-    this.preferredColumn = undefined
+    this.#preferredColumn = undefined
+    this.#columnSpace = undefined
   }
 
   get rows(): readonly BufferRow[] {
+    this.#syncLayout()
     const lines = this.buffer.lines
     if (this.#rows?.lines === lines) return this.#rows.rows
     let lineStart = 0
@@ -240,6 +329,7 @@ export class BufferView<T = unknown> {
     return projectText(this.buffer.lines, (object) => format(this.#objectText(object)))
   }
   render(content = this.text): string[] {
+    this.#syncLayout()
     return formatText(expandTabs(content, this.#tabWidth), { width: this.#width, wrap: this.#wrap })
   }
 
@@ -283,6 +373,7 @@ export class BufferView<T = unknown> {
 
   /** Resolve a screen-row motion without mutating cursor or selection. */
   visualMotion(position: number, delta: number, column?: number): BufferViewMotion {
+    this.#syncLayout()
     if (this.#columnSpace === "logical") column = undefined
     this.#columnSpace = "visual"
     const point = this.point(position)
@@ -296,6 +387,7 @@ export class BufferView<T = unknown> {
 
   /** Resolve a logical-line motion using terminal-cell columns, independent of wrapping. */
   logicalMotion(position: number, delta: number, column?: number): BufferViewMotion {
+    this.#syncLayout()
     // A zero-delta request can specify an absolute logical cell column (Vim |).
     if (this.#columnSpace === "visual" && delta !== 0) column = undefined
     this.#columnSpace = "logical"

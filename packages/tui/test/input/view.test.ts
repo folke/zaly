@@ -117,3 +117,107 @@ test("an absolute logical column is honored after visual movement", () => {
   expect(view.logicalMotion(visual.position, 0, 2)).toEqual({ column: 2, position: 2 })
   expect(buffer.cursor).toBe(0)
 })
+
+test("live option getters update cached rows without configure and reset only geometry-dependent state", () => {
+  const buffer = new TextBuffer("\txxxx")
+  const source = { autoIndent: true, tabWidth: 4, wrap: "char" as const }
+  const view = new BufferView(buffer, {
+    get autoIndent() {
+      return source.autoIndent
+    },
+    get tabWidth() {
+      return source.tabWidth
+    },
+    get wrap() {
+      return source.wrap
+    },
+    width: 4,
+  })
+  const rows = view.rows
+  view.preferredColumn = 3
+  source.autoIndent = false
+  expect(view.autoIndent).toBe(false)
+  expect(view.rows).toBe(rows)
+  expect(view.preferredColumn).toBe(3)
+  source.tabWidth = 2
+  expect(view.rows).not.toBe(rows)
+  expect(view.preferredColumn).toBeUndefined()
+  view.remove()
+  buffer.remove()
+})
+
+test("configure overrides persist above live sources and undefined resumes inheritance", () => {
+  const buffer = new TextBuffer("\ttext")
+  let width = 4
+  const view = new BufferView(buffer, {
+    get tabWidth() {
+      return width
+    },
+  })
+  view.configure(Object.freeze({ tabWidth: 8, autoIndent: false }))
+  width = 2
+  view.configure({ width: 10 })
+  expect(view.tabWidth).toBe(8)
+  expect(view.autoIndent).toBe(false)
+  view.configure({ tabWidth: undefined, autoIndent: undefined })
+  expect(view.tabWidth).toBe(2)
+  expect(view.autoIndent).toBe(true)
+  view.remove()
+  buffer.remove()
+})
+
+test("fallback defaults stay live, respect explicit options, and dispose by identity", () => {
+  const buffer = new TextBuffer("\ttext")
+  const view = new BufferView(buffer, { tabWidth: 3 })
+  let expanded = false
+  const first = view.setDefaults({
+    get expandTab() {
+      return expanded
+    },
+    tabWidth: 8,
+  })
+  expect(view.tabWidth).toBe(3)
+  expect(view.expandTab).toBe(false)
+  expanded = true
+  expect(view.expandTab).toBe(true)
+  const second = view.setDefaults({ expandTab: false })
+  first()
+  expect(view.expandTab).toBe(false)
+  second()
+  expect(view.expandTab).toBe(true)
+  view.remove()
+  buffer.remove()
+})
+
+test("normalized-equivalent geometry retains rows and preferred columns", () => {
+  const buffer = new TextBuffer("\ttext")
+  const view = new BufferView(buffer, { tabWidth: 4.2 })
+  const rows = view.rows
+  view.preferredColumn = 3
+  view.configure({ tabWidth: 4.9 })
+  expect(view.tabWidth).toBe(4)
+  expect(view.rows).toBe(rows)
+  expect(view.preferredColumn).toBe(3)
+  view.configure({ tabWidth: 0, shiftWidth: 0 })
+  expect(view.tabWidth).toBe(1)
+  expect(view.shiftWidth).toBe(1)
+  view.remove()
+  buffer.remove()
+})
+
+test("configured getters remain live rather than being spread into snapshots", () => {
+  const buffer = new TextBuffer("\tx")
+  const view = new BufferView(buffer)
+  let tabWidth = 2
+  view.configure({
+    get tabWidth() {
+      return tabWidth
+    },
+  })
+  const first = view.rows
+  tabWidth = 8
+  expect(view.tabWidth).toBe(8)
+  expect(view.rows).not.toBe(first)
+  view.remove()
+  buffer.remove()
+})

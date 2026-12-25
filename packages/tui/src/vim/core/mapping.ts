@@ -3,6 +3,7 @@ import type { ChangeTarget } from "../editing/change.ts"
 import type { VimContext, VimMap, VimRange, VimResult } from "../types.ts"
 import type { VimTarget, OffsetRange, CommandInvocation } from "./state.ts"
 
+import { newlineRevision } from "../../input/edit-events.ts"
 import { lineRange, normalPosition } from "../positions.ts"
 import { beginCommand, commandResult, finishCommand } from "./command.ts"
 import { compatibleResult } from "./compat.ts"
@@ -39,6 +40,7 @@ export function runMapping(scope: VimTarget, map: VimMap, buffer: TextBuffer): v
       if (insertion?.recipe.kind === "insert" && insertion.recipe.entry === map.mapping) {
         insertion.anchor = buffer.cursor
         insertion.before = buffer.snapshot()
+        insertion.newlines = newlineRevision(scope.view)
         insertion.modified ||= buffer.lines !== command.lines
       }
       if (

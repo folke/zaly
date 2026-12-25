@@ -21,6 +21,7 @@ test("Zaly defines its complete editor defaults independently of clean Vim defau
     enabled: false,
     extras: true,
     opt: {
+      autoindent: true,
       clipboard: "unnamedplus",
       expandtab: false,
       initialmode: "insert",

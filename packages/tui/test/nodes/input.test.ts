@@ -524,19 +524,19 @@ describe("Input.actions — submit + newline", () => {
 
   test("insertNewline indent only copies whitespace before the cursor on the current line", () => {
     // Cursor at position 1 on a 4-space indented line: the inserted
-    // indent matches what's *before* the cursor (one space), not the
-    // line's full prefix. The rest of the original line stays intact.
+    // indent matches what's before the cursor (one space), not the
+    // full prefix. Remaining leading whitespace is removed on the new line.
     const n = input({ cursor: 1, value: "    ok" })
     n.actions["input.insertNewline"]()
-    expect(n.text).toBe(" \n    ok")
+    expect(n.text).toBe(" \n ok")
     expect(n.buffer.cursor).toBe(3)
   })
 
-  test("insertTab inserts two spaces at the cursor", () => {
+  test("insertTab uses the generic view tab stop before rendering", () => {
     const n = input({ cursor: 0, value: "hi" })
     n.actions["input.insertTab"]()
-    expect(n.text).toBe("  hi")
-    expect(n.buffer.cursor).toBe(2)
+    expect(n.text).toBe("    hi")
+    expect(n.buffer.cursor).toBe(4)
   })
 })
 
@@ -1971,4 +1971,66 @@ test("sentence motion skips collapsed payloads and finds the visible sentence bo
   expect(n.buffer.text.slice(n.buffer.cursor)).toBe("Second.")
   expect(n.buffer.objects).toHaveLength(1)
   n.view.remove()
+})
+
+test("Input resolves live editing defaults before rendering and preserves explicit overrides", async () => {
+  const vim = new Vim({ opt: { autoindent: false, expandtab: false, tabwidth: 8 } })
+  const n = input({ controller: vim.controller(), cursor: 3, value: "abc" })
+  expect(n.view.tabWidth).toBe(8)
+  n.actions["input.insertTab"]()
+  expect(n.text).toBe("abc\t")
+  vim.opt.expandtab = true
+  vim.opt.tabwidth = 4
+  n.replace("abc", 3)
+  n.actions["input.insertTab"]()
+  expect(n.text).toBe("abc ")
+  n.state.tabWidth = 2
+  n.view.configure({ tabWidth: 6, wrap: "none" })
+  await n.render(ctx(12))
+  expect(n.view.tabWidth).toBe(6)
+  expect(n.view.wrap).toBe("none")
+  n.replace("x", 1)
+  n.actions["input.insertTab"]()
+  expect(n.text).toBe("x     ")
+  n.view.configure({ tabWidth: undefined, wrap: undefined })
+  expect(n.view.tabWidth).toBe(2)
+  n.state.tabWidth = undefined
+  expect(n.view.tabWidth).toBe(4)
+  n.replace("  text", 6)
+  n.actions["input.insertNewline"]()
+  expect(n.text).toBe("  text\n")
+  vim.opt.autoindent = true
+  n.replace("  text", 6)
+  n.actions["input.insertNewline"]()
+  expect(n.text).toBe("  text\n  ")
+  n.buffer.remove()
+})
+
+test("controller replacement does not leave old editing defaults on an input", () => {
+  const first = new Vim({ opt: { autoindent: false, expandtab: false, tabwidth: 8 } })
+  const second = new Vim({ opt: { autoindent: true, expandtab: true, tabwidth: 2 } })
+  const n = input({ controller: first.controller(), cursor: 1, value: "x" }).mount(mockMountCtx())
+  expect(n.view.tabWidth).toBe(8)
+  n.controller = second.controller()
+  expect(n.view.tabWidth).toBe(2)
+  expect(n.view.expandTab).toBe(true)
+  n.controller = defaultInputController
+  expect(n.view.tabWidth).toBe(4)
+  expect(n.view.expandTab).toBe(true)
+  expect(n.view.autoIndent).toBe(true)
+  n.unmount()
+  n.buffer.remove()
+})
+
+test("explicit view configuration invalidates an already rendered Input without text edits", async () => {
+  const n = input({ value: "abcd" })
+  const render = ctx(2)
+  const before = await n.render(render)
+  n.view.configure({ wrap: "none" })
+  const after = await n.render(render)
+  expect(after).not.toEqual(before)
+  expect(after.map((line) => stripTextAnchors(stripAnsi(line))).join("")).toContain("abcd")
+  n.view.configure({ wrap: undefined })
+  expect(await n.render(render)).toEqual(before)
+  n.buffer.remove()
 })

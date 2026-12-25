@@ -435,11 +435,9 @@ export class TextBuffer<T = unknown> {
     if (start !== cursor) this.deleteRange(start, cursor)
   }
 
+  /** Insert a literal newline; view-aware editing policy belongs to insertNewline(view). */
   insertNewline(): void {
-    const cursor = this.cursor
-    const start = this.text.slice(0, cursor).lastIndexOf("\n") + 1
-    const indent = this.text.slice(start, cursor).match(/^[ \t]*/)?.[0] ?? ""
-    this.insert(`\n${indent}`)
+    this.insert("\n")
   }
 
   /** Group edits across multiple key events until the returned function is called. */

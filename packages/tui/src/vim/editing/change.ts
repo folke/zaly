@@ -1,4 +1,5 @@
 import type { BufferFragment, BufferSnapshot, TextBuffer } from "../../input/buffer.ts"
+import type { BufferView } from "../../input/view.ts"
 import type { VimContext, VimMap, VimOperator, VimPutTransform } from "../types.ts"
 
 import { graphemes } from "../../input/buffer.ts"
@@ -28,6 +29,7 @@ export type ChangeTarget =
       steps: { target: ChangeTarget; count: number; explicit: boolean }[]
     }
 export type InsertEdit = {
+  trimWhitespace?: boolean
   before: number
   remove: number
   fragment: BufferFragment
@@ -43,6 +45,7 @@ export type OperatorChange = {
   insertion?: InsertEdit
 }
 export type InsertChange = {
+  autoindentOnly?: boolean
   kind: "insert"
   explicit?: boolean
   entry?: Action
@@ -85,13 +88,16 @@ function units(snapshot: Pick<BufferSnapshot, "lines">) {
 export function insertionEdit(
   before: BufferSnapshot,
   after: BufferSnapshot,
-  anchor: number
+  anchor: number,
+  boundPrefix = false
 ): InsertEdit | undefined {
   const a = units(before)
   const b = units(after)
   const same = (i: number, j: number) => a[i].value === b[j].value && a[i].id === b[j].id
   let first = 0
-  while (first < a.length && first < b.length && same(first, first)) first++
+  const prefixLimit = boundPrefix ? anchor : Infinity
+  while (first < a.length && first < b.length && a[first].at < prefixLimit && same(first, first))
+    first++
   let tail = 0
   while (
     tail < a.length - first &&
@@ -117,9 +123,16 @@ export function moveUnits(buffer: TextBuffer, from: number, count: number): numb
   return from
 }
 
-export function applyInsertion(buffer: TextBuffer, edit: InsertEdit, anchor = buffer.cursor): void {
+export function applyInsertion(
+  buffer: TextBuffer,
+  edit: InsertEdit,
+  anchor = buffer.cursor,
+  view?: BufferView
+): void {
   const start = moveUnits(buffer, anchor, edit.before)
-  const end = moveUnits(buffer, start, edit.remove)
+  let end = moveUnits(buffer, start, edit.remove)
+  if (edit.trimWhitespace && view?.autoIndent)
+    end += buffer.text.slice(end).match(/^[ \t]*/)![0].length
   buffer.replaceFragment(start, end, edit.fragment)
   buffer.cursor = moveUnits(buffer, start, edit.cursor)
 }

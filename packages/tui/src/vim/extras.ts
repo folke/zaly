@@ -28,7 +28,7 @@ function aligned(shift: -1 | 0 | 1): VimPutTransform {
     const leading = rows.length && rows[0].length ? rows[0][0] : undefined
     const first = leading?.type === "text" ? leading.text.match(/^[ \t]*/)![0] : ""
     const difference = columns(indent, tab) - columns(first, tab)
-    const width = ctx.vim.opt.shiftwidth || tab
+    const width = ctx.view.shiftWidth
     const lines: BufferLine[] = []
     for (const row of rows) {
       if (!row.length) {
@@ -39,13 +39,13 @@ function aligned(shift: -1 | 0 | 1): VimPutTransform {
       const whitespace = head.type === "text" ? head.text.match(/^[ \t]*/)![0] : ""
       let amount = Math.max(0, columns(whitespace, tab) + difference)
       if (shift) {
-        if (ctx.vim.opt.shiftround) {
+        if (ctx.view.shiftRound) {
           const steps = 1 - Number(shift < 0 && amount % width !== 0)
           amount = (Math.floor(amount / width) + shift * steps) * width
         } else amount += shift * width
       }
       amount = Math.max(0, amount)
-      const prefix = ctx.vim.opt.expandtab
+      const prefix = ctx.view.expandTab
         ? " ".repeat(amount)
         : "\t".repeat(Math.floor(amount / tab)) + " ".repeat(amount % tab)
       const rest = [...row]

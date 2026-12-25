@@ -41,6 +41,7 @@ export type VimViewState = {
     before: ReturnType<TextBuffer["snapshot"]>
     anchor: number
     modified: boolean
+    newlines: number
   }
 }
 

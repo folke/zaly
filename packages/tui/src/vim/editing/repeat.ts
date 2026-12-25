@@ -2,6 +2,7 @@ import type { VimTarget } from "../core/state.ts"
 import type { VimContext, VimMap, VimResult } from "../types.ts"
 import type { ChangeTarget } from "./change.ts"
 
+import { clearAutoIndent } from "../../input/edit-events.ts"
 import { invokeAction } from "../core/command.ts"
 import { lineRange } from "../positions.ts"
 import { replaceCharacters, applyInsertion } from "./change.ts"
@@ -140,7 +141,8 @@ export function repeatChange(scope: VimTarget, ctx: VimContext): void {
             !scope.engine.entryAgain(scope, change, buffer)
           )
             break
-          if (change.insertion) applyInsertion(buffer, change.insertion)
+          if (change.kind === "insert" && change.autoindentOnly) clearAutoIndent(scope.view)
+          if (change.insertion) applyInsertion(buffer, change.insertion, buffer.cursor, scope.view)
           if (!n && change.kind === "insert" && change.above)
             above = { cursor: buffer.cursor, length: buffer.length }
         }

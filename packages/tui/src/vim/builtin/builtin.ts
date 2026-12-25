@@ -1,5 +1,7 @@
 import type { Vim } from "../vim.ts"
 
+import { recordAutoIndent } from "../../input/edit-events.ts"
+import { prepareOpenLine } from "../../input/edit.ts"
 import { lineRange } from "../positions.ts"
 import { motion, object } from "./adapters.ts"
 import { lowerCase, upperCase, toggleCase, tilde, caseLine } from "./case.ts"
@@ -169,23 +171,13 @@ export function registerBuiltins(vim: Vim): void {
     vim.map(
       keys,
       (ctx) => {
-        const line = lineRange(ctx.buf.text, ctx.offset)
-        const indent = ctx.buf.text.slice(line.start).match(/^[ \t]*/)?.[0] ?? ""
-        const below = keys === "o"
-        const at = below
-          ? line.end - Number(line.end > line.start && ctx.buf.text[line.end - 1] === "\n")
-          : line.start
-        ctx.api.setMode(ctx.view, "insert", {
-          insert: {
-            position: ctx.buf.positionAt(at),
-            text: below ? `\n${indent}` : `${indent}\n`,
-          },
-          position: { column: indent.length, line: ctx.cursor.line + Number(below) },
-        })
+        ctx.api.setMode(ctx.view, "insert", prepareOpenLine(ctx.view, keys === "o"))
+        if (ctx.view.autoIndent) recordAutoIndent(ctx.view)
       },
       { desc: keys === "o" ? "Open below" : "Open above" }
     )
   }
+  vim.map("s", "c", { desc: "Change selection", mode: "v" })
   for (const [keys, mapping, desc] of [
     ["D", "d$", "Delete to end of line"],
     ["C", "c$", "Change to end of line"],

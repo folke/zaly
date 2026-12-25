@@ -32,14 +32,14 @@ test.each(["😀", "e\u0301", "👩‍💻", "🇰🇷"])(
   }
 )
 
-test("logical line movement and smart indentation are independent of rendering", () => {
+test("logical line movement and literal newlines are independent of editing policy", () => {
   const b = buffer("first\n  second", 10)
   b.moveLineStart()
   expect(b.cursor).toBe(6)
   b.moveLineEnd()
   expect(b.cursor).toBe(14)
   b.insertNewline()
-  expect(b.text).toBe("first\n  second\n  ")
+  expect(b.text).toBe("first\n  second\n")
   b.undo()
   expect(b.text).toBe("first\n  second")
 })

@@ -14,6 +14,7 @@ export type NeovimCase = {
   cursor: number
   keys: string[]
   options?: {
+    autoindent?: boolean
     tabstop?: number
     shiftwidth?: number
     expandtab?: boolean
@@ -1540,5 +1541,59 @@ for (const [name, text, cursor, keys] of [
   ["bracket Visual repeated growth", "[outer [inner] end]", 10, ["vi]", "i]", "y"]],
   ["brace trailing closing indent", "{one\n  }", 3, ["yi}", "di}", "u"]],
   ["paren escaped pair", String.raw`(one \(two\) end)`, 9, ["yi)", "2yi)"]],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, keys))
+
+for (const autoindent of [false, true]) {
+  for (const [name, text, cursor, keys] of [
+    ["open below", "  one\nnext", 3, ["oX<Esc>", "u"]],
+    ["open above", "  one\nnext", 3, ["OX<Esc>", "u"]],
+    ["open from indentation", "  one", 0, ["oX<Esc>", "u"]],
+    ["counted open below", "  one", 3, ["3oX<Esc>", "u"]],
+    ["counted open above", "  one", 3, ["3OX<Esc>", "u"]],
+    ["dot open", "  one\n    two", 3, ["oX<Esc>", "j.", "u"]],
+    ["newline", "  one", 5, ["a<CR>X<Esc>", "u"]],
+    ["newline split indent", "    one", 0, ["li<CR>X<Esc>", "u"]],
+    ["newline split content", "  one two", 5, ["i<CR>X<Esc>", "u"]],
+    ["newline dot", "  one\n    two", 5, ["i<CR>X<Esc>", "j.", "u"]],
+    ["mixed whitespace open", "\t  one", 4, ["oX<Esc>", "u"]],
+  ] as const)
+    neovimCases.push({
+      ...scenario(`autoindent=${autoindent} ${name}`, text, cursor, keys),
+      options: { autoindent },
+    })
+}
+for (const expandtab of [false, true]) {
+  for (const [name, text, cursor, keys] of [
+    ["tab at indent", "x", 0, ["i<Tab>X<Esc>", "u"]],
+    ["tab after text", "abc", 2, ["a<Tab>X<Esc>", "u"]],
+    ["tab after wide text", "😀x", 2, ["a<Tab>X<Esc>", "u"]],
+    ["tab after existing tab", "\tx", 1, ["a<Tab>X<Esc>", "u"]],
+  ] as const)
+    neovimCases.push({
+      ...scenario(`expandtab=${expandtab} ${name}`, text, cursor, keys),
+      options: { expandtab, shiftwidth: 4, tabstop: 4 },
+    })
+}
+for (const [name, text, cursor, keys] of [
+  ["Visual s charwise", "one two", 0, ["vllsX<Esc>", "u"]],
+  ["Visual s backwards", "one two", 2, ["vhhsX<Esc>", "u"]],
+  ["Visual s linewise", "  one\n  two\nthree", 3, ["VjsX<Esc>", "u"]],
+  ["Visual s multiline", "one\ntwo\nthree", 1, ["vjsX<Esc>", "u"]],
+  ["Visual s dot", "one two three", 0, ["vllsX<Esc>", "w.", "u"]],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, keys))
+for (const [name, text, cursor, keys] of [
+  ["autoindent empty open below", "  one\nnext", 3, ["o<Esc>", "u"]],
+  ["autoindent empty open above", "  one\nnext", 3, ["O<Esc>", "u"]],
+  ["autoindent empty counted open", "  one", 3, ["3o<Esc>", "u"]],
+  ["autoindent empty open dot", "  one\n    two", 3, ["o<Esc>", "j.", "u"]],
+  ["autoindent empty newline", "  one", 4, ["a<CR><Esc>", "u"]],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, keys))
+for (const [name, text, cursor, keys] of [
+  ["autoindent blank newline retains column", "  one\n    two", 4, ["a<CR><Esc>", "j", "u"]],
+  ["autoindent blank open above retains column", "  one\n    two", 3, ["O<Esc>", "j", "u"]],
+  ["autoindent blank count above", "  one", 3, ["3O<Esc>", ".", "u"]],
 ] as const)
   neovimCases.push(scenario(name, text, cursor, keys))

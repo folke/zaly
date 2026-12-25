@@ -12,17 +12,9 @@ export function applyOperator(
 ): void {
   const buffer = ctx.buf
   scope.engine.rememberVisual(scope, buffer)
-  if (scope.state.mode.get() === "visual") {
-    let cursor = range.start
-    if (range.linewise) {
-      const end = buffer.text.indexOf("\n", range.start)
-      cursor = Math.min(
-        end === -1 ? buffer.length : end,
-        range.start + (ctx.column ?? ctx.cursor.column)
-      )
-    }
-    buffer.cursor = buffer.snap(cursor)
-  }
+  const visual = scope.state.mode.get() === "visual"
+  if (visual) buffer.cursor = buffer.offsetAt(ctx.anchor ?? ctx.cursor)
+
   const before = buffer.lines
   const recipe: OperatorChange | undefined = target && {
     apply: operator,
@@ -36,6 +28,17 @@ export function applyOperator(
   const end = buffer.beginUndoGroup()
   try {
     buffer.transaction(() => {
+      if (visual) {
+        let cursor = range.start
+        if (range.linewise) {
+          const lineEnd = buffer.text.indexOf("\n", range.start)
+          cursor = Math.min(
+            lineEnd === -1 ? buffer.length : lineEnd,
+            range.start + (ctx.column ?? ctx.cursor.column)
+          )
+        }
+        buffer.cursor = buffer.snap(cursor)
+      }
       const result = operator(
         {
           end: buffer.positionAt(range.end),

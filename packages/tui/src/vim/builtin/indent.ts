@@ -11,7 +11,7 @@ function shift(right: boolean): VimOperator {
     const last =
       range.end.line - Number(range.end.column === 0 && range.end.line > first && !range.finalEmpty)
     const tab = ctx.view.tabWidth
-    const width = ctx.vim.opt.shiftwidth || tab
+    const width = ctx.view.shiftWidth
     const amount = ctx.mode === "visual" ? ctx.count : 1
     const cursor = buffer.offsetAt({ column: 0, line: first })
     const column = cursorColumn(ctx)
@@ -25,12 +25,12 @@ function shift(right: boolean): VimOperator {
       let columns = 0
       for (const character of indent) columns += character === "\t" ? tab - (columns % tab) : 1
       let next = columns + (right ? 1 : -1) * width * amount
-      if (ctx.vim.opt.shiftround) {
+      if (ctx.view.shiftRound) {
         const steps = amount - Number(!right && columns % width !== 0)
         next = (Math.floor(columns / width) + (right ? steps : -steps)) * width
       }
       next = Math.max(0, next)
-      const replacement = ctx.vim.opt.expandtab
+      const replacement = ctx.view.expandTab
         ? " ".repeat(next)
         : "\t".repeat(Math.floor(next / tab)) + " ".repeat(next % tab)
       if (replacement !== indent)
