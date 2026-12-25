@@ -1,6 +1,6 @@
 {
   "name": "@zaly/tui",
-  "version": "0.16.2",
+  "version": "0.17.0",
   "description": "Terminal UI framework used by zaly.",
   "keywords": [
     "ansi",
