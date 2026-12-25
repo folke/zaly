@@ -123,6 +123,8 @@ export function registerBuiltins(vim: Vim): void {
     ["{", "Braces"],
     ["}", "Braces"],
     ["B", "Braces"],
+    ["<lt>", "Angles"],
+    [">", "Angles"],
     ['"', "DoubleQuotes"],
     ["'", "SingleQuotes"],
     ["`", "Backticks"],
@@ -133,7 +135,12 @@ export function registerBuiltins(vim: Vim): void {
     ])
       vim.map(
         prefix + key,
-        kindName + name === "innerWord" ? innerWord : object(textObjects[kindName + name]),
+        kindName + name === "innerWord"
+          ? innerWord
+          : object(
+              textObjects[kindName + name],
+              ["Parens", "Brackets", "Braces", "Angles"].includes(name)
+            ),
         { mode: ["v", "o"] }
       )
   vim.map("i", (ctx) => ctx.api.setMode(ctx.view, "insert"))

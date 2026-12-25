@@ -30,10 +30,19 @@ export function motion(fn: Motion): (ctx: VimContext) => VimMotionResult {
     return { ...result, position: ctx.buf.positionAt(result.position) }
   }
 }
-export function object(fn: TextObject): (ctx: VimContext) => { range: VimRange } | undefined {
+export function object(
+  fn: TextObject,
+  forward = false
+): (ctx: VimContext) => { range: VimRange } | undefined {
   return (ctx) => {
-    const result = fn(context(ctx))
-    if (result) return { range: publicRange(ctx.buf, result) }
+    const current = context(ctx)
+    const result = fn(current)
+    ctx.column = current.column
+    if (result) {
+      const range = publicRange(ctx.buf, result)
+      if (forward && ctx.mode === "visual") ctx.api.select(ctx.view, range)
+      return { range }
+    }
   }
 }
 export function operator(fn: Operator): VimOperator {

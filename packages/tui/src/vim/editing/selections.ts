@@ -23,10 +23,9 @@ export function select(
   else if (range.end > range.start) end = buffer.before(range.end)
   const line = lineRange(buffer.text, end)
   const lineEnd = line.end - Number(line.end > line.start && buffer.text[line.end - 1] === "\n")
-  const last = normalPosition(
-    buffer,
-    range.linewise ? Math.min(line.start + (backward ? anchorColumn : column), lineEnd) : end
-  )
+  const last = range.linewise
+    ? normalPosition(buffer, Math.min(line.start + (backward ? anchorColumn : column), lineEnd))
+    : end
   scope.state.visualAnchor = backward ? last : range.start
   scope.state.visualAnchorByte = undefined
   extendSelection(scope, buffer, backward ? range.start : last)

@@ -227,8 +227,8 @@ for (const [name, text, cursor, keys, gap] of [
 for (const [name, text, cursor, keys, gap] of [
   ["inner sentence", "First sentence.  Second sentence!  Third.", 20, "dis"],
   ["around sentence", "First sentence.  Second sentence!  Third.", 20, "das"],
-  ["inner angle brackets", "a<hello>b", 4, "di<lt>", "angle-bracket objects missing"],
-  ["around angle brackets", "a<hello>b", 4, "da>", "angle-bracket objects missing"],
+  ["inner angle brackets", "a<hello>b", 4, "di<lt>"],
+  ["around angle brackets", "a<hello>b", 4, "da>"],
   ["inner tag", "<p>hello</p>", 5, "dit", "tag objects missing"],
   ["around tag", "<p>hello</p>", 5, "dat", "tag objects missing"],
   ["nested tag", "<p><b>hello</b></p>", 8, "2dit", "tag objects missing"],
@@ -1496,5 +1496,49 @@ for (const [name, text, cursor, keys] of [
   ["undo break counted no suffix", "end", 0, ["3ia<C-g>u<Esc>", "u", "u"]],
   ["undo break counted multiple", "end", 0, ["3ia<C-g>ub<C-g>uc<Esc>", "u", "u", "u"]],
   ["undo break with cursor motion", "abcd", 2, ["iX<C-g>u<Left>Y<Esc>", "u", "u"]],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, keys))
+
+for (const [name, text, cursor, keys] of [
+  ["angle inner open alias", "x<  one  >y", 5, ["yi<lt>", "di<lt>", "u"]],
+  ["angle inner close alias", "x<  one  >y", 5, ["yi>", "di>", "u"]],
+  ["angle around open alias", "x<  one  >y", 5, ["ya<lt>", "da<lt>", "u"]],
+  ["angle around close alias", "x<  one  >y", 5, ["ya>", "da>", "u"]],
+  ["angle nested inner", "<outer <inner> end>", 10, ["yi>", "y2i>", "2di>"]],
+  ["angle nested around", "<outer <inner> end>", 10, ["ya<lt>", "2ya<lt>", "2da>"]],
+  ["angle count exhausted", "<outer <inner> end>", 10, "3di>"],
+  ["angle opening delimiter", "x<one>y", 1, ["yi>", "di>"]],
+  ["angle closing delimiter", "x<one>y", 5, ["yi<lt>", "da>"]],
+  ["angle forward search", "before <one <two>> after", 0, ["yi>", "2yi>"]],
+  ["angle empty inner", "x<>y", 1, ["yi>", "ci>word<Esc>", "u"]],
+  ["angle whitespace", "<   >", 2, ["yi>", "di>", "u"]],
+  ["angle multiline", "pre < one\n  two\n > post", 13, ["yi>", "di>", "u"]],
+  ["angle inner trailing newline", "<one\n> tail", 2, ["yi>", "di>", "u"]],
+  ["angle missing", "one two", 2, "di>"],
+  ["angle unmatched", "a<one", 3, "di<lt>"],
+  ["angle escapes remain literal", String.raw`<one \<two\> end>`, 9, ["yi>", "2yi>"]],
+  ["angle quotes remain literal", '<one "<two>" end>', 8, ["yi>", "2yi>"]],
+  ["angle Unicode", "😀<é 界> z", 5, ["yi<lt>", "di>", "u"]],
+  ["angle Visual inner", "x<one>y", 3, ["vi<lt>", "y"]],
+  ["angle Visual around", "x<one>y", 3, ["va>", "y"]],
+  ["angle Visual backwards", "x<one>y", 4, ["vhha>", "y"]],
+  ["angle Visual grow", "<outer <inner> end>", 10, ["vi>", "i>", "y"]],
+  ["angle Visual count", "<outer <inner> end>", 10, ["v2a<lt>", "y"]],
+  ["angle Visual line conversion", "x<one>y", 3, ["Vi>", "y"]],
+  ["angle delete dot", "<one> <two>", 2, ["di>", "f>ll.", "u"]],
+  ["angle change dot", "<one> <two>", 2, ["ci>NEW<Esc>", "f>lll.", "u"]],
+  ["angle delete around dot", "<one> <two>", 2, ["da>", ".", "u"]],
+] as const)
+  neovimCases.push(scenario(name, text, cursor, keys))
+for (const [name, text, cursor, keys] of [
+  ["angle leading newline", "<\none\n>", 3, ["yi>", "di>", "u"]],
+  ["angle only newline", "<\n>", 0, ["yi>", "vi>", "<Esc>"]],
+  ["angle blank lines", "<\n\none\n\n>", 4, ["yi>", "di>", "u"]],
+  ["angle opening indent", "<  \none\n  >", 5, ["yi>", "di>", "u"]],
+  ["angle Visual multiline", "<one\n  two\n >", 3, ["vi>", "y"]],
+  ["paren Visual backwards balanced", "x(one)y", 4, ["vhha)", "y"]],
+  ["bracket Visual repeated growth", "[outer [inner] end]", 10, ["vi]", "i]", "y"]],
+  ["brace trailing closing indent", "{one\n  }", 3, ["yi}", "di}", "u"]],
+  ["paren escaped pair", String.raw`(one \(two\) end)`, 9, ["yi)", "2yi)"]],
 ] as const)
   neovimCases.push(scenario(name, text, cursor, keys))

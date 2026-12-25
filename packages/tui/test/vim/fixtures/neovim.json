@@ -19736,6 +19736,1035 @@
           }
         }
       ]
+    },
+    "angle inner open alias": {
+      "input": { "text": "x<  one  >y", "cursor": 5, "keys": ["yi<lt>", "di<lt>", "u"] },
+      "states": [
+        {
+          "text": "x<  one  >y",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  one  ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "x<>y",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  one  ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "x<  one  >y",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  one  ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle inner close alias": {
+      "input": { "text": "x<  one  >y", "cursor": 5, "keys": ["yi>", "di>", "u"] },
+      "states": [
+        {
+          "text": "x<  one  >y",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  one  ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "x<>y",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  one  ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "x<  one  >y",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  one  ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle around open alias": {
+      "input": { "text": "x<  one  >y", "cursor": 5, "keys": ["ya<lt>", "da<lt>", "u"] },
+      "states": [
+        {
+          "text": "x<  one  >y",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "<  one  >", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "xy",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "<  one  >", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "x<  one  >y",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "<  one  >", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle around close alias": {
+      "input": { "text": "x<  one  >y", "cursor": 5, "keys": ["ya>", "da>", "u"] },
+      "states": [
+        {
+          "text": "x<  one  >y",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "<  one  >", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "xy",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "<  one  >", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "x<  one  >y",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "<  one  >", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle nested inner": {
+      "input": { "text": "<outer <inner> end>", "cursor": 10, "keys": ["yi>", "y2i>", "2di>"] },
+      "states": [
+        {
+          "text": "<outer <inner> end>",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "inner", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<outer <inner> end>",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "outer <inner> end", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<outer <inner> end>",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "outer <inner> end", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle nested around": {
+      "input": {
+        "text": "<outer <inner> end>",
+        "cursor": 10,
+        "keys": ["ya<lt>", "2ya<lt>", "2da>"]
+      },
+      "states": [
+        {
+          "text": "<outer <inner> end>",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "<inner>", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<outer <inner> end>",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "<outer <inner> end>", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<outer <inner> end>",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "<outer <inner> end>", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle count exhausted": {
+      "input": { "text": "<outer <inner> end>", "cursor": 10, "keys": ["3di>"] },
+      "states": [
+        {
+          "text": "<outer <inner> end>",
+          "cursor": 10,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle opening delimiter": {
+      "input": { "text": "x<one>y", "cursor": 1, "keys": ["yi>", "di>"] },
+      "states": [
+        {
+          "text": "x<one>y",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "x<>y",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle closing delimiter": {
+      "input": { "text": "x<one>y", "cursor": 5, "keys": ["yi<lt>", "da>"] },
+      "states": [
+        {
+          "text": "x<one>y",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "xy",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "<one>", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle forward search": {
+      "input": { "text": "before <one <two>> after", "cursor": 0, "keys": ["yi>", "2yi>"] },
+      "states": [
+        {
+          "text": "before <one <two>> after",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one <two>", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "before <one <two>> after",
+          "cursor": 8,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one <two>", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle empty inner": {
+      "input": { "text": "x<>y", "cursor": 1, "keys": ["yi>", "ci>word<Esc>", "u"] },
+      "states": [
+        {
+          "text": "x<>y",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "x<word>y",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "x<>y",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle whitespace": {
+      "input": { "text": "<   >", "cursor": 2, "keys": ["yi>", "di>", "u"] },
+      "states": [
+        {
+          "text": "<   >",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "   ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<>",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "   ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<   >",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "   ", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle multiline": {
+      "input": { "text": "pre < one\n  two\n > post", "cursor": 13, "keys": ["yi>", "di>", "u"] },
+      "states": [
+        {
+          "text": "pre < one\n  two\n > post",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": " one\n  two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "pre <\n > post",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": " one\n  two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "pre < one\n  two\n > post",
+          "cursor": 5,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": " one\n  two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle inner trailing newline": {
+      "input": { "text": "<one\n> tail", "cursor": 2, "keys": ["yi>", "di>", "u"] },
+      "states": [
+        {
+          "text": "<one\n> tail",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<\n> tail",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<one\n> tail",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle missing": {
+      "input": { "text": "one two", "cursor": 2, "keys": ["di>"] },
+      "states": [
+        {
+          "text": "one two",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle unmatched": {
+      "input": { "text": "a<one", "cursor": 3, "keys": ["di<lt>"] },
+      "states": [
+        {
+          "text": "a<one",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle escapes remain literal": {
+      "input": { "text": "<one \\<two\\> end>", "cursor": 9, "keys": ["yi>", "2yi>"] },
+      "states": [
+        {
+          "text": "<one \\<two\\> end>",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one \\<two\\> end", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<one \\<two\\> end>",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one \\<two\\> end", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle quotes remain literal": {
+      "input": { "text": "<one \"<two>\" end>", "cursor": 8, "keys": ["yi>", "2yi>"] },
+      "states": [
+        {
+          "text": "<one \"<two>\" end>",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<one \"<two>\" end>",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one \"<two>\" end", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle Unicode": {
+      "input": { "text": "😀<é 界> z", "cursor": 5, "keys": ["yi<lt>", "di>", "u"] },
+      "states": [
+        {
+          "text": "😀<é 界> z",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "é 界", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "😀<> z",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "é 界", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "😀<é 界> z",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "é 界", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle Visual inner": {
+      "input": { "text": "x<one>y", "cursor": 3, "keys": ["vi<lt>", "y"] },
+      "states": [
+        {
+          "text": "x<one>y",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 2, "head": 5 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "x<one>y",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle Visual around": {
+      "input": { "text": "x<one>y", "cursor": 3, "keys": ["va>", "y"] },
+      "states": [
+        {
+          "text": "x<one>y",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 6 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "x<one>y",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "<one>", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle Visual backwards": {
+      "input": { "text": "x<one>y", "cursor": 4, "keys": ["vhha>", "y"] },
+      "states": [
+        {
+          "text": "x<one>y",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 6 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "x<one>y",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "<one>", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle Visual grow": {
+      "input": { "text": "<outer <inner> end>", "cursor": 10, "keys": ["vi>", "i>", "y"] },
+      "states": [
+        {
+          "text": "<outer <inner> end>",
+          "cursor": 12,
+          "mode": "visual",
+          "selection": { "anchor": 8, "head": 13 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<outer <inner> end>",
+          "cursor": 17,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 18 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<outer <inner> end>",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "outer <inner> end", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle Visual count": {
+      "input": { "text": "<outer <inner> end>", "cursor": 10, "keys": ["v2a<lt>", "y"] },
+      "states": [
+        {
+          "text": "<outer <inner> end>",
+          "cursor": 18,
+          "mode": "visual",
+          "selection": { "anchor": 0, "head": 19 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<outer <inner> end>",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "<outer <inner> end>", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle Visual line conversion": {
+      "input": { "text": "x<one>y", "cursor": 3, "keys": ["Vi>", "y"] },
+      "states": [
+        {
+          "text": "x<one>y",
+          "cursor": 4,
+          "mode": "visual",
+          "selection": { "anchor": 2, "head": 5 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "x<one>y",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle delete dot": {
+      "input": { "text": "<one> <two>", "cursor": 2, "keys": ["di>", "f>ll.", "u"] },
+      "states": [
+        {
+          "text": "<> <two>",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<> <>",
+          "cursor": 4,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<> <two>",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle change dot": {
+      "input": { "text": "<one> <two>", "cursor": 2, "keys": ["ci>NEW<Esc>", "f>lll.", "u"] },
+      "states": [
+        {
+          "text": "<NEW> <two>",
+          "cursor": 3,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<NEW> <NEW>",
+          "cursor": 9,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<NEW> <two>",
+          "cursor": 7,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "two", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle delete around dot": {
+      "input": { "text": "<one> <two>", "cursor": 2, "keys": ["da>", ".", "u"] },
+      "states": [
+        {
+          "text": " <two>",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "<one>", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": " ",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "<two>", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": " <two>",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "<two>", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle leading newline": {
+      "input": { "text": "<\none\n>", "cursor": 3, "keys": ["yi>", "di>", "u"] },
+      "states": [
+        {
+          "text": "<\none\n>",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<\n>",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<\none\n>",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle only newline": {
+      "input": { "text": "<\n>", "cursor": 0, "keys": ["yi>", "vi>", "<Esc>"] },
+      "states": [
+        {
+          "text": "<\n>",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<\n>",
+          "cursor": 2,
+          "mode": "visual",
+          "selection": { "anchor": 2, "head": 3 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<\n>",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle blank lines": {
+      "input": { "text": "<\n\none\n\n>", "cursor": 4, "keys": ["yi>", "di>", "u"] },
+      "states": [
+        {
+          "text": "<\n\none\n\n>",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\none\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<\n>",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\none\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<\n\none\n\n>",
+          "cursor": 2,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "\none\n\n", "linewise": true },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle opening indent": {
+      "input": { "text": "<  \none\n  >", "cursor": 5, "keys": ["yi>", "di>", "u"] },
+      "states": [
+        {
+          "text": "<  \none\n  >",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  \none", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<\n  >",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  \none", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<  \none\n  >",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "  \none", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "angle Visual multiline": {
+      "input": { "text": "<one\n  two\n >", "cursor": 3, "keys": ["vi>", "y"] },
+      "states": [
+        {
+          "text": "<one\n  two\n >",
+          "cursor": 10,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 11 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "<one\n  two\n >",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one\n  two\n", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paren Visual backwards balanced": {
+      "input": { "text": "x(one)y", "cursor": 4, "keys": ["vhha)", "y"] },
+      "states": [
+        {
+          "text": "x(one)y",
+          "cursor": 5,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 6 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "x(one)y",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "(one)", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "bracket Visual repeated growth": {
+      "input": { "text": "[outer [inner] end]", "cursor": 10, "keys": ["vi]", "i]", "y"] },
+      "states": [
+        {
+          "text": "[outer [inner] end]",
+          "cursor": 12,
+          "mode": "visual",
+          "selection": { "anchor": 8, "head": 13 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "[outer [inner] end]",
+          "cursor": 17,
+          "mode": "visual",
+          "selection": { "anchor": 1, "head": 18 },
+          "registers": {
+            "\"": { "text": "", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "[outer [inner] end]",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "outer [inner] end", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "brace trailing closing indent": {
+      "input": { "text": "{one\n  }", "cursor": 3, "keys": ["yi}", "di}", "u"] },
+      "states": [
+        {
+          "text": "{one\n  }",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "{\n  }",
+          "cursor": 0,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "{one\n  }",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
+    },
+    "paren escaped pair": {
+      "input": { "text": "(one \\(two\\) end)", "cursor": 9, "keys": ["yi)", "2yi)"] },
+      "states": [
+        {
+          "text": "(one \\(two\\) end)",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one \\(two\\) end", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        },
+        {
+          "text": "(one \\(two\\) end)",
+          "cursor": 1,
+          "mode": "normal",
+          "registers": {
+            "\"": { "text": "one \\(two\\) end", "linewise": false },
+            "a": { "text": "", "linewise": false }
+          }
+        }
+      ]
     }
   }
 }

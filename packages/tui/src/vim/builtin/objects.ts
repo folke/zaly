@@ -89,7 +89,7 @@ function delimited(open: string, close: string, around: boolean): TextObject {
     const first = open === close ? line.start : 0
     const last = open === close ? line.end : value.length
     for (let i = first; i < last; i++) {
-      if (open === close && value[i] === "\\") {
+      if (value[i] === "\\") {
         i++
         continue
       }
@@ -151,24 +151,43 @@ function delimited(open: string, close: string, around: boolean): TextObject {
       }
       return { end, start }
     }
+    const selection = ctx.mode === "visual" && !ctx.linewise ? ctx.buf.selection : undefined
+    const low = selection ? Math.min(selection.anchor, selection.head) : ctx.cursor
+    const high = selection ? Math.max(selection.anchor, selection.head) : ctx.buf.after(ctx.cursor)
     const enclosing = pairs
-      .filter((pair) => pair.start <= ctx.cursor && ctx.cursor < pair.end)
+      .filter((pair) => pair.start <= low && low < pair.end)
       .toSorted((a, b) => a.end - a.start - (b.end - b.start))
-    let pair = enclosing.at(ctx.count - 1)
+    let index = ctx.count - 1
+    let pair = enclosing.at(index)
     if (!enclosing.length) {
-      const forward = pairs
-        .filter((p) => p.start >= ctx.cursor)
-        .toSorted((a, b) => a.start - b.start)
-      const outer = forward.at(0)
-      if (outer) {
-        pair = outer
-        for (let n = 1; n < ctx.count && pair; n++) {
-          const parent: OffsetRange = pair
-          pair = forward.find((p) => p.start > parent.start && p.end < parent.end)
-        }
+      const forward = pairs.filter((p) => p.start >= low).toSorted((a, b) => a.start - b.start)
+      pair = forward.at(0)
+      for (let n = 1; n < ctx.count && pair; n++) {
+        const parent: OffsetRange = pair
+        pair = forward.find((p) => p.start > parent.start && p.end < parent.end)
       }
     }
-    if (pair) return { end: pair.end - Number(!around), start: pair.start + Number(!around) }
+    while (pair) {
+      if (around) return pair
+      let start = pair.start + 1
+      if (value[start] === "\n") start++
+      let end = pair.end - 1
+      const closingLine = value.lastIndexOf("\n", end - 1) + 1
+      if (closingLine > start && /^[ \t]*$/.test(value.slice(closingLine, end))) {
+        if (ctx.mode !== "visual" && ctx.buf.positionAt(start).column === 0) {
+          ctx.column = 0
+          return { end: closingLine, linewise: true, start }
+        }
+        end = closingLine - Number(ctx.mode !== "visual")
+      }
+      end = Math.max(start, end)
+      if (ctx.mode === "visual" && start === pair.end - 1) return
+      if (selection && start >= low && end <= high && end - start > ctx.buf.after(start) - start) {
+        pair = enclosing.at(++index)
+        continue
+      }
+      return { end, start }
+    }
   }
 }
 export const textObjects: Record<string, TextObject> = {
@@ -181,6 +200,7 @@ for (const [name, open, close] of [
   ["Parens", "(", ")"],
   ["Brackets", "[", "]"],
   ["Braces", "{", "}"],
+  ["Angles", "<", ">"],
   ["DoubleQuotes", '"', '"'],
   ["SingleQuotes", "'", "'"],
   ["Backticks", "`", "`"],

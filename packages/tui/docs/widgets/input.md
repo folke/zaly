@@ -267,8 +267,10 @@ The initial bindings include:
   current line and advances the cursor; Visual `u`, `U`, and `~` transform the
   selection. Case edits use simple Unicode mappings and leave attachment objects intact.
 - Visual `o`/`O` swap the active endpoint; `gv` restores the previous Visual area.
-- Word objects (`iw/aw`, `iW/aW`) and inner/around parentheses, brackets,
-  braces, quotes, and backticks. Bracket objects support nesting.
+- Word objects (`iw/aw`, `iW/aW`) and inner/around parentheses, square brackets,
+  braces, angle brackets, quotes, and backticks. Balanced objects support nesting;
+  opening/closing keys are aliases (`i<`/`i>`, `a<`/`a>` included). Inner objects
+  retain ordinary padding. Angles match delimiter pairs, not HTML/XML elements.
 - Paragraph motions `{`/`}` and inner/around paragraph objects (`ip/ap`).
 - Sentence motions `(`/`)` and inner/around sentence objects (`is/as`).
 - `%` matches `()[]{}` pairs; `N%` jumps to a percentage of the document.
@@ -483,6 +485,20 @@ preserved exactly; these mappings do not run a reindent engine. Moving beyond
 either boundary is a no-op, not a partial move. Each move is one undo step and
 leaves registers and attachment identities/payloads untouched. Insert mode has
 no Alt-J/K mapping.
+
+Extras add combined text objects in operator-pending and Visual mode:
+
+- `iq` / `aq`: select inside/around any single-quoted, double-quoted, or backtick pair.
+- `ib` / `ab`: select inside/around any `()`, `[]`, or `{}` pair. Angles are not part
+  of this alias. Without extras, `b` remains the standard parentheses-only alias.
+
+Inner aliases retain padding; around aliases include the delimiters but do not
+absorb adjacent whitespace. Searches prefer a covering pair, otherwise the next
+pair, on the reference lines first and then within a 50-line neighborhood.
+Counts grow through enclosing pairs or advance to later pairs. Multiline pairs,
+escaped delimiters, and rich attachment fragments are supported. These searches
+are delimiter-based, not language parsers. Existing `i(`/`i)` and other bracket
+mappings retain their regular Vim whitespace behavior.
 
 Extras are excluded from Neovim-clean conformance tests and have separate tests.
 

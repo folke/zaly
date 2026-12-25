@@ -4,6 +4,7 @@ import type { Vim } from "./vim.ts"
 
 import { bufferLines, documentText, fragmentLength, textFragment } from "../input/document.ts"
 import { yank } from "./builtin/operators.ts"
+import { combinedObject } from "./extras/objects.ts"
 import { lineRange } from "./positions.ts"
 
 function columns(indent: string, tab: number): number {
@@ -137,6 +138,27 @@ export function registerExtras(vim: Vim): () => void {
   // Expand paste markers into their original text
   vim.map("zo", (ctx) => expand(ctx, false), { desc: "Expand pasted text", signal })
   vim.map("zO", (ctx) => expand(ctx, true), { desc: "Expand all pasted text", signal })
+
+  // Combined quote/bracket text objects, retaining ordinary Vim inner padding
+  for (const [key, kind] of [
+    ["q", "quote"],
+    ["b", "bracket"],
+  ] as const) {
+    for (const [prefix, around] of [
+      ["i", false],
+      ["a", true],
+    ] as const) {
+      vim.map(
+        prefix + key,
+        (ctx) => {
+          const range = combinedObject(ctx, kind, around)
+          if (range && ctx.mode === "visual") ctx.api.select(ctx.view, range)
+          return range ? { range } : undefined
+        },
+        { mode: ["v", "o"], signal }
+      )
+    }
+  }
 
   // Preserve the caret when yanking backward, text objects, or Visual selections
   vim.map("y", (ctx) => ctx.api.operator(ctx.view, yankInPlace), {
