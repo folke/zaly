@@ -92,8 +92,9 @@ export const builtinOverrides: Record<string, Partial<ModelProvider> | undefined
   // ── OpenRouter ────────────────────────────────────────────────────
   openrouter: {
     headers: {
-      "HTTP-Referer": "https://zaly.sh",
-      "X-Title": "Zaly",
+      "HTTP-Referer": "https://zaly.dev",
+      "X-OpenRouter-Categories": "cli-agent,agent-framework",
+      "X-OpenRouter-Title": "zaly",
     },
     quirks: {
       maxTokensField: "max_tokens",

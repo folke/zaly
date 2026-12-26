@@ -93,6 +93,22 @@ describe.each(adapters)("%s request headers", (_, create) => {
   })
 })
 
+test("OpenRouter requests attribute zaly to its current URL and supported app categories", async () => {
+  const catalog = await loadCatalog()
+  const model = catalog.models.find((candidate) => candidate.provider.id === "openrouter")!
+  const { fetch, recorded } = recordFetch(() => sseResponse([]))
+  await drain(createOpenAI({ apiKey: "test", fetch, headers: model.headers }), {
+    ...request(),
+    model,
+  })
+  expect(recorded[0].headers).toMatchObject({
+    "http-referer": "https://zaly.dev",
+    "x-openrouter-categories": "cli-agent,agent-framework",
+    "x-openrouter-title": "zaly",
+  })
+  expect(recorded[0].headers["x-title"]).toBeUndefined()
+})
+
 test("session headers fall back to cache identity for existing callers", () => {
   const req = request()
   delete req.ctx.sessionId
