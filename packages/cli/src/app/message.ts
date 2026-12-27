@@ -9,6 +9,7 @@ import type { App } from "./app.ts"
 import { uuidv7 } from "@zaly/agent"
 import { toParts } from "@zaly/ai"
 import { memo, signal } from "@zaly/tui"
+import { renderFileRef } from "@zaly/tui/widgets/completions"
 import { fragment } from "@zaly/tui/widgets/show"
 import { widget } from "@zaly/tui/widgets/widget"
 import { assistantMessage } from "./widgets/assistant.ts"
@@ -91,13 +92,10 @@ export function messageWidgets(
               })()
             if (current.role === "user")
               return userMessage({
-                composer: app.composer,
                 cwd,
-                message: memo(() => {
-                  const next = message()
-                  return next.role === "user" ? next : current
-                }),
+                message: current,
                 pending,
+                renderObject: renderFileRef,
               })
             return fragment()
           },

@@ -2,6 +2,7 @@ import type { Reactive } from "../core/reactive.ts"
 import type { State } from "../core/state.ts"
 import type { WrapMode } from "../layout/text.ts"
 import type { AnyStyle } from "../style/types.ts"
+import type { Padding } from "./box.ts"
 
 import { extname } from "pathe"
 import { createAsync, memo, unwrap, useContext } from "../core/reactive.ts"
@@ -31,6 +32,8 @@ export interface CodeState {
   /** Disable syntax highlighting even if `lang` is set. Default: `true`. */
   syntax?: boolean
   style?: AnyStyle | false
+  /** Override the code container padding. Defaults to one horizontal cell. */
+  padding?: Padding
   numbered?: boolean
   numberOffset?: Reactive<number | undefined>
   offset?: Reactive<number | undefined>
@@ -103,7 +106,7 @@ export const code = widget((props: State<CodeState>) => {
   return box(
     {
       flexDirection: "column",
-      padding: props.style === false ? undefined : [0, 1],
+      padding: props.padding ?? (props.style === false ? undefined : [0, 1]),
       style: props.style === false ? undefined : (props.style ?? "code"),
       width: props.width ?? "fit",
     },

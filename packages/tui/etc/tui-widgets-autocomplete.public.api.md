@@ -5,7 +5,7 @@
 ```ts
 
 // @public
-export type AcceptFn<T> = (item: T, query: string) => string | undefined;
+export type AcceptFn<T> = (item: T, query: string) => string | BufferFragment<EditingObject> | undefined;
 
 // @public
 export class Autocomplete extends Node<AutocompleteState, AutocompleteEvents> {
@@ -52,8 +52,10 @@ export interface AutocompleteState extends StyleState {}
 export interface CompletionSource<T extends Option = Option> {
     // (undocumented)
     accept?: AcceptFn<T>;
+    allowSpaces?: boolean;
     // (undocumented)
     complete: Reactive<SearchItems<T>>;
+    insert?: AcceptFn<T>;
     // (undocumented)
     render?: OptionRender<T>;
     // (undocumented)

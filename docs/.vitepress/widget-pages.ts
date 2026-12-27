@@ -6,6 +6,7 @@ export const widgetPages = [
   "completions",
   "diff",
   "divider",
+  "doc",
   "each",
   "image",
   "input",

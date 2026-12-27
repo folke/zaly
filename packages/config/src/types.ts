@@ -5,6 +5,7 @@ import type { DeepPartial, Simplify } from "@zaly/shared"
 import type { JsonObject } from "@zaly/shared/json"
 import type { ActionKeySpec, KeyPatterns, ShikiSelection } from "@zaly/tui"
 import type { VimOpt } from "@zaly/tui/vim"
+import type { InputHistoryEntry, InputAttachment, InputCustom } from "@zaly/tui/widgets/input"
 
 /** Ordered globs: last matching rule wins; a leading ! excludes. */
 export type ResourceRules = string[]
@@ -185,6 +186,6 @@ export type State = {
   /** Cached update checks, keyed by "zaly" or an installed pack directory. */
   updates?: Record<string, { since: number; available?: boolean; version?: string }>
   lastModel?: string
-  inputHistory?: string[]
+  inputHistory?: InputHistoryEntry<InputCustom | (InputAttachment & { data?: never })>[]
   custom?: Record<string, JsonObject>
 }

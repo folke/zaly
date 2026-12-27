@@ -1,4 +1,5 @@
 import type { RoutedKey, RoutedPaste } from "../../src/input/router.ts"
+import type { InputHistoryEntry } from "../../src/widgets/input.ts"
 
 import { stripAnsi, stripTextAnchors, textAnchor, textAnchors } from "@zaly/shared/ansi"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
@@ -455,7 +456,7 @@ describe("Input.edit", () => {
     expect(submitted).toEqual([])
     expect(n.consume()).toMatchObject({
       attachments: [kept],
-      value: `Edited: ${pasted}`,
+      value: `Edited: ${pasted}[Text #2 keep.txt]`,
     })
   })
 
@@ -486,7 +487,7 @@ describe("Input.actions — submit + newline", () => {
 
   test("submit appends to history and emits history", () => {
     const n = input({ value: "hi" })
-    const seen: string[][] = []
+    const seen: InputHistoryEntry[][] = []
     n.on("history", ({ history }) => seen.push(history))
     n.actions["input.submit"]()
     expect(seen).toEqual([["hi"]])
@@ -742,7 +743,10 @@ describe("Input — Vim controller", () => {
     n.undo()
     expect(n.text).toBe("[Image #1]")
     n.redo()
-    expect(n.consume()).toEqual({ attachments: [image, image], value: "" })
+    expect(n.consume()).toMatchObject({
+      attachments: [image, image],
+      value: "[Image #1][Image #2]",
+    })
   })
 
   test("a matching clipboard read retains the rich fragment from its own image yank", async () => {
@@ -1391,7 +1395,7 @@ describe("Input — undo and redo", () => {
     await n.edit(() => "edited")
     n.undo()
     expect(n.text).toBe(before)
-    expect(n.consume()).toMatchObject({ attachments: [image], value: "large paste" })
+    expect(n.consume()).toMatchObject({ attachments: [image], value: "large paste[Image #2]" })
   })
 
   test("history browsing preserves the current draft's attachments and undo stacks", () => {
@@ -1561,7 +1565,7 @@ test.each(["p", "P"])(
       if (put === "p")
         expect(write).toHaveBeenCalledWith(expect.objectContaining({ text: "b", linewise: false }))
       else expect(write).not.toHaveBeenCalled()
-      expect(n.consume()).toEqual({ value: "ac", attachments: [image] })
+      expect(n.consume()).toMatchObject({ value: "a[Image #1]c", attachments: [image] })
     } finally {
       n.unmount()
       n.buffer.remove()

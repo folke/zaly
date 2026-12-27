@@ -67,9 +67,32 @@ presentation/controller options, not a second writable text document.
   assign fresh identities to inserted objects.
 
 `input.consume()` expands collapsed text pastes into submission text and returns
-file/image objects separately in `attachments`, without inserting their labels
-into the text. External-editor round trips preserve retained objects using their
-known labels; ordinary typed labels never create attachments.
+file/image attachments separately in `attachments`. Other marker labels remain in
+`value`, including image labels at their original positions. Submissions with
+objects also contain a serializable `document`: custom objects retain their data,
+and attachment markers reference the separate attachment list without copying
+binary data into the document. External-editor round trips preserve retained
+objects using their known labels; ordinary typed or pasted labels never create
+objects.
+
+Custom objects have `{ type: "custom", kind, text, data? }`. The `kind` distinguishes
+file references, GitHub references, or host-specific objects. Input and the
+read-only `doc()` widget accept one `renderObject(object, { style })` callback.
+Returning `undefined` uses the internal rendering; custom objects default to
+`style.accent(object.text)`. Renderers should preserve the visible label and only
+add styling or hyperlinks. `renderFileRef` is exported beside `filesSource()` so
+hosts can supply the same rendering to both widgets.
+
+Submitted history accepts plain strings or `{ value, fragment }` entries. Custom
+objects and attachments retain their positions, including image-only entries;
+collapsed pastes expand into ordinary text. In-memory attachment objects may
+contain bytes. Hosts persisting history should cache those bytes and store only
+the durable path and file metadata. Restored attachments can omit `data`; the
+submission host loads their bytes from `path`. The CLI does this automatically
+under its state directory without embedding image bytes in `state.json`.
+Restoring a plain string does not interpret its text as file references.
+`replace()` also accepts a rich fragment for undoable
+restoration.
 
 A controller interprets keys for one input. Without an explicit `controller`,
 the input inherits its router's `controllerFactory` through `MountCtx.input`.
@@ -751,11 +774,12 @@ with the view's lifetime. Observe editing activity through the router's
 | `shiftWidth?` | `number` | Columns per indentation shift; zero follows the effective tab width. |
 | `shiftRound?` | `boolean` | Round indentation shifts to a shift-width boundary. |
 | `maxHeight?` | `Reactive<number>` | Maximum visible rows, including an overflow indicator. Defaults to unlimited. |
-| `history?` | `readonly string[]` | Submitted input history, newest last. |
+| `history?` | `readonly InputHistoryEntry[]` | Submitted input history, newest last. |
 | `pasteMaxLines?` | `number` | Threshold for showing pasted content as an attachment rather than raw text |
 | `pasteMaxChars?` | `number` |  |
 | `canAttach?` | `(file: InputAttachment) => boolean` |  |
 | `format?` | `(value: string, ctx: { style: StyleBuilder }) => MaybePromise<string>` |  |
+| `renderObject?` | `EditingObjectRenderer` |  |
 | `validate?` | `(value: string) => boolean` |  |
 
 ## Events
@@ -763,9 +787,9 @@ with the view's lifetime. Observe editing activity through the router's
 ```ts
 export type InputEvents = BaseEvents & {
   /** Fired when the submitted history changes. */
-  history: { history: string[]; added: string }
+  history: { history: InputHistoryEntry[]; added: InputHistoryEntry }
   /** Fired when plain Enter is pressed. Payload is the current value. */
-  submit: { value: string; attachments: InputAttachment[] }
+  submit: InputValue
   /** Fired when an image, file reference, or long text paste is staged as a marker.
    * Check `attachment.type === "paste"` for collapsed text; otherwise `attachment.kind`
    * distinguishes images from files. Expanding a paste marker does not emit this event.
@@ -776,8 +800,8 @@ export type InputEvents = BaseEvents & {
 
 | Name | Type | Description |
 | --- | --- | --- |
-| `history` | `{ history: string[]; added: string }` | Fired when the submitted history changes. |
-| `submit` | `{ value: string; attachments: InputAttachment[] }` | Fired when plain Enter is pressed. Payload is the current value. |
+| `history` | `{ history: InputHistoryEntry[]; added: InputHistoryEntry }` | Fired when the submitted history changes. |
+| `submit` | `InputValue` | Fired when plain Enter is pressed. Payload is the current value. |
 | `attach` | `{ attachment: InputAttachment \| Paste }` | Fired when an image, file reference, or long text paste is staged as a marker. Check `attachment.type === "paste"` for collapsed text; otherwise `attachment.kind` distinguishes images from files. Expanding a paste marker does not emit this event. The `attachment` wrapper keeps its `type` separate from the event discriminator. |
 
 ## Actions

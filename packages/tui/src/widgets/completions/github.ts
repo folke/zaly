@@ -1,5 +1,5 @@
 import type { ScoredItem } from "../../search/matcher.ts"
-import type { CompletionSource } from "../autocomplete.ts"
+import type { AcceptFn, CompletionSource } from "../autocomplete.ts"
 import type { PickerItem } from "../picker.ts"
 import type { OptionRender } from "../select.ts"
 
@@ -78,8 +78,25 @@ export function githubSource(opts: GithubSourceOptions = {}): CompletionSource<G
   // don't spawn duplicate `gh` processes.
   let cache: Promise<GithubItem[]> | undefined
 
+  const insert: AcceptFn<GithubItem> = (item) => ({
+    lines: [
+      [
+        {
+          data: {
+            data: { number: item.number, title: item.title, type: item.type, url: item.url },
+            kind: "github",
+            text: `${prefix}${item.number}`,
+            type: "custom",
+          },
+          id: 0,
+          type: "object",
+        },
+        { text: " ", type: "text" },
+      ],
+    ],
+  })
   return {
-    accept: (item) => `${prefix}${item.number} `,
+    accept: insert,
     async complete(_query: string, match): Promise<ScoredItem<GithubItem>[]> {
       cache ??= fetcher(cwd, state).catch(() => [])
       const items = await cache
@@ -95,6 +112,7 @@ export function githubSource(opts: GithubSourceOptions = {}): CompletionSource<G
       }
       return out
     },
+    insert,
     render: defaultRender,
     triggers: [trigger],
   }

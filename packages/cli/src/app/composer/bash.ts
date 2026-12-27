@@ -40,6 +40,7 @@ export class BashComposer implements ComposerPlugin {
       })
       return
     }
+    if (ctx.message) ctx.message.kind = "user-bash"
     ctx.extra.push(...toolUse.messages)
   }
 }

@@ -75,7 +75,7 @@ for (const prefix of ["!", "!!"]) {
       } else {
         expect(h.send).toHaveBeenCalledOnce()
         expect(h.send).toHaveBeenCalledWith([
-          { role: "user", content: `${prefix}${command}` },
+          { role: "user", kind: "user-bash", content: `${prefix}${command}` },
           ...h.messages,
         ])
         expect(h.waitIdle).toHaveBeenCalledOnce()

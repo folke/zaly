@@ -65,6 +65,9 @@ export interface GithubSourceOptions {
 // @public (undocumented)
 export type GithubState = "open" | "closed" | "all";
 
+// @public (undocumented)
+export const renderFileRef: EditingObjectRenderer;
+
 // (No @packageDocumentation comment for this package)
 
 ```

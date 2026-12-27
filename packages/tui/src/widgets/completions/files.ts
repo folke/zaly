@@ -1,10 +1,12 @@
 import type { FindOptions } from "@zaly/shared/find"
 import type { Progressive } from "../../core/reactive.ts"
-import type { CompletionSource } from "../autocomplete.ts"
+import type { EditingObjectRenderer } from "../../input/edit.ts"
+import type { AcceptFn, CompletionSource } from "../autocomplete.ts"
 import type { PickerItem } from "../picker.ts"
 
 import { normPath } from "@zaly/shared"
 import { createIterable, signal } from "../../core/reactive.ts"
+import { fileUrl, hyperlink } from "../../style/ansi.ts"
 
 export interface FilesSourceOptions extends FindOptions {
   /** Base directory relative queries resolve against. Default:
@@ -25,6 +27,13 @@ export interface FilesSourceOptions extends FindOptions {
 
 type File = PickerItem & { file: string }
 
+export const renderFileRef: EditingObjectRenderer = (object, { style }) => {
+  if (object.type !== "custom" || object.kind !== "file-ref") return
+  const target = object.data?.path
+  if (typeof target !== "string") return
+  return style.mdLink(hyperlink(fileUrl(target), object.text))
+}
+
 /** Completion source for files. Uses `@zaly/shared/find` under the hood, so
  * supports all the same options and respects .gitignore by default. */
 export function filesSource(opts: FilesSourceOptions = {}): CompletionSource<File> {
@@ -34,14 +43,31 @@ export function filesSource(opts: FilesSourceOptions = {}): CompletionSource<Fil
   let results: Progressive<readonly File[]> | undefined
   const [gen, setGen] = signal(0)
   let lastRefresh = 0
+  const insert: AcceptFn<File> = (item) => {
+    // Directories remain editable queries; selected files become atomic references.
+    const v = item.file
+    if (v.endsWith("/")) return `${prefix}${v}`
+    return {
+      lines: [
+        [
+          {
+            data: {
+              data: { path: normPath(cwd, v) },
+              kind: "file-ref",
+              text: `${prefix}${v}`,
+              type: "custom",
+            },
+            id: 0,
+            type: "object",
+          },
+          { text: " ", type: "text" },
+        ],
+      ],
+    }
+  }
   return {
-    accept: (item) => {
-      // Dirs keep the popup open (trigger still matches, user can
-      // drill in). Files close it — a trailing space makes `#detect`
-      // see whitespace in the query and bail.
-      const v = item.file
-      return `${prefix}${v}${v.endsWith("/") ? "" : " "}`
-    },
+    accept: insert,
+    allowSpaces: true,
     get complete() {
       const now = performance.now()
       if (!results?.loading() && now - lastRefresh > (opts.refreshInterval ?? 10_000)) {
@@ -57,6 +83,7 @@ export function filesSource(opts: FilesSourceOptions = {}): CompletionSource<Fil
         }
       }))
     },
+    insert,
     triggers: [trigger],
   }
 }

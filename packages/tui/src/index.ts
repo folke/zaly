@@ -1,3 +1,4 @@
+export { textFragment } from "./input/document.ts"
 export { TextBuffer } from "./input/buffer.ts"
 export type {
   BufferPosition,

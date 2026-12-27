@@ -23,6 +23,7 @@ export interface CodeState {
     numberOffset?: Reactive<number | undefined>;
     // (undocumented)
     offset?: Reactive<number | undefined>;
+    padding?: Padding;
     path?: Reactive<string>;
     // (undocumented)
     style?: AnyStyle | false;

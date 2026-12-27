@@ -8,8 +8,8 @@ import { code } from "@zaly/tui/widgets/code"
 import { markdown } from "@zaly/tui/widgets/markdown"
 import { fragment, show } from "@zaly/tui/widgets/show"
 import { text } from "@zaly/tui/widgets/text"
+import { attachments } from "../attachments.ts"
 import { toolPreview } from "../params.ts"
-import { toolImages } from "./images.ts"
 
 const PREVIEW_LINE_LIMIT = 15
 
@@ -70,7 +70,7 @@ export const mcpRunRenderer: ToolRenderer<McpRunTool> = {
           style: "muted",
           wrap: "word",
         }),
-        toolImages(() => props.result?.content)
+        attachments({ content: () => props.result?.content, cwd: props.cwd })
       )
     )
   },

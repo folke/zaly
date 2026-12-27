@@ -13,7 +13,7 @@ import { StatSyncOptions } from 'fs';
 export type AnyFn<A extends any[] = never[], R = unknown> = (...args: A) => R;
 
 // @public
-export function atomicWriteFile(path: string, data: string, opts?: {
+export function atomicWriteFile(path: string, data: string | Uint8Array, opts?: {
     mode?: number;
 }): Promise<void>;
 

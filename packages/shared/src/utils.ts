@@ -164,7 +164,7 @@ export async function withLock<T>(path: string, fn: () => Promise<T>): Promise<T
  *  The mode applies before any bytes are written, subject to the process umask. */
 export async function atomicWriteFile(
   path: string,
-  data: string,
+  data: string | Uint8Array,
   opts: { mode?: number } = {}
 ): Promise<void> {
   await mkdir(dirname(path), { recursive: true })

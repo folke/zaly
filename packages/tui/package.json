@@ -136,6 +136,10 @@
       "bun": "./src/widgets/divider.ts",
       "default": "./dist/widgets/divider.mjs"
     },
+    "./widgets/doc": {
+      "bun": "./src/widgets/doc.ts",
+      "default": "./dist/widgets/doc.mjs"
+    },
     "./widgets/each": {
       "bun": "./src/widgets/each.ts",
       "default": "./dist/widgets/each.mjs"
@@ -242,6 +246,7 @@
       "./widgets/completions/github": "./dist/widgets/completions/github.mjs",
       "./widgets/diff": "./dist/widgets/diff.mjs",
       "./widgets/divider": "./dist/widgets/divider.mjs",
+      "./widgets/doc": "./dist/widgets/doc.mjs",
       "./widgets/each": "./dist/widgets/each.mjs",
       "./widgets/image": "./dist/widgets/image.mjs",
       "./widgets/input": "./dist/widgets/input.mjs",

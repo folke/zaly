@@ -10,7 +10,7 @@ import { log } from "@zaly/tui/widgets/log"
 import { markdown } from "@zaly/tui/widgets/markdown"
 import { fragment, show } from "@zaly/tui/widgets/show"
 import { text } from "@zaly/tui/widgets/text"
-import { toolImages } from "./images.ts"
+import { attachments } from "../attachments.ts"
 
 const PREVIEW_LINE_LIMIT = 10
 
@@ -76,7 +76,7 @@ export const fetchRenderer: ToolRenderer<FetchTool> = {
           when: saved,
         }
       ),
-      toolImages(() => result()?.content)
+      attachments({ content: () => result()?.content, cwd: props.cwd })
     )
   },
 }

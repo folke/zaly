@@ -7,6 +7,9 @@
 import { ActionKeySpec } from '@zaly/tui';
 import { DeepPartial } from '@zaly/shared';
 import { Emitter } from '@zaly/shared';
+import { InputAttachment } from '@zaly/tui/widgets/input';
+import { InputCustom } from '@zaly/tui/widgets/input';
+import { InputHistoryEntry } from '@zaly/tui/widgets/input';
 import { JsonFile } from '@zaly/shared/json';
 import { JsonObject } from '@zaly/shared/json';
 import { KeyPatterns } from '@zaly/tui';
@@ -435,7 +438,9 @@ export type State = {
         version?: string;
     }>;
     lastModel?: string;
-    inputHistory?: string[];
+    inputHistory?: InputHistoryEntry<InputCustom | (InputAttachment & {
+        data?: never;
+    })>[];
     custom?: Record<string, JsonObject>;
 };
 

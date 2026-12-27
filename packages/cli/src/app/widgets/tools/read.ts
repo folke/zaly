@@ -9,8 +9,8 @@ import { code } from "@zaly/tui/widgets/code"
 import { log } from "@zaly/tui/widgets/log"
 import { show } from "@zaly/tui/widgets/show"
 import { text } from "@zaly/tui/widgets/text"
+import { attachments } from "../attachments.ts"
 import { fileCall } from "./default.ts"
-import { toolImages } from "./images.ts"
 
 const PREVIEW_LINE_LIMIT = 10
 
@@ -80,7 +80,7 @@ export const readRenderer: ToolRenderer<ReadTool> = {
         when: content,
       },
       {
-        children: () => toolImages(() => props.result?.content),
+        children: () => attachments({ content: () => props.result?.content, cwd: props.cwd }),
         when: true,
       }
     )

@@ -15,8 +15,10 @@ import type {
 import type { InputController, InputControllerFactory } from "../input/controller.ts"
 import type {
   EditingAttachment as InputAttachment,
+  EditingCustom as InputCustom,
   EditingObject as InputObject,
   EditingPaste as Paste,
+  EditingObjectRenderer,
 } from "../input/edit.ts"
 import type { InputRouterEvents } from "../input/router.ts"
 import type { Size } from "../layout/size.ts"
@@ -26,14 +28,14 @@ import type { VimMode } from "../vim/types.ts"
 
 import { hash, isPromiseLike } from "@zaly/shared"
 import { sliceAnsi, stringWidth, textAnchor } from "@zaly/shared/ansi"
-import { countNewlines } from "@zaly/shared/text"
-import { basename } from "pathe"
 import { Node } from "../core/node.ts"
 import { effect, signal, untrack, unwrap } from "../core/reactive.ts"
 import { TextBuffer } from "../input/buffer.ts"
 import { defaultInputController } from "../input/controller.ts"
+import { bufferLines } from "../input/document.ts"
 import {
   configureEditing,
+  editingObjectText,
   insertNewline,
   insertTab,
   pasteText,
@@ -46,6 +48,7 @@ import { stripAnsiBg } from "../style/ansi.ts"
 
 export type {
   EditingAttachment as InputAttachment,
+  EditingCustom as InputCustom,
   EditingObject as InputObject,
 } from "../input/edit.ts"
 
@@ -71,22 +74,30 @@ export interface InputState extends StyleState {
   /** Maximum visible rows, including an overflow indicator. Defaults to unlimited. */
   maxHeight?: Reactive<number>
   /** Submitted input history, newest last. */
-  history?: readonly string[]
+  history?: readonly InputHistoryEntry[]
   /** Threshold for showing pasted content as an attachment rather than raw text */
   pasteMaxLines?: number
   pasteMaxChars?: number
   canAttach?: (file: InputAttachment) => boolean
   format?: (value: string, ctx: { style: StyleBuilder }) => MaybePromise<string>
+  renderObject?: EditingObjectRenderer
   validate?: (value: string) => boolean
 }
 
-export type InputValue = { value: string; attachments: InputAttachment[] }
+export type InputHistoryEntry<T extends InputObject = InputObject> =
+  | string
+  | { value: string; fragment: BufferFragment<T> }
+export type InputValue = {
+  value: string
+  attachments: InputAttachment[]
+  document?: BufferFragment<InputCustom>
+}
 
 export type InputEvents = BaseEvents & {
   /** Fired when the submitted history changes. */
-  history: { history: string[]; added: string }
+  history: { history: InputHistoryEntry[]; added: InputHistoryEntry }
   /** Fired when plain Enter is pressed. Payload is the current value. */
-  submit: { value: string; attachments: InputAttachment[] }
+  submit: InputValue
   /** Fired when an image, file reference, or long text paste is staged as a marker.
    * Check `attachment.type === "paste"` for collapsed text; otherwise `attachment.kind`
    * distinguishes images from files. Expanding a paste marker does not emit this event.
@@ -100,14 +111,8 @@ export type InputInitial = InputState & {
   lines?: readonly BufferLine<InputObject>[]
 }
 
-function objectLabel({ data: att, id }: BufferObject<InputObject>): string {
-  let prefix = att.type[0].toUpperCase() + att.type.slice(1)
-  let suffix = ""
-  if (att.type === "paste") {
-    prefix = "Pasted text"
-    suffix = ` +${countNewlines(att.text) + 1} lines`
-  } else if (!["image", "pdf"].includes(att.type)) suffix = ` ${basename(att.path)}`
-  return `[${prefix} #${id}${suffix}]`
+function objectLabel({ data, id }: BufferObject<InputObject>): string {
+  return editingObjectText(data, id)
 }
 
 type FormatEntry = { promise?: Promise<void>; result?: string; input: string }
@@ -153,7 +158,7 @@ export class Input extends Node<InputState, InputEvents> {
   #inheritedFactory?: InputControllerFactory
   #inheritedController?: InputController
   #focused = false
-  #history: string[] = []
+  #history: InputHistoryEntry[] = []
   #historyDraft?: BufferHistory<InputObject>
   #historyIndex: number | undefined
   readonly buffer: TextBuffer<InputObject>
@@ -239,8 +244,9 @@ export class Input extends Node<InputState, InputEvents> {
     "input.submit": (): void => {
       const value = this.#expandedValue()
       if (this.state.validate?.(value) === false) return
+      const history = this.#historyValue()
       const ret = this.consume()
-      this.#historyAdd(ret.value)
+      this.#historyAdd(history)
       void this.emit("submit", ret)
     },
     "input.undo": (): void => this.undo(),
@@ -405,11 +411,11 @@ export class Input extends Node<InputState, InputEvents> {
     }
   }
 
-  get history(): readonly string[] {
+  get history(): readonly InputHistoryEntry[] {
     return this.#history
   }
 
-  set history(v: readonly string[]) {
+  set history(v: readonly InputHistoryEntry[]) {
     this.#history = [...v]
     this.#historyDraft = undefined
     this.#historyIndex = undefined
@@ -428,7 +434,8 @@ export class Input extends Node<InputState, InputEvents> {
       this.buffer.insertFragment(fragment)
       for (const line of fragment.lines)
         for (const part of line)
-          if (part.type === "object") void this.emit("attach", { attachment: part.data })
+          if (part.type === "object" && part.data.type !== "custom")
+            void this.emit("attach", { attachment: part.data })
     })
   }
 
@@ -452,8 +459,13 @@ export class Input extends Node<InputState, InputEvents> {
   }
 
   /** Replace the draft as one undoable edit. Cursor defaults to the end. */
-  replace(text: string, cursor = text.length): void {
-    this.buffer.replace(text, cursor)
+  replace(value: string | BufferFragment<InputObject>, cursor?: number): void {
+    if (typeof value === "string") this.buffer.replace(value, cursor ?? value.length)
+    else
+      this.buffer.transaction(() => {
+        this.buffer.replaceFragment(0, this.buffer.length, value)
+        if (cursor !== undefined) this.buffer.cursor = cursor
+      })
   }
 
   /** Edit the draft with expanded pastes and attachment markers, without submitting.
@@ -499,16 +511,48 @@ export class Input extends Node<InputState, InputEvents> {
 
   /** Extract submission data from typed objects, then reset the document/history. */
   consume(): InputValue {
-    const attachments = this.buffer.objects.flatMap(({ object }) =>
-      object.data.type === "paste" ? [] : [object.data]
-    )
-    const value = this.buffer.toText((object) =>
-      object.data.type === "paste" ? object.data.text : ""
-    )
+    const attachments: InputAttachment[] = []
+    const lines: BufferSegment<InputCustom>[][] = [[]]
+    let value = ""
+    for (const [index, line] of this.buffer.lines.entries()) {
+      if (index) {
+        value += "\n"
+        lines.push([])
+      }
+      for (const part of line) {
+        if (part.type === "text") {
+          value += part.text
+          lines.at(-1)!.push(part)
+        } else if (part.data.type === "paste") {
+          value += part.data.text
+          lines.at(-1)!.push({ text: part.data.text, type: "text" })
+        } else {
+          const label = objectLabel(part)
+          value += label
+          const data: InputCustom =
+            part.data.type === "custom"
+              ? part.data
+              : {
+                  data: { attachment: attachments.length },
+                  kind: "attachment",
+                  text: label,
+                  type: "custom",
+                }
+          lines.at(-1)!.push({ data, id: part.id, type: "object" })
+          if (part.data.type !== "custom") attachments.push(part.data)
+        }
+      }
+    }
     this.view.resetColumn()
     this.buffer.load("")
     this.#historyEdit()
-    return { attachments, value }
+    return {
+      attachments,
+      value,
+      ...(lines.some((line) => line.some((part) => part.type === "object"))
+        ? { document: { lines: bufferLines(lines) } }
+        : {}),
+    }
   }
 
   /** Restore the previous edit, including cursor and staged attachments. */
@@ -527,13 +571,35 @@ export class Input extends Node<InputState, InputEvents> {
     else this.#historyNext()
   }
 
-  historyAdd(value: string): void {
+  historyAdd(value: InputHistoryEntry): void {
     this.#historyAdd(value)
   }
 
-  #historyAdd(value: string): void {
-    if (value.trim() === "") return
-    if (this.#history.at(-1) !== value) {
+  #historyValue(): InputHistoryEntry {
+    const lines: BufferLine<InputObject>[] = this.buffer.lines.map((line) =>
+      line.map((part): BufferSegment<InputObject> => {
+        if (part.type === "text") return part
+        if (part.data.type === "paste") return { text: part.data.text, type: "text" }
+        return part
+      })
+    )
+    const value = lines
+      .map((line) =>
+        line.map((part) => (part.type === "text" ? part.text : objectLabel(part))).join("")
+      )
+      .join("\n")
+    return lines.some((line) => line.some((part) => part.type === "object"))
+      ? { fragment: { lines: bufferLines(lines) }, value }
+      : value
+  }
+
+  #historyAdd(value: InputHistoryEntry): void {
+    if ((typeof value === "string" ? value : value.value).trim() === "") return
+    const key = (entry: InputHistoryEntry | undefined) =>
+      JSON.stringify(entry, (_name, current) =>
+        current?.data instanceof Uint8Array ? { ...current, data: hash(current.data) } : current
+      )
+    if (key(this.#history.at(-1)) !== key(value)) {
       this.#history.push(value)
       void this.emit("history", { added: value, history: [...this.#history] })
     }
@@ -573,9 +639,9 @@ export class Input extends Node<InputState, InputEvents> {
     this.#historySet(this.#history[this.#historyIndex])
   }
 
-  #historySet(value: string): void {
+  #historySet(value: InputHistoryEntry): void {
     this.view.resetColumn()
-    this.buffer.load(value)
+    this.buffer.load(typeof value === "string" ? value : value.fragment)
   }
 
   #format(value: string, ctx: RenderCtx): string {
@@ -643,7 +709,10 @@ export class Input extends Node<InputState, InputEvents> {
       content = ph ? ` ${ctx.style.quiet(ph)}` : ""
     } else {
       content = this.#format(
-        this.view.formatObjects((label) => ctx.style.accent(label)),
+        this.view.formatObjects(
+          (label, object) =>
+            this.state.renderObject?.(object.data, { style: ctx.style }) ?? ctx.style.accent(label)
+        ),
         ctx
       )
     }

@@ -13,6 +13,29 @@ or last-used model unless you pass `--model`. Tool actions that require approval
 are denied rather than prompting. The run doesn't resume your interactive session
 or start TUI plugins.
 
+## Referencing files
+
+Type `@` in the composer and choose a file from autocomplete with Enter or Tab.
+The selection becomes an atomic, clickable file reference, and the file is read
+automatically when you submit. Paths with spaces, commas, or semicolons need no
+escaping. You can complete directories with spaces and continue drilling into
+them before choosing a file.
+
+Only references selected through autocomplete trigger a read. Typing or pasting
+`@some-file.md` is plain text, even when that file exists. Undo/redo, rich Vim
+registers, and submitted history preserve existing structured references; a
+plain-text paste never recreates one. External-editor round trips preserve
+references already present in the draft when their labels are retained.
+
+Images and other attachments keep their marker labels in the submitted text at
+their original positions. The actual images render below the message. Structured
+message documents are saved with the session, so references and marker placement
+survive reloads; pasted-text markers are expanded into ordinary text. Submitted
+input history also restores real attachments, including image-only prompts.
+Attachment bytes are cached under the state directory's `input-attachments/`
+folder, so recalling a prompt does not depend on the original clipboard file or
+store image bytes in `state.json`.
+
 ## Steering ongoing work
 
 Normal submission is steering: while the agent is working, another message is

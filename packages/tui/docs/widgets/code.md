@@ -27,6 +27,7 @@ code({
 | `title?` | `Reactive<string>` | Title line shown above the block. May contain ANSI. Defaults to `path` when set. |
 | `syntax?` | `boolean` | Disable syntax highlighting even if `lang` is set. Default: `true`. |
 | `style?` | `AnyStyle \| false` |  |
+| `padding?` | `Padding` | Override the code container padding. Defaults to one horizontal cell. |
 | `numbered?` | `boolean` |  |
 | `numberOffset?` | `Reactive<number \| undefined>` |  |
 | `offset?` | `Reactive<number \| undefined>` |  |
@@ -37,6 +38,8 @@ code({
 <!-- widget-reference:end -->
 
 ## Notes
+
+- Use `style: "inherit", padding: 0` to embed syntax-highlighted code in an existing styled surface without a separate code backdrop or inset.
 
 - Uses the `code` and `codeTitle` theme slots for ambient styling (backdrop + title). These are independent of the `mdCodeBlock` / `mdCodeBlockTitle` slots used when the same block appears inside a Markdown widget.
 - Unknown or missing `lang` falls through to plain rendering — the backdrop still applies, so blocks always look framed.

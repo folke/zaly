@@ -325,8 +325,8 @@ export class BufferView<T = unknown> {
   fragmentText(fragment: BufferFragment<T>): string {
     return projectText(fragment.lines, this.#objectText)
   }
-  formatObjects(format: (label: string) => string): string {
-    return projectText(this.buffer.lines, (object) => format(this.#objectText(object)))
+  formatObjects(format: (label: string, object: BufferObject<T>) => string): string {
+    return projectText(this.buffer.lines, (object) => format(this.#objectText(object), object))
   }
   render(content = this.text): string[] {
     this.#syncLayout()

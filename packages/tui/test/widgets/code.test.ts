@@ -20,6 +20,19 @@ describe("Code widget", () => {
     expect(trim(await n.render(ctx))).toEqual(["hello", "world"])
   })
 
+  test("inherit styling can render with explicitly zero padding", async () => {
+    const n = code({
+      code: "echo hello",
+      lang: "bash",
+      syntax: false,
+      style: "inherit",
+      padding: 0,
+    })
+    const rows = await n.render(ctx)
+    expect(rows.map(stripAnsi)).toEqual(["echo hello"])
+    expect(n.state.padding).toBe(0)
+  })
+
   test("prepends the title as its own row", async () => {
     const n = code({ code: "x", title: "foo.ts" })
     const text = trim(await n.render(ctx))

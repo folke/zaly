@@ -14,6 +14,19 @@ const field = input({ placeholder: "Link a file…" })
 box({}, field, autocomplete({ input: field, sources: { files: filesSource() } }))
 ```
 
+## Structured insertion
+
+A source can provide a pure `insert(item, query)` callback that returns text or a
+`BufferFragment<InputObject>`. It is used by both Tab completion and Enter
+acceptance. An `accept` callback overrides it on Enter and may perform a side
+effect; returning `undefined` removes the trigger/query without inserting text.
+Set `allowSpaces: true` for sources whose active query may contain whitespace.
+
+`filesSource()` uses structured insertion for files: the entire path becomes one
+atomic file-reference object, followed by a space. Directories remain editable
+text so completion can continue into them, including directory names with spaces.
+Typing or pasting an `@path` label does not create a reference.
+
 <!-- widget-reference:start -->
 ## Props
 

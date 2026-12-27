@@ -2,41 +2,32 @@
 import type { Agent } from "@zaly/agent"
 import type { Message } from "@zaly/ai"
 import type { MaybePromise } from "@zaly/shared"
-import type { Node } from "@zaly/tui"
 import type { StyleBuilder } from "@zaly/tui/style"
 import type { CompletionSource } from "@zaly/tui/widgets/autocomplete"
 import type { Input, InputValue } from "@zaly/tui/widgets/input"
 import type { App } from "./app.ts"
 
 import { toAccessor } from "@zaly/tui"
+import { renderFileRef } from "@zaly/tui/widgets/completions"
 import { input } from "@zaly/tui/widgets/input"
 import { ActionsComposer } from "./composer/actions.ts"
 import { BashComposer } from "./composer/bash.ts"
 import { FilesComposer } from "./composer/files.ts"
+import { persistHistory } from "./composer/history.ts"
 import { MessageComposer } from "./composer/message.ts"
 
-export type FileRef = {
-  ref: string
-  path: string
-  from?: number
-  to?: number
-}
+export type { FileRef } from "./composer/files.ts"
 
 export type ComposerCtx = {
   cwd?: string
   value: string
   app: App
   message?: Message<"user">
-  input: Input
   stop: () => void
 }
 
 export type ComposerFormatCtx = ComposerCtx & {
   style: StyleBuilder
-}
-
-export type ComposerRenderCtx = ComposerCtx & {
-  message: Message<"user">
 }
 
 export type ComposerSubmitCtx = ComposerCtx &
@@ -52,10 +43,9 @@ export type ComposerPlugin = {
   format?: (value: string, ctx: ComposerFormatCtx) => MaybePromise<string | undefined>
   validate?: (value: string, ctx: ComposerCtx) => true | string
   submit?: (value: string, ctx: ComposerSubmitCtx) => MaybePromise
-  render?: (ctx: ComposerRenderCtx) => MaybePromise<Node | Node[] | undefined>
 }
 
-type PluginFeat = "format" | "validate" | "submit" | "render"
+type PluginFeat = "format" | "validate" | "submit"
 
 export class Composer {
   #app: App
@@ -69,7 +59,6 @@ export class Composer {
   ctx<T extends { value: string }>(ctx: T): ComposerCtx & T {
     return {
       app: this.#app,
-      input: this.input,
       message: undefined,
       stop: () => true,
       ...ctx,
@@ -121,10 +110,7 @@ export class Composer {
     }
   }
 
-  async format(
-    value: string,
-    opts: { cwd?: string; style: StyleBuilder; message?: Message<"user"> }
-  ): Promise<string> {
+  async format(value: string, opts: { cwd?: string; style: StyleBuilder }): Promise<string> {
     const ctx = this.ctx({ value, ...opts })
     for (const plugin of this.plugins("format", ctx)) {
       if (plugin === false) break
@@ -147,22 +133,8 @@ export class Composer {
     return true
   }
 
-  async render(
-    value: string,
-    opts: { cwd?: string; style: StyleBuilder; message: Message<"user"> }
-  ): Promise<Node[]> {
-    const ctx = this.ctx({ value, ...opts })
-    const nodes: Node[] = []
-    for (const plugin of this.plugins("render", ctx)) {
-      if (plugin === false) break
-      const ret = await plugin.render(ctx)
-      if (ret) nodes.push(...(Array.isArray(ret) ? ret : [ret]))
-    }
-    return nodes
-  }
-
   async submit(value: InputValue): Promise<void> {
-    if (value.value.trim() === "") return
+    if (value.value.trim() === "" && value.attachments.length === 0) return
     const ctx = this.ctx({ ...value, agent: this.#app.agent, extra: [] })
     for (const plugin of this.plugins("submit", ctx)) {
       if (plugin === false) return
@@ -188,6 +160,7 @@ export class Composer {
       history: this.#app.config.state.$.inputHistory ?? [],
       maxHeight: toAccessor(() => Math.max(1, Math.floor(this.#app.renderer.terminal.rows / 3))),
       placeholder: " Ask zaly anything… (/ for actions)",
+      renderObject: renderFileRef,
       validate: (value: string) => this.validate(value),
     }).on("submit", (value) => this.submit(value)))
       .on("attach", ({ attachment }) => {
@@ -195,8 +168,9 @@ export class Composer {
           this.#app.notify("Paste again to expand the content.", { level: "info" })
       })
       .on("history", ({ added }) =>
-        this.#app.config.state.update((s) => {
-          const history = [...(s?.inputHistory ?? []), added].slice(-100)
+        this.#app.config.state.update(async (s) => {
+          const entry = await persistHistory(added, this.#app.config.state.dir)
+          const history = [...(s?.inputHistory ?? []), entry].slice(-100)
           ret.history = history
           return { ...s, inputHistory: history }
         })
@@ -208,14 +182,16 @@ export class Composer {
     if (!this.#input) return
     await this.#app.config.state.refresh()
     const history = this.#app.config.state.$.inputHistory ?? []
-    const items = history.map((text) => ({ text })).toReversed()
+    const items = history
+      .map((entry) => ({ entry, text: typeof entry === "string" ? entry : entry.value }))
+      .toReversed()
     const ret = await this.#app.pick({
       clearInput: false,
       items,
       reverse: true,
       sort: true,
     })
-    if (ret) this.#input.replace(ret.text)
+    if (ret) this.#input.replace(typeof ret.entry === "string" ? ret.entry : ret.entry.fragment)
   }
 }
 

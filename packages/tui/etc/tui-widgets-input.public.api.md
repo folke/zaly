@@ -5,6 +5,7 @@
 ```ts
 
 import { DetectedFile } from '@zaly/shared/detect';
+import { JsonObject } from '@zaly/shared/json';
 import { MaybePromise } from '@zaly/shared';
 
 // @public
@@ -39,10 +40,10 @@ export class Input extends Node<InputState, InputEvents> {
     get cursorStyle(): CursorStyle;
     edit(editor: (draft: string) => MaybePromise<string | undefined>): Promise<void>;
     // (undocumented)
-    get history(): readonly string[];
-    set history(v: readonly string[]);
+    get history(): readonly InputHistoryEntry[];
+    set history(v: readonly InputHistoryEntry[]);
     // (undocumented)
-    historyAdd(value: string): void;
+    historyAdd(value: InputHistoryEntry): void;
     // (undocumented)
     insert(text: string): void;
     // (undocumented)
@@ -55,7 +56,7 @@ export class Input extends Node<InputState, InputEvents> {
     redo(): void;
     // (undocumented)
     protected _render(ctx: RenderCtx): Promise<string[]>;
-    replace(text: string, cursor?: number): void;
+    replace(value: string | BufferFragment<InputObject>, cursor?: number): void;
     // (undocumented)
     get text(): string;
     static readonly type = "input";
@@ -69,24 +70,33 @@ export class Input extends Node<InputState, InputEvents> {
 // @public
 export function input(state?: InputInitial): Input;
 
+// @public
+export type InputAttachment = AttachmentSource<DetectedFile>;
+
 // @public (undocumented)
-export type InputAttachment = DetectedFile & {
-    path: string;
+export type InputCustom = {
+    type: "custom";
+    kind: string;
+    text: string;
+    data?: JsonObject;
 };
 
 // @public (undocumented)
 export type InputEvents = BaseEvents & {
     history: {
-        history: string[];
-        added: string;
+        history: InputHistoryEntry[];
+        added: InputHistoryEntry;
     };
-    submit: {
-        value: string;
-        attachments: InputAttachment[];
-    };
+    submit: InputValue;
     attach: {
         attachment: InputAttachment | EditingPaste;
     };
+};
+
+// @public (undocumented)
+export type InputHistoryEntry<T extends InputObject = InputObject> = string | {
+    value: string;
+    fragment: BufferFragment<T>;
 };
 
 // @public (undocumented)
@@ -97,7 +107,7 @@ export type InputInitial = InputState & {
 };
 
 // @public (undocumented)
-export type InputObject = InputAttachment | EditingPaste;
+export type InputObject = InputAttachment | EditingPaste | InputCustom;
 
 // @public (undocumented)
 export interface InputState extends StyleState {
@@ -110,12 +120,14 @@ export interface InputState extends StyleState {
     format?: (value: string, ctx: {
         style: StyleBuilder;
     }) => MaybePromise<string>;
-    history?: readonly string[];
+    history?: readonly InputHistoryEntry[];
     maxHeight?: Reactive<number>;
     // (undocumented)
     pasteMaxChars?: number;
     pasteMaxLines?: number;
     placeholder?: Reactive<string | undefined>;
+    // (undocumented)
+    renderObject?: EditingObjectRenderer;
     shiftRound?: boolean;
     shiftWidth?: number;
     tabWidth?: number;
@@ -129,6 +141,7 @@ export interface InputState extends StyleState {
 export type InputValue = {
     value: string;
     attachments: InputAttachment[];
+    document?: BufferFragment<InputCustom>;
 };
 
 // (No @packageDocumentation comment for this package)

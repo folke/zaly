@@ -52,6 +52,36 @@ assert.equal(keyMatches(metaEvent, "Meta-h"), true)
 assert.equal(keyMatches(metaEvent, "Alt-h"), false)
 const { input: createInput } = await import("@zaly/tui/widgets/input")
 const field = createInput({ value: "draft" })
+const { filesSource, renderFileRef } = await import("@zaly/tui/widgets/completions")
+const { autocomplete: createAutocomplete } = await import("@zaly/tui/widgets/autocomplete")
+const referenceInput = createInput({ value: "Read @file" })
+const referenceSource = filesSource({ cwd: "/tmp" })
+const referenceName = "file with spaces, semicolon;.md"
+const referenceCompletion = createAutocomplete({
+  input: referenceInput,
+  sources: {
+    files: {
+      allowSpaces: true,
+      complete: () => [{ file: referenceName, text: referenceName, score: 1 }],
+      insert: referenceSource.insert,
+      triggers: referenceSource.triggers,
+    },
+  },
+})
+await new Promise((resolve) => setImmediate(resolve))
+referenceCompletion.select.actions["select.accept"]()
+assert.equal(referenceInput.buffer.objects[0].object.data.kind, "file-ref")
+const referenceHistory = []
+referenceInput.on("history", ({ added }) => referenceHistory.push(added))
+referenceInput.actions["input.submit"]()
+// oxlint-disable-next-line unicorn/prefer-structured-clone -- Verify persisted history.
+const restoredReference = createInput({ history: JSON.parse(JSON.stringify(referenceHistory)) })
+restoredReference.actions["input.cursorUp"]()
+const referenceSubmission = restoredReference.consume()
+assert.equal(referenceSubmission.document.lines[0][1].data.data.path, `/tmp/${referenceName}`)
+assert.equal(createInput({ value: `@${referenceName}` }).consume().document, undefined)
+referenceInput.buffer.remove()
+restoredReference.buffer.remove()
 assert(field.buffer instanceof TextBuffer)
 assert(field.view instanceof BufferView)
 assert.equal("on" in field.buffer, false)
@@ -135,7 +165,10 @@ field.replace("X", 0)
 vimKeys(richClipboardController, "p")
 await richClipboardVim.waitForIdle()
 assert.equal(field.text, "X[Image #1]")
-assert.deepEqual(field.consume(), { value: "X", attachments: [clipboardImage] })
+const pastedImage = field.consume()
+assert.equal(pastedImage.value, "X[Image #1]")
+assert.deepEqual(pastedImage.attachments, [clipboardImage])
+assert.equal(pastedImage.document.lines[0][1].data.text, "[Image #1]")
 field.controller = controller
 controller.focus(field.view)
 assert.equal(typeof registerBuiltins, "function")
@@ -762,7 +795,34 @@ assert(markdown.text.includes("# Documentation"), "Packed fetch lost Markdown he
 assert(markdown.text.includes("[Guide](https://example.com/guide)"), "Packed fetch lost hyperlinks")
 assert(/\| A\s*\|/.test(markdown.text), "Packed fetch lost table conversion")
 
-const { createCtx, effect, signal } = await import("@zaly/tui")
+const { createCtx, effect, signal, textFragment } = await import("@zaly/tui")
+const { doc: createDoc } = await import("@zaly/tui/widgets/doc")
+const savedDoc = createDoc({ doc: referenceSubmission.document, renderObject: renderFileRef })
+const savedCtx = await createCtx({ width: 120 })
+const savedRows = await savedDoc.render(savedCtx)
+const plainRows = await createDoc({ doc: textFragment("plain document") }).render(savedCtx)
+assert(plainRows.join("\n").includes("plain document"))
+assert(savedRows.join("\n").includes(referenceName))
+assert(savedRows.join("\n").includes("\u001b]8;"))
+const markedImage = createInput({ value: "See " })
+markedImage.attach(clipboardImage)
+markedImage.insert(" here.")
+const imageSubmission = markedImage.consume()
+assert.equal(imageSubmission.value, "See [Image #1] here.")
+assert.equal(imageSubmission.attachments.length, 1)
+assert.equal(imageSubmission.document.lines[0][1].data.text, "[Image #1]")
+assert.equal(imageSubmission.document.lines[0][1].data.kind, "attachment")
+markedImage.buffer.remove()
+const imageHistoryInput = createInput()
+imageHistoryInput.attach(clipboardImage)
+imageHistoryInput.actions["input.submit"]()
+assert.equal(imageHistoryInput.history.length, 1)
+imageHistoryInput.actions["input.cursorUp"]()
+const recalledImage = imageHistoryInput.consume()
+assert.equal(recalledImage.value, "[Image #1]")
+assert.equal(recalledImage.attachments.length, 1)
+assert.deepEqual(recalledImage.attachments[0].data, clipboardImage.data)
+imageHistoryInput.buffer.remove()
 const { diff } = await import("@zaly/tui/widgets/diff")
 const editPath = join(profile, "patch-edit.txt")
 const editOriginal = `${Array.from({ length: 100 }, (_, i) => `line ${i}`).join("\r\n")}\r\n`

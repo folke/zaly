@@ -1,4 +1,6 @@
 import type { DetectedFile } from "@zaly/shared/detect"
+import type { JsonObject } from "@zaly/shared/json"
+import type { StyleBuilder } from "../style/builder.ts"
 import type { BufferPosition } from "./buffer.ts"
 import type { BufferFragment } from "./document.ts"
 import type { BufferView } from "./view.ts"
@@ -6,13 +8,38 @@ import type { BufferView } from "./view.ts"
 import { stringWidth } from "@zaly/shared/ansi"
 import { fileDetect } from "@zaly/shared/detect"
 import { countNewlines, normalizeEol } from "@zaly/shared/text"
+import { basename } from "pathe"
 import { clipboard } from "./clipboard.ts"
 import { joinFragments, textFragment } from "./document.ts"
 import { recordAutoIndent, recordIndentedNewline } from "./edit-events.ts"
 
 export type EditingPaste = { type: "paste"; text: string }
-export type EditingAttachment = DetectedFile & { path: string }
-export type EditingObject = EditingAttachment | EditingPaste
+type AttachmentSource<T extends DetectedFile> = T extends unknown
+  ? Omit<T, "data"> & { path: string; data?: Uint8Array }
+  : never
+
+/** Bytes may be loaded from a durable local path when restoring history. */
+export type EditingAttachment = AttachmentSource<DetectedFile>
+export type EditingCustom = {
+  type: "custom"
+  kind: string
+  text: string
+  data?: JsonObject
+}
+export type EditingObject = EditingAttachment | EditingPaste | EditingCustom
+export type EditingObjectRenderer = (
+  object: EditingObject,
+  ctx: { style: StyleBuilder }
+) => string | undefined
+
+export function editingObjectText(object: EditingObject, id: number): string {
+  if (object.type === "custom") return object.text
+  if (object.type === "paste")
+    return `[Pasted text #${id} +${countNewlines(object.text) + 1} lines]`
+  const prefix = object.type[0].toUpperCase() + object.type.slice(1)
+  const suffix = ["image", "pdf"].includes(object.type) ? "" : ` ${basename(object.path)}`
+  return `[${prefix} #${id}${suffix}]`
+}
 export type EditingOptions = {
   pasteMaxLines?: number
   pasteMaxChars?: number
@@ -38,7 +65,11 @@ export function prepareAttachment(
   view: BufferView,
   data: EditingObject
 ): BufferFragment<EditingObject> {
-  if (data.type !== "paste" && options.get(view)?.().canAttach?.(data) === false)
+  if (
+    data.type !== "paste" &&
+    data.type !== "custom" &&
+    options.get(view)?.().canAttach?.(data) === false
+  )
     return textFragment(data.path)
   return { lines: [[{ data, id: 0, type: "object" }]] }
 }

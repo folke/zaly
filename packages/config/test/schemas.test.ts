@@ -46,6 +46,70 @@ test("keymap specifications keep Vim notation and empty mode overrides without a
   expect(() => validateConfig({ keymap: { bad: { normal: [42] } } })).toThrow()
 })
 
+test("state preserves structured reference history alongside plain prompts", () => {
+  const history = [
+    "plain @not-a-reference",
+    {
+      value: "Read @file with spaces.md",
+      fragment: {
+        lines: [
+          [
+            { type: "text", text: "Read " },
+            {
+              type: "object",
+              id: 0,
+              data: {
+                type: "custom",
+                kind: "file-ref",
+                text: "@file with spaces.md",
+                data: { path: "/tmp/file with spaces.md" },
+              },
+            },
+          ],
+        ],
+      },
+    },
+  ]
+  expect(validateState({ inputHistory: history }).inputHistory).toEqual(history)
+})
+
+test("state preserves cached attachment history without inline bytes", () => {
+  const entry = {
+    value: "[Image #1]",
+    fragment: {
+      lines: [
+        [
+          {
+            type: "object",
+            id: 1,
+            data: {
+              type: "image",
+              format: "png",
+              path: "/state/input-attachments/hash/clipboard.png",
+            },
+          },
+        ],
+      ],
+    },
+  }
+  expect(validateState({ inputHistory: [entry] }).inputHistory).toEqual([entry])
+  const withBytes = {
+    ...entry,
+    fragment: {
+      lines: [
+        [
+          {
+            type: "object",
+            id: 1,
+            data: { type: "image", format: "png", path: "clipboard.png", data: [1, 2, 3] },
+          },
+        ],
+      ],
+    },
+  }
+  expect(() => validateState({ inputHistory: [withBytes] })).toThrow()
+})
+
 test("config reads legacy plugins and resource hashes without granting project trust", () => {
   const resources = { project: { configHash: "legacy-revision", include: ["commands"] } }
   expect(validateConfig({ plugins: ["npm:example"], resources })).toEqual({

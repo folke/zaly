@@ -90,13 +90,33 @@ describe("githubSource", () => {
   test("accept inserts `#<num> ` so the reference is markdown-ready", () => {
     const src = githubSource({ fetcher: fakeFetcher })
     const inserted = src.accept!(sample[0], "flaky")
-    expect(inserted).toBe("#123 ")
+    expect(inserted).toMatchObject({
+      lines: [
+        [
+          {
+            type: "object",
+            data: { type: "custom", kind: "github", text: "#123", data: { url: sample[0].url } },
+          },
+          { type: "text", text: " " },
+        ],
+      ],
+    })
   })
 
   test("custom prefix threads through accept", () => {
     const src = githubSource({ fetcher: fakeFetcher, prefix: "gh#" })
     const inserted = src.accept!(sample[1], "124")
-    expect(inserted).toBe("gh#124 ")
+    expect(inserted).toMatchObject({
+      lines: [
+        [
+          {
+            type: "object",
+            data: { type: "custom", kind: "github", text: "gh#124", data: { number: 124 } },
+          },
+          { type: "text", text: " " },
+        ],
+      ],
+    })
   })
 
   test("default trigger matches `#` at word boundary but not inside a word", () => {

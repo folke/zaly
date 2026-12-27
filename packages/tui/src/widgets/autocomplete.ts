@@ -2,19 +2,25 @@ import type { RenderCtx } from "../core/ctx.ts"
 import type { BaseEvents } from "../core/node.ts"
 import type { Accessor, Reactive, Ref } from "../core/reactive.ts"
 import type { StyleState } from "../core/state.ts"
+import type { BufferFragment } from "../input/buffer.ts"
 import type { SearchItems, SearchOptions } from "../search/search.ts"
+import type { InputObject } from "./input.ts"
 import type { Option, OptionRender, Select } from "./select.ts"
 
 import { Node } from "../core/node.ts"
 import { effect, memo, signal, unwrap } from "../core/reactive.ts"
+import { documentText } from "../input/document.ts"
 import { Input } from "./input.ts"
 import { picker } from "./picker.ts"
 
-/** Called when the user picks `item` from this source. Return a string
- *  to insert in place of the trigger + query range, or `undefined`
+/** Produce text or a rich fragment to replace the trigger + query range.
+ *  Return `undefined`
  *  when the source handled the selection itself (dispatched an action,
  *  opened a modal, …) and the trigger range should just be removed. */
-export type AcceptFn<T> = (item: T, query: string) => string | undefined
+export type AcceptFn<T> = (
+  item: T,
+  query: string
+) => string | BufferFragment<InputObject> | undefined
 
 /** Single completion source. `triggers` are regexes run against the text
  *  *before the cursor*; the first regex whose match ends in the trailing
@@ -25,8 +31,9 @@ export type AcceptFn<T> = (item: T, query: string) => string | undefined
  *  whatever string the source considers the matching field (action id,
  *  file basename, contact email, etc.) and either filter or rank.
  *
- *  `accept` controls what happens on selection. Default: insert
- *  `item.value + " "`. Return `undefined` to have the source do its own
+ *  `insert` supplies pure insertion for Tab and Enter. `accept` overrides
+ *  Enter selection; the default inserts `item.text + " "`. Return `undefined`
+ *  from `accept` to have the source do its own
  *  side effect (dispatch an action, open a picker, …) and just clear
  *  the trigger range in the input.
  *
@@ -36,6 +43,10 @@ export interface CompletionSource<T extends Option = Option> {
   triggers: readonly RegExp[]
   complete: Reactive<SearchItems<T>>
   accept?: AcceptFn<T>
+  /** Pure insertion used by both Tab completion and acceptance. */
+  insert?: AcceptFn<T>
+  /** Allow whitespace in an active completion query. Default: false. */
+  allowSpaces?: boolean
   render?: OptionRender<T>
 }
 
@@ -138,23 +149,21 @@ export class Autocomplete extends Node<AutocompleteState, AutocompleteEvents> {
       return m ? this.#sources[m.source] : undefined
     })
 
-    const visible = memo(
-      () => this.enabled && this.#match() !== undefined && !cancelled() && this.select.count > 0
-    )
-
-    // Use an effect instead of setting a signal, since Node.show/hide overwrites the signal
-    effect(() => {
-      if (visible()) this.show()
-      else this.hide()
-    })
-
     this.select = picker({
       ...opts,
       items: memo(() => unwrap(source()?.complete) ?? []),
       maxHeight: opts.maxHeight ?? 8,
       pattern: memo(() => this.#match()?.query ?? ""),
       render: memo(() => source()?.render),
-      visible,
+    })
+    const visible = memo(
+      () => this.enabled && this.#match() !== undefined && !cancelled() && this.select.count > 0
+    )
+    this.select.state.visible = visible
+    // Use an effect instead of setting a signal, since Node.show/hide overwrites the signal.
+    effect(() => {
+      if (visible()) this.show()
+      else this.hide()
     })
 
     this.add(this.select)
@@ -201,7 +210,7 @@ export class Autocomplete extends Node<AutocompleteState, AutocompleteEvents> {
         // The query is text from trigger-end to cursor. Reject if there's
         // whitespace between them — that means the trigger word is over.
         const query = before.slice(best.end)
-        if (/\s/.test(query)) continue
+        if (!src.allowSpaces && /\s/.test(query)) continue
         return { end: best.end, query, source: name, start: best.start }
       }
     }
@@ -211,31 +220,38 @@ export class Autocomplete extends Node<AutocompleteState, AutocompleteEvents> {
   #complete(item: Option): void {
     const match = this.#match()
     if (match === undefined) return
-    // Completion keeps the trigger (`/`, `@`, ...) and only replaces the query.
-    this.#replace(item, defaultAccept(item), match.end)
+    const source = this.#sources[match.source]
+    // Pure insertion can replace the trigger too, including with structured objects.
+    this.#replace(
+      item,
+      source.insert ? source.insert(item, match.query) : defaultAccept(item),
+      source.insert ? match.start : match.end
+    )
   }
 
   #accept(item: Option): void {
     const match = this.#match()
     if (match === undefined) return
     const source = this.#sources[match.source]
-    // Source-provided accept wins on Enter; default is `item.value + " "` when
-    // the item looks MenuItem-shaped, otherwise a no-op clear.
-    this.#replace(
-      item,
-      source.accept ? source.accept(item, match.query) : defaultAccept(item),
-      match.start
-    )
+    const accept = source.accept ?? source.insert
+    this.#replace(item, accept ? accept(item, match.query) : defaultAccept(item), match.start)
   }
 
-  #replace(item: Option, accepted: string | undefined, start: number): void {
+  #replace(
+    item: Option,
+    accepted: string | BufferFragment<InputObject> | undefined,
+    start: number
+  ): void {
     const match = this.#match()
     if (match === undefined || !this.#input) return
     const value = this.#input.buffer.text
     const cursor = this.#input.buffer.cursor
     const tail = value.slice(cursor)
     accepted ??= ""
-    const newValue = value.slice(0, start) + accepted + tail
+    const newValue =
+      value.slice(0, start) +
+      (typeof accepted === "string" ? accepted : documentText(accepted.lines)) +
+      tail
 
     if (newValue.trim() === "") {
       // In case the source fully consumed the input, add the fully completed value
@@ -245,7 +261,8 @@ export class Autocomplete extends Node<AutocompleteState, AutocompleteEvents> {
       if (completed.trim() !== "") this.#input.historyAdd(completed)
     }
 
-    this.#input.buffer.replaceRange(start, cursor, accepted)
+    if (typeof accepted === "string") this.#input.buffer.replaceRange(start, cursor, accepted)
+    else this.#input.buffer.replaceFragment(start, cursor, accepted)
     void this.emit("complete", { item, source: match.source })
     this.hide()
   }

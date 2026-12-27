@@ -10,6 +10,7 @@ import { BundledLanguage } from 'shiki/types';
 import { BundledTheme } from 'shiki/types';
 import { DetectedFile } from '@zaly/shared/detect';
 import { Emitter } from '@zaly/shared';
+import { JsonObject } from '@zaly/shared/json';
 import { Logger } from '@zaly/shared/logger';
 import { LogMeta } from '@zaly/shared/logger';
 import { MaybePromise } from '@zaly/shared';
@@ -308,7 +309,7 @@ export class BufferView<T = unknown> {
     // (undocumented)
     get expandTab(): boolean;
     // (undocumented)
-    formatObjects(format: (label: string) => string): string;
+    formatObjects(format: (label: string, object: BufferObject<T>) => string): string;
     // (undocumented)
     fragmentText(fragment: BufferFragment<T>): string;
     highlight(range: BufferHighlightRange, opts?: BufferHighlightOptions): () => void;
@@ -484,13 +485,27 @@ export function defineAction<T extends ArgsOpts = ArgsOpts>(action: ActionSpec<T
 // @public (undocumented)
 export function defineAction<T extends ArgsOpts = ArgsOpts>(action: ActionDef<T>): ActionDef<T>;
 
+// @public
+export type EditingAttachment = AttachmentSource<DetectedFile>;
+
 // @public (undocumented)
-export type EditingAttachment = DetectedFile & {
-    path: string;
+export type EditingCustom = {
+    type: "custom";
+    kind: string;
+    text: string;
+    data?: JsonObject;
 };
 
 // @public (undocumented)
-export type EditingObject = EditingAttachment | EditingPaste;
+export type EditingObject = EditingAttachment | EditingPaste | EditingCustom;
+
+// @public (undocumented)
+export type EditingObjectRenderer = (object: EditingObject, ctx: {
+    style: StyleBuilder;
+}) => string | undefined;
+
+// @public (undocumented)
+export function editingObjectText(object: EditingObject, id: number): string;
 
 // @public (undocumented)
 export type EditingOptions = {
@@ -1390,6 +1405,9 @@ export type TextBufferState<T = unknown> = {
     cursor: number;
     selection?: BufferSelection;
 };
+
+// @public (undocumented)
+export function textFragment<T = unknown>(text: string): BufferFragment<T>;
 
 // @public
 export type Theme<Ansi extends boolean = true, T = ThemeValue<Ansi>> = {

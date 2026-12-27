@@ -30,7 +30,168 @@
     "inputHistory": {
       "type": "array",
       "items": {
-        "type": "string"
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string"
+              },
+              "fragment": {
+                "type": "object",
+                "properties": {
+                  "lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/BufferText"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "object"
+                              },
+                              "id": {
+                                "type": "number"
+                              },
+                              "data": {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/EditingCustom"
+                                  },
+                                  {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "path": {
+                                        "type": "string",
+                                        "description": "On-disk path, when the source resolved to a local file."
+                                      },
+                                      "data": {
+                                        "type": "object",
+                                        "properties": {
+                                          "BYTES_PER_ELEMENT": {
+                                            "type": "number"
+                                          },
+                                          "buffer": {
+                                            "type": "object",
+                                            "properties": {
+                                              "byteLength": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "byteLength"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          "byteLength": {
+                                            "type": "number"
+                                          },
+                                          "byteOffset": {
+                                            "type": "number"
+                                          },
+                                          "length": {
+                                            "type": "number"
+                                          }
+                                        },
+                                        "required": [
+                                          "BYTES_PER_ELEMENT",
+                                          "buffer",
+                                          "byteLength",
+                                          "byteOffset",
+                                          "length"
+                                        ],
+                                        "patternProperties": {
+                                          "^-?[0-9]+(\\.[0-9]+)?$": {
+                                            "type": "number"
+                                          }
+                                        },
+                                        "additionalProperties": false
+                                      },
+                                      "url": {
+                                        "type": "string",
+                                        "description": "Source URL, when the source was an http(s) URL or file URI."
+                                      },
+                                      "hash": {
+                                        "type": "string"
+                                      },
+                                      "mime": {
+                                        "type": "string"
+                                      },
+                                      "base64": {
+                                        "type": "string"
+                                      },
+                                      "type": {
+                                        "type": "string",
+                                        "enum": [
+                                          "image",
+                                          "pdf",
+                                          "text",
+                                          "binary"
+                                        ]
+                                      },
+                                      "format": {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/ImageFormat"
+                                          },
+                                          {
+                                            "type": "string",
+                                            "const": "pdf"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/TextFormat"
+                                          },
+                                          {
+                                            "type": "string",
+                                            "const": "unknown"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "format",
+                                      "path",
+                                      "type"
+                                    ]
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "id",
+                              "data"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "lines"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "value",
+              "fragment"
+            ],
+            "additionalProperties": false
+          }
+        ]
       }
     },
     "custom": {
@@ -45,6 +206,47 @@
   },
   "additionalProperties": false,
   "definitions": {
+    "BufferText": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "text"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "EditingCustom": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "custom"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/definitions/JsonObject"
+        }
+      },
+      "required": [
+        "type",
+        "kind",
+        "text"
+      ],
+      "additionalProperties": false
+    },
     "JsonObject": {
       "type": "object",
       "additionalProperties": {
@@ -88,6 +290,58 @@
       "items": {
         "$ref": "#/definitions/JsonValue"
       }
+    },
+    "ImageFormat": {
+      "type": "string",
+      "enum": [
+        "png",
+        "jpeg",
+        "gif",
+        "webp",
+        "avif",
+        "heic",
+        "svg",
+        "bmp",
+        "tiff",
+        "ico",
+        "jxl",
+        "tga",
+        "psd",
+        "pbm",
+        "pgm",
+        "ppm",
+        "pnm",
+        "pam",
+        "raw",
+        "arw",
+        "cr2",
+        "cr3",
+        "nef",
+        "nrw",
+        "orf",
+        "raf",
+        "rw2",
+        "dng",
+        "pcx",
+        "xpm",
+        "xbm",
+        "jp2",
+        "j2c",
+        "icns",
+        "dds",
+        "ktx"
+      ]
+    },
+    "TextFormat": {
+      "type": "string",
+      "enum": [
+        "plain",
+        "json",
+        "xml",
+        "html",
+        "markdown",
+        "csv"
+      ]
     }
   }
 }

@@ -90,7 +90,23 @@ describe("filesSource", () => {
       { file: "src/index.ts", name: "src/index.ts", score: 1, text: "src/index.ts" },
       "src/index.ts"
     )
-    expect(inserted).toBe("@src/index.ts ")
+    expect(inserted).toEqual({
+      lines: [
+        [
+          {
+            type: "object",
+            id: 0,
+            data: {
+              type: "custom",
+              kind: "file-ref",
+              text: "@src/index.ts",
+              data: { path: join(root, "src/index.ts") },
+            },
+          },
+          { type: "text", text: " " },
+        ],
+      ],
+    })
   })
 
   test("accept leaves directories without a trailing space so users can drill deeper", () => {
@@ -105,7 +121,23 @@ describe("filesSource", () => {
       { file: "README.md", name: "README.md", score: 1, text: "README.md" },
       "README.md"
     )
-    expect(inserted).toBe("#README.md ")
+    expect(inserted).toEqual({
+      lines: [
+        [
+          {
+            type: "object",
+            id: 0,
+            data: {
+              type: "custom",
+              kind: "file-ref",
+              text: "#README.md",
+              data: { path: join(root, "README.md") },
+            },
+          },
+          { type: "text", text: " " },
+        ],
+      ],
+    })
   })
 
   test("default trigger matches @ at word boundary without eating the space", () => {

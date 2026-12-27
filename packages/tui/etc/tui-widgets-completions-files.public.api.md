@@ -18,6 +18,9 @@ export interface FilesSourceOptions extends FindOptions {
     trigger?: RegExp;
 }
 
+// @public (undocumented)
+export const renderFileRef: EditingObjectRenderer;
+
 // (No @packageDocumentation comment for this package)
 
 ```
