@@ -1,13 +1,21 @@
 import type { SkillTool } from "@zaly/agent"
-import type { ResultOf } from "@zaly/ai"
-import type { ComposerRenderCtx } from "../src/app/composer.ts"
+import type { Message, ResultOf } from "@zaly/ai"
+import type {
+  ComposerFormatCtx,
+  ComposerRenderCtx,
+  ComposerSubmitCtx,
+} from "../src/app/composer.ts"
 
+import { stripAnsi } from "@zaly/shared/ansi"
 import { createCtx } from "@zaly/tui"
 import { fileUrl } from "@zaly/tui/ansi"
 import { show } from "@zaly/tui/widgets/show"
 import { widget } from "@zaly/tui/widgets/widget"
+import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { resolve } from "pathe"
-import { expect, test } from "vitest"
+import { expect, test, vi } from "vitest"
 import { FilesComposer } from "../src/app/composer/files.ts"
 import { MessageComposer } from "../src/app/composer/message.ts"
 import { assistantMessage } from "../src/app/widgets/assistant.ts"
@@ -63,6 +71,45 @@ test("assistant links use the supplied agent cwd", async () => {
   const node = assistantMessage({ content: "[source](README.md)", cwd: project })
   const rows = await node.render(await createCtx({ width: 100 }))
   expect(rows.join("\n")).toContain(fileUrl("README.md", project))
+})
+
+test("formatted file references with spaces stay one link", async () => {
+  const { style } = await createCtx()
+  const value = String.raw`@40\ questions.md`
+  const formatted = await new FilesComposer().format(value, { style } as ComposerFormatCtx)
+  expect(stripAnsi(formatted!)).toBe(value)
+  expect(formatted).toBe(style.mdLink(value))
+})
+
+test("submit resolves escaped file references with spaces and ranges", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "zaly-file-ref-"))
+  try {
+    const path = join(dir, "40 questions.md")
+    await writeFile(path, "a\nb\nc\n")
+    const useTool = vi.fn(async () => ({ messages: [] }))
+    const message: Message<"user"> = { role: "user", content: "" }
+    const ctx = {
+      agent: { useTool },
+      attachments: [],
+      cwd: dir,
+      extra: [],
+      message,
+      stop: () => {},
+      value: "",
+    } as unknown as ComposerSubmitCtx
+    await new FilesComposer().submit(`@${path.replaceAll(" ", String.raw`\ `)}:2-3`, ctx)
+    expect(useTool).toHaveBeenCalledWith(
+      "read",
+      { limit: 2, offset: 2, path },
+      "File references from the previous user message were read automatically",
+      { visible: false }
+    )
+    expect(message.meta?.fileRefs).toEqual([
+      { from: 2, path, ref: `@${path.replaceAll(" ", String.raw`\ `)}:2-3`, to: 3 },
+    ])
+  } finally {
+    await rm(dir, { force: true, recursive: true })
+  }
 })
 
 test("composer file references use the supplied cwd and encode literal filenames", async () => {

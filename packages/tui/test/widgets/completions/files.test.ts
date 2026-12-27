@@ -108,6 +108,15 @@ describe("filesSource", () => {
     expect(inserted).toBe("#README.md ")
   })
 
+  test("accept escapes spaces and delimiters in file names", () => {
+    const src = filesSource({ cwd: root })
+    const inserted = src.accept!(
+      { file: "40 questions.md", name: "40 questions.md", score: 1, text: "40 questions.md" },
+      "40 questions"
+    )
+    expect(inserted).toBe(String.raw`@40\ questions.md `)
+  })
+
   test("default trigger matches @ at word boundary without eating the space", () => {
     const src = filesSource({ cwd: root })
     const rx = src.triggers[0]

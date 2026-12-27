@@ -38,9 +38,11 @@ export function filesSource(opts: FilesSourceOptions = {}): CompletionSource<Fil
     accept: (item) => {
       // Dirs keep the popup open (trigger still matches, user can
       // drill in). Files close it — a trailing space makes `#detect`
-      // see whitespace in the query and bail.
-      const v = item.file
-      return `${prefix}${v}${v.endsWith("/") ? "" : " "}`
+      // see whitespace in the query and bail. Spaces and the delimiters
+      // of `@` file references are backslash-escaped so the inserted
+      // value stays one reference.
+      const v = item.file.replace(/[\s,;\\]/g, String.raw`\$&`)
+      return `${prefix}${v}${item.file.endsWith("/") ? "" : " "}`
     },
     get complete() {
       const now = performance.now()

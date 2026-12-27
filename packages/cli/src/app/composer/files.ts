@@ -16,7 +16,11 @@ export type FileRef = {
   to?: number
 }
 
-const fileRefRe = () => /@([^\s,;]+)/g
+const fileRefRe = () => /@((?:\\.|[^\s,;\\])+)/g
+
+/** Undo the escaping `filesSource` applies to spaces and delimiters in a
+ *  file reference, recovering the path on disk. */
+const unescapeFileRef = (ref: string) => ref.replace(/\\(.)/g, "$1")
 
 export class FilesComposer implements ComposerPlugin {
   name = "files"
@@ -53,7 +57,7 @@ export class FilesComposer implements ComposerPlugin {
       const [, file, fromRaw, toRaw] = match
       const from = fromRaw ? Number(fromRaw) : undefined
       const to = toRaw ? Number(toRaw) : undefined
-      const path = normPath(file)
+      const path = normPath(unescapeFileRef(file))
       // oxlint-disable-next-line no-await-in-loop
       const s = await safeStatAsync(path)
       if (!s?.isFile()) continue
@@ -106,7 +110,7 @@ export class FilesComposer implements ComposerPlugin {
 
     for (let i = 0; i < refs.length; i++) {
       const ref = refs[i]
-      const link = hyperlink(fileUrl(ref.path, ctx.cwd), ref.ref)
+      const link = hyperlink(fileUrl(ref.path, ctx.cwd), unescapeFileRef(ref.ref))
       const prefix = i === refs.length - 1 ? "└╴" : "├╴"
       children.push(
         text(
