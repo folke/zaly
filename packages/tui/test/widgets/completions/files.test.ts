@@ -115,6 +115,9 @@ describe("filesSource", () => {
       "40 questions"
     )
     expect(inserted).toBe(String.raw`@40\ questions.md `)
+    expect(src.insertText!({ file: "40 questions.md", score: 1, text: "40 questions.md" })).toBe(
+      String.raw`40\ questions.md`
+    )
   })
 
   test("default trigger matches @ at word boundary without eating the space", () => {

@@ -72,6 +72,25 @@ describe("autocomplete", () => {
     expect({ cursor: i.buffer.cursor, text: i.buffer.text }).toEqual({ cursor: 6, text: "/help " })
   })
 
+  test("tab inserts the source's insertText after the trigger", async () => {
+    const i = input({})
+    await i.render(ctx)
+    const ac = autocomplete({
+      input: i,
+      sources: {
+        file: {
+          complete: () => [scored({ text: "40 questions.md" })],
+          insertText: (item) => item.text.replaceAll(" ", String.raw`\ `),
+          triggers: [/@/],
+        },
+      },
+    })
+    i.buffer.load("@40", 3)
+    await yieldMain()
+    ac.select.actions["select.complete"]()
+    expect(i.text).toBe(String.raw`@40\ questions.md `)
+  })
+
   test("completion range edits retain inline objects before the trigger", async () => {
     const i = input()
     const image = {

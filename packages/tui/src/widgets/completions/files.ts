@@ -25,6 +25,10 @@ export interface FilesSourceOptions extends FindOptions {
 
 type File = PickerItem & { file: string }
 
+/** Backslash-escape spaces and the delimiters of `@` file references so the
+ *  inserted value stays one reference. */
+const escapeFile = (file: string) => file.replace(/[\s,;\\]/g, String.raw`\$&`)
+
 /** Completion source for files. Uses `@zaly/shared/find` under the hood, so
  * supports all the same options and respects .gitignore by default. */
 export function filesSource(opts: FilesSourceOptions = {}): CompletionSource<File> {
@@ -38,11 +42,9 @@ export function filesSource(opts: FilesSourceOptions = {}): CompletionSource<Fil
     accept: (item) => {
       // Dirs keep the popup open (trigger still matches, user can
       // drill in). Files close it — a trailing space makes `#detect`
-      // see whitespace in the query and bail. Spaces and the delimiters
-      // of `@` file references are backslash-escaped so the inserted
-      // value stays one reference.
-      const v = item.file.replace(/[\s,;\\]/g, String.raw`\$&`)
-      return `${prefix}${v}${item.file.endsWith("/") ? "" : " "}`
+      // see whitespace in the query and bail.
+      const v = escapeFile(item.file)
+      return `${prefix}${v}${v.endsWith("/") ? "" : " "}`
     },
     get complete() {
       const now = performance.now()
@@ -59,6 +61,7 @@ export function filesSource(opts: FilesSourceOptions = {}): CompletionSource<Fil
         }
       }))
     },
+    insertText: (item) => escapeFile(item.file),
     triggers: [trigger],
   }
 }

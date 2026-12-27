@@ -112,6 +112,15 @@ test("submit resolves escaped file references with spaces and ranges", async () 
   }
 })
 
+test("submit keeps backslash path separators", async () => {
+  const useTool = vi.fn(async () => ({ messages: [] }))
+  const message: Message<"user"> = { role: "user", content: "" }
+  const ctx = { agent: { useTool }, extra: [], message } as unknown as ComposerSubmitCtx
+  const path = resolve(import.meta.dirname, "file-links.test.ts")
+  await new FilesComposer().submit(`@${path.replace("/test/file", String.raw`\test\file`)}`, ctx)
+  expect(message.meta?.fileRefs).toMatchObject([{ path }])
+})
+
 test("composer file references use the supplied cwd and encode literal filenames", async () => {
   const nodes = await new FilesComposer().render({
     cwd: project,

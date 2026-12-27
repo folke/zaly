@@ -30,12 +30,16 @@ export type AcceptFn<T> = (item: T, query: string) => string | undefined
  *  side effect (dispatch an action, open a picker, …) and just clear
  *  the trigger range in the input.
  *
+ *  `insertText` is the text Tab inserts after the trigger, for sources
+ *  whose values need escaping. Default: `item.text`.
+ *
  *  `render` is forwarded to the internal `Menu` so the source can carry
  *  its own row presentation — handy when `T` isn't a plain `MenuItem`. */
 export interface CompletionSource<T extends Option = Option> {
   triggers: readonly RegExp[]
   complete: Reactive<SearchItems<T>>
   accept?: AcceptFn<T>
+  insertText?: (item: T) => string
   render?: OptionRender<T>
 }
 
@@ -212,7 +216,8 @@ export class Autocomplete extends Node<AutocompleteState, AutocompleteEvents> {
     const match = this.#match()
     if (match === undefined) return
     // Completion keeps the trigger (`/`, `@`, ...) and only replaces the query.
-    this.#replace(item, defaultAccept(item), match.end)
+    const text = this.#sources[match.source].insertText?.(item)
+    this.#replace(item, text === undefined ? defaultAccept(item) : `${text} `, match.end)
   }
 
   #accept(item: Option): void {

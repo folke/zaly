@@ -16,11 +16,12 @@ export type FileRef = {
   to?: number
 }
 
-const fileRefRe = () => /@((?:\\.|[^\s,;\\])+)/g
+const fileRefRe = () => /@((?:\\[\s,;\\]|[^\s,;])+)/g
 
 /** Undo the escaping `filesSource` applies to spaces and delimiters in a
- *  file reference, recovering the path on disk. */
-const unescapeFileRef = (ref: string) => ref.replace(/\\(.)/g, "$1")
+ *  file reference, recovering the path on disk. Other backslashes are
+ *  path separators and stay as they are. */
+const unescapeFileRef = (ref: string) => ref.replace(/\\([\s,;\\])/g, "$1")
 
 export class FilesComposer implements ComposerPlugin {
   name = "files"
