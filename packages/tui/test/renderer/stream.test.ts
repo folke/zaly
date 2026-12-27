@@ -35,13 +35,10 @@ function mount(cols = 20, rows = 10, altScreen = false) {
   return { stdout, stream, terminal, renderer }
 }
 
-// Drain enough microtasks that the scheduled render + flush chain
-// completes. Four ticks covers schedule → flush() → await render() →
-// write loop.
+// Let the scheduled render and flush chain drain without depending on
+// the number of internal awaits. This doesn't wait for unresolved suspense.
 async function drain() {
-  // Sequential awaits (not Promise.all) — each one drains one microtask
-  // tick, which is exactly the point.
-  for (let i = 0; i < 18; i++) await Promise.resolve()
+  await new Promise<void>((resolve) => setImmediate(resolve))
 }
 
 async function detectGraphics(renderer: Renderer, name: string) {

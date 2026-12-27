@@ -14,6 +14,7 @@ renderer.stream.append(() => markdown("**hello**"))
 - All factories run on demand. The stream paints the viewport first, then prepares remaining native history in batches between frames. Keep any state that receives live updates outside the factory.
 - `scrollback: false` creates a virtual-only entry. Its factory runs when the viewport needs it, in either terminal mode. Jumping from the bottom to the top doesn’t load the entries in between. Scroll totals are estimates until all entries have been measured.
 - `revive: true` lets the stream recreate a finalized widget when it comes back into view. This updates only the virtual view; it never reorders the entry or writes it to native scrollback again.
+- A scrollback entry with `sticky: true` stays at the end of the mutable stream, after non-sticky entries. Sticky entries keep their original append order. Non-sticky entries keep their displayed order; when an entry stops being sticky, it joins the end of the non-sticky section before any remaining sticky entries. Array entries move as a unit when any top-level child is sticky. Rows already committed to native scrollback, including a partially committed entry, remain pinned.
 
 ## UI
 

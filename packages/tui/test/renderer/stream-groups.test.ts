@@ -187,3 +187,76 @@ test("sticky reordering resolves groups in displayed order", async () => {
   await r.render()
   expect(r.stream.rows.join("\n")).toBe("first:0\nboundary:0\nsticky:0")
 })
+
+test("new sticky entries retain append order behind an already live sticky entry", async () => {
+  const r = mount()
+  const assistant = new GroupNode("assistant", { sticky: true })
+  const user = new GroupNode("user", { sticky: true })
+  r.stream.append(() => assistant)
+  await r.render()
+  r.stream.append(() => user)
+  await r.render()
+  expect(r.stream.rows.join("\n")).toBe("assistant:0\nuser:0")
+  await r.render()
+  expect(r.stream.rows.join("\n")).toBe("assistant:0\nuser:0")
+})
+
+test("sticky entries use append order and released entries keep completion order", async () => {
+  const r = mount()
+  const first = new GroupNode("first", { sticky: true })
+  const second = new GroupNode("second")
+  const third = new GroupNode("third", { sticky: true })
+  r.stream.append(() => first)
+  await r.render()
+  r.stream.append(() => second)
+  r.stream.append(() => third)
+  await r.render()
+  expect(r.stream.rows.join("\n")).toBe("second:0\nfirst:0\nthird:0")
+  second.state.sticky = true
+  r.stream.invalidate()
+  await r.render()
+  expect(r.stream.rows.join("\n")).toBe("first:0\nsecond:0\nthird:0")
+  second.state.sticky = false
+  r.stream.invalidate()
+  await r.render()
+  expect(r.stream.rows.join("\n")).toBe("second:0\nfirst:0\nthird:0")
+  first.state.sticky = false
+  third.state.sticky = false
+  r.stream.invalidate()
+  await r.render()
+  expect(r.stream.rows.join("\n")).toBe("second:0\nfirst:0\nthird:0")
+})
+
+test("grouped sticky entries keep append order and move as a unit", async () => {
+  const r = mount()
+  const assistant = new GroupNode("assistant", { sticky: true })
+  const user = new GroupNode("user", { sticky: true })
+  r.stream.append(() => assistant)
+  await r.render()
+  r.stream.append(() => [new GroupNode("header"), user])
+  await r.render()
+  expect(r.stream.rows.join("\n")).toBe("assistant:0\nheader:0\nuser:0")
+  user.state.sticky = false
+  r.stream.invalidate()
+  await r.render()
+  expect(r.stream.rows.join("\n")).toBe("header:0\nuser:0\nassistant:0")
+  assistant.state.sticky = false
+  r.stream.invalidate()
+  await r.render()
+  expect(r.stream.rows.join("\n")).toBe("header:0\nuser:0\nassistant:0")
+})
+
+test("append order remains monotonic after dropping committed entries on reset", async () => {
+  const r = mount(3, false)
+  for (let i = 0; i < 3; i++) {
+    r.stream.append(() => new GroupNode(`prefix${i}`))
+    await r.render()
+  }
+  r.stream.append(() => new GroupNode("assistant", { sticky: true }))
+  await r.render()
+  await r.stream.waitIdle()
+  r.stream.reset({ keepNodes: true })
+  r.stream.append(() => new GroupNode("user", { sticky: true }))
+  await r.render()
+  expect(r.stream.rows.slice(-2)).toEqual(["assistant:0", "user:0"])
+})

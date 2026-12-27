@@ -166,6 +166,55 @@ describe("Stream — retained nodes", () => {
     h.dispose()
   })
 
+  test("a full-height sticky entry cannot hide a newly appended pending message", async () => {
+    const h = await makeHarness({ cols: 20, rows: 3 })
+    try {
+      h.renderer.stream.append(() => text("a0\na1\na2\na3\na4", { sticky: true }))
+      await h.flush()
+      expect(h.viewport()).toEqual(["a2", "a3", "a4"])
+      h.renderer.stream.append(() => text("user", { sticky: true }))
+      await h.flush()
+      expect(h.viewport()).toEqual(["a3", "a4", "user"])
+      expect(h.scrollback().filter((row) => row !== "")).toEqual([])
+    } finally {
+      h.dispose()
+    }
+  })
+
+  test("new pending messages stay below running output without moving committed rows", async () => {
+    const h = await makeHarness({ cols: 20, rows: 5 })
+    const assistant = text("assistant", { sticky: true })
+    const user = text("user", { sticky: true })
+    try {
+      h.renderer.stream.append(() => text("p0\np1\np2\np3\np4"))
+      await h.flush()
+      h.renderer.stream.append(() => assistant)
+      await h.flush()
+      const committed = h.scrollback().filter((row) => row !== "")
+      expect(committed.length).toBeGreaterThan(0)
+      h.renderer.stream.append(() => user)
+      await h.flush()
+      const all = () => [...h.scrollback(), ...h.viewport()].filter((row) => row !== "")
+      expect(all()).toEqual(["p0", "p1", "p2", "p3", "p4", "assistant", "user"])
+      expect(
+        h
+          .scrollback()
+          .filter((row) => row !== "")
+          .slice(0, committed.length)
+      ).toEqual(committed)
+      assistant.state.sticky = false
+      h.renderer.stream.invalidate()
+      await h.flush()
+      expect(all()).toEqual(["p0", "p1", "p2", "p3", "p4", "assistant", "user"])
+      user.state.sticky = false
+      h.renderer.stream.invalidate()
+      await h.flush()
+      expect(all()).toEqual(["p0", "p1", "p2", "p3", "p4", "assistant", "user"])
+    } finally {
+      h.dispose()
+    }
+  })
+
   test("sticky streaming node does not commit duplicate rows once released", async () => {
     const h = await makeHarness({ cols: 12, rows: 5 })
     const t = text("", { sticky: true, wrap: "word" })

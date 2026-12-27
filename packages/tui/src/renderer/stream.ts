@@ -61,6 +61,7 @@ export type StreamAppendOptions = {
 }
 
 interface StreamEntry {
+  readonly appendIndex: number
   create?: StreamFactory
   scrollback: boolean
   revive: boolean
@@ -173,6 +174,7 @@ const SCROLLBACK_BATCH = 8
 export class Stream extends Surface<StreamEvents> {
   readonly type = "stream"
   #ordered: StreamEntry[] = []
+  #appendIndex = 0
   #groupDirty = 0
   #groupDirtyEnd = 0
   #live = new Set<StreamEntry>()
@@ -228,7 +230,13 @@ export class Stream extends Surface<StreamEvents> {
     create: () => Node | readonly Node[],
     { scrollback = true, revive = false }: StreamAppendOptions = {}
   ): void {
-    const entry: StreamEntry = { create, index: this.#ordered.length, revive, scrollback }
+    const entry: StreamEntry = {
+      appendIndex: this.#appendIndex++,
+      create,
+      index: this.#ordered.length,
+      revive,
+      scrollback,
+    }
     if (scrollback && !this.terminal.altScreen) this.#catchUpIndex ??= entry.index
     this.#ordered.push(entry)
     this.invalidate()
@@ -646,28 +654,43 @@ export class Stream extends Surface<StreamEvents> {
     )
   }
 
-  #sortSticky(): void {
+  #sortSticky(): boolean {
     // The partially committed entry is pinned along with the finalized prefix.
     const start = this.#commitIndex + (this.#ordered[this.#commitIndex]?.state?.commit ? 1 : 0)
-    const sticky = [...this.#live].filter(
-      (entry) => entry.scrollback && entry.index >= start && this.#sticky(entry.state)
-    )
-    if (!sticky.length) return
+    // Keep unclassified entries in append order with sticky entries until loaded.
+    // Otherwise a full-height sticky tail can hide a new pending entry forever.
+    const held = new Set<StreamEntry>()
+    for (const entry of this.#live) {
+      if (entry.scrollback && entry.index >= start && this.#sticky(entry.state)) held.add(entry)
+    }
+    if (!held.size) return false
+    const isHeld = (entry: StreamEntry) => held.has(entry) || (entry.scrollback && !entry.state)
+    // A stable tie keeps non-sticky output in display/completion order.
+    const compare = (a: StreamEntry, b: StreamEntry) => {
+      const first = isHeld(a)
+      const second = isHeld(b)
+      return Number(first) - Number(second) || (first ? a.appendIndex - b.appendIndex : 0)
+    }
+    let sorted = true
+    for (let i = start + 1; i < this.#ordered.length; i++) {
+      if (compare(this.#ordered[i - 1], this.#ordered[i]) <= 0) continue
+      sorted = false
+      break
+    }
+    if (sorted) return false
     const tail = this.#ordered.slice(start)
-    const held = new Set(sticky)
-    const ordered = [
-      ...tail.filter((entry) => !held.has(entry)),
-      ...tail.filter((entry) => held.has(entry)),
-    ]
+    const ordered = tail.toSorted(compare)
     for (let i = 0; i < tail.length; i++) {
       if (tail[i] === ordered[i]) continue
-      if (start + i < this.#rowEnds.length) this.#moved.set(start + i, tail[i])
+      if (start + i < this.#rowEnds.length && !this.#moved.has(start + i))
+        this.#moved.set(start + i, tail[i])
       this.#ordered[start + i] = ordered[i]
       ordered[i].index = start + i
       this.#indexDirty = Math.min(this.#indexDirty, start + i)
       this.#groupDirty = Math.min(this.#groupDirty, start + i)
       this.#groupDirtyEnd = Math.max(this.#groupDirtyEnd, start + i)
     }
+    return true
   }
 
   #projectGraphics(state: RenderState): void {
@@ -797,6 +820,18 @@ export class Stream extends Surface<StreamEvents> {
     return this.#height(entry)
   }
 
+  async #renderLive(ctx: RenderCtx, current: () => boolean): Promise<void> {
+    const live = [...this.#live]
+    for (const entry of live) this.#captureGroups(entry, entry.state!)
+    this.#indexGroups()
+    await Promise.all(
+      live.map(async (entry) => {
+        await this.#renderState(entry, entry.state!, ctx)
+        if (current()) this.#cacheRows(entry, ctx)
+      })
+    )
+  }
+
   async #fillHistory(
     ctx: RenderCtx,
     old: StreamSnapshot,
@@ -850,16 +885,12 @@ export class Stream extends Surface<StreamEvents> {
       }
 
       const follow = request?.edge === "bottom" || (!request?.edge && !anchor)
-      let cursor: HistoryCursor
+      let cursor: HistoryCursor | undefined
       if (follow) {
-        if (delta >= 0) {
-          // oxlint-disable-next-line no-await-in-loop
-          await historyBottom(viewport)
-          if (stable()) return { anchor, request }
-          continue
-        }
         // oxlint-disable-next-line no-await-in-loop
-        cursor = await historyBottom(viewport)
+        const bottom = await historyBottom(viewport)
+        if (!stable()) continue
+        if (delta < 0) cursor = bottom
       } else if (request?.edge === "top") cursor = { index: 0, offset: 0 }
       else {
         const index = anchor?.entry?.index ?? tail
@@ -878,10 +909,20 @@ export class Stream extends Surface<StreamEvents> {
           )
       }
 
-      cursor.offset += delta - inset
-      // oxlint-disable-next-line no-await-in-loop
-      const destination = await measureViewport(viewport, cursor)
-      if (stable()) return { anchor, cursor: destination, inset, request }
+      let destination: HistoryCursor | undefined
+      if (cursor) {
+        cursor.offset += delta - inset
+        // oxlint-disable-next-line no-await-in-loop
+        destination = await measureViewport(viewport, cursor)
+      }
+      if (!stable()) continue
+      // Newly materialized entries can now be classified. Settle their order before paint.
+      if (this.#sortSticky()) {
+        // oxlint-disable-next-line no-await-in-loop
+        await this.#renderLive(ctx, current)
+        continue
+      }
+      return { anchor, cursor: destination, inset, request }
     }
   }
 
@@ -1019,16 +1060,8 @@ export class Stream extends Surface<StreamEvents> {
     const old = this.#snapshot
     const catchUp = this.#catchUpReady
     this.#catchUpReady = false
-    const live = [...this.#live]
     this.#sortSticky()
-    for (const entry of live) this.#captureGroups(entry, entry.state!)
-    this.#indexGroups()
-    await Promise.all(
-      live.map(async (entry) => {
-        await this.#renderState(entry, entry.state!, ctx)
-        if (current()) this.#cacheRows(entry, ctx)
-      })
-    )
+    await this.#renderLive(ctx, current)
     if (!current()) return
     await Promise.resolve()
     if (!current()) return
