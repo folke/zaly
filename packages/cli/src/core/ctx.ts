@@ -20,8 +20,8 @@ import { isHeadless } from "@zaly/shared/env"
 import { BaseLogger, installLogger, Logger } from "@zaly/shared/logger"
 import { text } from "@zaly/tui/widgets/text"
 import { join } from "pathe"
+import { createDebug } from "./debug.ts"
 import { PluginManager } from "./plugins.ts"
-import { createTimings } from "./timings.ts"
 
 const systemEnv: NodeJS.ProcessEnv = { ...process.env }
 
@@ -44,12 +44,12 @@ export class CliContext extends BaseLogger {
   #dialog?: Dialog
   #ac = new AbortController()
   flags: Flags
-  timings: ReturnType<typeof createTimings>
+  d: ReturnType<typeof createDebug>
 
-  constructor(flags: Flags = {}, timings = createTimings()) {
+  constructor(flags: Flags = {}, timings = createDebug()) {
     super()
     this.flags = flags
-    this.timings = timings
+    this.d = timings
     this.#logger = new Logger(
       { name: "cli" },
       {
@@ -227,7 +227,7 @@ export class CliContext extends BaseLogger {
     const { loadConfig } = await import("@zaly/config")
     let trust: Config["trust"] = undefined
     if (this.flags.trust !== undefined) trust = this.flags.trust ? "always" : "never"
-    this.#config = await this.timings.span("config", () =>
+    this.#config = await this.d.span("config", () =>
       loadConfig({
         disabled: (["commands", "plugins", "skills", "themes"] as const).filter(
           (t) => this.flags[t] === false

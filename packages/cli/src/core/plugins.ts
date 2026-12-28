@@ -3,8 +3,8 @@ import type { AppState } from "@zaly/plugin"
 import type { Plugin, PluginHost, PluginHostEvents } from "@zaly/plugin/host"
 import type { Vim } from "@zaly/tui/vim"
 import type { CliContext } from "./ctx.ts"
+import type { Span } from "./debug.ts"
 import type { HealthCheck } from "./doctor.ts"
-import type { Span } from "./timings.ts"
 
 import { loadPlugin } from "@zaly/plugin/host"
 import { Emitter, prettyPath } from "@zaly/shared"
@@ -99,7 +99,7 @@ export class PluginManager {
 
     const ctx = this.#ctx
     if (ctx.exiting) return
-    const t = opts.span ?? ctx.timings
+    const t = opts.span ?? ctx.d
 
     const paths = [...(await t.span("resources", () => ctx.config.resources.plugins()))]
     if (ctx.flags.plugin && !paths.includes(ctx.flags.plugin)) paths.push(ctx.flags.plugin)
@@ -142,9 +142,7 @@ export class PluginManager {
     }))
 
     const results = await t.span("load plugins", (tt) =>
-      ctx.timings.all(
-        paths.map((path) => () => tt.span(prettyPath(path), () => loadPlugin(path, host)))
-      )
+      ctx.d.all(paths.map((path) => () => tt.span(prettyPath(path), () => loadPlugin(path, host))))
     )
     // oxlint-disable-next-line typescript/no-unnecessary-condition
     if (ctx.exiting) {

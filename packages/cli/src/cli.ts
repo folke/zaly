@@ -4,7 +4,7 @@ import type { CliArgsRaw } from "./types.ts"
 
 import { defineCommand } from "citty"
 import { CliContext } from "./core/ctx.ts"
-import { createTimings } from "./core/timings.ts"
+import { createDebug } from "./core/debug.ts"
 import { PERMISSION_PRESETS, REASONING_EFFORTS, VERSION } from "./types.ts"
 
 /**
@@ -30,7 +30,7 @@ export class Cli {
       format: args.json ? "json" : args.format,
       tools: tools?.length ? tools : undefined,
     }
-    this.#ctx = new CliContext(flags, createTimings({ parallel: flags.debug !== true }))
+    this.#ctx = new CliContext(flags, createDebug({ parallel: flags.debug !== true }))
     const onWarning = (warning: Error) => this.ctx.warn(warning)
     process.on("warning", onWarning)
     process.on("uncaughtException", this.#onError)

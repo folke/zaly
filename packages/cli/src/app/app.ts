@@ -6,7 +6,7 @@ import type { Renderer } from "@zaly/tui/renderer"
 import type { Notifier } from "@zaly/tui/services/notifier"
 import type { Picker } from "@zaly/tui/services/picker"
 import type { CliContext } from "../core/ctx.ts"
-import type { Span } from "../core/timings.ts"
+import type { Span } from "../core/debug.ts"
 import type { Composer } from "./composer.ts"
 import type { AppInput } from "./input.ts"
 
@@ -130,7 +130,7 @@ export class App {
 
   static async run(ctx: CliContext): Promise<void> {
     const app = new App(ctx)
-    await ctx.timings.span("renderer", () => app.#initRenderer())
+    await ctx.d.span("renderer", () => app.#initRenderer())
     const interrupt = () => ctx.exit(130)
     const terminate = () => ctx.exit(143)
     const restoreTerminal = () => app.renderer.stop()
@@ -346,7 +346,7 @@ export class App {
    *  the agent (heavy). The user sees their conversation history
    *  before model resolution finishes. */
   async #initSessionAndAgent(): Promise<void> {
-    await this.ctx.timings.span("startup", async (t) => {
+    await this.ctx.d.span("startup", async (t) => {
       let serial = Promise.resolve<void>(undefined)
 
       const run = <T>(name: keyof AppStartup["ready"], fn: (span: Span) => Promise<T>) => {
@@ -357,7 +357,7 @@ export class App {
           return result
         }
 
-        if (this.ctx.timings.parallel) return start()
+        if (this.ctx.d.parallel) return start()
 
         const result = serial.then(start)
         serial = result.then(
@@ -385,7 +385,7 @@ export class App {
 
     if (this.isExiting()) return
     if (this.ctx.flags.debug) {
-      console.info(`\`\`\`\n${this.ctx.timings.format()}\n\`\`\``)
+      console.info(`\`\`\`\n${await this.ctx.d.formatTimings()}\n\`\`\``)
       console.info(this.#state.startup)
     }
 

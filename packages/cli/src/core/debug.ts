@@ -1,4 +1,4 @@
-type Timing = {
+export type Timing = {
   name: string
   start: number
   duration?: number
@@ -10,28 +10,28 @@ export type Span = {
   span: <T>(name: string, fn: (span: Span) => T | PromiseLike<T>) => Promise<T>
 }
 
-export type Timings = ReturnType<typeof createTimings>
-export function createTimings({ parallel = true }: { parallel?: boolean } = {}) {
-  const origin = 0
+export type Debug = ReturnType<typeof createDebug>
+
+export function createDebug({ parallel = true }: { parallel?: boolean } = {}) {
   const roots: Timing[] = []
 
   function scope(children: Timing[], parent?: Timing): Span {
     return {
       get duration() {
-        return parent?.duration ?? performance.now() - (parent?.start ?? origin)
+        return parent?.duration ?? performance.now() - (parent?.start ?? 0)
       },
       async span(name, fn) {
         const timing: Timing = {
           children: [],
           name,
-          start: performance.now() - origin,
+          start: performance.now(),
         }
         children.push(timing)
 
         try {
           return await fn(scope(timing.children, timing))
         } finally {
-          timing.duration = performance.now() - origin - timing.start
+          timing.duration = performance.now() - timing.start
         }
       },
     }
@@ -53,36 +53,12 @@ export function createTimings({ parallel = true }: { parallel?: boolean } = {}) 
     return results as { -readonly [K in keyof T]: Awaited<ReturnType<T[K]>> }
   }
 
-  function format(): string {
-    const lines: string[] = []
-    const now = performance.now() - origin
-
-    function visit(timings: Timing[], prefix: string) {
-      for (const [index, timing] of timings.entries()) {
-        const last = index === timings.length - 1
-        const duration = timing.duration ?? now - timing.start
-        const running = timing.duration === undefined ? " (running)" : ""
-
-        lines.push(
-          `${prefix}${last ? "└─" : "├─"} ${timing.name}: ` +
-            `${duration.toFixed(1)} ms ` +
-            `(+${timing.start.toFixed(1)} ms)${running}`
-        )
-        visit(timing.children, prefix + (last ? "   " : "│  "))
-      }
-    }
-
-    visit(roots, "")
-    return lines.join("\n")
-  }
-
   const root = scope(roots)
   return {
     all,
-    get duration() {
-      return root.duration
-    },
-    format,
+    formatModules: () => import("./debug/format.ts").then(({ formatModules }) => formatModules()),
+    formatTimings: () =>
+      import("./debug/format.ts").then(({ formatTimings }) => formatTimings(roots)),
     parallel,
     span: root.span,
   }
