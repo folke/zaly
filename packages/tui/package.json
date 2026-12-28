@@ -68,6 +68,10 @@
       "bun": "./src/edit/index.ts",
       "default": "./dist/edit.mjs"
     },
+    "./health": {
+      "bun": "./src/health.ts",
+      "default": "./dist/health.mjs"
+    },
     "./keys": {
       "bun": "./src/input/keys.ts",
       "default": "./dist/keys.mjs"
@@ -241,6 +245,7 @@
       "./completion/files": "./dist/completion/files.mjs",
       "./completion/github": "./dist/completion/github.mjs",
       "./edit": "./dist/edit.mjs",
+      "./health": "./dist/health.mjs",
       "./keys": "./dist/keys.mjs",
       "./markdown": "./dist/markdown.mjs",
       "./queries": "./dist/queries.mjs",

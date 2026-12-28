@@ -19,6 +19,7 @@ export default defineConfig({
     ansi: "src/style/ansi.ts",
     clipboard: "src/input/clipboard.ts",
     edit: "src/edit/index.ts",
+    health: "src/health.ts",
     index: "src/index.ts",
     keys: "src/input/keys.ts",
     markdown: "src/markdown/index.ts",
