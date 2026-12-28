@@ -15,9 +15,9 @@ const {
   configureEditing,
   preparePaste,
   pasteText,
-  createRenderer,
   defaultInputController,
-} = await import("@zaly/tui")
+} = await import("@zaly/tui/edit")
+const { createRenderer } = await import("@zaly/tui/renderer")
 const plainBuffer = new TextBuffer("")
 const plainView = new BufferView(plainBuffer)
 configureEditing(plainView, () => ({ pasteMaxLines: 1 }))
@@ -52,7 +52,7 @@ assert.equal(keyMatches(metaEvent, "Meta-h"), true)
 assert.equal(keyMatches(metaEvent, "Alt-h"), false)
 const { input: createInput } = await import("@zaly/tui/widgets/input")
 const field = createInput({ value: "draft" })
-const { filesSource, renderFileRef } = await import("@zaly/tui/widgets/completions")
+const { filesSource, renderFileRef } = await import("@zaly/tui/completion/files")
 const { autocomplete: createAutocomplete } = await import("@zaly/tui/widgets/autocomplete")
 const referenceInput = createInput({ value: "Read @file" })
 const referenceSource = filesSource({ cwd: "/tmp" })
@@ -795,7 +795,8 @@ assert(markdown.text.includes("# Documentation"), "Packed fetch lost Markdown he
 assert(markdown.text.includes("[Guide](https://example.com/guide)"), "Packed fetch lost hyperlinks")
 assert(/\| A\s*\|/.test(markdown.text), "Packed fetch lost table conversion")
 
-const { createCtx, effect, signal, textFragment } = await import("@zaly/tui")
+const { createCtx, effect, signal } = await import("@zaly/tui")
+const { textFragment } = await import("@zaly/tui/edit")
 const { doc: createDoc } = await import("@zaly/tui/widgets/doc")
 const savedDoc = createDoc({ doc: referenceSubmission.document, renderObject: renderFileRef })
 const savedCtx = await createCtx({ width: 120 })
