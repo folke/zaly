@@ -13,7 +13,6 @@ export default defineConfig({
       "get-east-asian-width",
       "ignore",
       "image-meta",
-      "is-fullwidth-code-point",
       "picomatch",
       "slice-ansi",
       "string-width",

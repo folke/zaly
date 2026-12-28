@@ -1,8 +1,8 @@
-import type { TextBuffer } from "../input/buffer.ts"
+import type { TextBuffer } from "../edit/buffer.ts"
 import type { OffsetRange } from "./core/state.ts"
 import type { VimContext } from "./types.ts"
 
-import { graphemes } from "../input/buffer.ts"
+import { graphemes } from "../edit/graphemes.ts"
 
 /** Vim's caret on a tab occupies its last display cell, unless a motion retains another column. */
 export function cursorColumn(

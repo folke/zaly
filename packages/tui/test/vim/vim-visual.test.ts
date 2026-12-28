@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { TextBuffer } from "../../src/input/buffer.ts"
+import { TextBuffer } from "../../src/edit/buffer.ts"
 import { adjustVisualRows, visualOffset, visualPoint } from "../../src/vim/editing/visual.ts"
 
 test("Visual points use byte columns and clamp to whole graphemes", () => {

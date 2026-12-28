@@ -1,7 +1,7 @@
 import type { Emitter } from "@zaly/shared"
 import type { Logger } from "@zaly/shared/logger"
+import type { InputControllerFactory } from "../edit/controller.ts"
 import type { Actions } from "../input/actions.ts"
-import type { InputControllerFactory } from "../input/controller.ts"
 import type { TerminalQueries } from "../input/queries.ts"
 import type { InputRouterEvents } from "../input/router.ts"
 import type { SurfaceType } from "../renderer/renderer.ts"

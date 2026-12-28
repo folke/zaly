@@ -1,4 +1,4 @@
-import { createRenderer } from "@zaly/tui"
+import { createRenderer } from "@zaly/tui/renderer"
 import { box } from "@zaly/tui/widgets/box"
 import { image } from "@zaly/tui/widgets/image"
 import { input } from "@zaly/tui/widgets/input"

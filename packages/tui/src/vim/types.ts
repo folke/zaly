@@ -1,6 +1,6 @@
 import type { MaybePromise } from "@zaly/shared"
-import type { BufferPosition, TextBuffer } from "../input/buffer.ts"
-import type { BufferView } from "../input/view.ts"
+import type { BufferPosition, TextBuffer } from "../edit/buffer.ts"
+import type { BufferView } from "../edit/view.ts"
 import type { VimApi } from "./api.ts"
 import type { VimRegister, VimRegisterOptions } from "./registers.ts"
 import type { Vim } from "./vim.ts"

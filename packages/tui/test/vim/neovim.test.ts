@@ -3,9 +3,9 @@ import type { NeovimCase, NeovimFixture } from "./fixtures/neovim-cases.ts"
 
 import { readFileSync } from "node:fs"
 import { expect, test } from "vitest"
-import { graphemes, TextBuffer } from "../../src/input/buffer.ts"
-import { insertNewline, insertTab } from "../../src/input/edit.ts"
-import { BufferView } from "../../src/input/view.ts"
+import { graphemes, TextBuffer } from "../../src/edit/buffer.ts"
+import { insertNewline, insertTab } from "../../src/edit/edit.ts"
+import { BufferView } from "../../src/edit/view.ts"
 import { Vim, vimKeys } from "../../src/vim/vim.ts"
 import { neovimCases } from "./fixtures/neovim-cases.ts"
 

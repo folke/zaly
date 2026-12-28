@@ -1,7 +1,8 @@
 import type { Input } from "@zaly/tui/widgets/input"
 
 import { installLogger, Logger } from "@zaly/shared/logger"
-import { createRef, createRenderer } from "@zaly/tui"
+import { createRef } from "@zaly/tui"
+import { createRenderer } from "@zaly/tui/renderer"
 import { box } from "@zaly/tui/widgets/box"
 import { input } from "@zaly/tui/widgets/input"
 import { picker } from "@zaly/tui/widgets/picker"

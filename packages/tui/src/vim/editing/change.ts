@@ -1,9 +1,9 @@
-import type { BufferFragment, BufferSnapshot, TextBuffer } from "../../input/buffer.ts"
-import type { BufferView } from "../../input/view.ts"
+import type { BufferFragment, BufferSnapshot, TextBuffer } from "../../edit/buffer.ts"
+import type { BufferView } from "../../edit/view.ts"
 import type { VimContext, VimMap, VimOperator, VimPutTransform } from "../types.ts"
 
-import { graphemes } from "../../input/buffer.ts"
-import { documentText, sliceFragment } from "../../input/document.ts"
+import { documentText, sliceFragment } from "../../edit/document.ts"
+import { graphemes } from "../../edit/graphemes.ts"
 
 /** A semantic recipe: counts/selection extent and payload, never keystrokes or buffer offsets. */
 export type ReplacementChange = {

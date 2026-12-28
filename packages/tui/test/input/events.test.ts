@@ -1,9 +1,9 @@
 import type { InputRouter } from "../../src/input/router.ts"
 
 import { afterEach, expect, test } from "vitest"
-import { TextBuffer } from "../../src/input/buffer.ts"
-import { defaultInputController } from "../../src/input/controller.ts"
-import { BufferView } from "../../src/input/view.ts"
+import { TextBuffer } from "../../src/edit/buffer.ts"
+import { defaultInputController } from "../../src/edit/controller.ts"
+import { BufferView } from "../../src/edit/view.ts"
 import { Vim } from "../../src/vim/index.ts"
 import { input as createInput } from "../../src/widgets/input.ts"
 import { mockMountCtx } from "../renderer/mock.ts"

@@ -1,7 +1,6 @@
+import type { BufferView } from "@zaly/tui/edit"
 import type { Vim, VimOpt } from "@zaly/tui/vim"
 import type { App } from "./app.ts"
-
-import { readClipboard } from "@zaly/tui"
 
 /** App-wide editing configuration, shared by every input on the renderer. */
 export class AppInput {
@@ -36,7 +35,10 @@ export class AppInput {
     if (!this.#vim) {
       const vim = new Vim({
         clipboard: {
-          read: readClipboard,
+          read: async (view?: BufferView) => {
+            const { readClipboard } = await import("@zaly/tui/edit")
+            return readClipboard(view)
+          },
           write: (reg) => this.#app.yank(reg.text, { notify: false }),
         },
         onError: (error) => this.#app.ctx.logger.error(error),

@@ -1,10 +1,10 @@
-import type { TextBuffer } from "../../input/buffer.ts"
+import type { TextBuffer } from "../../edit/buffer.ts"
 import type { RoutedKey } from "../../input/router.ts"
 import type { VimMode } from "../types.ts"
 import type { VimTarget } from "./state.ts"
 
-import { graphemes } from "../../input/buffer.ts"
-import { defaultInputController } from "../../input/controller.ts"
+import { defaultInputController } from "../../edit/controller.ts"
+import { graphemes } from "../../edit/graphemes.ts"
 import { lineRange, normalPosition } from "../positions.ts"
 import { cancelCommand, commandKey } from "./command.ts"
 import { vimKey, vimKeys } from "./keys.ts"

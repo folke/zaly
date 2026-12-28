@@ -1,8 +1,8 @@
-import type { BufferLine } from "../input/document.ts"
+import type { BufferLine } from "../edit/document.ts"
 import type { VimContext, VimOperator, VimPutTransform } from "./types.ts"
 import type { Vim } from "./vim.ts"
 
-import { bufferLines, documentText, fragmentLength, textFragment } from "../input/document.ts"
+import { bufferLines, documentText, fragmentLength, textFragment } from "../edit/document.ts"
 import { yank } from "./builtin/operators.ts"
 import { combinedObject } from "./extras/objects.ts"
 import { lineRange } from "./positions.ts"

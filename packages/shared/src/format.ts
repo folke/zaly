@@ -25,10 +25,7 @@ export function formatDuration(
   return M % 12 === 0 ? `${y}y` : `${y}y ${M % 12}M`
 }
 
-const relativeTimeFormat = new Intl.RelativeTimeFormat("en-US", {
-  numeric: "auto",
-  style: "long",
-})
+let relativeTimeFormat: Intl.RelativeTimeFormat | undefined
 
 const RELATIVE_UNITS = [
   ["year", 365 * 24 * 60 * 60 * 1000],
@@ -50,8 +47,13 @@ export function formatRelativeTime(
   if (ms < (opts.nowThreshold ?? 60_000)) return "now"
 
   for (const [unit, size] of RELATIVE_UNITS) {
-    if (ms >= size || unit === "second")
+    if (ms >= size || unit === "second") {
+      relativeTimeFormat ??= new Intl.RelativeTimeFormat("en-US", {
+        numeric: "auto",
+        style: "long",
+      })
       return relativeTimeFormat.format(Math.round(delta / size), unit)
+    }
   }
   return "now"
 }

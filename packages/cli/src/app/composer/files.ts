@@ -1,8 +1,6 @@
 import type { ReadTool } from "@zaly/agent"
 import type { ComposerPlugin, ComposerSubmitCtx } from "../composer.ts"
 
-import { normPath, safeStatAsync } from "@zaly/shared"
-
 export type FileRef = {
   ref: string
   path: string
@@ -18,6 +16,8 @@ export class FilesComposer implements ComposerPlugin {
     const refs = new Map<string, FileRef>()
 
     const CONTEXT = 3
+
+    const { normPath, safeStatAsync } = await import("@zaly/shared")
 
     for (const part of ctx.document?.lines.flat() ?? []) {
       if (part.type !== "object" || part.data.kind !== "file-ref") continue

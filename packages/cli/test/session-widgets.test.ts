@@ -1,4 +1,5 @@
-import type { Node, StreamAppendOptions } from "@zaly/tui"
+import type { Node } from "@zaly/tui"
+import type { StreamAppendOptions } from "@zaly/tui/renderer"
 import type { App } from "../src/app/app.ts"
 
 import { Session } from "@zaly/agent/session"

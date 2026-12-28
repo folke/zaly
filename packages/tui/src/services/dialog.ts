@@ -6,19 +6,27 @@ import type { NodeOf, WidgetFactory } from "../widgets/widget.ts"
 
 import { stringWidth } from "@zaly/shared/ansi"
 import { memo, signal, unwrap } from "../core/reactive.ts"
-import { box } from "../widgets/box.ts"
-import { button } from "../widgets/button.ts"
-import { input } from "../widgets/input.ts"
-import { markdown } from "../widgets/markdown.ts"
 import { overlay } from "../widgets/overlay.ts"
-import { show } from "../widgets/show.ts"
-import { text } from "../widgets/text.ts"
 import { widget } from "../widgets/widget.ts"
 
 type PromptProps = {
   details?: Reactive<string>
   prompt: Reactive<string>
 }
+
+async function deps() {
+  const [{ box }, { button }, { input }, { markdown }, { show }, { text }] = await Promise.all([
+    import("../widgets/box.ts"),
+    import("../widgets/button.ts"),
+    import("../widgets/input.ts"),
+    import("../widgets/markdown.ts"),
+    import("../widgets/show.ts"),
+    import("../widgets/text.ts"),
+  ])
+  return { box, button, input, markdown, show, text }
+}
+
+type DialogDeps = Awaited<ReturnType<typeof deps>>
 
 export type InputProps = PromptProps & {
   placeholder?: Reactive<string>
@@ -35,16 +43,22 @@ export type ConfirmProps = PromptProps & {
 
 export class Dialog {
   #surface: OverlaySurface
+  #deps?: DialogDeps
 
   constructor(surface: OverlaySurface) {
     this.#surface = surface
   }
 
+  get deps(): DialogDeps {
+    if (!this.#deps) throw new Error("Dialog dependencies not loaded yet")
+    return this.#deps
+  }
+
   #content(props: PromptProps) {
     return [
-      text(props.prompt, { style: "title" }),
-      show({
-        children: () => markdown(memo(() => unwrap(props.details) ?? "")),
+      this.deps.text(props.prompt, { style: "title" }),
+      this.deps.show({
+        children: () => this.deps.markdown(memo(() => unwrap(props.details) ?? "")),
         when: props.details,
       }),
     ]
@@ -78,10 +92,10 @@ export class Dialog {
     const ret = this.#overlay(
       { padding: [1, 2, 0, 2] },
       ...this.#content(props),
-      box(
+      this.deps.box(
         { flexDirection: "row", flexWrap: "wrap", gap: 1, style: "ui", width: "fill" },
-        button({ active: yes.get, content: props.yes ?? "Yes" }),
-        button({ active: memo(() => !yes.get()), content: props.no ?? "No" })
+        this.deps.button({ active: yes.get, content: props.yes ?? "Yes" }),
+        this.deps.button({ active: memo(() => !yes.get()), content: props.no ?? "No" })
       )
     )
       .on("unmount", () => resolve(undefined))
@@ -107,10 +121,11 @@ export class Dialog {
     const ret = this.#overlay(
       {},
       ...this.#content(props),
-      box(
+      this.deps.box(
         { flexDirection: "row", gap: 1, style: "ui" },
-        text(({ style }) => style.primary(icon), { width: iw }),
-        input({ maxHeight: 8, placeholder: props.placeholder, value: props.default })
+        this.deps.text(({ style }) => style.primary(icon), { width: iw }),
+        this.deps
+          .input({ maxHeight: 8, placeholder: props.placeholder, value: props.default })
           .focus()
           .on("submit", (ev) => resolve(ev.value))
       )
@@ -119,6 +134,7 @@ export class Dialog {
   }
 
   async input(props: InputProps | string): Promise<string | undefined> {
+    this.#deps ??= await deps()
     props = typeof props === "string" ? { prompt: props } : props
     const submit = Promise.withResolvers<string | undefined>()
     const node = this.#surface.open(() => this.#input(props, submit.resolve))
@@ -127,6 +143,7 @@ export class Dialog {
   }
 
   async confirm(props: ConfirmProps | string): Promise<boolean | undefined> {
+    this.#deps ??= await deps()
     props = typeof props === "string" ? { prompt: props } : props
     const abortSignal = props.signal
     if (abortSignal?.aborted) return

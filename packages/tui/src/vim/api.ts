@@ -1,6 +1,6 @@
-import type { BufferPosition, TextBuffer } from "../input/buffer.ts"
-import type { BufferFragment } from "../input/document.ts"
-import type { BufferView } from "../input/view.ts"
+import type { BufferPosition, TextBuffer } from "../edit/buffer.ts"
+import type { BufferFragment } from "../edit/document.ts"
+import type { BufferView } from "../edit/view.ts"
 import type { VimTarget } from "./core/state.ts"
 import type {
   VimMode,
@@ -20,7 +20,7 @@ import {
   preparePaste,
   readClipboard,
   pasteText,
-} from "../input/edit.ts"
+} from "../edit/edit.ts"
 import { replaceCharacters } from "./editing/change.ts"
 
 function invocation(scope: VimTarget) {

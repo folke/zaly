@@ -2,7 +2,7 @@ import type { VimTarget } from "../core/state.ts"
 import type { VimContext, VimMap, VimResult } from "../types.ts"
 import type { ChangeTarget } from "./change.ts"
 
-import { clearAutoIndent } from "../../input/edit-events.ts"
+import { clearAutoIndent } from "../../edit/edit-events.ts"
 import { invokeAction } from "../core/command.ts"
 import { lineRange } from "../positions.ts"
 import { replaceCharacters, applyInsertion } from "./change.ts"

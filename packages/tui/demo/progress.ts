@@ -1,4 +1,4 @@
-import { createRenderer } from "@zaly/tui"
+import { createRenderer } from "@zaly/tui/renderer"
 
 const renderer = await createRenderer()
 renderer.start()

@@ -3,23 +3,23 @@ import type { RenderCtx } from "../core/ctx.ts"
 import type { BaseEvents } from "../core/node.ts"
 import type { Reactive } from "../core/reactive.ts"
 import type { StyleState } from "../core/state.ts"
-import type { NodeActionMap } from "../input/actions.ts"
 import type {
   BufferFragment,
   BufferHistory,
-  BufferObject,
   BufferLine,
+  BufferObject,
   BufferSegment,
   BufferUpdate,
-} from "../input/buffer.ts"
-import type { InputController, InputControllerFactory } from "../input/controller.ts"
+} from "../edit/buffer.ts"
+import type { InputController, InputControllerFactory } from "../edit/controller.ts"
 import type {
+  EditingObjectRenderer,
   EditingAttachment as InputAttachment,
   EditingCustom as InputCustom,
   EditingObject as InputObject,
   EditingPaste as Paste,
-  EditingObjectRenderer,
-} from "../input/edit.ts"
+} from "../edit/edit.ts"
+import type { NodeActionMap } from "../input/actions.ts"
 import type { InputRouterEvents } from "../input/router.ts"
 import type { Size } from "../layout/size.ts"
 import type { WrapMode } from "../layout/text.ts"
@@ -30,9 +30,9 @@ import { hash, isPromiseLike } from "@zaly/shared"
 import { sliceAnsi, stringWidth, textAnchor } from "@zaly/shared/ansi"
 import { Node } from "../core/node.ts"
 import { effect, signal, untrack, unwrap } from "../core/reactive.ts"
-import { TextBuffer } from "../input/buffer.ts"
-import { defaultInputController } from "../input/controller.ts"
-import { bufferLines } from "../input/document.ts"
+import { TextBuffer } from "../edit/buffer.ts"
+import { defaultInputController } from "../edit/controller.ts"
+import { bufferLines } from "../edit/document.ts"
 import {
   configureEditing,
   editingObjectText,
@@ -41,16 +41,15 @@ import {
   pasteText,
   prepareAttachment,
   readClipboard,
-} from "../input/edit.ts"
-import { highlightText } from "../input/highlight.ts"
-import { BufferView } from "../input/view.ts"
+} from "../edit/edit.ts"
+import { BufferView } from "../edit/view.ts"
 import { stripAnsiBg } from "../style/ansi.ts"
 
 export type {
   EditingAttachment as InputAttachment,
   EditingCustom as InputCustom,
   EditingObject as InputObject,
-} from "../input/edit.ts"
+} from "../edit/edit.ts"
 
 export interface InputState extends StyleState {
   /** Explicit keyboard controller. Omit to inherit the router default. */
@@ -72,7 +71,7 @@ export interface InputState extends StyleState {
   /** Round indentation shifts to a shift-width boundary. */
   shiftRound?: boolean
   /** Maximum visible rows, including an overflow indicator. Defaults to unlimited. */
-  maxHeight?: Reactive<number>
+  maxHeight?: Reactive<number> | (() => number)
   /** Submitted input history, newest last. */
   history?: readonly InputHistoryEntry[]
   /** Threshold for showing pasted content as an attachment rather than raw text */
@@ -723,28 +722,34 @@ export class Input extends Node<InputState, InputEvents> {
     const selection = this.buffer.selection
     const selected =
       focused && selection ? this.view.selection(selection.anchor, selection.head) : []
-    for (const highlight of this.view.highlights) {
-      const style = highlight.style?.(ctx.style) ?? ctx.style.accent.inverse
-      const start = this.buffer.offsetAt(highlight.range.start)
-      const end = this.buffer.offsetAt(highlight.range.end)
-      for (const span of this.view.selection(start, end)) {
-        let ranges = [{ from: span.from, to: span.to }]
-        for (const mask of selected) {
-          if (mask.row !== span.row) continue
-          ranges = ranges.flatMap((part) => {
-            if (mask.to <= part.from || mask.from >= part.to) return [part]
-            return [
-              ...(mask.from > part.from ? [{ from: part.from, to: mask.from }] : []),
-              ...(mask.to < part.to ? [{ from: mask.to, to: part.to }] : []),
-            ]
-          })
-        }
-        for (const { from, to } of ranges) {
-          const text = rows[span.row] ?? ""
-          rows[span.row] =
-            sliceAnsi(text, 0, from) +
-            highlightText(span.empty ? " " : sliceAnsi(text, from, to), style) +
-            sliceAnsi(text, to)
+
+    const highlights = this.view.highlights
+    if (highlights.length) {
+      const { highlightText } = await import("../edit/highlight.ts")
+      for (const highlight of highlights) {
+        const style = highlight.style?.(ctx.style) ?? ctx.style.accent.inverse
+        const start = this.buffer.offsetAt(highlight.range.start)
+        const end = this.buffer.offsetAt(highlight.range.end)
+        for (const span of this.view.selection(start, end)) {
+          let ranges = [{ from: span.from, to: span.to }]
+          for (const mask of selected) {
+            if (mask.row !== span.row) continue
+            ranges = ranges.flatMap((part) => {
+              if (mask.to <= part.from || mask.from >= part.to) return [part]
+              return [
+                ...(mask.from > part.from ? [{ from: part.from, to: mask.from }] : []),
+                ...(mask.to < part.to ? [{ from: mask.to, to: part.to }] : []),
+              ]
+            })
+          }
+          if (ranges.length === 0) continue
+          for (const { from, to } of ranges) {
+            const text = rows[span.row] ?? ""
+            rows[span.row] =
+              sliceAnsi(text, 0, from) +
+              highlightText(span.empty ? " " : sliceAnsi(text, from, to), style) +
+              sliceAnsi(text, to)
+          }
         }
       }
     }
@@ -774,7 +779,8 @@ export class Input extends Node<InputState, InputEvents> {
       }
     }
 
-    const maxHeight = Math.max(1, Math.floor(unwrap(this.state.maxHeight) ?? Infinity))
+    const mh = unwrap(this.state.maxHeight)
+    const maxHeight = Math.max(1, Math.floor(typeof mh === "function" ? mh() : (mh ?? Infinity)))
     const { rows: visible, viewport } = this.view.visible(rows, cursorRow, maxHeight)
     if (viewport.indicator) {
       const above = viewport.above > 0 ? `↑ ${viewport.above}` : ""

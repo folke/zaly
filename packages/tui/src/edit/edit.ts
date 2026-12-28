@@ -1,15 +1,13 @@
 import type { DetectedFile } from "@zaly/shared/detect"
 import type { JsonObject } from "@zaly/shared/json"
+import type { BufferPosition } from "../edit/buffer.ts"
 import type { StyleBuilder } from "../style/builder.ts"
-import type { BufferPosition } from "./buffer.ts"
 import type { BufferFragment } from "./document.ts"
 import type { BufferView } from "./view.ts"
 
 import { stringWidth } from "@zaly/shared/ansi"
-import { fileDetect } from "@zaly/shared/detect"
 import { countNewlines, normalizeEol } from "@zaly/shared/text"
 import { basename } from "pathe"
-import { clipboard } from "./clipboard.ts"
 import { joinFragments, textFragment } from "./document.ts"
 import { recordAutoIndent, recordIndentedNewline } from "./edit-events.ts"
 
@@ -94,6 +92,7 @@ export async function readClipboard(
   view?: BufferView,
   { collapseText = true } = {}
 ): Promise<string | BufferFragment<EditingObject> | undefined> {
+  const { clipboard } = await import("../input/clipboard.ts")
   if (!view) {
     const content = await clipboard.read("text")
     return content?.text
@@ -104,6 +103,7 @@ export async function readClipboard(
     const text = normalizeEol(content.text, { loneCr: "\n" })
     return collapseText ? preparePaste(view, text) : text
   }
+  const { fileDetect } = await import("@zaly/shared/detect")
   const paths = content.kind === "image" ? [content.path] : content.paths
   const files = await Promise.all(paths.map((path) => fileDetect({ path })))
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- The view may be disposed while attachment files are read.

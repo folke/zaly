@@ -1,9 +1,9 @@
 import type { Node } from "../core/node.ts"
+import type { BufferView, BufferViewOptions } from "../edit/view.ts"
+import type { Actions } from "../input/actions.ts"
+import type { RoutedKey } from "../input/router.ts"
 import type { CursorStyle } from "../renderer/terminal.ts"
 import type { VimMode } from "../vim/types.ts"
-import type { Actions } from "./actions.ts"
-import type { RoutedKey } from "./router.ts"
-import type { BufferView, BufferViewOptions } from "./view.ts"
 
 export type { CursorStyle } from "../renderer/terminal.ts"
 

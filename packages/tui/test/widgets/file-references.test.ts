@@ -6,7 +6,7 @@ import { createCtx } from "../../src/core/ctx.ts"
 import { fileUrl, hyperlink } from "../../src/style/ansi.ts"
 import { Vim } from "../../src/vim/index.ts"
 import { autocomplete } from "../../src/widgets/autocomplete.ts"
-import { filesSource, renderFileRef } from "../../src/widgets/completions/files.ts"
+import { filesSource, renderFileRef } from "../../src/widgets/completion/files.ts"
 import { doc } from "../../src/widgets/doc.ts"
 import { input } from "../../src/widgets/input.ts"
 
@@ -143,7 +143,12 @@ test("Vim named registers retain custom objects", () => {
 
 test("image-only submissions and history restore actual attachment objects", () => {
   const field = input()
-  const image = { type: "image" as const, format: "png" as const, path: "/clipboard/image.png", data: new Uint8Array([1, 2, 3]) }
+  const image = {
+    type: "image" as const,
+    format: "png" as const,
+    path: "/clipboard/image.png",
+    data: new Uint8Array([1, 2, 3]),
+  }
   field.attach(image)
   field.actions["input.submit"]()
   expect(field.history).toHaveLength(1)
@@ -157,7 +162,12 @@ test("image-only submissions and history restore actual attachment objects", () 
 
 test("history keeps attachment positions while expanding paste objects", () => {
   const field = input({ value: "See " })
-  const image = { type: "image" as const, format: "png" as const, path: "/clipboard/image.png", data: new Uint8Array([1]) }
+  const image = {
+    type: "image" as const,
+    format: "png" as const,
+    path: "/clipboard/image.png",
+    data: new Uint8Array([1]),
+  }
   field.attach(image)
   field.insert(" and ")
   field.attach({ type: "paste", text: "expanded text" })

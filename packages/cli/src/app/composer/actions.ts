@@ -9,11 +9,6 @@ import type {
 } from "../composer.ts"
 
 import { toError } from "@zaly/shared"
-import { sliceAnsi } from "@zaly/shared/ansi"
-import { argsUsage } from "@zaly/shared/args"
-import { codeToAnsi, shikiTheme } from "@zaly/tui"
-import { text } from "@zaly/tui/widgets/text"
-import { defineCommand, renderUsage } from "citty"
 
 const actionRe = () => /^(\/)([a-zA-Z_:-]+)(?:\s+(.*))?$/
 
@@ -26,6 +21,8 @@ export class ActionsComposer implements ComposerPlugin {
     if (!actionMatch) return
     ctx.stop()
 
+    const { sliceAnsi } = await import("@zaly/shared/ansi")
+    const { codeToAnsi, shikiTheme } = await import("@zaly/tui")
     const s = ctx.style
     const cmd = actionMatch[2]
     const highlighted = await codeToAnsi(value.slice(1), "bash", { theme: shikiTheme(s.theme) })
@@ -67,9 +64,11 @@ export class ActionsComposer implements ComposerPlugin {
       }
 
       if (err !== undefined || actionCtx.args?.help) {
+        const { argsUsage } = await import("@zaly/shared/args")
         const usage = argsUsage(`:${name}`, def)
         const style = ctx.app.renderer.ctx.style
 
+        const { text } = await import("@zaly/tui/widgets/text")
         ctx.app.ctx[err === undefined ? "success" : "error"](
           ...(err === undefined ? [] : [err]),
           text((await this.format(usage, { ...ctx, style })) ?? usage),
@@ -83,6 +82,7 @@ export class ActionsComposer implements ComposerPlugin {
 }
 
 async function renderHelp(action: Action, args: ArgsOpts): Promise<string> {
+  const { defineCommand, renderUsage } = await import("citty")
   const { help: _, ...def } = args
   delete def.help
   const cmd = defineCommand({

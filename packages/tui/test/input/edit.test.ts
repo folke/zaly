@@ -1,8 +1,7 @@
 import type { ClipboardContent } from "../../src/input/clipboard.ts"
 
 import { expect, test, vi } from "vitest"
-import { TextBuffer } from "../../src/input/buffer.ts"
-import { clipboard } from "../../src/input/clipboard.ts"
+import { TextBuffer } from "../../src/edit/buffer.ts"
 import {
   configureEditing,
   insertNewline,
@@ -12,8 +11,9 @@ import {
   prepareAttachment,
   preparePaste,
   readClipboard,
-} from "../../src/input/edit.ts"
-import { BufferView } from "../../src/input/view.ts"
+} from "../../src/edit/edit.ts"
+import { BufferView } from "../../src/edit/view.ts"
+import { clipboard } from "../../src/input/clipboard.ts"
 
 const systemClipboard: { read: () => Promise<ClipboardContent | undefined> } = clipboard
 const rangeText = "One line\nTwo lines"

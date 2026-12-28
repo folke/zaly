@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest"
 import { effect } from "../../src/core/reactive.ts"
-import { TextBuffer, graphemes } from "../../src/input/buffer.ts"
-import { BufferView } from "../../src/input/view.ts"
+import { TextBuffer, graphemes } from "../../src/edit/buffer.ts"
+import { BufferView } from "../../src/edit/view.ts"
 import { nextWord } from "../../src/vim/index.ts"
 import { Vim, vimKeys } from "../../src/vim/vim.ts"
 

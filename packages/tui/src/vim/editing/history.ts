@@ -1,4 +1,4 @@
-import type { TextBuffer } from "../../input/buffer.ts"
+import type { TextBuffer } from "../../edit/buffer.ts"
 import type { VimTarget } from "../core/state.ts"
 
 const cursors = new WeakMap<TextBuffer["lines"], number>()

@@ -1,5 +1,5 @@
 import { installLogger, Logger } from "@zaly/shared/logger"
-import { createRenderer } from "@zaly/tui"
+import { createRenderer } from "@zaly/tui/renderer"
 import { box } from "@zaly/tui/widgets/box"
 import { spinner } from "@zaly/tui/widgets/spinner"
 import { text } from "@zaly/tui/widgets/text"

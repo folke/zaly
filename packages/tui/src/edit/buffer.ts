@@ -7,11 +7,13 @@ import {
   fragmentLength,
   joinFragments,
   projectText,
+  sameDocument,
   sliceFragment,
   textFragment,
-  sameDocument,
 } from "./document.ts"
+import { graphemes } from "./graphemes.ts"
 
+export { graphemes } from "./graphemes.ts"
 export type {
   BufferFragment,
   BufferLine,
@@ -49,7 +51,6 @@ export type BufferHistory<T = unknown> = {
   redo: BufferSnapshot<T>[]
 }
 
-export const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" })
 const UNDO_LIMIT = 100
 
 function snapshotPoint<T>(snapshot: BufferSnapshot<T>): { line: number; column: number } {

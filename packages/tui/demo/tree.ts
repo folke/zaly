@@ -2,7 +2,7 @@
 import type { TreeItem } from "@zaly/tui/widgets/tree"
 
 import { installLogger, Logger } from "@zaly/shared/logger"
-import { createRenderer } from "@zaly/tui"
+import { createRenderer } from "@zaly/tui/renderer"
 import { box } from "@zaly/tui/widgets/box"
 import { tree } from "@zaly/tui/widgets/tree"
 

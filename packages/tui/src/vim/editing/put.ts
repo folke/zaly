@@ -1,4 +1,4 @@
-import type { TextBuffer, BufferFragment } from "../../input/buffer.ts"
+import type { TextBuffer, BufferFragment } from "../../edit/buffer.ts"
 import type { VimTarget } from "../core/state.ts"
 import type { VimRegister } from "../registers.ts"
 import type { VimContext, VimPutOptions } from "../types.ts"
@@ -9,7 +9,7 @@ import {
   joinFragments,
   sliceFragment,
   textFragment,
-} from "../../input/document.ts"
+} from "../../edit/document.ts"
 import { lineRange, normalPosition } from "../positions.ts"
 import { visualPoint } from "./visual.ts"
 

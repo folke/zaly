@@ -9,7 +9,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, test } from "vitest"
 import { Matcher } from "../../../src/search/index.ts"
-import { filesSource } from "../../../src/widgets/completions/files.ts"
+import { filesSource } from "../../../src/widgets/completion/files.ts"
 
 const match = <T extends SearchItem = SearchItem>(q: string): Match<T> => {
   const matcher = new Matcher<T>()

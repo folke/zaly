@@ -1,10 +1,9 @@
 import type { Logger } from "@zaly/shared/logger"
 import type { TerminalQueries } from "./queries.ts"
 
-import { spawnText } from "@zaly/shared/process"
-import { loadKittyGraphics } from "../image/kitty.ts"
-
 export async function terminalHealth(logger: Logger, queries?: TerminalQueries): Promise<void> {
+  const { spawnText } = await import("@zaly/shared/process")
+  const { loadKittyGraphics } = await import("../image/kitty.ts")
   const { COLORTERM, TMUX } = process.env
   if (COLORTERM) logger.success(`Color capability advertised by \`COLORTERM\`: \`${COLORTERM}\`.`)
   if (TMUX) {

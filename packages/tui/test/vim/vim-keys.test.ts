@@ -64,6 +64,13 @@ test("Vim notation shares modifiers and aliases without lowercasing letters", ()
   expect(() => vimKeys("<C-Ctrl-h>")).toThrow(/duplicate modifier/)
 })
 
+test("ASCII fast path preserves Unicode and control-character grapheme boundaries", () => {
+  expect(vimKeys("abc gj<C-x>")).toEqual(["a", "b", "c", " ", "g", "j", "ctrl-x"])
+  expect(vimKeys("ae\u0301b")).toEqual(["a", "e\u0301", "b"])
+  expect(vimKeys("a\u200d👩🏽‍💻z")).toEqual(["a\u200d", "👩🏽‍💻", "z"])
+  expect(vimKeys("\r\n\t")).toEqual(["\r\n", "\t"])
+})
+
 test("Ctrl, Ctrl+Shift, Alt, and Meta dispatch distinctly; Super maps to Meta", () => {
   const { vim, send } = setup()
   const ctrl = vi.fn(),

@@ -1,4 +1,4 @@
-import type { TextBuffer } from "../../input/buffer.ts"
+import type { TextBuffer } from "../../edit/buffer.ts"
 
 export type VisualPoint = { line: number; byte: number }
 export type VisualSelection = { anchor: VisualPoint; head: VisualPoint; linewise: boolean }

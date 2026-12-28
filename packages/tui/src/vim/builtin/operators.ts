@@ -1,7 +1,7 @@
 import type { VimOperator } from "../types.ts"
 import type { OffsetRange, OffsetContext, Operator } from "./adapters.ts"
 
-import { joinFragments, textFragment } from "../../input/document.ts"
+import { joinFragments, textFragment } from "../../edit/document.ts"
 import { lineRange, lineColumn } from "../positions.ts"
 import { operator } from "./adapters.ts"
 

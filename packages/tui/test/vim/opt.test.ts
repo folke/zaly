@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "vitest"
-import { TextBuffer } from "../../src/input/buffer.ts"
-import { BufferView } from "../../src/input/view.ts"
+import { TextBuffer } from "../../src/edit/buffer.ts"
+import { BufferView } from "../../src/edit/view.ts"
 import { Vim, defaultVimOpt, registerExtras } from "../../src/vim/index.ts"
 
 const buffers: TextBuffer[] = []

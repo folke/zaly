@@ -3,13 +3,13 @@ import type { State } from "../core/state.ts"
 import type { NodeActionMap } from "../input/actions.ts"
 import type { ScoredItem, SearchItem } from "../search/matcher.ts"
 import type { SearchItems, SearchOptions } from "../search/search.ts"
+import type { Input } from "./input.ts"
 import type { Option, Select, SelectState } from "./select.ts"
 import type { TreeItem, TreeProps } from "./tree.ts"
 
 import { sliceAnsi, stripAnsi } from "@zaly/shared/ansi"
 import { createProgressive, effect, memo, untrack, unwrap } from "../core/reactive.ts"
 import { Searcher } from "../search/search.ts"
-import { Input } from "./input.ts"
 import { select } from "./select.ts"
 import { tree } from "./tree.ts"
 import { widget } from "./widget.ts"
@@ -51,7 +51,7 @@ export const picker = widget(
   <T extends PickerItem = PickerItem>(props: State<PickerSelectProps<T> | PickerTreeProps<T>>) => {
     const pattern = memo(() => {
       if (props.pattern !== undefined) return unwrap(props.pattern)
-      const inp = props.input instanceof Input ? props.input : props.input?.()
+      const inp = typeof props.input === "function" ? props.input() : props.input
       return inp?.buffer.text ?? ""
     })
 

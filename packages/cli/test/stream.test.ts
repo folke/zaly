@@ -1,7 +1,8 @@
 import type { AgentContextEvents, AgentEvents } from "@zaly/agent"
 import type { SessionEvents, SessionNode } from "@zaly/agent/session"
 import type { Message, StreamEvent, ToolCallPart } from "@zaly/ai"
-import type { Node, StreamAppendOptions } from "@zaly/tui"
+import type { Node } from "@zaly/tui"
+import type { StreamAppendOptions } from "@zaly/tui/renderer"
 import type { App } from "../src/app/app.ts"
 
 import { justText } from "@zaly/ai"

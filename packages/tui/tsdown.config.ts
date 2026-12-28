@@ -13,7 +13,7 @@ export default defineConfig({
     "md.node": "src/runtime/md.node.ts",
     "services/*": "src/services/*.ts",
     "widgets/*": "src/widgets/*.ts",
-    "widgets/completions/*": "src/widgets/completions/*.ts",
+    "completion/*": "src/widgets/completion/*.ts",
     ansi: "src/style/ansi.ts",
     clipboard: "src/input/clipboard.ts",
     index: "src/index.ts",
@@ -25,6 +25,9 @@ export default defineConfig({
     keys: "src/input/keys.ts",
     vim: "src/vim/index.ts",
     "vim/opt": "src/vim/opt.ts",
+    edit: "src/edit/index.ts",
+    renderer: "src/renderer/index.ts",
+    queries: "src/input/queries.ts",
   },
   exports: {
     // `ansi`/`md` are entries only so tsdown emits them as separate

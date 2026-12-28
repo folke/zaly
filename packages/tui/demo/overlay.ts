@@ -1,4 +1,5 @@
-import { createRenderer, memo, signal } from "@zaly/tui"
+import { memo, signal } from "@zaly/tui"
+import { createRenderer } from "@zaly/tui/renderer"
 import { box } from "@zaly/tui/widgets/box"
 import { markdown } from "@zaly/tui/widgets/markdown"
 import { overlay } from "@zaly/tui/widgets/overlay"

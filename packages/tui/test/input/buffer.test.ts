@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { TextBuffer } from "../../src/input/buffer.ts"
+import { TextBuffer } from "../../src/edit/buffer.ts"
 
 function buffer(value = "", cursor = value.length) {
   return new TextBuffer({ cursor, text: value })

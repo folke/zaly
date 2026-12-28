@@ -1,7 +1,7 @@
 import { stripAnsi, stripTextAnchors } from "@zaly/shared/ansi"
 import { expect, test } from "vitest"
 import { createCtx } from "../../src/core/ctx.ts"
-import { defaultInputController } from "../../src/input/controller.ts"
+import { defaultInputController } from "../../src/edit/controller.ts"
 import { Vim } from "../../src/vim/index.ts"
 import { input } from "../../src/widgets/input.ts"
 import { select } from "../../src/widgets/select.ts"

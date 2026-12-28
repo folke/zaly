@@ -1,8 +1,8 @@
 import type { VimContext } from "../../src/vim/types.ts"
 
 import { expect, test, vi } from "vitest"
-import { TextBuffer } from "../../src/input/buffer.ts"
-import { BufferView } from "../../src/input/view.ts"
+import { TextBuffer } from "../../src/edit/buffer.ts"
+import { BufferView } from "../../src/edit/view.ts"
 import { replaceCharacters } from "../../src/vim/editing/change.ts"
 import { Vim } from "../../src/vim/vim.ts"
 

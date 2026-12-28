@@ -121,7 +121,7 @@ export interface InputState extends StyleState {
         style: StyleBuilder;
     }) => MaybePromise<string>;
     history?: readonly InputHistoryEntry[];
-    maxHeight?: Reactive<number>;
+    maxHeight?: Reactive<number> | (() => number);
     // (undocumented)
     pasteMaxChars?: number;
     pasteMaxLines?: number;

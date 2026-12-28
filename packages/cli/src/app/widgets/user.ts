@@ -1,8 +1,8 @@
 import type { Message } from "@zaly/ai"
-import type { Accessor, BufferFragment, EditingObject, EditingObjectRenderer } from "@zaly/tui"
+import type { Accessor } from "@zaly/tui"
+import type { BufferFragment, EditingObject, EditingObjectRenderer } from "@zaly/tui/edit"
 
 import { justText } from "@zaly/ai"
-import { textFragment } from "@zaly/tui"
 import { code } from "@zaly/tui/widgets/code"
 import { doc } from "@zaly/tui/widgets/doc"
 import { widget } from "@zaly/tui/widgets/widget"
@@ -31,7 +31,7 @@ export const userMessage = widget(
             width: "fill",
             wrap: "word",
           })
-        : doc({ doc: savedDoc ?? textFragment(content), renderObject: props.renderObject })
+        : doc({ doc: savedDoc ?? content, renderObject: props.renderObject })
     return bubble(
       { pending: props.pending, style: "user" },
       body,

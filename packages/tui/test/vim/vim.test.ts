@@ -2,9 +2,9 @@ import type { RoutedKey } from "../../src/input/router.ts"
 import type { VimOptions } from "../../src/vim/types.ts"
 
 import { expect, test, vi } from "vitest"
-import { graphemes, TextBuffer } from "../../src/input/buffer.ts"
-import { defaultInputController } from "../../src/input/controller.ts"
-import { BufferView } from "../../src/input/view.ts"
+import { graphemes, TextBuffer } from "../../src/edit/buffer.ts"
+import { defaultInputController } from "../../src/edit/controller.ts"
+import { BufferView } from "../../src/edit/view.ts"
 import { yank } from "../../src/vim/index.ts"
 import { Vim } from "../../src/vim/vim.ts"
 

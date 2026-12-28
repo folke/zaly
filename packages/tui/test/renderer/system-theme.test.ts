@@ -2,7 +2,7 @@ import type { TerminalPaletteSnapshot } from "../../src/input/queries.ts"
 
 import { EventEmitter } from "node:events"
 import { describe, expect, test, vi } from "vitest"
-import { createRenderer } from "../../src/index.ts"
+import { createRenderer } from "../../src/renderer/index.ts"
 import { defaultTheme, loadTheme } from "../../src/themes/registry.ts"
 import { MockWriter } from "./mock.ts"
 

@@ -1,4 +1,4 @@
-import type { BufferView } from "./view.ts"
+import type { BufferView } from "../edit/view.ts"
 
 // A semantic insertion recorder can distinguish an editing newline from literal paste data.
 const newlines = new WeakMap<BufferView, number>()

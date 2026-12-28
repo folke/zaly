@@ -1,4 +1,4 @@
-import { graphemes } from "../../input/buffer.ts"
+import { graphemes } from "../../edit/graphemes.ts"
 import { canonical } from "../../input/keys.ts"
 
 /** Convert a canonical binding to Vim's literal representation for unmodified text keys. */
@@ -22,9 +22,19 @@ export function vimKeys(keys: string): string[] {
       }
       i = end + 1
     } else {
-      const point = graphemes.segment(keys.slice(i)).containing(0)!.segment
-      result.push(point)
-      i += point.length
+      const code = keys.charCodeAt(i)
+      // A following non-ASCII mark can combine with ASCII (e.g. e + acute).
+      if (
+        code >= 0x20 &&
+        code <= 0x7e &&
+        (i + 1 === keys.length || keys.charCodeAt(i + 1) < 0x80)
+      ) {
+        result.push(keys[i++])
+      } else {
+        const point = graphemes.segment(keys.slice(i)).containing(0)!.segment
+        result.push(point)
+        i += point.length
+      }
     }
   }
   if (!result.length) throw new Error("A Vim key sequence cannot be empty")

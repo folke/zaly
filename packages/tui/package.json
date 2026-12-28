@@ -52,6 +52,22 @@
       "bun": "./src/input/clipboard.ts",
       "default": "./dist/clipboard.mjs"
     },
+    "./completion/actions": {
+      "bun": "./src/widgets/completion/actions.ts",
+      "default": "./dist/completion/actions.mjs"
+    },
+    "./completion/files": {
+      "bun": "./src/widgets/completion/files.ts",
+      "default": "./dist/completion/files.mjs"
+    },
+    "./completion/github": {
+      "bun": "./src/widgets/completion/github.ts",
+      "default": "./dist/completion/github.mjs"
+    },
+    "./edit": {
+      "bun": "./src/edit/index.ts",
+      "default": "./dist/edit.mjs"
+    },
     "./keys": {
       "bun": "./src/input/keys.ts",
       "default": "./dist/keys.mjs"
@@ -59,6 +75,14 @@
     "./markdown": {
       "bun": "./src/markdown/index.ts",
       "default": "./dist/markdown.mjs"
+    },
+    "./queries": {
+      "bun": "./src/input/queries.ts",
+      "default": "./dist/queries.mjs"
+    },
+    "./renderer": {
+      "bun": "./src/renderer/index.ts",
+      "default": "./dist/renderer.mjs"
     },
     "./services/dialog": {
       "bun": "./src/services/dialog.ts",
@@ -111,22 +135,6 @@
     "./widgets/code": {
       "bun": "./src/widgets/code.ts",
       "default": "./dist/widgets/code.mjs"
-    },
-    "./widgets/completions": {
-      "bun": "./src/widgets/completions/index.ts",
-      "default": "./dist/widgets/completions/index.mjs"
-    },
-    "./widgets/completions/actions": {
-      "bun": "./src/widgets/completions/actions.ts",
-      "default": "./dist/widgets/completions/actions.mjs"
-    },
-    "./widgets/completions/files": {
-      "bun": "./src/widgets/completions/files.ts",
-      "default": "./dist/widgets/completions/files.mjs"
-    },
-    "./widgets/completions/github": {
-      "bun": "./src/widgets/completions/github.ts",
-      "default": "./dist/widgets/completions/github.mjs"
     },
     "./widgets/diff": {
       "bun": "./src/widgets/diff.ts",
@@ -225,8 +233,14 @@
       ".": "./dist/index.mjs",
       "./ansi": "./dist/ansi.mjs",
       "./clipboard": "./dist/clipboard.mjs",
+      "./completion/actions": "./dist/completion/actions.mjs",
+      "./completion/files": "./dist/completion/files.mjs",
+      "./completion/github": "./dist/completion/github.mjs",
+      "./edit": "./dist/edit.mjs",
       "./keys": "./dist/keys.mjs",
       "./markdown": "./dist/markdown.mjs",
+      "./queries": "./dist/queries.mjs",
+      "./renderer": "./dist/renderer.mjs",
       "./services/dialog": "./dist/services/dialog.mjs",
       "./services/logger": "./dist/services/logger.mjs",
       "./services/notifier": "./dist/services/notifier.mjs",
@@ -240,10 +254,6 @@
       "./widgets/box": "./dist/widgets/box.mjs",
       "./widgets/button": "./dist/widgets/button.mjs",
       "./widgets/code": "./dist/widgets/code.mjs",
-      "./widgets/completions": "./dist/widgets/completions/index.mjs",
-      "./widgets/completions/actions": "./dist/widgets/completions/actions.mjs",
-      "./widgets/completions/files": "./dist/widgets/completions/files.mjs",
-      "./widgets/completions/github": "./dist/widgets/completions/github.mjs",
       "./widgets/diff": "./dist/widgets/diff.mjs",
       "./widgets/divider": "./dist/widgets/divider.mjs",
       "./widgets/doc": "./dist/widgets/doc.mjs",

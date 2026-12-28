@@ -1,11 +1,11 @@
 import type { Match, SearchItem } from "../../../src/search/index.ts"
 import type { CompletionSource } from "../../../src/widgets/autocomplete.ts"
-import type { GithubItem } from "../../../src/widgets/completions/github.ts"
+import type { GithubItem } from "../../../src/widgets/completion/github.ts"
 
 import { describe, expect, test, vi } from "vitest"
 import { unwrap } from "../../../src/index.ts"
 import { Matcher } from "../../../src/search/index.ts"
-import { githubSource } from "../../../src/widgets/completions/github.ts"
+import { githubSource } from "../../../src/widgets/completion/github.ts"
 
 const match = <T extends SearchItem = SearchItem>(q: string): Match<T> => {
   const matcher = new Matcher<T>()

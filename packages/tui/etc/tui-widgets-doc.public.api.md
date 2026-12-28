@@ -8,7 +8,7 @@
 export class Doc extends Node<DocState> {
     constructor(state: DocState);
     // (undocumented)
-    protected _render(ctx: RenderCtx): string[];
+    protected _render(ctx: RenderCtx): Promise<string[]>;
 }
 
 // @public (undocumented)
@@ -17,7 +17,7 @@ export function doc(state: DocState): Doc;
 // @public (undocumented)
 export interface DocState extends StyleState {
     // (undocumented)
-    doc: Reactive<BufferFragment<EditingObject>>;
+    doc: Reactive<BufferFragment<EditingObject> | string>;
     // (undocumented)
     renderObject?: EditingObjectRenderer;
     // (undocumented)

@@ -1,4 +1,4 @@
-import type { BufferView } from "@zaly/tui"
+import type { BufferView } from "@zaly/tui/edit"
 import type { VimMap, VimMapOptions, VimMapping, VimMode, VimOpt, VimRegister } from "@zaly/tui/vim"
 import type { Plugin } from "../host/plugin.ts"
 

@@ -1,8 +1,8 @@
-import type { TextBuffer } from "../../input/buffer.ts"
+import type { TextBuffer } from "../../edit/buffer.ts"
 import type { VimTarget } from "../core/state.ts"
 import type { InsertChange, OperatorChange } from "./change.ts"
 
-import { clearAutoIndent, newlineRevision } from "../../input/edit-events.ts"
+import { clearAutoIndent, newlineRevision } from "../../edit/edit-events.ts"
 import { invokeAction } from "../core/command.ts"
 import { insertionEdit, applyInsertion } from "./change.ts"
 

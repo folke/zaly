@@ -1,8 +1,6 @@
 import type { BashTool } from "@zaly/agent"
 import type { ComposerFormatCtx, ComposerPlugin, ComposerSubmitCtx } from "../composer.ts"
 
-import { codeToAnsi, shikiTheme } from "@zaly/tui"
-
 const bashCmdRe = () => /^(\s*!!?\s*)(.*)$/s
 
 export class BashComposer implements ComposerPlugin {
@@ -16,6 +14,7 @@ export class BashComposer implements ComposerPlugin {
     const s = ctx.style
     const prefix = bashMatch[1]
     const command = bashMatch[2]
+    const { codeToAnsi, shikiTheme } = await import("@zaly/tui")
     value = await codeToAnsi(command, "bash", { theme: shikiTheme(s.theme) })
     return `${s.divider(prefix)}${value}`
   }

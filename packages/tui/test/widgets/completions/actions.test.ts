@@ -6,7 +6,7 @@ import { describe, expect, test, vi } from "vitest"
 import { unwrap } from "../../../src/index.ts"
 import { Actions } from "../../../src/input/actions.ts"
 import { Matcher } from "../../../src/search/index.ts"
-import { actionsSource } from "../../../src/widgets/completions/actions.ts"
+import { actionsSource } from "../../../src/widgets/completion/actions.ts"
 
 const match = <T extends SearchItem = SearchItem>(q: string): Match<T> => {
   const matcher = new Matcher<T>()

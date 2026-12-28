@@ -1,6 +1,6 @@
 import type { FindOptions } from "@zaly/shared/find"
 import type { Progressive } from "../../core/reactive.ts"
-import type { EditingObjectRenderer } from "../../input/edit.ts"
+import type { EditingObjectRenderer } from "../../edit/edit.ts"
 import type { AcceptFn, CompletionSource } from "../autocomplete.ts"
 import type { PickerItem } from "../picker.ts"
 

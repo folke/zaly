@@ -1,7 +1,14 @@
+import type { Harness } from "./harness.ts"
+
 import { describe, expect, test } from "vitest"
 import { Dialog } from "../../src/services/dialog.ts"
 import { Input, input } from "../../src/widgets/input.ts"
 import { makeHarness } from "./harness.ts"
+
+async function opened(h: Harness): Promise<void> {
+  await new Promise<void>((resolve) => h.renderer.overlay.once("render-node", () => resolve()))
+  await h.flush()
+}
 
 describe("Prompt", () => {
   test("submits a separate input without changing the composer or its attachments", async () => {
@@ -12,9 +19,10 @@ describe("Prompt", () => {
     const prompt = new Dialog(h.renderer.overlay)
     try {
       const answer = prompt.input({ prompt: "Your name?", default: "Folke" })
-      await h.flush()
+      await opened(h)
       const editor = h.renderer.input.focused
       expect(editor).toBeInstanceOf(Input)
+      expect(editor).not.toBe(composer)
       if (!(editor instanceof Input)) throw new Error("Prompt input is not focused")
       editor.actions["input.submit"]()
       expect(await answer).toBe("Folke")
@@ -34,7 +42,7 @@ describe("Prompt", () => {
     const value = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join("\n")
     try {
       const answer = prompt.input({ prompt: "Edit text", default: value })
-      await h.flush()
+      await opened(h)
       const editor = h.renderer.input.focused
       if (!(editor instanceof Input)) throw new Error("Prompt input is not focused")
       expect(editor.state.maxHeight).toBe(8)
@@ -63,7 +71,7 @@ describe("Prompt", () => {
           yes: "Continue",
           no: "Keep everything",
         })
-        await h.flush()
+        await opened(h)
         expect(h.viewport().join("\n")).toContain("Continue")
         expect(h.viewport().join("\n")).toContain("Keep everything")
         const node = h.renderer.overlay.active[0]
@@ -82,7 +90,7 @@ describe("Prompt", () => {
     const prompt = new Dialog(h.renderer.overlay)
     try {
       const answer = prompt[method]("Question")
-      await h.flush()
+      await opened(h)
       h.renderer.overlay.active[0].action("overlay.close")
       expect(await answer).toBeUndefined()
       await h.flush()
@@ -98,7 +106,7 @@ describe("Prompt", () => {
     const controller = new AbortController()
     try {
       const answer = prompt.confirm({ prompt: "Continue?", signal: controller.signal })
-      await h.flush()
+      await opened(h)
       expect(h.renderer.overlay.active).toHaveLength(1)
       controller.abort()
       expect(await answer).toBeUndefined()
@@ -117,7 +125,7 @@ describe("Prompt", () => {
     const prompt = new Dialog(h.renderer.overlay)
     try {
       const answer = prompt.confirm({ prompt: "Continue?", default: false })
-      await h.flush()
+      await opened(h)
       const node = h.renderer.overlay.active[0]
       node.action("confirm.toggle")
       node.action("confirm.submit")

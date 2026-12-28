@@ -1,13 +1,13 @@
 import { expect, test } from "vitest"
-import { TextBuffer } from "../../src/input/buffer.ts"
+import { TextBuffer } from "../../src/edit/buffer.ts"
 import {
   bufferLines,
   documentText,
   joinFragments,
   sliceFragment,
   textFragment,
-} from "../../src/input/document.ts"
-import { BufferView } from "../../src/input/view.ts"
+} from "../../src/edit/document.ts"
+import { BufferView } from "../../src/edit/view.ts"
 
 const plain = (text: string) =>
   text.split("\n").map((part) => (part ? [{ text: part, type: "text" }] : []))

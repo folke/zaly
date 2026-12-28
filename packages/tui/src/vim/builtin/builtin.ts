@@ -1,7 +1,7 @@
 import type { Vim } from "../vim.ts"
 
-import { recordAutoIndent } from "../../input/edit-events.ts"
-import { prepareOpenLine } from "../../input/edit.ts"
+import { recordAutoIndent } from "../../edit/edit-events.ts"
+import { prepareOpenLine } from "../../edit/edit.ts"
 import { lineRange } from "../positions.ts"
 import { motion, object } from "./adapters.ts"
 import { lowerCase, upperCase, toggleCase, tilde, caseLine } from "./case.ts"

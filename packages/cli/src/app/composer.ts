@@ -7,16 +7,12 @@ import type { CompletionSource } from "@zaly/tui/widgets/autocomplete"
 import type { Input, InputValue } from "@zaly/tui/widgets/input"
 import type { App } from "./app.ts"
 
-import { toAccessor } from "@zaly/tui"
-import { renderFileRef } from "@zaly/tui/widgets/completions"
+import { renderFileRef } from "@zaly/tui/completion/files"
 import { input } from "@zaly/tui/widgets/input"
 import { ActionsComposer } from "./composer/actions.ts"
 import { BashComposer } from "./composer/bash.ts"
 import { FilesComposer } from "./composer/files.ts"
-import { persistHistory } from "./composer/history.ts"
 import { MessageComposer } from "./composer/message.ts"
-
-export type { FileRef } from "./composer/files.ts"
 
 export type ComposerCtx = {
   cwd?: string
@@ -158,7 +154,7 @@ export class Composer {
       },
       format: (value, ctx) => this.format(value, ctx),
       history: this.#app.config.state.$.inputHistory ?? [],
-      maxHeight: toAccessor(() => Math.max(1, Math.floor(this.#app.renderer.terminal.rows / 3))),
+      maxHeight: () => Math.max(1, Math.floor(this.#app.renderer.terminal.rows / 3)),
       placeholder: " Ask zaly anything… (/ for actions)",
       renderObject: renderFileRef,
       validate: (value: string) => this.validate(value),
@@ -169,6 +165,7 @@ export class Composer {
       })
       .on("history", ({ added }) =>
         this.#app.config.state.update(async (s) => {
+          const { persistHistory } = await import("./composer/history.ts")
           const entry = await persistHistory(added, this.#app.config.state.dir)
           const history = [...(s?.inputHistory ?? []), entry].slice(-100)
           ret.history = history

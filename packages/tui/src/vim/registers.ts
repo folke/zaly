@@ -1,9 +1,9 @@
 import type { MaybePromise } from "@zaly/shared"
-import type { BufferFragment } from "../input/document.ts"
-import type { BufferView } from "../input/view.ts"
+import type { BufferFragment } from "../edit/document.ts"
+import type { BufferView } from "../edit/view.ts"
 
 import { normalizeEol } from "@zaly/shared/text"
-import { documentText } from "../input/document.ts"
+import { documentText } from "../edit/document.ts"
 
 export type VimRegister = { text: string; linewise: boolean; fragment?: BufferFragment }
 export type VimClipboard = {

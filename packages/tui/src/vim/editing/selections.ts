@@ -1,4 +1,4 @@
-import type { TextBuffer } from "../../input/buffer.ts"
+import type { TextBuffer } from "../../edit/buffer.ts"
 import type { VimTarget, OffsetRange } from "../core/state.ts"
 import type { VimContext } from "../types.ts"
 import type { ChangeTarget, VisualExtent } from "./change.ts"

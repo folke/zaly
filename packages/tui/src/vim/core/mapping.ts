@@ -1,9 +1,9 @@
-import type { TextBuffer } from "../../input/buffer.ts"
+import type { TextBuffer } from "../../edit/buffer.ts"
 import type { ChangeTarget } from "../editing/change.ts"
 import type { VimContext, VimMap, VimRange, VimResult } from "../types.ts"
 import type { VimTarget, OffsetRange, CommandInvocation } from "./state.ts"
 
-import { newlineRevision } from "../../input/edit-events.ts"
+import { newlineRevision } from "../../edit/edit-events.ts"
 import { lineRange, normalPosition } from "../positions.ts"
 import { beginCommand, commandResult, finishCommand } from "./command.ts"
 import { compatibleResult } from "./compat.ts"

@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { expect, test, vi } from "vitest"
 import { createCtx } from "../../tui/src/core/ctx.ts"
 import { fileUrl, hyperlink } from "../../tui/src/style/ansi.ts"
-import { filesSource, renderFileRef } from "../../tui/src/widgets/completions/files.ts"
+import { filesSource, renderFileRef } from "../../tui/src/widgets/completion/files.ts"
 import { doc } from "../../tui/src/widgets/doc.ts"
 import { createComposer } from "../src/app/composer.ts"
 import { userMessage } from "../src/app/widgets/user.ts"
@@ -64,7 +64,9 @@ for (const name of ["40 questions.md", "comma, semicolon; unicode-é.md", "liter
       expect(rendered.join("\n")).toContain(
         ctx.style.mdLink(hyperlink(fileUrl(join(h.dir, name)), `@${name}`))
       )
-      const messageRows = await userMessage({ message: saved, renderObject: renderFileRef }).render(ctx)
+      const messageRows = await userMessage({ message: saved, renderObject: renderFileRef }).render(
+        ctx
+      )
       expect(messageRows.join("\n")).toContain(fileUrl(join(h.dir, name)))
     } finally {
       await h.dispose()

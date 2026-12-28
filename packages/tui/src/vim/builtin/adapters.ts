@@ -1,4 +1,4 @@
-import type { TextBuffer } from "../../input/buffer.ts"
+import type { TextBuffer } from "../../edit/buffer.ts"
 import type { VimContext, VimMotionResult, VimOperator, VimRange } from "../types.ts"
 
 export type OffsetRange = { start: number; end: number; linewise?: boolean; finalEmpty?: boolean }

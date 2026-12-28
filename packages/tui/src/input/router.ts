@@ -1,8 +1,8 @@
 import type { Node } from "../core/node.ts"
+import type { BufferPosition, BufferSelection } from "../edit/buffer.ts"
+import type { InputControllerFactory } from "../edit/controller.ts"
 import type { Input } from "../widgets/input.ts"
 import type { Actions } from "./actions.ts"
-import type { BufferPosition, BufferSelection } from "./buffer.ts"
-import type { InputControllerFactory } from "./controller.ts"
 import type { InputEvent, MouseEvent, TerminalResponseEvent } from "./decoder.ts"
 import type { KeyEvent, KeyPattern } from "./keys.ts"
 

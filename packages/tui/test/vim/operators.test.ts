@@ -1,8 +1,8 @@
 import type { VimOptions, VimOperator } from "../../src/vim/types.ts"
 
 import { afterEach, expect, test, vi } from "vitest"
-import { graphemes, TextBuffer } from "../../src/input/buffer.ts"
-import { BufferView } from "../../src/input/view.ts"
+import { graphemes, TextBuffer } from "../../src/edit/buffer.ts"
+import { BufferView } from "../../src/edit/view.ts"
 import { Vim, vimKeys } from "../../src/vim/index.ts"
 
 const buffers: TextBuffer[] = []

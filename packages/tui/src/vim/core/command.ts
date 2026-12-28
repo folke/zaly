@@ -2,7 +2,7 @@ import type { RoutedKey } from "../../input/router.ts"
 import type { VimContext, VimMap, VimMapping, VimResult } from "../types.ts"
 import type { CommandInput, VimCommand, VimTarget } from "./state.ts"
 
-import { graphemes } from "../../input/buffer.ts"
+import { graphemes } from "../../edit/graphemes.ts"
 import { commandApi } from "../api.ts"
 import { compatibleResult } from "./compat.ts"
 

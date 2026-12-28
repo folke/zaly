@@ -18,6 +18,8 @@ export class Dialog {
     // (undocumented)
     confirm(props: ConfirmProps | string): Promise<boolean | undefined>;
     // (undocumented)
+    get deps(): DialogDeps;
+    // (undocumented)
     input(props: InputProps | string): Promise<string | undefined>;
     // (undocumented)
     overlay<T extends WidgetFactory>(w: T, opts?: Partial<OverlayState>): Overlay<[NodeOf<T>]>;

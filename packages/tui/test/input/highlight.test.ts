@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest"
 import { createRoot, effect } from "../../src/core/reactive.ts"
-import { TextBuffer } from "../../src/input/buffer.ts"
-import { BufferView } from "../../src/input/view.ts"
+import { TextBuffer } from "../../src/edit/buffer.ts"
+import { BufferView } from "../../src/edit/view.ts"
 
 const range = { start: { line: 0, column: 1 }, end: { line: 0, column: 3 } }
 afterEach(() => vi.useRealTimers())

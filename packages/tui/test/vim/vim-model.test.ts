@@ -2,8 +2,8 @@ import type { RoutedKey } from "../../src/input/router.ts"
 
 import { afterEach, expect, test, vi } from "vitest"
 import { effect } from "../../src/core/reactive.ts"
-import { TextBuffer } from "../../src/input/buffer.ts"
-import { BufferView } from "../../src/input/view.ts"
+import { TextBuffer } from "../../src/edit/buffer.ts"
+import { BufferView } from "../../src/edit/view.ts"
 import { Vim, vimKeys } from "../../src/vim/index.ts"
 
 afterEach(() => vi.useRealTimers())
