@@ -1,9 +1,6 @@
-import type { GeneratedShikiTheme } from "../../src/shiki/types.ts"
-
 import { describe, expect, test } from "vitest"
 import { shiki } from "../../src/shiki/api.ts"
-import { ShikiWorkerClient } from "../../src/shiki/client.ts"
-import { shikiTheme } from "../../src/shiki/theme.ts"
+import { DEFAULT_SHIKI_THEME, resolveShikiTheme, shikiKey } from "../../src/shiki/theme.ts"
 import { openAnsi } from "../../src/style/ansi.ts"
 import { resolveAnsiStyle } from "../../src/style/style.ts"
 import { defaultTheme, loadTheme } from "../../src/themes/registry.ts"
@@ -11,40 +8,66 @@ import { terminalTheme } from "../../src/themes/system.ts"
 
 const system = terminalTheme()
 
-describe("highlighting selection", () => {
-  test("auto preserves a theme's bundled counterpart", () => {
-    expect(shikiTheme(defaultTheme)).toBe(defaultTheme.shiki)
+// Direct engine tests use the internal wire representation. Public callers pass Theme or a name.
+const palette = (theme: typeof system) => resolveShikiTheme(theme).theme
+
+describe("highlighting identity", () => {
+  test("a theme's bundled counterpart has the same identity as the bundled name", () => {
+    expect(resolveShikiTheme(defaultTheme)).toEqual({
+      key: `theme:${defaultTheme.shiki}`,
+      theme: defaultTheme.shiki,
+    })
+    expect(resolveShikiTheme({ ...system, shiki: "github-light" })).toEqual(
+      resolveShikiTheme("github-light")
+    )
+  })
+
+  test("omitting the theme uses the explicit default's identity", () => {
+    expect(shikiKey({ code: "true", lang: "typescript" })).toBe(
+      shikiKey({ code: "true", lang: "typescript", theme: DEFAULT_SHIKI_THEME })
+    )
   })
 
   test("auto generates for system and custom themes without a counterpart", () => {
-    expect(typeof shikiTheme(system)).toBe("object")
-    expect(typeof shikiTheme({ ...defaultTheme, shiki: undefined })).toBe("object")
+    expect(Array.isArray(palette(system))).toBe(true)
+    expect(Array.isArray(palette({ ...defaultTheme, shiki: undefined }))).toBe(true)
+    expect(resolveShikiTheme({ ...system, shiki: undefined }).key).toBe(
+      resolveShikiTheme({ ...system, shiki: "auto" }).key
+    )
   })
 
-  test("explicit selections override the theme's counterpart", () => {
-    expect(shikiTheme(defaultTheme, "github-light")).toBe("github-light")
-    expect(shikiTheme(system, "github-light")).toBe("github-light")
-    expect(shikiTheme({ ...system, shiki: "github-dark" })).toBe("github-dark")
+  test("generated palettes resolve semantic styles and are cached per snapshot", () => {
+    const generated = resolveShikiTheme(system)
+    expect(generated.theme).toContainEqual(resolveAnsiStyle("syntaxString", system))
+    expect(generated.theme).toContainEqual(resolveAnsiStyle("comment", system))
+    expect(resolveShikiTheme(system)).toBe(generated)
   })
 
-  test("generated themes resolve semantic styles including attributes", () => {
-    const generated = shikiTheme(system) as GeneratedShikiTheme
-    expect(generated.styles).toContainEqual(resolveAnsiStyle("syntaxString", system))
-    expect(generated.styles).toContainEqual(resolveAnsiStyle("comment", system))
-    expect(shikiTheme(system)).toBe(generated)
+  test("same-ID snapshots change identity when syntax colors or attributes change", () => {
+    const request = { code: "true", lang: "typescript", theme: system }
+    const key = shikiKey(request)
+    expect(shikiKey({ ...request, theme: { ...system, syntaxBoolean: "cyan" } })).not.toBe(key)
+    expect(shikiKey({ ...request, theme: { ...system, comment: { italic: false } } })).not.toBe(key)
+    expect(shikiKey({ ...request, code: "false" })).not.toBe(key)
+    expect(shikiKey({ ...request, lang: "javascript" })).not.toBe(key)
   })
 
-  test("cache keys change with colors, attributes and source", () => {
-    const client = new ShikiWorkerClient()
-    const request = { code: "true", lang: "typescript", theme: shikiTheme(system) }
-    const key = client.key(request)
-    expect(
-      client.key({ ...request, theme: shikiTheme({ ...system, syntaxBoolean: "cyan" }) })
-    ).not.toBe(key)
-    expect(
-      client.key({ ...request, theme: shikiTheme({ ...system, comment: { italic: false } }) })
-    ).not.toBe(key)
-    expect(client.key({ ...request, code: "false" })).not.toBe(key)
+  test("UI-only changes and display identity do not invalidate generated highlighting", () => {
+    expect(resolveShikiTheme({ ...system, id: "custom", name: "Renamed", border: "red" }).key).toBe(
+      resolveShikiTheme(system).key
+    )
+  })
+
+  test("style property order does not affect identity", () => {
+    expect(resolveShikiTheme({ ...system, comment: { italic: true, bold: true } }).key).toBe(
+      resolveShikiTheme({ ...system, comment: { bold: true, italic: true } }).key
+    )
+  })
+
+  test("bundled highlighting ignores the UI theme's syntax slots", () => {
+    expect(resolveShikiTheme({ ...defaultTheme, syntaxString: "red" }).key).toBe(
+      resolveShikiTheme(defaultTheme).key
+    )
   })
 })
 
@@ -53,7 +76,7 @@ describe("generated highlighting", () => {
     const result = await shiki.highlight(
       'const message = "hello"; // comment',
       "typescript",
-      shikiTheme(system)
+      palette(system)
     )
     expect(result).toContain(openAnsi({ fg: "green" }))
     expect(result).toContain(openAnsi(resolveAnsiStyle("comment", system)))
@@ -63,7 +86,7 @@ describe("generated highlighting", () => {
 
   test("uses resolved RGB syntax slots without replacing the code background", async () => {
     const theme = { ...system, syntaxString: "#123456" as const }
-    const result = await shiki.highlight('"hello"', "typescript", shikiTheme(theme))
+    const result = await shiki.highlight('"hello"', "typescript", palette(theme))
     expect(result).toContain(openAnsi({ fg: "#123456" }))
     expect(result).not.toContain("48;2;")
   })
@@ -71,22 +94,22 @@ describe("generated highlighting", () => {
   test("theme changes do not reuse previous syntax colors", async () => {
     const first = { ...system, syntaxString: "#123456" as const }
     const second = { ...system, syntaxString: "#abcdef" as const }
-    const a = await shiki.highlight('"hello"', "typescript", shikiTheme(first))
-    const b = await shiki.highlight('"hello"', "typescript", shikiTheme(second))
+    const a = await shiki.highlight('"hello"', "typescript", palette(first))
+    const b = await shiki.highlight('"hello"', "typescript", palette(second))
     expect(a).toContain(openAnsi({ fg: "#123456" }))
     expect(b).toContain(openAnsi({ fg: "#abcdef" }))
     expect(b).not.toContain(openAnsi({ fg: "#123456" }))
   })
 
   test("switching between generated and bundled themes uses the requested theme", async () => {
-    const generated = await shiki.highlight('"hello"', "typescript", shikiTheme(system))
+    const generated = await shiki.highlight('"hello"', "typescript", palette(system))
     const bundled = await shiki.highlight('"hello"', "typescript", "github-dark")
     expect(bundled).not.toBe(generated)
     expect(bundled).toContain("38;2;")
-    expect(await shiki.highlight('"hello"', "typescript", shikiTheme(system))).toBe(generated)
+    expect(await shiki.highlight('"hello"', "typescript", palette(system))).toBe(generated)
   })
 
   test("themes loaded through the registry preserve auto generation", async () => {
-    expect(typeof shikiTheme(await loadTheme("system"))).toBe("object")
+    expect(Array.isArray(palette(await loadTheme("system")))).toBe(true)
   })
 })

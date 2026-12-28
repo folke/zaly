@@ -1,12 +1,12 @@
 import type { AnsiStyle, HexColor } from "../style/types.ts"
-import type { ShikiLanguage, ShikiTheme, ShikiThemeInput } from "./types.ts"
+import type { ShikiLanguage, ShikiTheme, ShikiWorkerTheme } from "./types.ts"
 
 import { createHighlighterCore } from "shiki/core"
 import { createOnigurumaEngine } from "shiki/engine/oniguruma"
 import { bundledLanguages as bundled } from "shiki/langs"
 import { isShikiLang, isShikiTheme } from "../schemas/shiki.ts"
 import { openAnsi, RESET } from "../style/ansi.ts"
-import { syntaxScopes } from "./theme.ts"
+import { DEFAULT_SHIKI_THEME, syntaxScopes } from "./theme.ts"
 
 export type AnsiHighlighter = (code: string, lang?: string) => string
 
@@ -17,7 +17,7 @@ export type ShikiStatus =
 type L = ShikiLanguage
 type T = ShikiTheme
 
-const THEME: ShikiTheme = "tokyo-night"
+const THEME = DEFAULT_SHIKI_THEME
 
 // See: https://github.com/shikijs/vscode-textmate/blob/19dc9b889aa47df91027e857cdad518760b5a026/src/theme.ts#L326
 // oxlint-disable-next-line sort-keys
@@ -97,7 +97,7 @@ class Shiki {
     await this.#loading
   }
 
-  async highlight(code: string, lang: string, theme: ShikiThemeInput = THEME) {
+  async highlight(code: string, lang: string, theme: ShikiWorkerTheme = THEME) {
     const generated = typeof theme === "object" ? theme : undefined
     const name = typeof theme === "string" ? theme : "zaly-syntax"
     await this.load(lang, generated ? [] : [name])
@@ -114,7 +114,7 @@ class Shiki {
       for (const token of line) {
         const text = token.content
         const style: AnsiStyle = generated
-          ? { ...generated.styles[Number.parseInt((token.color ?? t.fg).slice(1), 16) - 1] }
+          ? { ...generated[Number.parseInt((token.color ?? t.fg).slice(1), 16) - 1] }
           : {
               bg: token.bgColor as HexColor | undefined,
               fg: (token.color ?? t.fg) as HexColor | undefined,

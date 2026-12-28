@@ -4,8 +4,8 @@ import type { State } from "../core/state.ts"
 import type { WrapMode } from "../layout/text.ts"
 import type { MarkdownRenderer } from "../markdown/renderer.ts"
 import type { MdOptions } from "../markdown/types.ts"
-import type { ShikiThemeInput } from "../shiki/types.ts"
 import type { AnyStyle } from "../style/types.ts"
+import type { Theme } from "../themes/types.ts"
 import type { Image } from "./image.ts"
 import type { TextContent } from "./text.ts"
 
@@ -14,9 +14,8 @@ import { Node } from "../core/node.ts"
 import { createAsync, signal, unwrap, useContext } from "../core/reactive.ts"
 import { RenderContext } from "../core/render.ts"
 import { calcLayout, expandTabs, formatLines, formatText } from "../layout/text.ts"
-import { shikiWorker } from "../shiki/client.ts"
 import { codeToAnsi } from "../shiki/shiki.ts"
-import { shikiTheme } from "../shiki/theme.ts"
+import { resolveShikiTheme, shikiKey } from "../shiki/theme.ts"
 import { textContent } from "./text.ts"
 
 export interface MarkdownState {
@@ -45,7 +44,8 @@ type ShikiCode = {
   key: string
   code: string
   lang: string
-  theme?: ShikiThemeInput
+  theme?: Theme
+  themeKey: string
   inflight?: Promise<string>
   ac?: AbortController
   result?: string
@@ -68,6 +68,10 @@ export class Markdown extends Node<MarkdownState> {
 
   constructor(state: State<MarkdownState>) {
     super(state)
+    this.on("unmount", () => {
+      for (const request of this.#code.values()) request.ac?.abort()
+      this.#code.clear()
+    })
 
     const context = useContext(RenderContext)
     this.#images = context?.images
@@ -75,7 +79,9 @@ export class Markdown extends Node<MarkdownState> {
     this.#worker = createAsync(
       async () => {
         const update = this.#update.get() // track
-        const todo = [...this.#code.values()].filter((c) => c.gen === this.#gen && !c.result)
+        const todo = [...this.#code.values()].filter(
+          (c) => c.gen === this.#gen && c.result === undefined
+        )
         if (!todo.length) return update // nothing to do, skip
         await Promise.all(
           todo.map(async (req) => {
@@ -102,24 +108,25 @@ export class Markdown extends Node<MarkdownState> {
   /** Find a highlighted result for a prefix of `code` in the cache. This
    * handles streaming updates where the full code block isn't available yet
    * and prevents flashing un-highlighted text on each update. */
-  #streamingHighlight(code: string, lang: string, theme?: ShikiThemeInput) {
+  #streamingHighlight(code: string, lang: string, themeKey: string) {
     let ret: ShikiCode | undefined
     for (const c of this.#code.values()) {
-      if (!c.result || c.lang !== lang || c.theme !== theme) continue
+      if (c.result === undefined || c.lang !== lang || c.themeKey !== themeKey) continue
       if (code.startsWith(c.code) && c.code.length > (ret?.code.length ?? 0)) ret = c
     }
     if (ret) ret.gen = this.#gen // bump gen to keep it alive in cache
-    return ret?.result ? ret.result + code.slice(ret.code.length) : code
+    return ret ? ret.result! + code.slice(ret.code.length) : code
   }
 
-  #highlight(code: string, lang?: string, theme?: ShikiThemeInput): string {
+  #highlight(code: string, lang?: string, theme?: Theme): string {
     if (!lang) return code
-    const key = shikiWorker.key({ code, lang, theme })
+    const key = shikiKey({ code, lang, theme })
+    const themeKey = resolveShikiTheme(theme).key
     const ret = this.#code.get(key)
     if (ret) ret.gen = this.#gen // bump gen to keep it alive in cache
-    if (ret?.result) return ret.result
-    else if (!ret) this.#code.set(key, { code, gen: this.#gen, key, lang, theme })
-    return this.#streamingHighlight(code, lang, theme)
+    if (ret?.result !== undefined) return ret.result
+    else if (!ret) this.#code.set(key, { code, gen: this.#gen, key, lang, theme, themeKey })
+    return this.#streamingHighlight(code, lang, themeKey)
   }
 
   protected async _render(ctx: RenderCtx): Promise<string[]> {
@@ -138,7 +145,7 @@ export class Markdown extends Node<MarkdownState> {
       formatted = await this.#renderer.render(source, {
         ...ctx,
         cwd: unwrap(this.state.cwd),
-        highlight: (code, lang) => this.#highlight(code, lang, shikiTheme(ctx.style.theme)),
+        highlight: (code, lang) => this.#highlight(code, lang, ctx.style.theme),
         images: unwrap(this.#images) ?? true,
       })
 
@@ -146,7 +153,7 @@ export class Markdown extends Node<MarkdownState> {
       for (const [k, c] of this.#code.entries())
         if (c.gen !== this.#gen) {
           c.ac?.abort()
-          if (c.result !== undefined) this.#code.delete(k)
+          this.#code.delete(k)
         }
 
       // Trigger the worker if needed

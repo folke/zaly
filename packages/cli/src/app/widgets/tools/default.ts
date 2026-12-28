@@ -1,7 +1,7 @@
 import type { FileTool } from "@zaly/agent"
 import type { Tool } from "@zaly/ai"
 import type { ToolProps } from "@zaly/plugin"
-import type { ShikiLanguage } from "@zaly/tui"
+import type { ShikiLanguage } from "@zaly/tui/shiki"
 import type { WrapMode } from "@zaly/tui/text"
 import type { LogState } from "@zaly/tui/widgets/log"
 import type { ToolRenderer } from "./registry.ts"

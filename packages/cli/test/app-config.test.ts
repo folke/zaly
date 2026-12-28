@@ -1,4 +1,4 @@
-import type { ShikiSelection } from "@zaly/tui"
+import type { ShikiSelection } from "@zaly/tui/shiki"
 import type { App } from "../src/app/app.ts"
 
 import { searchRegistry } from "@zaly/agent"

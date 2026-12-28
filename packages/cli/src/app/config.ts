@@ -424,7 +424,7 @@ export async function editConfig(app: App, opts: { scope?: "user" | "project" } 
       name: "Shiki Theme",
       prop: ["ui", "shiki"],
       async toggle() {
-        const { shikiThemes } = await import("@zaly/tui")
+        const { shikiThemes } = await import("@zaly/tui/shiki")
         const themes = await shikiThemes()
         const choices = [
           {

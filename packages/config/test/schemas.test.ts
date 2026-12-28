@@ -1,4 +1,4 @@
-import { shikiThemes } from "@zaly/tui"
+import { shikiThemes } from "@zaly/tui/shiki"
 import { expect, test, vi } from "vitest"
 import configSchema from "../assets/schemas/config.schema.json" with { type: "json" }
 import { resolvePermissions } from "../src/permissions.ts"

@@ -9,7 +9,6 @@ import { createAsync, memo, unwrap, useContext } from "../core/reactive.ts"
 import { RenderContext } from "../core/render.ts"
 import { formatLines } from "../layout/text.ts"
 import { codeToAnsi } from "../shiki/shiki.ts"
-import { shikiTheme } from "../shiki/theme.ts"
 import { box } from "./box.ts"
 import { show } from "./show.ts"
 import { text } from "./text.ts"
@@ -85,7 +84,7 @@ export const code = widget((props: State<CodeState>) => {
       const l = lang()
       if (!l || !syntax) return source
       return await codeToAnsi(source, l, {
-        theme: context ? shikiTheme(context.style().theme) : undefined,
+        theme: context?.style().theme,
       })
     },
     { initialValue: plain() }

@@ -14,8 +14,8 @@ export class BashComposer implements ComposerPlugin {
     const s = ctx.style
     const prefix = bashMatch[1]
     const command = bashMatch[2]
-    const { codeToAnsi, shikiTheme } = await import("@zaly/tui")
-    value = await codeToAnsi(command, "bash", { theme: shikiTheme(s.theme) })
+    const { codeToAnsi } = await import("@zaly/tui/shiki")
+    value = await codeToAnsi(command, "bash", { theme: s.theme })
     return `${s.divider(prefix)}${value}`
   }
 

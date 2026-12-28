@@ -1,8 +1,5 @@
 import type { ShikiLanguage, ShikiOpts, ShikiTheme } from "./types.ts"
 
-import { hasColors } from "@zaly/shared/env"
-import { isShikiLang } from "../schemas/shiki.ts"
-
 /** List bundled highlighting themes without loading their color definitions. */
 export async function shikiThemes() {
   const { bundledThemesInfo } = await import("shiki/themes")
@@ -13,8 +10,12 @@ export async function shikiThemes() {
 }
 
 export async function codeToAnsi(code: string, lang: string, opts?: ShikiOpts): Promise<string> {
+  const [{ hasColors }, { isShikiLang }] = await Promise.all([
+    import("@zaly/shared/env"),
+    import("../schemas/shiki.ts"),
+  ])
   if (!hasColors || !lang || !isShikiLang(lang)) return code
-  const { shikiWorker } = await import("../shiki/client.ts")
+  const { shikiWorker } = await import("./client.ts")
   const ret = await shikiWorker.highlight(code, lang, opts)
   return ret.value
 }

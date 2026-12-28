@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { afterEach, describe, expect, test } from "vitest"
 import { bunExecutable } from "../../../dev/test/helpers/runtimes.ts"
 import { shiki } from "../../src/shiki/api.ts"
-import { shikiTheme } from "../../src/shiki/theme.ts"
+import { resolveShikiTheme } from "../../src/shiki/theme.ts"
 import { openAnsi } from "../../src/style/ansi.ts"
 import { loadTheme } from "../../src/themes/registry.ts"
 
@@ -68,7 +68,11 @@ describe("iTerm2 theme generation", () => {
       expect(theme.name).toBe(name)
       expect(theme.appearance).toBe(appearance)
       expect(theme.shiki).toBe("auto")
-      const highlighted = await shiki.highlight('"hello"', "typescript", shikiTheme(theme))
+      const highlighted = await shiki.highlight(
+        '"hello"',
+        "typescript",
+        resolveShikiTheme(theme).theme
+      )
       expect(highlighted).toContain(openAnsi({ fg: "#80ff80" }))
     }
     expect(readFileSync(join(output, "LICENSE"), "utf8")).toBe("Test license\n")

@@ -1,4 +1,4 @@
-import type { ShikiWorkerMessage, ShikiWorkerRequest } from "../../src/shiki/types.ts"
+import type { ShikiWorkerMessage, ShikiWorkerRequest } from "@zaly/tui/shiki"
 
 import { spawnSync } from "node:child_process"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
@@ -7,6 +7,7 @@ import { join } from "node:path"
 import { stripVTControlCharacters } from "node:util"
 import { expect, test } from "vitest"
 import { createWorker } from "../../src/shiki/worker.ts"
+import { defaultTheme } from "../../src/themes/registry.ts"
 
 test("highlights in a native worker started from the test runner", async () => {
   const worker = await createWorker<ShikiWorkerRequest, ShikiWorkerMessage>()
@@ -18,7 +19,7 @@ test("highlights in a native worker started from the test runner", async () => {
         worker.on("message", (message) => {
           if (message.type === "ready") {
             // oxlint-disable-next-line unicorn/require-post-message-target-origin
-            worker.postMessage({ id: 1, key: "test", code, lang: "typescript" })
+            worker.postMessage({ id: 1, code, lang: "typescript" })
           } else resolve(message)
         })
       }
@@ -34,6 +35,7 @@ test("highlights in a native worker started from the test runner", async () => {
 
 test("completes highlighting and exits with an idle worker under Node", () => {
   const clientURL = new URL("../../src/shiki/client.ts", import.meta.url).href
+  const apiURL = import.meta.resolve("@zaly/tui/shiki")
   const dir = mkdtempSync(join(tmpdir(), "zaly-shiki-node-"))
   try {
     const script = join(dir, "highlight.mjs")
@@ -42,13 +44,22 @@ test("completes highlighting and exits with an idle worker under Node", () => {
       `
         import { stripVTControlCharacters } from "node:util"
         import { ShikiWorkerClient } from ${JSON.stringify(clientURL)}
+        import { codeToAnsi } from ${JSON.stringify(apiURL)}
 
         const client = new ShikiWorkerClient({ timeout: 10_000 })
         const result = await client.highlight("const answer = 42", "typescript")
+        const theme = { ...${JSON.stringify(defaultTheme)}, shiki: "auto", syntaxString: "#123456" }
+        const generated = await codeToAnsi('"hello"', "typescript", { theme })
+        const bundled = await codeToAnsi('"hello"', "typescript", { theme: "github-dark" })
+        const overridden = await codeToAnsi('"hello"', "typescript", {
+          theme: { ...theme, shiki: "github-dark" },
+        })
         console.log(JSON.stringify({
           error: result.error,
           plain: stripVTControlCharacters(result.value),
           colored: result.value.includes("\\x1b["),
+          generated: generated.includes("38;2;18;52;86"),
+          overridden: overridden === bundled,
         }))
       `
     )
@@ -63,6 +74,8 @@ test("completes highlighting and exits with an idle worker under Node", () => {
     expect(JSON.parse(result.stdout)).toEqual({
       plain: "const answer = 42",
       colored: true,
+      generated: true,
+      overridden: true,
     })
   } finally {
     rmSync(dir, { force: true, recursive: true })

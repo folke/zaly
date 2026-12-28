@@ -100,6 +100,10 @@
       "bun": "./src/services/picker.ts",
       "default": "./dist/services/picker.mjs"
     },
+    "./shiki": {
+      "bun": "./src/shiki/index.ts",
+      "default": "./dist/shiki.mjs"
+    },
     "./style": {
       "bun": "./src/style/index.ts",
       "default": "./dist/style.mjs"
@@ -245,6 +249,7 @@
       "./services/logger": "./dist/services/logger.mjs",
       "./services/notifier": "./dist/services/notifier.mjs",
       "./services/picker": "./dist/services/picker.mjs",
+      "./shiki": "./dist/shiki.mjs",
       "./style": "./dist/style.mjs",
       "./text": "./dist/text.mjs",
       "./themes": "./dist/themes.mjs",

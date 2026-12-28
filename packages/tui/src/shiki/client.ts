@@ -1,105 +1,157 @@
-import type {
-  ShikiJob,
-  ShikiOpts,
-  ShikiRequest,
-  ShikiResult,
-  ShikiWorkerMessage,
-  ShikiWorkerRequest,
-} from "./types.ts"
+import type { ShikiOpts, ShikiResult, ShikiWorkerMessage, ShikiWorkerRequest } from "./types.ts"
 import type { WorkerInstance } from "./worker.ts"
 
-import { hash, toError } from "@zaly/shared"
+import { toError } from "@zaly/shared"
 import { hasColors } from "@zaly/shared/env"
 import { isShikiLang } from "../schemas/shiki.ts"
-
-function isJob(s: ShikiJob | ShikiResult): s is ShikiJob {
-  return "key" in s && "lang" in s
-}
+import { resolveShikiTheme, shikiKey } from "./theme.ts"
 
 const MAX_CACHE_SIZE = 100
-// Max jobs posted to the worker. Worker still processes serially.
+// The worker processes serially; keep the rest of the queue available for LIFO prioritization.
 const MAX_RUNNING = 2
 const REQUEST_TIMEOUT = 30_000
 
+type Subscriber = Pick<
+  ReturnType<typeof Promise.withResolvers<ShikiResult>>,
+  "resolve" | "reject"
+> & {
+  cleanup: () => void
+}
+
+type Job = {
+  request: ShikiWorkerRequest
+  key: string
+  subscribers: Set<Subscriber>
+  scheduled: boolean
+}
+
 export class ShikiWorkerClient {
   #id = 0
-  #cache = new Map<string, ShikiJob>()
-  #queue = new Map<number, ShikiJob>()
-  #running = new Map<number, ShikiJob>()
-  #results: ShikiResult[] = []
+  #cache = new Map<string, string>()
+  #pending = new Map<string, Job>()
+  #queue = new Map<number, Job>()
+  #running = new Set<number>()
   #timeouts = new Map<number, ReturnType<typeof setTimeout>>()
   #worker?: WorkerInstance<ShikiWorkerRequest, ShikiWorkerMessage>
   #workerPromise?: Promise<WorkerInstance<ShikiWorkerRequest, ShikiWorkerMessage>>
   #timeout: number
-  #updateScheduled: Promise<void> | undefined = undefined
-  #updatePending = false
+  #cancelStart?: (error: Error) => void
+  #generation = 0
+  #updateScheduled = false
 
   constructor(opts: { timeout?: number } = {}) {
     this.#timeout = opts.timeout ?? REQUEST_TIMEOUT
   }
 
-  key(req: ShikiRequest): string {
-    return req.key ?? hash(JSON.stringify([req.lang, req.code, req.theme ?? "default"]))
-  }
-
-  toJob(req: ShikiRequest): ShikiJob | ShikiResult {
-    const id = ++this.#id
-    const key = this.key(req)
-    if (!hasColors) return { error: "terminal does not support colors", id, key, value: req.code }
-    if (!isShikiLang(req.lang))
-      return { error: `unsupported language: ${req.lang}`, id, key, value: req.code }
-    const cached = this.#cache.get(key)
-    if (cached) {
-      this.#cache.delete(key)
-      this.#cache.set(key, cached) // bump to end of LRU
-      return cached
-    }
-    while (this.#cache.size > MAX_CACHE_SIZE) this.#cache.delete(this.#cache.keys().next().value!)
-    const ret: ShikiJob = { ...req, id, key, lang: req.lang, ...Promise.withResolvers() }
-    this.#cache.set(key, ret)
-    return ret
-  }
-
   highlight(code: string, lang: string, opts: ShikiOpts = {}): Promise<ShikiResult> {
-    const req: ShikiRequest = { code, lang, signal: opts.signal, theme: opts.theme }
-    const job = this.toJob(req)
-    if (!isJob(job)) return Promise.resolve(job)
-    if (!job.scheduled) {
-      this.#queue.set(job.id, job)
-      job.signal?.addEventListener("abort", () => this.update(), { once: true })
-      this.update()
+    if (opts.signal?.aborted) return Promise.reject(new Error("Job aborted"))
+    const id = ++this.#id
+    if (!hasColors)
+      return Promise.resolve({ error: "terminal does not support colors", id, value: code })
+    if (!isShikiLang(lang))
+      return Promise.resolve({ error: `unsupported language: ${lang}`, id, value: code })
+
+    const key = shikiKey({ code, lang, theme: opts.theme })
+    const cached = this.#cache.get(key)
+    if (cached !== undefined) {
+      this.#cache.delete(key)
+      this.#cache.set(key, cached)
+      return Promise.resolve({ id, value: cached })
     }
-    return job.promise
+
+    let job = this.#pending.get(key)
+    if (!job) {
+      job = {
+        key,
+        request: { code, id, lang, theme: resolveShikiTheme(opts.theme).theme },
+        scheduled: false,
+        subscribers: new Set(),
+      }
+      this.#pending.set(key, job)
+      this.#queue.set(id, job)
+    }
+    const promise = this.#subscribe(job, opts.signal)
+    this.#update()
+    return promise
   }
 
   dispose(): void {
-    const error = new Error("Shiki worker disposed")
-    this.#rejectAll(error)
+    this.#cache.clear()
+    this.#rejectAll(new Error("Shiki worker disposed"))
   }
 
-  async #request(job: ShikiJob): Promise<void> {
-    job.scheduled = true
-    this.#running.set(job.id, job)
+  #subscribe(job: Job, signal?: AbortSignal): Promise<ShikiResult> {
+    const { promise, resolve, reject } = Promise.withResolvers<ShikiResult>()
+    const abort = () => {
+      subscriber.cleanup()
+      job.subscribers.delete(subscriber)
+      reject(new Error("Job aborted"))
+      if (!job.subscribers.size) {
+        if (this.#pending.get(job.key) === job) this.#pending.delete(job.key)
+        // Running work cannot be interrupted. Drain its response without caching it.
+        if (!job.scheduled) this.#queue.delete(job.request.id)
+      }
+    }
+    const subscriber: Subscriber = {
+      cleanup: () => signal?.removeEventListener("abort", abort),
+      reject,
+      resolve,
+    }
+    job.subscribers.add(subscriber)
+    signal?.addEventListener("abort", abort, { once: true })
+    return promise
+  }
+
+  #update(): void {
+    if (this.#updateScheduled) return
+    this.#updateScheduled = true
+    queueMicrotask(() => {
+      this.#updateScheduled = false
+      if (this.#running.size >= MAX_RUNNING) return
+      const jobs = [...this.#queue.values()]
+        .filter((job) => !job.scheduled)
+        .slice(-(MAX_RUNNING - this.#running.size))
+      for (const job of jobs) {
+        job.scheduled = true
+        this.#running.add(job.request.id)
+        const generation = this.#generation
+        void this.#request(job).catch((error) => {
+          if (generation === this.#generation) this.#fail(error)
+        })
+      }
+    })
+  }
+
+  async #request(job: Job): Promise<void> {
     const worker = await this.#createWorker()
-    const { signal: _s, promise: _prom, resolve: _res, reject: _rej, ...msg } = job
+    if (!this.#queue.has(job.request.id)) return
     const timeout = setTimeout(
       () =>
         this.#fail(
-          new Error(`Shiki worker timed out after ${this.#timeout}ms (${job.lang}, ${job.key})`)
+          new Error(
+            `Shiki worker timed out after ${this.#timeout}ms (${job.request.lang}, ${job.key})`
+          )
         ),
       this.#timeout
     )
-    this.#timeouts.set(job.id, timeout)
+    this.#timeouts.set(job.request.id, timeout)
     // oxlint-disable-next-line unicorn/require-post-message-target-origin
-    worker.postMessage(msg)
+    worker.postMessage(job.request)
   }
 
   async #createWorker(): Promise<WorkerInstance<ShikiWorkerRequest, ShikiWorkerMessage>> {
     if (this.#worker) return this.#worker
+    const generation = this.#generation
     this.#workerPromise ??= (async () => {
       const { createWorker } = await import("./worker.ts")
+      if (generation !== this.#generation) throw new Error("Shiki worker disposed")
       const worker = await createWorker<ShikiWorkerRequest, ShikiWorkerMessage>()
+      if (generation !== this.#generation) {
+        worker.terminate()
+        throw new Error("Shiki worker disposed")
+      }
       const ready = Promise.withResolvers<void>()
+      this.#cancelStart = ready.reject
       let started = false
       const timeout = setTimeout(
         () => ready.reject(new Error(`Shiki worker did not start within ${this.#timeout}ms`)),
@@ -109,106 +161,79 @@ export class ShikiWorkerClient {
         if (event.type === "ready") {
           started = true
           ready.resolve()
-          return
-        }
-        this.#clearTimeout(event.id)
-        this.#running.delete(event.id)
-        this.#results.push(event)
-        this.update()
+        } else if (generation === this.#generation) this.#complete(event)
       })
       worker.on("error", (error) => {
-        if (started) this.#fail(error)
-        else ready.reject(error)
+        if (!started) ready.reject(error)
+        else if (generation === this.#generation) this.#fail(error)
       })
       try {
         await ready.promise
+        if (generation !== this.#generation) throw new Error("Shiki worker disposed")
+        this.#worker = worker
         return worker
       } catch (error) {
         worker.terminate()
         throw error
       } finally {
+        if (this.#cancelStart === ready.reject) this.#cancelStart = undefined
         clearTimeout(timeout)
       }
     })()
-    return (this.#worker = await this.#workerPromise)
+    return this.#workerPromise
   }
 
-  update() {
-    this.#updatePending = true
-    if (this.#updateScheduled) return
-    this.#updateScheduled = (async () => {
-      while (this.#updatePending) {
-        this.#updatePending = false
-        // oxlint-disable-next-line no-await-in-loop
-        await this.#update()
-      }
-    })()
-      .catch((error) => this.#fail(error))
-      .finally(() => {
-        this.#updateScheduled = undefined
-        if (this.#updatePending) this.update()
-      })
-  }
+  #complete(result: ShikiResult): void {
+    const job = this.#queue.get(result.id)
+    if (!job) return
+    this.#queue.delete(result.id)
+    this.#running.delete(result.id)
+    clearTimeout(this.#timeouts.get(result.id))
+    this.#timeouts.delete(result.id)
+    if (this.#pending.get(job.key) === job) this.#pending.delete(job.key)
 
-  async #update() {
-    // Resolve pending results
-    while (this.#results.length) {
-      const result = this.#results.shift()!
-      const job = this.#queue.get(result.id)
-      if (job) {
-        if (result.error) {
-          const error = new Error(result.error)
-          // oxlint-disable-next-line no-console
-          console.error("Shiki highlighting failed:", error)
-          job.reject(error)
-        } else job.resolve(result)
-
-        // oxlint-disable-next-line no-await-in-loop
-        await new Promise((resolve) => setImmediate(resolve)) // yield to event loop between batches
-        this.#queue.delete(job.id)
+    if (result.error) {
+      const error = new Error(result.error)
+      // oxlint-disable-next-line no-console
+      console.error("Shiki highlighting failed:", error)
+      this.#settle(job, error)
+    } else {
+      if (job.subscribers.size) {
+        this.#cache.set(job.key, result.value)
+        while (this.#cache.size > MAX_CACHE_SIZE)
+          this.#cache.delete(this.#cache.keys().next().value!)
       }
+      this.#settle(job, result)
     }
-
-    // Clean up aborted jobs
-    for (const job of this.#queue.values()) {
-      if (job.signal?.aborted && !job.scheduled) {
-        job.reject(new Error("Job aborted"))
-        this.#queue.delete(job.id)
-        this.#cache.delete(job.key)
-      }
-    }
-
-    if (this.#running.size >= MAX_RUNNING || this.#queue.size === 0) return
-
-    // Schedule new jobs up to concurrency limit, prioritizing the most recently requested ones (LIFO)
-    const todo = [...this.#queue.values()]
-      .filter((j) => !j.scheduled)
-      .slice(-(MAX_RUNNING - this.#running.size))
-    await Promise.all(todo.map((j) => this.#request(j)))
+    // Let render reactions run before selecting the next visible work.
+    this.#update()
   }
 
-  #clearTimeout(id: number): void {
-    const timeout = this.#timeouts.get(id)
-    if (timeout) clearTimeout(timeout)
-    this.#timeouts.delete(id)
+  #settle(job: Job, result: ShikiResult | Error): void {
+    for (const subscriber of job.subscribers) {
+      subscriber.cleanup()
+      if (result instanceof Error) subscriber.reject(result)
+      else subscriber.resolve(result)
+    }
+    job.subscribers.clear()
   }
 
   #fail(error: unknown): void {
-    error = toError(error)
     // oxlint-disable-next-line no-console
-    console.error("Shiki worker failed:", error)
-    this.#rejectAll(error)
+    console.error("Shiki worker failed:", toError(error))
+    this.#rejectAll(toError(error))
   }
 
-  #rejectAll(error: unknown): void {
-    for (const { reject } of this.#queue.values()) reject(error)
-    this.#cache.clear()
+  #rejectAll(error: Error): void {
+    this.#generation++
+    this.#cancelStart?.(error)
+    this.#cancelStart = undefined
+    for (const job of this.#queue.values()) this.#settle(job, error)
+    this.#pending.clear()
     this.#queue.clear()
     this.#running.clear()
-    this.#results = []
     for (const timeout of this.#timeouts.values()) clearTimeout(timeout)
     this.#timeouts.clear()
-    this.#updatePending = false
     this.#worker?.terminate()
     this.#worker = undefined
     this.#workerPromise = undefined

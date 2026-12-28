@@ -155,7 +155,7 @@ test.each([
   "--format $format writes the expected artifact ($lang)",
   async ({ format, reply, expected, lang }) => {
     const cwd = await mkdtemp(join(tmpdir(), "zaly-prompt-"))
-    const tui = await import("@zaly/tui")
+    const tui = await import("@zaly/tui/shiki")
     const highlight = vi.spyOn(tui, "codeToAnsi").mockImplementation(async (code) => code)
     try {
       const model = mockModel([[{ delta: reply, type: "text-delta" }, finish]])
@@ -203,7 +203,7 @@ test.each(["json", "text", "jsonc"])(
   async (label) => {
     const cwd = await mkdtemp(join(tmpdir(), "zaly-prompt-"))
     // The Shiki worker has its own integration test outside Vitest's Bun resolution conditions.
-    const tui = await import("@zaly/tui")
+    const tui = await import("@zaly/tui/shiki")
     const highlight = vi
       .spyOn(tui, "codeToAnsi")
       .mockImplementation(async (code) => `\x1b[32m${code}\x1b[0m`)

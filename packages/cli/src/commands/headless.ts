@@ -85,16 +85,16 @@ export async function run(ctx: CliContext): Promise<void> {
       if (!lang) return ctx.log(str)
 
       // Render code block with syntax highlighting
-      const { codeToAnsi, shikiTheme } = await import("@zaly/tui")
+      const { codeToAnsi } = await import("@zaly/tui/shiki")
       const theme = await ctx.theme()
-      str = await codeToAnsi(str, lang, { theme: shikiTheme(theme) })
+      str = await codeToAnsi(str, lang, { theme })
     }
     // Write directly to stdout to prevent loggers from adding extra indent or formatting
     process.stdout.write(str.endsWith("\n") ? str : `${str}\n`)
   }
 
   if (format && format !== "text") {
-    const { shikiLangs } = await import("@zaly/tui")
+    const { shikiLangs } = await import("@zaly/tui/shiki")
     const langs = await shikiLangs()
 
     const lang = (l?: string) => {

@@ -22,10 +22,10 @@ export class ActionsComposer implements ComposerPlugin {
     ctx.stop()
 
     const { sliceAnsi } = await import("@zaly/shared/ansi")
-    const { codeToAnsi, shikiTheme } = await import("@zaly/tui")
+    const { codeToAnsi } = await import("@zaly/tui/shiki")
     const s = ctx.style
     const cmd = actionMatch[2]
-    const highlighted = await codeToAnsi(value.slice(1), "bash", { theme: shikiTheme(s.theme) })
+    const highlighted = await codeToAnsi(value.slice(1), "bash", { theme: s.theme })
     return `${s.delim(actionMatch[1])}${s.primary(cmd)}${sliceAnsi(highlighted, cmd.length)}`
   }
 
