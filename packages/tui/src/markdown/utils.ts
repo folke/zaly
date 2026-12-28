@@ -4,8 +4,14 @@
 
 import type { MdCodeBlockMeta } from "./types.ts"
 
+import { hasAnsi } from "@zaly/shared/ansi"
+
 /** Sentinel stitched into fence info-strings in place of spaces. */
 export const FENCE_MARKER = "\u0000"
+
+// Markdown-ish characters. Matches rekal's skip regex.
+const MD_RE = /[`*_#[\]\->~|]/
+const JSON_RE = /^\s*[{[]/
 
 /**
  * Replace spaces inside every fenced-block info-string with `FENCE_MARKER`
@@ -47,4 +53,11 @@ export function parseCodeInfoString(info: string | undefined): MdCodeBlockMeta |
   if (language !== "") meta.language = language
   if (title !== undefined) meta.title = title
   return meta
+}
+
+/** True when `s` looks like markdown we should render — contains MD
+ *  markers and isn't already ANSI-styled. Mirrors rekal's `Formatter.markdown`
+ *  skip test so we avoid double-rendering pre-styled strings. */
+export function isMarkdown(s: string): boolean {
+  return MD_RE.test(s) && !hasAnsi(s) && !JSON_RE.test(s)
 }

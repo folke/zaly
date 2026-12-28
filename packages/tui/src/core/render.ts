@@ -7,7 +7,6 @@ import type { RenderCtx } from "./ctx.ts"
 import type { Node } from "./node.ts"
 import type { Accessor, SuspenseBoundary } from "./reactive.ts"
 
-import { createCtx } from "./ctx.ts"
 import {
   createContext,
   createRoot,
@@ -62,8 +61,12 @@ export async function createRender(
 export async function createRender(node: () => Node, ctx?: RenderCtx): Promise<string[]>
 export async function createRender(
   node: Node | (() => Node),
-  ctx: RenderCtx & { boundary?: SuspenseBoundary } = createCtx()
+  ctx?: RenderCtx & { boundary?: SuspenseBoundary }
 ): Promise<string[]> {
+  if (!ctx) {
+    const { createCtx } = await import("./ctx.ts")
+    ctx = createCtx()
+  }
   if (ctx.boundary) return renderWithDrain(node as Node, ctx.boundary, ctx)
   const boundary = createSuspenseBoundary()
   const nodeFn = node as () => Node

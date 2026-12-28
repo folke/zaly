@@ -1,5 +1,9 @@
 import type { Theme } from "./types.ts"
 
+import moonJson from "../../assets/themes/tokyonight-moon.json" with { type: "json" }
+import { isHexColor } from "../style/color.ts"
+import { isDark } from "../style/oklch.ts"
+
 export type CustomTheme = Partial<Pick<Theme<false>, keyof typeof defaultsDark>> &
   Omit<Theme<false>, keyof typeof defaultsDark>
 
@@ -131,3 +135,21 @@ export const defaultsAnsi = {
   diffAdd: { fg: "success" },
   diffDel: { fg: "error" },
 } satisfies Partial<Theme>
+
+/**
+ * Fill defaults on a raw theme object. Built-in JSON is dev-controlled
+ * so the standalone validator stays off the main startup path;
+ * user-supplied JSON goes through `loadThemeFile` which validates.
+ */
+export function resolveTheme(theme: CustomTheme | Theme, id: string): Theme {
+  const rest = { ...theme }
+  // Built-in JSON bypasses the file validator.
+  if ("$schema" in rest) delete rest.$schema
+  let appearance: "dark" | "light" | undefined = rest.appearance
+  if (!appearance && rest.bg && isHexColor(rest.bg)) appearance = isDark(rest.bg) ? "dark" : "light"
+  appearance ??= "dark"
+  return { ...(appearance === "dark" ? defaultsDark : defaultsLight), name: id, ...rest, id }
+}
+
+/** TokyoNight Moon — the default. Sourced from `assets/themes/tokyonight-moon.json`. */
+export const defaultTheme = resolveTheme(moonJson as CustomTheme, "tokyonight-moon")

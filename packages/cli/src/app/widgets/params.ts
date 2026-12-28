@@ -1,9 +1,11 @@
 import type { Tool } from "@zaly/ai"
-import type { InspectOpts, Reactive } from "@zaly/tui"
+import type { Reactive } from "@zaly/tui"
+import type { InspectOpts } from "@zaly/tui/style"
 
 import { safeParseToolParams } from "@zaly/ai"
 import { truncateAnsi } from "@zaly/shared/ansi"
-import { inspect, unwrap } from "@zaly/tui"
+import { unwrap } from "@zaly/tui"
+import { inspect } from "@zaly/tui/style"
 import { text } from "@zaly/tui/widgets/text"
 
 const COMMON_PARAMS = ["path", "command", "url", "pattern", "glob", "query"]

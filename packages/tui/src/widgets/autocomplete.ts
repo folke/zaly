@@ -4,13 +4,12 @@ import type { Accessor, Reactive, Ref } from "../core/reactive.ts"
 import type { StyleState } from "../core/state.ts"
 import type { BufferFragment } from "../edit/buffer.ts"
 import type { SearchItems, SearchOptions } from "../search/search.ts"
-import type { InputObject } from "./input.ts"
+import type { Input, InputObject } from "./input.ts"
 import type { Option, OptionRender, Select } from "./select.ts"
 
 import { Node } from "../core/node.ts"
 import { effect, memo, signal, unwrap } from "../core/reactive.ts"
 import { documentText } from "../edit/document.ts"
-import { Input } from "./input.ts"
 import { picker } from "./picker.ts"
 
 /** Produce text or a rich fragment to replace the trigger + query range.
@@ -177,8 +176,7 @@ export class Autocomplete extends Node<AutocompleteState, AutocompleteEvents> {
   }
 
   get #input(): Input | undefined {
-    if (this.#opts.input instanceof Input) return this.#opts.input
-    return this.#opts.input()
+    return typeof this.#opts.input === "function" ? this.#opts.input() : this.#opts.input
   }
 
   get enabled(): boolean {

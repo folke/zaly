@@ -8,7 +8,7 @@ import { reasoningLevels } from "@zaly/ai"
 import { prettyPath } from "@zaly/shared"
 import { fitAnsi, stringWidth } from "@zaly/shared/ansi"
 import { maxLogLevel } from "@zaly/shared/logger"
-import { defineAction, inspect } from "@zaly/tui"
+import { defineAction } from "@zaly/tui"
 import { bubble } from "./widgets/bubble.ts"
 
 export type AppAction = keyof ReturnType<typeof appActions>
@@ -261,6 +261,7 @@ export function appActions({ app }: { app: App }) {
       desc: "Cycle through the stream views",
       fn: async (action) => {
         let next: string | undefined
+        const { inspect } = await import("@zaly/tui/style")
         if (action.key) {
           const views = app.$.ui.viewCycle
           if (views.length) next = views[(views.indexOf(app.state.view) + 1) % views.length]

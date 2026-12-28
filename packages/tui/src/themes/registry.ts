@@ -6,16 +6,14 @@ import { BaseCollection } from "@zaly/shared/collection"
 import { createRegistry } from "@zaly/shared/registry"
 import { readFileSync } from "node:fs"
 import { basename } from "pathe"
-import moonJson from "../../assets/themes/tokyonight-moon.json" with { type: "json" }
-import { isHexColor } from "../style/color.ts"
-import { isDark } from "../style/oklch.ts"
 import { builtin } from "./builtin.ts"
-import { defaultsDark, defaultsLight } from "./default.ts"
+import { defaultTheme, resolveTheme } from "./default.ts"
 
 /** Built-in JSON themes plus the runtime terminal palette. */
 export type BuiltinTheme = keyof typeof builtin | "system"
 export type AnyTheme = BuiltinTheme | (string & {})
 export type ThemeLoader = () => Promise<CustomTheme | Theme>
+export { defaultTheme } from "./default.ts"
 export type { CustomTheme } from "./default.ts"
 
 const DEFAULT_THEME: BuiltinTheme = "tokyonight-moon"
@@ -51,21 +49,6 @@ export async function loadTheme(o?: string | { id?: string; path?: string }): Pr
 }
 
 /**
- * Fill defaults on a raw theme object. Built-in JSON is dev-controlled
- * so the standalone validator stays off the main startup path;
- * user-supplied JSON goes through `loadThemeFile` which validates.
- */
-function resolveTheme(theme: CustomTheme | Theme, id: string): Theme {
-  const rest = { ...theme }
-  // Built-in JSON bypasses the file validator.
-  if ("$schema" in rest) delete rest.$schema
-  let appearance: "dark" | "light" | undefined = rest.appearance
-  if (!appearance && rest.bg && isHexColor(rest.bg)) appearance = isDark(rest.bg) ? "dark" : "light"
-  appearance ??= "dark"
-  return { ...(appearance === "dark" ? defaultsDark : defaultsLight), name: id, ...rest, id }
-}
-
-/**
  * Load a theme directly from a file path. No directory search happens —
  * this is the escape hatch for CLIs that accept an explicit `--theme
  * /path/to/theme.json` argument.
@@ -79,9 +62,6 @@ async function loadThemeFile(path: string): Promise<Theme> {
   const { validateTheme } = await import("../schemas/theme.ts")
   return resolveTheme(validateTheme(data), basename(path, ".json"))
 }
-
-/** TokyoNight Moon — the default. Sourced from `assets/themes/tokyonight-moon.json`. */
-export const defaultTheme = resolveTheme(moonJson as CustomTheme, "tokyonight-moon")
 
 export class ThemeCollection extends BaseCollection<Theme, Promise<Theme[]>, CustomTheme> {
   constructor(public paths: string[] = []) {

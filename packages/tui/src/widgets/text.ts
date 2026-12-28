@@ -59,8 +59,7 @@ export function textContent(content: TextContent | undefined, ctx?: TextCtx): un
 export function textContent(content: TextContent | undefined, ctx?: TextCtx): string | undefined {
   if (content === undefined) return
   const raw = unwrap(content)
-  ctx ??= { style: styleBuilder(), width: 80 }
-  return unwrap(typeof raw === "string" ? raw : raw(ctx))
+  return typeof raw === "string" ? raw : raw(ctx ?? { style: styleBuilder(), width: 80 })
 }
 
 /**

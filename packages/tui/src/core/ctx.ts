@@ -11,7 +11,6 @@ import type { Overlay } from "../widgets/overlay.ts"
 import type { Node } from "./node.ts"
 
 import { styleBuilder } from "../style/builder.ts"
-import { defaultTheme } from "../themes/registry.ts"
 
 /**
  * Passed to every `render(ctx)` call. Width flows in; height emerges from
@@ -114,7 +113,7 @@ function termWidth(): number | undefined {
 export function createCtx(opts: Partial<RenderCtx> & { theme?: Theme } = {}): RenderCtx {
   const tw = termWidth() ?? 80
   return {
-    style: opts.style ?? styleBuilder(opts.theme ?? defaultTheme),
+    style: opts.style ?? styleBuilder(opts.theme),
     transmit: (data) => process.stdout.write(data),
     version: opts.version ?? 0,
     width: Math.min(opts.width ?? tw, tw),

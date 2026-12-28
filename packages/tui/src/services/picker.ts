@@ -9,7 +9,7 @@ import type { Option, Select } from "../widgets/select.ts"
 import type { Widget } from "../widgets/widget.ts"
 
 import { createRef, memo, signal, unwrap } from "../core/reactive.ts"
-import { isMarkdown } from "../style/inspect.ts"
+import { isMarkdown } from "../markdown/utils.ts"
 import { box } from "../widgets/box.ts"
 import { divider } from "../widgets/divider.ts"
 import { markdown } from "../widgets/markdown.ts"

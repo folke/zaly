@@ -16,19 +16,8 @@ export interface InspectOpts {
   colors?: boolean
 }
 
-// Markdown-ish characters. Matches rekal's skip regex.
-const MD_RE = /[`*_#[\]\->~|]/
-const JSON_RE = /^\s*[{[]/
-
 // `util.format` placeholder tokens (`%s`, `%d`, …).
 const FORMAT_RE = /%[sdifjoOc%]/
-
-/** True when `s` looks like markdown we should render — contains MD
- *  markers and isn't already ANSI-styled. Mirrors rekal's `Formatter.markdown`
- *  skip test so we avoid double-rendering pre-styled strings. */
-export function isMarkdown(s: string): boolean {
-  return MD_RE.test(s) && !hasAnsi(s) && !JSON_RE.test(s)
-}
 
 const isFormatString = (v: unknown): v is string =>
   typeof v === "string" && FORMAT_RE.test(v) && !hasAnsi(v)

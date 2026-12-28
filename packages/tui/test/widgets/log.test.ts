@@ -8,6 +8,15 @@ const ctx = createCtx({ theme, width: 40 })
 const strip = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, "").replace(/\x1b\]8;;[^\x07]*\x07/g, "")
 
 describe("log() widget", () => {
+  test("computed content works without an ambient render context", async () => {
+    const rows = await log({
+      content: ({ style }) => style.primary("standalone"),
+      level: "log",
+      style: "text",
+    }).render(ctx)
+    expect(rows.map((row) => strip(row).trimEnd())).toEqual(["standalone"])
+  })
+
   test("text style adds no leading space and preserves content indentation", async () => {
     const rows = await log({
       content: "first\n  indented\nlast",

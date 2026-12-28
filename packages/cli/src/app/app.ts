@@ -3,6 +3,8 @@ import type { ConfigManager, ResolvedConfig, StreamMode, StreamView } from "@zal
 import type { AppStartup, AppState } from "@zaly/plugin"
 import type { ActionDef, Actions, Node, SignalStore } from "@zaly/tui"
 import type { Renderer } from "@zaly/tui/renderer"
+import type { Notifier } from "@zaly/tui/services/notifier"
+import type { Picker } from "@zaly/tui/services/picker"
 import type { CliContext } from "../core/ctx.ts"
 import type { Span } from "../core/timings.ts"
 import type { Composer } from "./composer.ts"
@@ -11,9 +13,6 @@ import type { AppInput } from "./input.ts"
 import { defaultSettings, resolveStreamMode } from "@zaly/config"
 import { createStore, effect, memo, signal, toAccessor, untrack } from "@zaly/tui"
 import { createRenderer } from "@zaly/tui/renderer"
-import { Dialog } from "@zaly/tui/services/dialog"
-import { Notifier } from "@zaly/tui/services/notifier"
-import { Picker } from "@zaly/tui/services/picker"
 import { agentState, loadAgent } from "../core/agent.ts"
 import { appUi, autocompleteOverlay } from "./widgets/ui.ts"
 
@@ -228,6 +227,12 @@ export class App {
     })
 
     void this.initActions()
+
+    const [{ Dialog }, { Notifier }, { Picker }] = await Promise.all([
+      import("@zaly/tui/services/dialog"),
+      import("@zaly/tui/services/notifier"),
+      import("@zaly/tui/services/picker"),
+    ])
 
     this.#notifier = new Notifier(this.#renderer.overlay)
 

@@ -13,13 +13,11 @@ import type { ThemeCollection } from "@zaly/tui/themes"
 import type { TextContent } from "@zaly/tui/widgets/text"
 import type { CliEvents, CliSlots, Flags } from "../types.ts"
 
-import { defaultTools } from "@zaly/config"
 import { WidgetCollection } from "@zaly/plugin/widgets"
 import { Emitter, toError } from "@zaly/shared"
 import { LazyCache } from "@zaly/shared/cache"
 import { isHeadless } from "@zaly/shared/env"
 import { BaseLogger, installLogger, Logger } from "@zaly/shared/logger"
-import { dotenv, zalyPaths } from "@zaly/shared/paths"
 import { text } from "@zaly/tui/widgets/text"
 import { join } from "pathe"
 import { PluginManager } from "./plugins.ts"
@@ -45,12 +43,13 @@ export class CliContext extends BaseLogger {
   #widgets?: WidgetCollection
   #dialog?: Dialog
   #ac = new AbortController()
+  flags: Flags
+  timings: ReturnType<typeof createTimings>
 
-  constructor(
-    public flags: Flags = {},
-    public timings = createTimings()
-  ) {
+  constructor(flags: Flags = {}, timings = createTimings()) {
     super()
+    this.flags = flags
+    this.timings = timings
     this.#logger = new Logger(
       { name: "cli" },
       {
@@ -207,9 +206,10 @@ export class CliContext extends BaseLogger {
   }
 
   dotenv(): Promise<string[]> {
-    return this.#cache.need("dotenv", async () =>
-      dotenv(zalyPaths.config, { apply: true }).then((env) => Object.keys(env).toSorted())
-    )
+    return this.#cache.need("dotenv", async () => {
+      const { dotenv, zalyPaths } = await import("@zaly/shared/paths")
+      return dotenv(zalyPaths.config, { apply: true }).then((env) => Object.keys(env).toSorted())
+    })
   }
 
   get config(): ConfigManager {
@@ -294,6 +294,7 @@ export class CliContext extends BaseLogger {
   tools() {
     return this.#cache.need("tools", async () => {
       const { toolCollection } = await import("@zaly/agent")
+      const { defaultTools } = await import("@zaly/config")
       const ret = await toolCollection([...defaultTools])
       this.config.on("refresh", () => (ret.active = this.$.tools)) // Update active tools on config refresh
       return ret
@@ -361,6 +362,7 @@ export class CliContext extends BaseLogger {
   auth() {
     return this.#cache.need("auth", async () => {
       const { AuthManager } = await import("@zaly/ai")
+      const { zalyPaths } = await import("@zaly/shared/paths")
       return AuthManager.load(join(zalyPaths.env.state, "auth.json"), {
         bash: this.config.$.system.bash,
         logger: this.logger.child("auth"),

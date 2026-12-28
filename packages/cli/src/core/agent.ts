@@ -2,8 +2,6 @@ import type { Agent, AgentOptions } from "@zaly/agent"
 import type { AgentState } from "@zaly/plugin"
 import type { CliContext } from "../core/ctx.ts"
 
-import { addMcpTools } from "./mcp.ts"
-
 /**
  * Build a fresh Agent from a resolved `Config` and a pre-loaded
  * session. Pre-loading the session lets the TUI paint replay history
@@ -60,6 +58,7 @@ export async function loadAgent(ctx: CliContext, opts?: AgentOptions): Promise<{
     },
     search: () => ctx.$.search,
     tools: async () => {
+      const { addMcpTools } = await import("./mcp.ts")
       const tools = await ctx.tools()
       const ret = await tools.load()
       return addMcpTools(ctx, ret)

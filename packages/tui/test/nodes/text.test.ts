@@ -4,9 +4,29 @@ import { stringWidth, stripAnsi } from "@zaly/shared/ansi"
 import { describe, expect, test } from "vitest"
 import { createCtx } from "../../src/core/ctx.ts"
 import { Box } from "../../src/widgets/box.ts"
-import { Text } from "../../src/widgets/text.ts"
+import { Text, textContent } from "../../src/widgets/text.ts"
 
 const ctx = (width: number) => createCtx({ width })
+
+describe("textContent", () => {
+  test("accepts strings and undefined without a context", () => {
+    expect(textContent("hello")).toBe("hello")
+    expect(textContent(undefined)).toBeUndefined()
+  })
+
+  test("supplies a default context for computed content", () => {
+    expect(stripAnsi(textContent(({ style, width }) => style.primary(`hello ${width}`)))).toBe(
+      "hello 80"
+    )
+  })
+
+  test("preserves an explicitly supplied context", () => {
+    const renderCtx = ctx(20)
+    expect(textContent((actual) => (actual === renderCtx ? "same" : "different"), renderCtx)).toBe(
+      "same"
+    )
+  })
+})
 
 describe("Text", () => {
   test("emits content at natural width (parent pads to slot)", async () => {

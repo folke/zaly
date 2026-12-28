@@ -7,8 +7,9 @@ import type { TextContent } from "./text.ts"
 
 import { stringWidth } from "@zaly/shared/ansi"
 import { hasColors } from "@zaly/shared/env"
-import { memo } from "../core/reactive.ts"
-import { isMarkdown } from "../style/inspect.ts"
+import { memo, useContext } from "../core/reactive.ts"
+import { RenderContext } from "../core/render.ts"
+import { isMarkdown } from "../markdown/utils.ts"
 import { box } from "./box.ts"
 import { markdown } from "./markdown.ts"
 import { show } from "./show.ts"
@@ -131,9 +132,13 @@ export const log = widget((state: State<LogState>, ...children: Node[]) => {
     width: "fill",
   } as const
 
-  // NOTE: Compute the content string. This will not use theming,
-  // but will be used to determine whether to render as Markdown or plain text.
-  const content = memo(() => textContent(state.content))
+  const context = useContext(RenderContext)
+
+  // Resolve content for Markdown detection, using the ambient style when available
+  // and the standalone text context otherwise.
+  const content = memo(() =>
+    textContent(state.content, context ? { style: context.style(), width: 80 } : undefined)
+  )
 
   const useMarkdown = memo(() => (state.markdown ?? true) && isMarkdown(content()))
 

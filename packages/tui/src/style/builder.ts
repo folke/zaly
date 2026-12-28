@@ -9,7 +9,7 @@ import type {
   ThemeKey,
 } from "./types.ts"
 
-import { defaultTheme } from "../themes/registry.ts"
+import { defaultTheme } from "../themes/default.ts"
 import { reapplyStyle, RESET } from "./ansi.ts"
 import { Icons } from "./icons.ts"
 import { openStyle, resolveStyle } from "./style.ts"

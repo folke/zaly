@@ -1,6 +1,7 @@
 import { stripVTControlCharacters } from "node:util"
 import { describe, expect, test } from "vitest"
-import { inspectFormat, isMarkdown } from "../../src/style/inspect.ts"
+import { isMarkdown } from "../../src/markdown/utils.ts"
+import { inspectFormat } from "../../src/style/inspect.ts"
 
 describe("isMarkdown", () => {
   test("true for strings with MD markers and no ANSI", () => {
