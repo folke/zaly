@@ -1,9 +1,10 @@
-# @zaly/tui/services/notifier (2)
+# @zaly/tui/services/notifier (3)
 
 ## Classes (1)
 
 - Notifier
 
-## Types (1)
+## Types (2)
 
+- NotifHandle
 - NotifProps

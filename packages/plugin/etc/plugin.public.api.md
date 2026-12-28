@@ -11,7 +11,7 @@ import { AnyPrompt } from '@zaly/agent';
 import { AnyStyle } from '@zaly/tui';
 import { AnyTool } from '@zaly/agent';
 import { ArgsOpts } from '@zaly/shared/args';
-import { BufferView } from '@zaly/tui';
+import { BufferView } from '@zaly/tui/edit';
 import { Collection } from '@zaly/shared/collection';
 import { ConfirmProps } from '@zaly/tui/services/dialog';
 import { Content } from '@zaly/ai';

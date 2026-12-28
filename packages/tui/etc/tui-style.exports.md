@@ -1,16 +1,15 @@
-# @zaly/tui/style (25)
+# @zaly/tui/style (24)
 
 ## Classes (1)
 
 - Icons
 
-## Functions (8)
+## Functions (7)
 
 - blend
 - inspect
 - inspectFormat
 - isHexColor
-- isMarkdown
 - parseHex
 - styleBuilder
 - toHex

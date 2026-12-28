@@ -5,7 +5,7 @@ Render a structured buffer fragment without an input, keyboard controller, or cu
 
 ```ts
 import { doc } from "@zaly/tui/widgets/doc"
-import { renderFileRef } from "@zaly/tui/widgets/completions"
+import { renderFileRef } from "@zaly/tui/completion/files"
 
 doc({ doc: savedDocument, renderObject: renderFileRef })
 ```

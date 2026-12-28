@@ -12,7 +12,9 @@ A `Renderer` owns:
 - A `Logger` — always-attached, routes `console.*`-style calls to the stream.
 
 ```ts
-const renderer = createRenderer()
+import { createRenderer } from "@zaly/tui/renderer"
+
+const renderer = await createRenderer()
 renderer.start()             // raw mode, DECSTBM, stdin listener
 renderer.stream.append(…)    // content
 renderer.ui.add(…)           // sticky footer
@@ -67,6 +69,28 @@ Solid-style fine-grained reactivity. `signal` / `memo` / `effect` feed state and
 
 See [Reactivity](./reactivity).
 
+## Package entry points
+
+The root `@zaly/tui` entry exports core nodes, reactivity, render contexts, action
+definitions, and shared types. Import runtime subsystems from their dedicated
+entry points:
+
+| Entry point | Runtime APIs |
+| --- | --- |
+| `@zaly/tui/renderer` | `createRenderer` and renderer/surface types |
+| `@zaly/tui/edit` | `TextBuffer`, `BufferView`, controllers, and editing helpers |
+| `@zaly/tui/queries` | Terminal capability queries |
+| `@zaly/tui/health` | `terminalHealth` diagnostics |
+| `@zaly/tui/themes` | Theme loaders and collections |
+| `@zaly/tui/style` | Style builders, icons, and object inspection |
+| `@zaly/tui/ansi` | ANSI formatting and hyperlink helpers |
+| `@zaly/tui/shiki` | Syntax highlighting and bundled language/theme lists |
+| `@zaly/tui/clipboard` | OS clipboard IO |
+| `@zaly/tui/vim` | Vim controllers and command APIs |
+| `@zaly/tui/widgets/<name>` | Individual widgets |
+| `@zaly/tui/completion/<name>` | Action, file, and GitHub completion sources |
+| `@zaly/tui/services/<name>` | Dialog, picker, notifier, and logger services |
+
 ## Directory layout
 
 ```
@@ -75,21 +99,27 @@ src/
   renderer/     Renderer, Terminal, Stream / UI / Overlay surfaces
   widgets/      all built-in widgets + autocomplete completion sources
   layout/       row / column allocation, border drawing, sizing
-  style/        ANSI primitives, style builder, themes, shiki
-  input/        InputRouter, Actions, key decoder, keymap
-  logger/       Logger class, level definitions, inspect
+  style/        ANSI primitives, style builder, icons, object inspection
+  themes/       Theme definitions, palette loaders, registry, terminal theme
+  shiki/        Highlighting identity, result cache, worker client and engine
+  edit/         TextBuffer, BufferView, controllers, document and editing helpers
+  input/        InputRouter, Actions, key decoder, clipboard, terminal queries
+  services/     Dialog, picker, notifier, and TuiReporter
+  vim/          Vim mappings, commands, editing, registers, and options
   markdown/     renderMarkdown callbacks + pipeline (types, code, image, table)
   image/        Kitty / iTerm2 protocol + capability probe
   schemas/      schema sources, standalone Ajv validators, typed APIs
-  runtime/      Bun / Node runtime shims (#ansi, #md import maps)
+  runtime/      Bun / Node Markdown runtime shims (#md import map)
+  health.ts     Terminal diagnostics
 ```
 
 ## Runtime split
 
-Widgets use APIs that differ between Bun and Node — `Bun.markdown.render` vs `marked`, `Bun.stringWidth` vs `string-width`, etc. Two `package.json` imports resolve them:
+Widgets use APIs that differ between Bun and Node — `Bun.markdown.render` versus `marked`, and native versus JavaScript ANSI text measurement.
 
-- `#ansi` → `runtime/ansi.{bun,node}.ts` — string-width / slice-ansi / wrap-ansi, pulled synchronously by `style/ansi.ts`.
-- `#md` → `runtime/md.{bun,node}.ts` — `renderMarkdown`, dynamically imported by the markdown widget so `marked` (~100ms of module init on Node) only loads when actually used.
+- `@zaly/shared/ansi` selects the shared package's `runtime/ansi.{bun,node}.ts` implementation for string width, slicing, and wrapping.
+- `#md` in the TUI package selects `runtime/md.{bun,node}.ts`. The Markdown renderer loads it dynamically so the Node parser is only loaded when needed.
+- Syntax highlighting uses a lazily created worker. Callers pass a UI theme or bundled Shiki name; only the resolved name or syntax palette crosses the worker boundary.
 
 ## See also
 

@@ -1,126 +1,99 @@
 # Theming
 
-A theme is a flat record of semantic slots — `primary`, `bg`, `fg`, `error`, `mdCode`, etc. — each resolving to a `Color` or `Style`. Widgets reference slots by name (`fg: "primary"`, `borderStyle: "border"`), and the framework resolves through the theme at render time. Swap the theme, the whole UI re-renders against the new palette — no re-wiring required.
+A theme is a flat record of semantic slots — `primary`, `bg`, `fg`, `error`, `mdCode`, etc. — each resolving to a color or style. Widgets reference slots by name (`fg: "primary"`, `borderStyle: "border"`), and the framework resolves them against the active theme.
 
 ## Picking a theme
 
-Three ways to get a `Theme` object, depending on what suits the app:
-
-### Static import (tree-shakable)
+Load themes from `@zaly/tui/themes` and pass the resolved object to the renderer:
 
 ```ts
-import { createRenderer } from "@zaly/tui"
-import dracula from "@zaly/tui/themes/dracula"
+import { createRenderer } from "@zaly/tui/renderer"
+import { loadTheme } from "@zaly/tui/themes"
 
-const renderer = createRenderer({ theme: dracula })
+const theme = await loadTheme("dracula")
+const renderer = await createRenderer({ theme })
 ```
 
-Each theme is a separate subpath export, so bundlers only pull in the ones you import. Best when the theme is known at build time.
+`loadTheme()` uses the default TokyoNight Moon palette when called without an argument. Built-in and registered themes load by ID; each built-in palette is dynamically imported when requested. `BuiltinTheme` is the union of bundled IDs, including `"system"` for the terminal palette.
 
-### Async loader map (code-split, string-keyed)
+For a custom JSON file, pass its path:
 
 ```ts
-import { createRenderer } from "@zaly/tui"
-import { themes, type ThemeName } from "@zaly/tui/themes"
+import { loadTheme } from "@zaly/tui/themes"
 
-const theme = await themes[argv.theme ?? "tokyonight-moon"]()
-const renderer = createRenderer({ theme })
+const theme = await loadTheme({ path: "/path/to/my-theme.json" })
 ```
 
-`themes` is a record of `() => Promise<Theme>` loaders, one per bundled theme. Each loader is its own chunk, so a CLI that lets the user pick a theme at runtime doesn't drag every palette into the main bundle. `ThemeName` is a union of every bundled name, great for typing a `--theme` argument.
+File loading dynamically imports a standalone Ajv validator. Built-in themes skip that validation path. For applications with resource discovery, `themeCollection(paths)` accepts explicit JSON file paths; `collection.load(id)` checks collection registrations and matching file names before the built-in registry.
 
-### `loadTheme` (also supports custom user dirs)
+## Theme slots
 
-```ts
-import { loadTheme } from "@zaly/tui"
+A theme includes:
 
-// Built-in by name (autocompleted).
-const a = await loadTheme("tokyonight-storm")
+- Base colors: `fg`, `bg`, `primary`, `accent`, `selection`.
+- Status colors: `success`, `info`, `warn`, `error`.
+- Text styles: `muted`, `quiet`, `comment`, `title`, `border`, and related slots.
+- Widget styles: Markdown, diff, input, and overlay slots.
+- Syntax styles: `syntaxString`, `syntaxNumber`, `syntaxBoolean`, `syntaxFunction`, `syntaxField`, `syntaxConstant`, `syntaxSpecial`, `syntaxDelimiter`, and `syntaxBracket`.
 
-// Custom theme from a user directory. Dirs are searched first; the
-// built-in loader map is the fallback. First match wins.
-const b = await loadTheme("my-theme", { dirs: ["~/.config/myapp/themes"] })
-```
+See `src/themes/types.ts` for the complete type and `src/themes/default.ts` for fallback values. `id`, `name`, `appearance`, and `shiki` are metadata rather than style slots.
 
-`loadTheme` is async (built-in themes resolve through dynamic imports). Its `name` parameter is typed `BuiltinTheme | (string & {})` — editors suggest every bundled name while still accepting arbitrary strings for custom themes.
-
-For CLIs that accept an explicit `--theme /path/to/foo.json` flag, use `await loadTheme({ path })`. File loading dynamically imports a standalone Ajv validator. Built-in themes are validated during development and skip runtime validation, so the validator stays off the main startup path.
-
-## Bundled themes
-
-- `tokyonight-moon` (default), `tokyonight-storm`, `tokyonight-night`, `tokyonight-day`
-- `catppuccin-latte`, `catppuccin-mocha`
-- `dracula`, `nord`, `one-dark-pro`, `rose-pine`
-- `github-dark`, `github-light`
-- `gruvbox-dark-medium`
-- `ansi` — palette-driven fallback; lets the terminal's own colors through.
-
-## Slot categories
-
-Slots are just names. The framework uses a well-known set; custom widgets can add their own, and apps can override any of them.
-
-| category | slots                                                                                                                                                                                                                                      |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| palette  | `fg`, `bg`, `primary`, `accent`, `dim`, `muted`, `success`, `info`, `warn`, `error`                                                                                                                                                        |
-| chrome   | `title`, `border`, `borderTitle`, `line`                                                                                                                                                                                                   |
-| markdown | `mdBold`, `mdItalic`, `mdStrikethrough`, `mdHeading`, `mdHeading1`..`mdHeading6`, `mdCode`, `mdCodeBlock`, `mdCodeBlockTitle`, `mdHr`, `mdLink`, `mdListBullet`, `mdListChecked`, `mdListUnchecked`, `mdQuote`, `mdTable`, `mdTableHeader` |
-| menu     | `menuLabel`, `menuHint`, `menuActive`                                                                                                                                                                                                      |
-| code     | `code`, `codeTitle`                                                                                                                                                                                                                        |
-| diff     | `diffAdd`, `diffDel`, `diffContext`, `diffLine`, `diffTitle`                                                                                                                                                                               |
-
-See `src/style/theme.ts` for the canonical list plus defaults.
-
-## Slot values
-
-A slot can be either a `Color` (shorthand for `{ fg: <color> }`) or a full `Style`:
+A slot can be a color or a style object:
 
 ```json
 {
   "primary": "#82aaff",
-  "title": { "bold": true, "fg": "primary" },
-  "mdCodeBlock": { "bg": "muted", "fg": "primary" }
+  "title": { "fg": "primary", "bold": true },
+  "borderTitle": "title"
 }
 ```
 
-Slots can reference other slots — `"borderTitle": "title"` means "use the `title` slot's style." Resolution is shallow, so chains are avoided.
-
 Theme JSON colors accept:
 
-- Hex literals: `"#82aaff"`, including native alpha forms such as `"#82aaff80"`.
-- Slot refs: `"primary"`, `"error"`, …
-- Lightness adjustments on hex colors or slot refs: `"primary+5"`, `"bg-3"`.
-- `"inherit"` to leave the parent color unchanged, except for the theme's base `fg` and `bg`.
+- Hex literals, including alpha forms such as `"#82aaff80"`.
+- Slot references such as `"primary"` and `"error"`.
+- Lightness adjustments such as `"primary+5"` and `"bg-3"`.
+- `"inherit"`, except for the theme's base `fg` and `bg`.
 
-ANSI names such as `red` and `brightBlue` are supported by runtime styles and the
-system theme's terminal fallback, but are not accepted in theme JSON.
+ANSI names such as `red` and `brightBlue` are supported by runtime styles and the system theme's terminal fallback, but are not accepted in theme JSON.
 
-## Shiki integration
+## Syntax highlighting
 
-Each theme JSON carries a `shiki` field naming the matching shiki theme for code-block highlighting. Widgets rendering code ([`markdown`](../widgets/markdown), [`code`](../widgets/code), [`diff`](../widgets/diff)) read `ctx.theme.shiki` at render time, so highlighting follows the current theme automatically.
+The optional `shiki` field selects a bundled Shiki theme. When it is absent or `"auto"`, highlighting is generated from the theme's syntax slots and comment style. Generated palettes preserve terminal-native ANSI colors and text attributes.
+
+Widgets rendering code ([`markdown`](../widgets/markdown), [`code`](../widgets/code), [`diff`](../widgets/diff)) use the active theme automatically. For standalone highlighting, pass a `Theme` or a bundled Shiki name directly:
+
+```ts
+import { codeToAnsi } from "@zaly/tui/shiki"
+import { loadTheme } from "@zaly/tui/themes"
+
+const theme = await loadTheme("system")
+const highlighted = await codeToAnsi('const message = "hello"', "typescript", { theme })
+const bundled = await codeToAnsi("true", "typescript", { theme: "github-dark" })
+```
+
+`shikiThemes()` lists bundled highlighting themes; `shikiLangs()` lists supported language names and aliases. Both are exported from `@zaly/tui/shiki`. Unknown languages and terminals without color support return the original source.
+
+In Zaly, [`ui.shiki`](/config/#syntax-highlighting) overrides the active UI theme's highlighting preference when set to a bundled name.
 
 ## Overriding live
 
-Want to tweak a slot without forking a theme? Spread it:
+Treat theme objects as snapshots. Replace the object when changing colors so reactive consumers and style caches observe the new theme:
 
 ```ts
-import dracula from "@zaly/tui/themes/dracula"
-
-const theme = { ...dracula, primary: "#ffaa00" }
+renderer.theme = { ...renderer.theme, primary: "#ffaa00" }
 ```
 
 ## Authoring a custom theme
 
-Themes live as JSON so they're portable — users can drop a file into a config directory and load it without a TS build step.
+1. Copy a bundled JSON file from `assets/themes/` as a starting point.
+2. Edit its slots. Custom files are validated at load time without modifying their contents.
+3. Load it with `loadTheme({ path: "/path/to/my-theme.json" })`.
+4. The schema derives from `CustomTheme` in `src/themes/default.ts`; semantic constraints are enriched by `packages/dev/src/schemas-theme.ts`. `bun z build` regenerates the JSON schema and standalone validator.
 
-1. Copy a bundled JSON (`assets/themes/*.json`) as a starting point.
-2. Edit slot values. The standalone validator checks custom JSON at load time and reports invalid fields without modifying the input.
-3. Load via `loadTheme("my-theme", { dirs: ["./themes"] })` (dir search) or `loadTheme({ path: "/path/to/my-theme.json" })` (direct path).
-4. The schema is generated from `CustomTheme` in `src/themes/default.ts` and its referenced types. Color constraints and plugin-slot rules are enriched by `packages/dev/src/schemas-theme.ts`. Run `bun z build` to regenerate `assets/schemas/theme.schema.json` and `src/schemas/gen/theme.ts`; the typed runtime wrapper lives in `src/schemas/theme.ts`.
-
-> [!TIP]
-> Contributing a new theme upstream? Drop the JSON into `assets/themes/`, run `bun scripts/gen-themes.ts` to regenerate the bundled loader map (`src/themes/*.ts` + `src/themes/index.ts`), and it becomes a first-class built-in with its own subpath export and `ThemeName` entry.
+To add a built-in theme, place its JSON under `assets/themes/` and run the package's `build:themes-4-builtin` script to regenerate the loader map.
 
 ## See also
 
-- [Styling](./styling) — `ctx.style` chainable builder, how slot refs are resolved.
-- `bun demo/theme.ts` — every theme slot exercised side-by-side against a sample layout. Run locally while authoring.
+- [Styling](./styling) — the theme-bound style builder and slot resolution.
+- `bun demo/theme.ts` — exercise theme slots against a sample layout.

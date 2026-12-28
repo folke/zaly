@@ -22,7 +22,7 @@ import { PermissionPresetName } from '@zaly/agent';
 import { ProjectPaths } from '@zaly/shared/paths';
 import { ReasoningEffort } from '@zaly/ai';
 import { SearchOptions } from '@zaly/agent';
-import { ShikiSelection } from '@zaly/tui';
+import { ShikiSelection } from '@zaly/tui/shiki';
 import { Simplify } from '@zaly/shared';
 import { VimOpt } from '@zaly/tui/vim';
 

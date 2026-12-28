@@ -6,8 +6,6 @@
 
 import { ArgsOpts } from '@zaly/shared/args';
 import { ArgsResult } from '@zaly/shared/args';
-import { BundledLanguage } from 'shiki/types';
-import { BundledTheme } from 'shiki/types';
 import { Emitter } from '@zaly/shared';
 import { Logger } from '@zaly/shared/logger';
 import { LogMeta } from '@zaly/shared/logger';
@@ -188,9 +186,6 @@ export type BaseEvents = {
 // @public
 export type BrightAnsiColorName = `bright${Capitalize<AnsiColorName>}`;
 
-// @public (undocumented)
-export function codeToAnsi(code: string, lang: string, opts?: ShikiOpts): Promise<string>;
-
 // @public
 export type Color<Ansi extends boolean = true, I = true> = HexColor | (Ansi extends true ? AnsiColorName : never) | (Ansi extends true ? BrightAnsiColorName : never) | ThemeKey | (I extends true ? "inherit" : never) | `${HexColor | ThemeKey}-${ColorLightness}` | `${HexColor | ThemeKey}+${ColorLightness}`;
 
@@ -292,13 +287,6 @@ export interface FlexState {
     width?: Size;
 }
 
-// @public (undocumented)
-export type GeneratedShikiTheme = {
-    name: string;
-    appearance: "dark" | "light";
-    styles: AnsiStyle[];
-};
-
 // @public
 export type HexColor = `#${string}`;
 
@@ -354,30 +342,6 @@ export type InputRouterEvents = {
         node: Node;
     };
 };
-
-// @public (undocumented)
-export function inspect(value: unknown, opts?: InspectOpts): string;
-
-// @public
-export function inspectFormat(msg: unknown[], opts?: InspectOpts): string;
-
-// @public (undocumented)
-export interface InspectOpts {
-    // (undocumented)
-    colors?: boolean;
-    // (undocumented)
-    indent?: number;
-    // (undocumented)
-    null?: boolean;
-    stacktrace?: boolean;
-    // (undocumented)
-    style?: StyleBuilder;
-    // (undocumented)
-    undefined?: boolean;
-}
-
-// @public
-export function isMarkdown(s: string): boolean;
 
 // @public (undocumented)
 export type KeyBinding = Omit<ActionDef, "fn" | "keys"> & {
@@ -610,72 +574,6 @@ export type Setter<T> = ((next: T | ((prev: T) => T)) => void) & {
 };
 
 // @public (undocumented)
-export type ShikiJob = ShikiWorkerRequest & ReturnType<typeof Promise.withResolvers<ShikiResult>> & {
-    scheduled?: boolean;
-};
-
-// @public (undocumented)
-export function shikiLangs(): Promise<Map<string, ShikiLanguage>>;
-
-// @public (undocumented)
-export type ShikiLanguage = BundledLanguage;
-
-// @public (undocumented)
-export type ShikiOpts = {
-    theme?: ShikiThemeInput;
-    signal?: AbortSignal;
-};
-
-// @public (undocumented)
-export type ShikiRequest = {
-    key?: string;
-    code: string;
-    lang: string;
-    theme?: ShikiThemeInput;
-    signal?: AbortSignal;
-};
-
-// @public (undocumented)
-export type ShikiResult = {
-    id: number;
-    value: string;
-    error?: string;
-    aborted?: boolean;
-};
-
-// @public (undocumented)
-export type ShikiSelection = "auto" | ShikiTheme;
-
-// @public (undocumented)
-export type ShikiTheme = BundledTheme;
-
-// @public
-export function shikiTheme(theme: Theme, selection?: ShikiSelection): ShikiThemeInput;
-
-// @public (undocumented)
-export type ShikiThemeInput = ShikiTheme | GeneratedShikiTheme;
-
-// @public
-export function shikiThemes(): Promise<{
-    id: ShikiTheme;
-    name: string;
-}[]>;
-
-// @public (undocumented)
-export type ShikiWorkerMessage = {
-    type: "ready";
-} | (ShikiResult & {
-    type: "result";
-});
-
-// @public (undocumented)
-export type ShikiWorkerRequest = Omit<ShikiRequest, "lang" | "key"> & {
-    id: number;
-    lang: ShikiLanguage;
-    key: string;
-};
-
-// @public (undocumented)
 export type Signal<T> = readonly [get: Accessor<T>, set: Setter<T>] & {
     readonly get: Accessor<T>;
     readonly set: Setter<T>;
@@ -722,9 +620,6 @@ export type SuspenseBoundary = {
 
 // @public
 export const SuspenseContext: Context<SuspenseBoundary | undefined>;
-
-// @public (undocumented)
-export function terminalHealth(logger: Logger, queries?: TerminalQueries): Promise<void>;
 
 // @public
 export type Theme<Ansi extends boolean = true, T = ThemeValue<Ansi>> = {

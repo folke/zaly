@@ -1,6 +1,6 @@
-# @zaly/plugin (47)
+# @zaly/plugin (50)
 
-## Types Classes (13)
+## Types Classes (14)
 
 - AgentApi
 - EventsApi
@@ -15,8 +15,9 @@
 - ThemesApi
 - ToolsApi
 - UiApi
+- VimApi
 
-## Types (34)
+## Types (36)
 
 - AbortableEventType
 - AgentState
@@ -44,6 +45,8 @@
 - SessionNodeWidget
 - SessionSnapshot
 - SessionTarget
+- StreamMode
+- StreamView
 - StreamWidget
 - ToolProps
 - ToolResultSnapshot

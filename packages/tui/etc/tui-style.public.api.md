@@ -95,9 +95,6 @@ export interface InspectOpts {
 // @public (undocumented)
 export function isHexColor(s: string): s is HexColor;
 
-// @public
-export function isMarkdown(s: string): boolean;
-
 // @public (undocumented)
 export function parseHex(hex: HexColor): RGB;
 

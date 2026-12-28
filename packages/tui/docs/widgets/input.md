@@ -143,6 +143,9 @@ with an exclusive end; typing replaces a selection and undo restores it.
 
 ## Buffer view
 
+`TextBuffer`, `BufferView`, and the ordinary `defaultInputController` are available
+from `@zaly/tui/edit` for standalone editing integrations.
+
 Each input exposes `input.view`, a `BufferView` backed by its buffer. The view
 owns wrapping, document-to-screen mapping, selection projection, preferred
 vertical column, and viewport reveal. The widget supplies its available width;
@@ -191,7 +194,7 @@ by the parent; the view does not horizontally scroll them.
 ### Shared editing functions
 
 `configureEditing`, `preparePaste`, `prepareAttachment`, `pasteText`,
-`readClipboard`, `insertTab`, `insertNewline`, and `prepareOpenLine` are exported from `@zaly/tui` and work with standalone buffers
+`readClipboard`, `insertTab`, `insertNewline`, and `prepareOpenLine` are exported from `@zaly/tui/edit` and work with standalone buffers
 and views, without `Input` or Vim. Hosts register a live policy getter with
 `configureEditing(view, () => options)`; the returned disposer removes that
 registration, and view disposal cleans it up automatically.
@@ -461,7 +464,7 @@ register or unavailable clipboard provider.
 No OS clipboard is accessed unless the host supplies a `clipboard` provider:
 
 ```ts
-import { readClipboard } from "@zaly/tui"
+import { readClipboard } from "@zaly/tui/edit"
 
 const vim = new Vim({
   opt: { clipboard: "unnamedplus" },
@@ -773,7 +776,7 @@ with the view's lifetime. Observe editing activity through the router's
 | `autoIndent?` | `boolean` | Copy leading indentation when inserting or opening a line. |
 | `shiftWidth?` | `number` | Columns per indentation shift; zero follows the effective tab width. |
 | `shiftRound?` | `boolean` | Round indentation shifts to a shift-width boundary. |
-| `maxHeight?` | `Reactive<number>` | Maximum visible rows, including an overflow indicator. Defaults to unlimited. |
+| `maxHeight?` | `Reactive<number> \| (() => number)` | Maximum visible rows, including an overflow indicator. Defaults to unlimited. |
 | `history?` | `readonly InputHistoryEntry[]` | Submitted input history, newest last. |
 | `pasteMaxLines?` | `number` | Threshold for showing pasted content as an attachment rather than raw text |
 | `pasteMaxChars?` | `number` |  |

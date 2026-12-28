@@ -208,8 +208,12 @@ Every theme slot you define becomes a chain property automatically. Add a `fancy
 
 ## Escape hatches
 
-- `openStyle(style, theme)` — return the raw opening SGR escape for a `Style`.
-- `reapplyStyle(s, escape)` — post-process a string so an outer style is re-applied after any inner reset.
-- `hyperlink(url, text)` — wrap text in an OSC 8 hyperlink (independent of the SGR channel).
+Import ANSI helpers from `@zaly/tui/ansi`:
 
-These live at the `@zaly/tui` root exports and are used by a few of the built-in widgets when the builder abstraction doesn't fit.
+- `openAnsi(style)` — return the opening SGR escape for resolved ANSI colors and attributes.
+- `reapplyStyle(s, escape)` — reapply an outer style after inner resets.
+- `hyperlink(url, text)` — wrap text in an OSC 8 hyperlink.
+
+For theme-aware composition, import `styleBuilder` from `@zaly/tui/style` or use
+`ctx.style`. Object inspection helpers (`inspect` and `inspectFormat`) and their
+options are also exported from `@zaly/tui/style`.

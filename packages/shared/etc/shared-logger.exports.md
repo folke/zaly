@@ -1,4 +1,4 @@
-# @zaly/shared/logger (20)
+# @zaly/shared/logger (21)
 
 ## Classes (2)
 
@@ -13,9 +13,10 @@
 - maxLogLevel
 - shouldLog
 
-## Constants (1)
+## Constants (2)
 
 - LOG_LEVELS
+- LOG_PRIORITY
 
 ## Types (12)
 

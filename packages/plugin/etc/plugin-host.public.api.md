@@ -19,7 +19,7 @@ import { NotifHandle } from '@zaly/tui/services/notifier';
 import { NotifProps } from '@zaly/tui/services/notifier';
 import { Picker } from '@zaly/tui/services/picker';
 import { PromptCollection } from '@zaly/agent';
-import { Renderer } from '@zaly/tui';
+import { Renderer } from '@zaly/tui/renderer';
 import { Session } from '@zaly/agent/session';
 import { TextContent } from '@zaly/tui/widgets/text';
 import { ThemeCollection } from '@zaly/tui/themes';

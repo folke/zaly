@@ -8,7 +8,7 @@ Attach completion sources to a text input.
 import { autocomplete } from "@zaly/tui/widgets/autocomplete"
 import { input } from "@zaly/tui/widgets/input"
 import { box } from "@zaly/tui/widgets/box"
-import { filesSource } from "@zaly/tui/widgets/completions"
+import { filesSource } from "@zaly/tui/completion/files"
 
 const field = input({ placeholder: "Link a file…" })
 box({}, field, autocomplete({ input: field, sources: { files: filesSource() } }))

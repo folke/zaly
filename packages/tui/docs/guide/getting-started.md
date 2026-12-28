@@ -23,11 +23,15 @@ pnpm add @zaly/tui
 ## Hello, world
 
 ```ts
-import { box, createRenderer, input, markdown, text } from "@zaly/tui"
+import { createRenderer } from "@zaly/tui/renderer"
+import { box } from "@zaly/tui/widgets/box"
+import { input } from "@zaly/tui/widgets/input"
+import { markdown } from "@zaly/tui/widgets/markdown"
+import { text } from "@zaly/tui/widgets/text"
 
-const r = createRenderer()
+const r = await createRenderer()
 
-r.ui.add(
+r.ui.add(() =>
   box(
     { bg: "bg", flexDirection: "column", padding: [0, 1] },
     text(({ style }) => style.dim("enter to send · ctrl-c to quit")),
@@ -36,10 +40,9 @@ r.ui.add(
       text(({ style }) => style.primary("❯"), { width: 1 }),
       input({ placeholder: "type a message…" })
         .focus()
-        .on("submit", (value, self) => {
+        .on("submit", ({ value }) => {
           if (value.trim() === "") return
           r.stream.append(markdown(`**you:** ${value}`))
-          self.setState({ cursor: 0, value: "" })
         })
     )
   )
@@ -67,7 +70,10 @@ See the [Surfaces](./surfaces) guide for the details.
 Signals plus auto-tracking inside renders mean footer state updates with zero manual wiring:
 
 ```ts
-import { signal, progress, spinner, text } from "@zaly/tui"
+import { signal } from "@zaly/tui"
+import { progress } from "@zaly/tui/widgets/progress"
+import { spinner } from "@zaly/tui/widgets/spinner"
+import { text } from "@zaly/tui/widgets/text"
 
 const [status, setStatus] = signal("ready")
 const [busy, setBusy] = signal(false)

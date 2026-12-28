@@ -1,4 +1,4 @@
-# @zaly/config (30)
+# @zaly/config (34)
 
 ## Classes (3)
 
@@ -6,12 +6,13 @@
 - ConfigManager
 - ResourceMatcher
 
-## Functions (5)
+## Functions (6)
 
 - compareVersions
 - defaultEditor
 - loadConfig
 - merge
+- resolveStreamMode
 - settingsReviverIssues
 
 ## Constants (3)
@@ -26,7 +27,7 @@
 - ResourcePack
 - ResourceProvider
 
-## Types (16)
+## Types (19)
 
 - Config
 - ConfigEvents
@@ -44,3 +45,6 @@
 - ReviverIssue
 - ReviverType
 - State
+- StreamMode
+- StreamView
+- WidgetMode

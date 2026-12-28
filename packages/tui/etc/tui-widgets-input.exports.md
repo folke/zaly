@@ -1,4 +1,4 @@
-# @zaly/tui/widgets/input (6)
+# @zaly/tui/widgets/input (10)
 
 ## Classes (1)
 
@@ -8,9 +8,13 @@
 
 - input
 
-## Types (4)
+## Types (8)
 
 - InputAttachment
+- InputCustom
 - InputEvents
+- InputHistoryEntry
+- InputInitial
+- InputObject
 - InputState
 - InputValue

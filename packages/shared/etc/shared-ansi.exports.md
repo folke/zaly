@@ -1,6 +1,6 @@
-# @zaly/shared/ansi (13)
+# @zaly/shared/ansi (16)
 
-## Functions (8)
+## Functions (11)
 
 - fitAnsi
 - hasAnsi
@@ -8,6 +8,9 @@
 - splitAnsi
 - stringWidth
 - stripAnsi
+- stripTextAnchors
+- textAnchor
+- textAnchors
 - truncateAnsi
 - wrapAnsi
 

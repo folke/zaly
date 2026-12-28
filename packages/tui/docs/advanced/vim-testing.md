@@ -13,7 +13,9 @@ Vim lives in `src/vim/`, with its public facade and API at the top level:
 - `editing/` applies edits and manages selections, undo groups, and repeat recipes.
 - `builtin/` implements standard Vim commands; `builtin/builtin.ts` exposes `registerBuiltins` to register their mappings.
 
-Generic buffer, view, clipboard, and editing APIs live separately in `src/input/`.
+Generic buffer, view, controller, and target-aware editing APIs live separately in
+`src/edit/` (`@zaly/tui/edit`). System clipboard IO lives in `src/input/clipboard.ts`
+(`@zaly/tui/clipboard`).
 Vim-specific tests and oracle fixtures live in `test/vim/`; Input-widget integration
 coverage remains in `test/nodes/input.test.ts`.
 

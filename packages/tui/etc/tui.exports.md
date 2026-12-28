@@ -1,13 +1,11 @@
-# @zaly/tui (121)
+# @zaly/tui (87)
 
-## Classes (2)
+## Classes (1)
 
 - Owner
-- TerminalQueries
 
-## Functions (38)
+## Functions (27)
 
-- codeToAnsi
 - createAsync
 - createContext
 - createCtx
@@ -16,28 +14,18 @@
 - createProgressive
 - createRef
 - createRender
-- createRenderer
 - createRoot
 - createStore
 - createSuspenseBoundary
 - defineAction
 - effect
 - inRenderContextOf
-- inspect
-- inspectFormat
 - isAccessor
-- isMarkdown
 - memo
 - onCleanup
-- parseAttrs
-- parseTerminalColor
 - peek
 - provideContext
-- shikiLangs
-- shikiTheme
-- shikiThemes
 - signal
-- terminalHealth
 - toAccessor
 - untrack
 - unwrap
@@ -51,23 +39,17 @@
 - RenderContext
 - SuspenseContext
 
-## Types Classes (9)
+## Types Classes (3)
 
 - Actions
 - InputRouter
 - Node
-- OverlaySurface
-- RenderStats
-- Renderer
-- Stream
-- Terminal
-- UI
 
 ## Types Functions (1)
 
 - isNode
 
-## Types (69)
+## Types (53)
 
 - Accessor
 - Action
@@ -75,7 +57,11 @@
 - ActionDef
 - ActionFilter
 - ActionFn
+- ActionHint
+- ActionKey
+- ActionKeySpec
 - ActionMap
+- ActionSpec
 - AnsiColor
 - AnsiColorName
 - AnsiStyle
@@ -86,10 +72,8 @@
 - ColorLightness
 - Context
 - FlexState
-- GeneratedShikiTheme
 - HexColor
 - InputRouterEvents
-- InspectOpts
 - KeyBinding
 - KeyHandler
 - KeyPatterns
@@ -105,35 +89,17 @@
 - Ref
 - RenderContextValue
 - RenderCtx
-- RenderEvents
-- RenderLayout
-- RendererOptions
 - RoutedKey
 - RoutedPaste
 - Setter
-- ShikiJob
-- ShikiLanguage
-- ShikiOpts
-- ShikiRequest
-- ShikiResult
-- ShikiSelection
-- ShikiTheme
-- ShikiThemeInput
-- ShikiWorkerMessage
-- ShikiWorkerRequest
 - Signal
 - SignalEquals
 - SignalStore
 - SignalStoreOpts
 - State
-- StreamAppendOptions
 - Style
 - StyleState
-- SurfaceType
 - SuspenseBoundary
-- TerminalPaletteSnapshot
-- TerminalQuery
-- TerminalQueryOpts
 - Theme
 - ThemeKey
 - ThemeStyle

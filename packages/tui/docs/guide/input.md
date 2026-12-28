@@ -195,7 +195,7 @@ The [`input`](../widgets/input) widget's `input.paste` action queries the OS cli
 The `clipboard` module exposes the same capability for app-level use.
 
 ```ts
-import { clipboard } from "@zaly/tui"
+import { clipboard } from "@zaly/tui/clipboard"
 
 // Read the richest content the OS has. Returns undefined when the
 // clipboard isn't reachable.
@@ -208,7 +208,7 @@ if (content?.kind === "files") console.log("files:", content.paths)
 const text = await clipboard.read("text")
 
 // Write plain text back.
-clipboard.write("hello")
+await clipboard.write("hello")
 
 // Clear the cached provider (useful after changing sessions).
 clipboard.reset()

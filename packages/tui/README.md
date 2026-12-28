@@ -31,15 +31,16 @@ Most users should install [`@zaly/cli`](../cli) instead.
 ## Minimal example
 
 ```ts
-import { createRenderer, input, markdown } from "@zaly/tui"
+import { createRenderer } from "@zaly/tui/renderer"
+import { input } from "@zaly/tui/widgets/input"
+import { markdown } from "@zaly/tui/widgets/markdown"
 
 const renderer = await createRenderer()
 
 renderer.stream.append(markdown("# hello from zaly/tui"))
-renderer.ui.add(
-  input({ placeholder: "say something…" }).on("submit", (value, self) => {
+renderer.ui.add(() =>
+  input({ placeholder: "say something…" }).on("submit", ({ value }) => {
     renderer.stream.append(markdown(`**you:** ${value}`))
-    self.setState({ cursor: 0, value: "" })
   })
 )
 

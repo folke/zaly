@@ -1,84 +1,90 @@
 # Logger
 
-`renderer.log` is a `console.log`-shaped callable that appends [`log()`](../widgets/log) entries to the stream surface. When no stream is attached (or the renderer isn't running) it falls back to writing plain lines to stdout / stderr, so the same calls work identically in non-interactive runs.
+`renderer.logger` is a `Logger` from `@zaly/shared/logger`. The renderer attaches a `TuiReporter` that appends [`log()`](../widgets/log) entries to its stream surface.
 
 ## Basic use
 
 ```ts
-const { log } = renderer
+const { logger } = renderer
 
-log("hi") // level "log"
-log.info("resolved %d tasks in %dms", 4, 128)
-log.success("build complete")
-log.warn("deprecated — please update your config")
-log.error(new Error("boom"))
-log.fatal("unrecoverable")
+logger.log("hi")
+logger.info("resolved %d tasks in %dms", 4, 128)
+logger.success("build complete")
+logger.warn("check your config")
+logger.error(new Error("boom"))
 ```
 
 - Every `LogLevel` is a method: `trace`, `debug`, `log`, `info`, `success`, `cancel`, `warn`, `error`, `fatal`.
-- `util.format` placeholders (`%s`, `%d`, `%O`) are interpolated.
-- `Error` values are reduced to `.message` by default — set `stacktrace: true` to keep the full trace.
-- Strings with markdown markers are rendered as markdown (bold, inline code, fenced blocks with syntax highlighting, …).
-- Routing: `error`, `fatal`, `warn` → `stderr` fallback; everything else → `stdout`.
+- `logger.level` sets the minimum level; the default is `"log"`.
+- `logger.child("input")` creates a named child sharing its root's sinks.
+- The TUI reporter formats object values with the inspection helpers from `@zaly/tui/style`, reduces errors to their messages unless `stacktrace` is enabled, and renders Markdown-looking string bodies as Markdown.
 
 ## Intercepting `console.*`
 
-Opt-in, so existing `console.log` calls from third-party code route through the same pipeline:
+Use `installLogger()` to route console calls through the renderer's logger. It returns a restore function:
 
 ```ts
-log.install()
-console.log("from-patched-console") // renders as a log() entry
-log.uninstall() // restores the originals
+import { installLogger } from "@zaly/shared/logger"
+
+const restore = installLogger(renderer.logger)
+console.log("from-patched-console")
+restore()
 ```
 
-> [!WARNING]
-> `install()` patches globals. Only do it when the renderer is running and attached to a TTY — in non-interactive contexts, either skip the install or rely on the stdout/stderr fallback.
+Console interception is opt-in. Restore the original methods when shutting down the application.
 
 ## Configuration
 
-Pass through `createRenderer({ logger: {...} })`:
+Pass a `Logger` for filtering and metadata, and `reporter` options for TUI presentation:
 
 ```ts
-const renderer = createRenderer({
-  logger: {
-    minLevel: "info", // skip trace/debug
-    stacktrace: false, // Error → .message only
-    markdown: true, // render MD in string bodies (default)
-    styles: {
-      error: { icon: "✗" }, // per-level overrides
-    },
-    factory: (level, msg) => log({ level, content: inspect(msg) }),
+import { Logger } from "@zaly/shared/logger"
+import { createRenderer } from "@zaly/tui/renderer"
+
+const logger = new Logger({ name: "app" }, { level: "info" })
+const renderer = await createRenderer({
+  logger,
+  reporter: {
+    stacktrace: false,
+    markdown: true,
+    styles: { error: { icon: "✗" } },
   },
 })
 ```
 
-| field        | type                                          | default            | description                                                                              |
-| ------------ | --------------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------- |
-| `minLevel`   | `LogLevel`                                    | `"log"`            | Below this is dropped.                                                                   |
-| `markdown`   | `boolean`                                     | `true`             | Render MD-looking strings as a `markdown()` node.                                        |
-| `stacktrace` | `boolean`                                     | `false`            | Keep `Error` stack traces instead of `.message`.                                         |
-| `styles`     | `Partial<Record<LogLevel, LogStyleOverride>>` | —                  | Per-level overrides for the `log()` widget's prefix (icon / color / style).              |
-| `factory`    | `(level, msg) => Node`                        | built-in           | Replace the default `log()` builder — emit any Node you like (tool cards, images, etc.). |
-| `inspect`    | `util.InspectOptions`                         | `{ colors: true }` | Forwarded to `formatWithOptions` for non-string args.                                    |
-| `write`      | `(text, "stdout" \| "stderr") => void`        | —                  | Override the no-stream fallback writer. Mainly for tests.                                |
+`TuiReporterOpts` is exported from `@zaly/tui/services/logger`:
 
-## Direct `Logger` use
+| Option | Description |
+| --- | --- |
+| `markdown` | Render Markdown-looking strings as Markdown. Default: `true`. |
+| `stacktrace` | Preserve error stack traces instead of reducing errors to their messages. |
+| `styles` | Per-level overrides for the `log()` widget's presentation. |
+| `defaultStyle` | Presentation defaults shared by log entries. |
+| `wrap` | Wrap the generated node: `(node, entry) => Node`. |
+| `write` | Override the no-stream fallback writer: `(text, "stdout" \| "stderr") => void`. |
 
-Apps that want a standalone logger (no renderer) can construct one directly:
+## Standalone logging
+
+A `Logger` sends entries to named sinks. Attach a reporter explicitly when not using a renderer:
 
 ```ts
-import { Logger } from "@zaly/tui"
+import { Logger } from "@zaly/shared/logger"
+import { TuiReporter } from "@zaly/tui/services/logger"
 
-const logger = new Logger({ minLevel: "info" })
-logger.error("boom") // goes to stderr
-logger.attach(stream) // now goes to the stream surface
-logger.detach() // back to stdout/stderr
-logger.install() / uninstall() // console.* patching
+const reporter = new TuiReporter()
+const logger = new Logger({ name: "app" }, { level: "info" })
+logger.attach("tui", reporter)
+logger.info("plain output") // reporter has no stream: stdout/stderr fallback
+
+reporter.attach(renderer.stream)
+logger.success("rendered in the stream")
+reporter.detach() // return to the reporter's plain-output fallback
+logger.detach("tui") // remove the sink
 ```
 
-The callable wrapper (`makeLog(logger)`) is what `renderer.log` is — it preserves the same `fn(msg)` + `fn.level(...)` surface.
+The reporter's fallback routes `warn`, `error`, and `fatal` to stderr and other levels to stdout. A logger with no attached sinks produces no output.
 
 ## See also
 
-- [`log()`](../widgets/log) widget — the default entry renderer.
-- [Demo: Logger](../demos/logger) — every level + markdown + console interception on one screen.
+- [`log()`](../widgets/log) — the default entry widget.
+- [Demo: Logger](../demos/logger) — levels, Markdown, and console interception.
