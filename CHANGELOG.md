@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.18.0](https://github.com/folke/zaly/compare/v0.17.0...v0.18.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* **tui:** Inspection APIs are no longer exported from @zaly/tui. Import inspection helpers and types from @zaly/tui/style instead.
+* **tui:** Import terminalHealth from @zaly/tui/health instead of @zaly/tui.
+* **tui:** Import Shiki APIs from @zaly/tui/shiki instead of @zaly/tui. Pass a Theme or bundled Shiki theme name directly to codeToAnsi; shikiTheme and generated-palette inputs are no longer public APIs.
+* **tui:** Editing, renderer, and query APIs now use dedicated TUI entry points, and completion modules use the new completion subpaths. Consumers must update imports.
+
+### 🚀 Enhancements
+
+* **tui:** add structured input documents ([e6460e3](https://github.com/folke/zaly/commit/e6460e33993f28820849354ad0f4d0eff4471eba))
+
+
+### 🩹 Fixes
+
+* **ai:** update OpenRouter app attribution ([a7c2b8c](https://github.com/folke/zaly/commit/a7c2b8cb81be163de9e82a5f4bd1e7a9f78c0fa1))
+* **dev:** update packed smoke tests for TUI entry points ([c3f5ee7](https://github.com/folke/zaly/commit/c3f5ee7774ce8918b60a9078ac851cca5a5c3789))
+* **models:** update models.dev catalog ([#131](https://github.com/folke/zaly/issues/131)) ([d5d2d58](https://github.com/folke/zaly/commit/d5d2d589d45696a388def13c550c07c1599fe5f2))
+* **tui:** preserve append order for sticky stream entries ([2bf0b16](https://github.com/folke/zaly/commit/2bf0b16133e014f185462e78b3fb434df131ca10))
+
+
+### 💅 Refactors
+
+* **cli:** move startup diagnostics into debug utilities ([b352bbf](https://github.com/folke/zaly/commit/b352bbf356da543c20944fcb670abe04932375ce))
+* **tui:** move terminal health to a dedicated entry point ([e4e9fe0](https://github.com/folke/zaly/commit/e4e9fe0a6e22ab21623ff9614737ff54c095070d))
+* **tui:** reduce eager initialization dependencies ([3bf33c0](https://github.com/folke/zaly/commit/3bf33c0068c3f83cf66226a1a01adf2ceaeb47fb))
+* **tui:** split editing and completion modules ([6d4b225](https://github.com/folke/zaly/commit/6d4b2256147587109f9a9d0dd1f384dfa841f655))
+* **tui:** unify Shiki theme identity and caching ([68049eb](https://github.com/folke/zaly/commit/68049eb4a919d75449abdd6187ca0d4fc4938473))
+
+
+### 📖 Documentation
+
+* align guides and API reports with package entry points ([400940c](https://github.com/folke/zaly/commit/400940c05c88f60f685c3e973b06219094855167))
+
 ## [0.17.0](https://github.com/folke/zaly/compare/v0.16.2...v0.17.0) (2026-12-25)
 
 
