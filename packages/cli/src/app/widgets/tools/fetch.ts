@@ -10,6 +10,7 @@ import { log } from "@zaly/tui/widgets/log"
 import { markdown } from "@zaly/tui/widgets/markdown"
 import { fragment, show } from "@zaly/tui/widgets/show"
 import { text } from "@zaly/tui/widgets/text"
+import { extname } from "pathe"
 import { attachments } from "../attachments.ts"
 
 const PREVIEW_LINE_LIMIT = 10
@@ -62,7 +63,10 @@ export const fetchRenderer: ToolRenderer<FetchTool> = {
             code({
               code: content,
               lang: memo(() => {
-                const format = meta()?.format
+                let format = meta()?.format
+                // If the format is "plain" and the URL is from raw.githubusercontent.com, try to infer the format from the file extension
+                if (format === "plain" && props.params.url?.includes("raw.githubusercontent.com"))
+                  format = extname(props.params.url).slice(1) || undefined
                 return format === "plain" ? undefined : format
               }),
               limit: memo(() => (props.mode === "full" ? undefined : PREVIEW_LINE_LIMIT)),
