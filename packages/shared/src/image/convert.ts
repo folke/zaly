@@ -22,7 +22,9 @@ const SHARP_WRITERS = {
   webp: (s: Sharp) => s.webp(),
 } as const satisfies Partial<Record<ImageFormat, (s: Sharp) => Sharp>>
 
-const SVG_MAX_DIMENSION = 1024
+const SVG_MIN_DIMENSION = 1024
+const SVG_MAX_DIMENSION = 8192
+const SVG_MAX_PIXELS = 4_194_304
 
 export type WritableFormat = keyof typeof SHARP_WRITERS
 
@@ -44,7 +46,8 @@ export async function imageConvert<T extends WritableFormat>(
 
   const hash = fileHash(img)
   const target = formats[0]
-  const cachePrefix = img.format === "svg" ? `zaly-image-svg-${SVG_MAX_DIMENSION}` : "zaly-image"
+  const cachePrefix =
+    img.format === "svg" ? `zaly-image-svg-v2-${SVG_MAX_DIMENSION}-${SVG_MAX_PIXELS}` : "zaly-image"
   const tempPath = join(tmpdir(), `${cachePrefix}-${hash}.${target}`)
 
   if (safeStat(tempPath)?.isFile()) {
@@ -60,12 +63,21 @@ export async function imageConvert<T extends WritableFormat>(
   let source = sharp(img.data)
   if (img.format === "svg") {
     const { width, height } = await source.metadata()
-    // Set the rasterization density, rather than resizing an already rasterized SVG.
-    const density = Math.max(1, Math.floor((72 * SVG_MAX_DIMENSION) / Math.max(width, height)))
-    source = sharp(img.data, { density }).resize({
+    if (!Number.isFinite(width + height) || width <= 0 || height <= 0)
+      throw new Error("Invalid SVG dimensions")
+    // Preserve native resolution for long diagrams instead of shrinking their long edge
+    // to 1024px and then letting the terminal enlarge blurry text. Small SVGs still get
+    // oversampled; both total pixels and extreme aspect ratios remain bounded.
+    const longest = Math.max(width, height)
+    const scale = Math.min(
+      Math.max(1, SVG_MIN_DIMENSION / longest),
+      SVG_MAX_DIMENSION / longest,
+      Math.sqrt(SVG_MAX_PIXELS / (width * height))
+    )
+    source = sharp(img.data, { density: Math.max(1, 72 * scale) }).resize({
       fit: "inside",
-      height: SVG_MAX_DIMENSION,
-      width: SVG_MAX_DIMENSION,
+      height: Math.max(1, Math.floor(height * scale)),
+      width: Math.max(1, Math.floor(width * scale)),
       withoutEnlargement: true,
     })
   }

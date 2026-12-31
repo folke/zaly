@@ -4,11 +4,14 @@ import type { TerminalQueries } from "../input/queries.ts"
 import type { Image } from "../widgets/image.ts"
 import type { MathExpression } from "./math.ts"
 import type { MdCallbacks, MdImageMeta } from "./types.ts"
+import type { MermaidBlock } from "./utils.ts"
 
 import { stringWidth, stripAnsi } from "@zaly/shared/ansi"
 import { basename } from "pathe"
 import { resolveAnsiStyle } from "../style/style.ts"
-import { MATH_PIXELS_PER_CELL, replaceMath } from "./math.ts"
+import { createCodeCallback } from "./code.ts"
+import { replaceMath } from "./math.ts"
+import { SVG_PIXELS_PER_CELL, replaceMermaid } from "./utils.ts"
 
 /** Minimal host shape the image callback needs. Any Node-like parent
  *  with a per-src `Image` cache satisfies it — the `Markdown` widget is
@@ -31,6 +34,7 @@ interface ImageEntry {
   src: string
   alt: string
   math?: MathExpression
+  mermaid?: MermaidBlock
 }
 
 /**
@@ -38,15 +42,15 @@ interface ImageEntry {
  *
  * The markdown renderer is synchronous (callbacks return strings), but
  * image preparation is async (sharp metadata, KGP transmit, format
- * conversion). Math shares the same markers and placement path:
+ * conversion). Math and Mermaid share the same markers and placement path:
  *
- *  1. Before rendering, `prepare` collects math expressions and protects
- *     their markers from ordinary Markdown escaping.
+ *  1. Before rendering, `prepare` collects math and complete Mermaid fences,
+ *     protecting their markers from ordinary Markdown escaping.
  *  2. During rendering, the `image` callback pushes `{ src, alt }` into
  *     the entries array and emits a compact `<img id=N>` marker where
  *     `N` is the entry's index. The marker is plain text so any
  *     renderer (marked or `Bun.markdown.render`) emits it verbatim.
- *  3. After rendering, `resolve(ctx, rendered)` typesets math to cached
+ *  3. After rendering, `resolve(ctx, rendered)` generates cached math/diagram
  *     SVG files, renders every unique
  *     src concurrently via cached `Image` nodes, then replaces each
  *     marker with rendered rows. Inline images share a top-aligned row
@@ -73,10 +77,15 @@ export function createImageCallback(host: ImageHost): {
     },
 
     prepare(source: string): string {
-      return replaceMath(source, (math) => {
+      const prepared = replaceMath(source, (math) => {
         const id = entries.length
         entries.push({ alt: math.source, math, src: "" })
         // A bare tag on its own line starts an HTML block and swallows following Markdown.
+        return `\`<img id=${id}>\``
+      })
+      return replaceMermaid(prepared, (mermaid) => {
+        const id = entries.length
+        entries.push({ alt: mermaid.code, mermaid, src: "" })
         return `\`<img id=${id}>\``
       })
     },
@@ -88,11 +97,6 @@ export function createImageCallback(host: ImageHost): {
         return rendered
       }
 
-      // `Image` is heavy (pulls image-meta, sharp lazy loaders, KGP
-      // encoder) and 99% of markdown has no images. Load it only when
-      // we have something to place.
-      const { Image } = await import("../widgets/image.ts")
-
       // One Image (and therefore one KGP `placementId`) per occurrence
       // so multiple references to the same `src` show up as distinct
       // placements on screen. Cache key is `${src}\0${ordinal-within-src}`
@@ -103,55 +107,75 @@ export function createImageCallback(host: ImageHost): {
       // so multiple occurrences cost N placements but only one transmit.
       const { loadKittyGraphics } = await import("../image/kitty.ts")
       const graphics =
-        entries.some((entry) => entry.math) && host.queries
+        entries.some((entry) => entry.math ?? entry.mermaid) && host.queries
           ? await loadKittyGraphics(host.queries)
           : undefined
       const fg = resolveAnsiStyle("mdMath", ctx.style.theme).fg
       const color = typeof fg === "string" && fg.startsWith("#") ? fg : undefined
+      const code = createCodeCallback(ctx)
+      const fallback = (entry: ImageEntry) =>
+        entry.mermaid ? code(entry.mermaid.code, entry.mermaid.meta)!.split("\n") : [entry.alt]
       const ordinals = new Map<string, number>()
       const rowsByEntry: string[][] = []
       const used = new Set<string>()
       await Promise.all(
         entries.map(async (entry, idx) => {
-          if (entry.math && (!graphics?.supported || !color)) {
-            rowsByEntry[idx] = [entry.alt]
+          if (((entry.math ?? entry.mermaid) && !graphics?.supported) || (entry.math && !color)) {
+            rowsByEntry[idx] = fallback(entry)
             return
+          }
+          let mermaidSrc: string | undefined
+          if (entry.mermaid) {
+            try {
+              const { mermaidImage } = await import("./mermaid.ts")
+              mermaidSrc = await mermaidImage(entry.mermaid.code, ctx.style.theme, ctx.width)
+            } catch {
+              rowsByEntry[idx] = fallback(entry)
+              return
+            }
           }
           const identity = entry.math
             ? `math:${JSON.stringify([entry.math.tex, entry.math.display, color])}`
-            : entry.src
+            : (mermaidSrc ?? entry.src)
           const ord = ordinals.get(identity) ?? 0
           ordinals.set(identity, ord + 1)
           const key = `${identity}\u0000${ord}`
           used.add(key)
           let img = cache.get(key)
           if (img === undefined) {
-            let src = entry.src
+            let src = mermaidSrc ?? entry.src
             let width: number | undefined
-            if (entry.math) {
+            if (entry.math ?? entry.mermaid) {
               try {
-                const { mathImage } = await import("./math.ts")
-                src = await mathImage(entry.math, color!)
+                if (entry.math) {
+                  const { mathImage } = await import("./math.ts")
+                  src = await mathImage(entry.math, color!)
+                }
                 const { fileDetect } = await import("@zaly/shared/detect")
                 const { imageInfo } = await import("@zaly/shared/image")
                 const detected = await fileDetect(src)
-                if (detected?.type !== "image") throw new Error("Expected a math SVG")
+                if (detected?.type !== "image") throw new Error("Expected a generated SVG")
                 const info = await imageInfo(detected)
-                width = Math.max(1, Math.ceil(info.width / MATH_PIXELS_PER_CELL))
+                width = Math.max(1, Math.ceil(info.width / SVG_PIXELS_PER_CELL))
               } catch {
-                rowsByEntry[idx] = [entry.alt]
+                rowsByEntry[idx] = fallback(entry)
                 return
               }
             }
-            img = new Image({ alt: entry.alt, src, width })
+            const { Image } = await import("../widgets/image.ts")
+            img = new Image({
+              alt: entry.mermaid ? fallback(entry).join("\n") : entry.alt,
+              src,
+              width,
+            })
             host.add(img)
             cache.set(key, img)
           }
           try {
             rowsByEntry[idx] = await img.render(ctx)
           } catch (error) {
-            if (!entry.math) throw error
-            rowsByEntry[idx] = [entry.alt]
+            if (!entry.math && !entry.mermaid) throw error
+            rowsByEntry[idx] = fallback(entry)
           }
         })
       )

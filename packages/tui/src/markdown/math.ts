@@ -3,9 +3,10 @@ import { existsSync } from "node:fs"
 import { mkdir, rename, writeFile } from "node:fs/promises"
 import { tmpdir, userInfo } from "node:os"
 import { join } from "pathe"
+import { SVG_PIXELS_PER_CELL } from "./utils.ts"
 
 // Rasterize at three times an 8px cell width, independently of terminal placement size.
-export const MATH_PIXELS_PER_CELL = 24
+export const MATH_PIXELS_PER_CELL = SVG_PIXELS_PER_CELL
 
 export interface MathExpression {
   tex: string

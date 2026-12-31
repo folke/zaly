@@ -1207,6 +1207,40 @@ try {
   mathNode.unmount()
 }
 
+const mermaidNode = mathMarkdown(
+  `\`\`\`mermaid\nflowchart LR\nA[Source ${process.pid}] --> B[Terminal]\n\`\`\``
+)
+let mermaidBytes = ""
+mermaidNode.mount({
+  input: {
+    blur() {},
+    queries: { xtVersion: async () => ({ name: "kitty", version: "0" }) },
+  },
+  surface: "history",
+})
+try {
+  const rows = await mermaidNode.render(
+    await createCtx({
+      transmit: (sequence) => {
+        mermaidBytes += sequence
+      },
+      width: 60,
+    })
+  )
+  assert(mermaidBytes.includes("\x1b_Ga=t,"), "Packed Mermaid did not transmit a generated image")
+  assert(rows.join("\n").includes("\u{10eeee}"), "Packed Mermaid lost image placement")
+  const diagram = mermaidNode.children.find((child) => typeof child.state.src === "string")
+  assert(diagram, "Packed Mermaid did not create an image child")
+  const svg = readFileSync(diagram.state.src, "utf8")
+  assert(svg.includes("pele-flowchart"), "Packed Mermaid did not use Pele")
+  assert(
+    !svg.match(/<[^>]+>/g).some((tag) => tag.includes("var(")),
+    "Packed Mermaid retained unresolved CSS variables"
+  )
+} finally {
+  mermaidNode.unmount()
+}
+
 // An active app handle lets the intentionally unreferenced worker finish its request.
 const keepAlive = setInterval(() => {}, 1000)
 try {

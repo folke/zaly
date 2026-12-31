@@ -302,6 +302,7 @@
     "diff": "^9.0.0",
     "marked": "^18.4.2",
     "pathe": "^2.0.3",
+    "pele": "1.13.0",
     "shiki": "^4.6.1"
   },
   "devDependencies": {

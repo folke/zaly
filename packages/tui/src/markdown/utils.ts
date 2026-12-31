@@ -55,6 +55,41 @@ export function parseCodeInfoString(info: string | undefined): MdCodeBlockMeta |
   return meta
 }
 
+/** Generated SVG raster density, independent of terminal placement size. */
+export const SVG_PIXELS_PER_CELL = 24
+
+export type MermaidBlock = { code: string; meta: MdCodeBlockMeta }
+
+/** Collect only closed Mermaid fences; other fenced blocks remain opaque. */
+export function replaceMermaid(source: string, replace: (block: MermaidBlock) => string): string {
+  if (!source.includes("mermaid")) return source
+  const fences =
+    /<(pre|code|script|style)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|(?![\s\S]))|<!--[\s\S]*?(?:-->|(?![\s\S]))|^ {0,3}(`{3,}|~{3,})([^\n]*)\r?$|(`+)(?!`)[\s\S]*?(?<!`)\4(?!`)/gim
+  let out = ""
+  let cursor = 0
+  let open: RegExpExecArray | null
+  while ((open = fences.exec(source))) {
+    // Raw HTML and comments are opaque, just like non-Mermaid fenced blocks.
+    if (!open[2]) continue
+    const ticks = open[2]
+    const start = source.indexOf("\n", fences.lastIndex)
+    if (start === -1) break
+    const close = new RegExp(`^ {0,3}${ticks[0]}{${ticks.length},}[ \\t]*\\r?$`, "gm")
+    close.lastIndex = start + 1
+    const end = close.exec(source)
+    if (!end) break
+    const stop = end.index + end[0].length
+    const meta = parseCodeInfoString(open[3]!.trim())
+    if (meta?.language === "mermaid") {
+      out += source.slice(cursor, open.index)
+      out += replace({ code: source.slice(start + 1, end.index).replace(/\r?\n$/, ""), meta })
+      cursor = stop
+    }
+    fences.lastIndex = stop
+  }
+  return out + source.slice(cursor)
+}
+
 /** True when `s` looks like markdown we should render — contains MD
  *  markers and isn't already ANSI-styled. Mirrors rekal's `Formatter.markdown`
  *  skip test so we avoid double-rendering pre-styled strings. */

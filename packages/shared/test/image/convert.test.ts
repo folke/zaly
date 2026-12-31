@@ -53,7 +53,8 @@ describe("imageConvert", () => {
 
   test.each([
     [20, 10, 1024, 512],
-    [4000, 2000, 1000, 500],
+    [4000, 2000, 2896, 1448],
+    [1038, 3216, 1038, 3216],
   ])("rasterizes a %ix%i SVG at a bounded size with alpha", async (width, height, w, h) => {
     const data = Buffer.from(
       `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><circle cx="5" cy="5" r="4"/></svg>`
@@ -61,6 +62,22 @@ describe("imageConvert", () => {
     const out = await imageConvert(fakeImage("svg", data), "png")
     expect(out).toMatchObject({ format: "png", height: h, width: w })
     expect(await sharp(out!.data).metadata()).toMatchObject({ hasAlpha: true, height: h, width: w })
+  })
+
+  test.each([
+    [4000, 4000],
+    [200, 10_000],
+    [10_000, 20_000],
+  ])("bounds SVG pixel count and long edges for %ix%i images", async (width, height) => {
+    const data = Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="red"/></svg>`
+    )
+    const out = await imageConvert(fakeImage("svg", data), "png")
+    const metadata = await sharp(out!.data).metadata()
+    expect(metadata.width).toBeLessThanOrEqual(8192)
+    expect(metadata.height).toBeLessThanOrEqual(8192)
+    expect(metadata.width * metadata.height).toBeLessThanOrEqual(4_194_304)
+    expect(metadata.width / metadata.height).toBeCloseTo(width / height, 2)
   })
 
   test("does not change the pixel dimensions of raster conversions", async () => {

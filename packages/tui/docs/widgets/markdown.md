@@ -10,6 +10,31 @@ import { markdown } from "@zaly/tui/widgets/markdown"
 markdown("## Tasks\n\n- [x] Build\n- [ ] Review")
 ```
 
+## Mermaid diagrams
+
+Complete `mermaid` fenced blocks render as themed diagrams when terminal images
+are enabled and the terminal supports Kitty graphics:
+
+````md
+```mermaid
+flowchart LR
+  A[Source] --> B[SVG] --> C[Terminal]
+```
+````
+
+Pele and its diagram implementations load on demand. Ordinary Markdown, incomplete
+streamed fences, and terminals without graphics support do not load Pele or Sharp
+for diagrams. Unsupported terminals, disabled images, invalid diagrams, and image
+conversion failures retain the ordinary code-block rendering.
+
+Diagrams use the active theme's colors and available width. Cached SVGs and image
+placements are reused across renders; changing the palette or width creates an
+updated image. Pele uses Mermaid-compatible syntax with its own layout and style;
+external Mermaid plugins and arbitrary HTML labels are not supported. External
+images and diagram links are disabled. Sources are limited to 20,000 characters,
+flowcharts to 500 edges, and generated SVGs to 2 MB; unsupported SVG/CSS constructs
+also fall back to code.
+
 <!-- widget-reference:start -->
 ## Props
 
