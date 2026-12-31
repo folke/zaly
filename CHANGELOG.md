@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.19.0](https://github.com/folke/zaly/compare/v0.18.0...v0.19.0) (2026-12-31)
+
+
+### 🚀 Enhancements
+
+* **cli:** proper syntax highligting for fetch() from raw.githubusercontent.comm ([6daed4e](https://github.com/folke/zaly/commit/6daed4ef100cd8be521f9e66f85c3262ea68d88a))
+* **tui:** render Mermaid diagrams with lazy-loaded Pele ([ee7f290](https://github.com/folke/zaly/commit/ee7f2902ac32eedb22431248e8808d332bc5f626))
+
 ## [0.18.0](https://github.com/folke/zaly/compare/v0.17.0...v0.18.0) (2026-12-28)
 
 
